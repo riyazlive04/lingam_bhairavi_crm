@@ -82,19 +82,19 @@ export default async function AlertsPage({ searchParams }: { searchParams: Promi
       subtitle={user.role === "admin" ? "Everything the automation agents found, for every team." : "What the automation agents found for you and your team."}
       notices={<Flash ok={sp.ok} err={sp.err} />}
       stats={
-        <MetricStrip>
+        <div data-help="alerts-metrics"><MetricStrip>
           <Metric label="Open alerts" value={openTotal} href="/alerts" hint="Across every agent" />
-          <Metric label="Critical" value={countBy.critical ?? 0} tone={countBy.critical ? "bad" : "default"} href={href({ severity: "critical", status: undefined })} hint="Handle these first" />
+          <div data-help="alerts-metric-critical"><Metric label="Critical" value={countBy.critical ?? 0} tone={countBy.critical ? "bad" : "default"} href={href({ severity: "critical", status: undefined })} hint="Handle these first" /></div>
           <Metric label="Warning" value={countBy.warning ?? 0} tone={countBy.warning ? "warn" : "default"} href={href({ severity: "warning", status: undefined })} hint="Due soon" />
           <Metric label="Info" value={countBy.info ?? 0} href={href({ severity: "info", status: undefined })} hint="Good to know" />
-        </MetricStrip>
+        </MetricStrip></div>
       }
       filters={
         <>
-          <FilterPills label="Filter by status" items={pills} />
-          <ListFilters searchName={false} clearHref={href({ agent: undefined, severity: undefined })} activeCount={activeFilters}
+          <div data-help="alerts-status-filter"><FilterPills label="Filter by status" items={pills} /></div>
+          <div data-help="alerts-filters"><ListFilters searchName={false} clearHref={href({ agent: undefined, severity: undefined })} activeCount={activeFilters}
             hidden={{ status: status === "open" ? undefined : status }}>
-            <Select name="agent" defaultValue={agentKey ?? ""} aria-label="Agent">
+            <Select name="agent" defaultValue={agentKey ?? ""} aria-label="Agent" data-help="alerts-agent">
               <option value="">All agents</option>
               {AGENTS.map((a) => <option key={a.key} value={a.key}>{a.name}</option>)}
             </Select>
@@ -102,7 +102,7 @@ export default async function AlertsPage({ searchParams }: { searchParams: Promi
               <option value="">All severities</option>
               {SEVERITIES.map((s) => <option key={s} value={s}>{SEVERITY_TEXT[s]}</option>)}
             </Select>
-          </ListFilters>
+          </ListFilters></div>
         </>
       }
       isEmpty={rows.length === 0}
@@ -121,22 +121,23 @@ export default async function AlertsPage({ searchParams }: { searchParams: Promi
         <div className="overflow-hidden rounded-2xl border border-line bg-surface shadow-sm">
           {actionable && (
             <div className="flex flex-wrap items-center gap-3 border-b border-line bg-surface-2 px-4 py-2.5 sm:px-5">
-              <label className="flex min-h-9 items-center gap-2 text-sm font-medium text-ink-soft"><SelectAll /> Select all</label>
-              <SubmitButton size="sm" variant="secondary" formAction={bulkDoneAction} pendingText="Updating…" className="ml-auto">
+              <label data-help="alerts-select-all" className="flex min-h-9 items-center gap-2 text-sm font-medium text-ink-soft"><SelectAll /> Select all</label>
+              <SubmitButton data-help="alerts-bulk-done" size="sm" variant="secondary" formAction={bulkDoneAction} pendingText="Updating…" className="ml-auto">
                 <CheckCircle2 className="icon-sm" aria-hidden /> Mark selected done
               </SubmitButton>
             </div>
           )}
-          <ul className="divide-y divide-line">
-            {rows.map((a) => {
+          <ul data-help="alerts-list" className="divide-y divide-line">
+            {rows.map((a, i) => {
+              const h = (id: string) => (i === 0 ? id : undefined);
               const snoozedActive = a.status === "snoozed" && a.snoozedUntil != null && a.snoozedUntil > today;
               const late = a.dueDate != null && a.dueDate < today && a.status !== "done";
               return (
-                <li key={a.id} className={cx("px-4 py-3.5 sm:px-5", a.severity === "critical" && a.status !== "done" && "border-l-4 border-l-danger")}>
+                <li key={a.id} data-help={h("alerts-first")} className={cx("px-4 py-3.5 sm:px-5", a.severity === "critical" && a.status !== "done" && "border-l-4 border-l-danger")}>
                   <div className="flex gap-3">
                     {actionable && (
                       <label className="-m-1.5 grid h-8 w-8 shrink-0 cursor-pointer place-items-center rounded-lg hover:bg-muted">
-                        <input type="checkbox" name="ids" value={a.id} aria-label={`Select: ${a.title}`} className="h-4 w-4 accent-brand-600" />
+                        <input type="checkbox" data-help={h("alerts-first-select")} name="ids" value={a.id} aria-label={`Select: ${a.title}`} className="h-4 w-4 accent-brand-600" />
                       </label>
                     )}
                     <SevIcon s={a.severity} />
@@ -153,23 +154,23 @@ export default async function AlertsPage({ searchParams }: { searchParams: Promi
                       {a.message && <p className="mt-0.5 text-sm text-ink-soft">{a.message}</p>}
                       <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
                         {a.link && (
-                          <Link href={a.link} className="inline-flex h-8 items-center gap-1 rounded-lg border border-line bg-surface px-3 text-[13px] font-medium text-ink shadow-xs hover:border-line-strong hover:bg-muted">
+                          <Link href={a.link} data-help={h("alerts-open")} className="inline-flex h-8 items-center gap-1 rounded-lg border border-line bg-surface px-3 text-[13px] font-medium text-ink shadow-xs hover:border-line-strong hover:bg-muted">
                             Open <ExternalLink className="icon-xs" aria-hidden />
                           </Link>
                         )}
                         {a.status !== "done" ? (
                           <>
-                            <SubmitButton size="sm" variant="success" formAction={markAlertDoneAction} name="id" value={String(a.id)} pendingText="Saving…">Mark done</SubmitButton>
-                            <span className="ml-1 text-caption text-ink-soft" id={`snz-${a.id}`}>Snooze for</span>
+                            <SubmitButton data-help={h("alerts-done")} size="sm" variant="success" formAction={markAlertDoneAction} name="id" value={String(a.id)} pendingText="Saving…">Mark done</SubmitButton>
+                            <span data-help={h("alerts-snooze")} className="ml-1 text-caption text-ink-soft" id={`snz-${a.id}`}>Snooze for</span>
                             {[1, 3, 7].map((d) => (
-                              <SubmitButton key={d} size="sm" variant="ghost" formAction={snoozeAlertAction} name="snooze" value={`${a.id}:${d}`}
+                              <SubmitButton key={d} data-help={d === 3 ? h("alerts-snooze-3") : undefined} size="sm" variant="ghost" formAction={snoozeAlertAction} name="snooze" value={`${a.id}:${d}`}
                                 pendingText="Snoozing…" aria-describedby={`snz-${a.id}`}>{d} day{d === 1 ? "" : "s"}</SubmitButton>
                             ))}
                           </>
                         ) : (
                           <>
                             <span className="text-caption text-ink-soft">Resolved {fmtDateTime(a.resolvedAt)}</span>
-                            <SubmitButton size="sm" variant="ghost" formAction={reopenAlertAction} name="reopen" value={String(a.id)} pendingText="Reopening…">Reopen</SubmitButton>
+                            <SubmitButton data-help={h("alerts-reopen")} size="sm" variant="ghost" formAction={reopenAlertAction} name="reopen" value={String(a.id)} pendingText="Reopening…">Reopen</SubmitButton>
                           </>
                         )}
                         <span className="ml-auto text-caption text-ink-faint">Raised {fmtDate(a.createdAt)}</span>

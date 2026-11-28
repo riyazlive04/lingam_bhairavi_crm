@@ -53,21 +53,21 @@ export default async function VisitPage({ params, searchParams }: { params: Prom
   // While the checklist form is open its own sticky save bar is the main action, so the header stays quiet
   // (two bars fixed to the bottom of a phone would overlap).
   const primary = !showForm && v.status === "done"
-    ? <LinkButton href={`${base}/print`}><Printer className="icon-sm" aria-hidden /> Print report</LinkButton>
+    ? <LinkButton href={`${base}/print`} data-help="amc-visit-print"><Printer className="icon-sm" aria-hidden /> Print report</LinkButton>
     : null;
   const secondary = !showForm && v.status === "done" && canRecord
-    ? <LinkButton variant="secondary" href={`${base}?edit=1`}><Pencil className="icon-sm" aria-hidden /> Edit report</LinkButton>
+    ? <LinkButton variant="secondary" href={`${base}?edit=1`} data-help="amc-visit-edit"><Pencil className="icon-sm" aria-hidden /> Edit report</LinkButton>
     : undefined;
 
   const site = (
-    <SectionCard title="Site" icon={MapPin}>
+    <div data-help="amc-visit-site"><SectionCard title="Site" icon={MapPin}>
       <KeyValueGrid columns={1} items={[
         { label: "Site address", value: c.siteAddress ? <span className="whitespace-pre-line">{c.siteAddress}</span> : null },
         { label: "Customer phone", value: row.customerPhone ? <a href={`tel:${row.customerPhone}`} className="inline-flex min-h-9 items-center text-brand-700 hover:underline dark:text-brand-300">{row.customerPhone}</a> : null },
         { label: "Systems", value: <SystemChips systems={c.systems} /> },
         { label: "Engineer", value: row.engineerName ?? "Unassigned" },
       ]} />
-    </SectionCard>
+    </SectionCard></div>
   );
 
   const planning = canPlan && (
@@ -76,8 +76,8 @@ export default async function VisitPage({ params, searchParams }: { params: Prom
         <form action={rescheduleVisit} className="space-y-3">
           <input type="hidden" name="contractId" value={c.id} />
           <input type="hidden" name="visitId" value={v.id} />
-          <Field label="New date" required><Input type="date" name="date" required min={addDays(today, -1)} defaultValue={v.scheduledDate >= today ? v.scheduledDate : addDays(today, 1)} className="h-11" /></Field>
-          <SubmitButton variant="secondary" pendingText="Rescheduling…" className="w-full">Reschedule visit</SubmitButton>
+          <Field label="New date" required><Input data-help="amc-visit-new-date" type="date" name="date" required min={addDays(today, -1)} defaultValue={v.scheduledDate >= today ? v.scheduledDate : addDays(today, 1)} className="h-11" /></Field>
+          <SubmitButton data-help="amc-visit-reschedule" variant="secondary" pendingText="Rescheduling…" className="w-full">Reschedule visit</SubmitButton>
         </form>
       </SectionCard>
       <SectionCard title="Engineer" icon={UserCog}>
@@ -86,7 +86,7 @@ export default async function VisitPage({ params, searchParams }: { params: Prom
           <input type="hidden" name="visitId" value={v.id} />
           {acc.manage ? (
             <Field label="Engineer for this visit">
-              <Select name="engineerId" defaultValue={v.engineerId ?? ""} className="h-11">
+              <Select data-help="amc-visit-engineer" name="engineerId" defaultValue={v.engineerId ?? ""} className="h-11">
                 <option value="">Unassigned</option>
                 {engineerList.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
               </Select>
@@ -94,7 +94,7 @@ export default async function VisitPage({ params, searchParams }: { params: Prom
           ) : (
             <input type="hidden" name="engineerId" value={user.id} />
           )}
-          {(acc.manage || v.engineerId !== user.id) && <SubmitButton variant="secondary" className="w-full">{acc.manage ? "Save engineer" : "Take this visit"}</SubmitButton>}
+          {(acc.manage || v.engineerId !== user.id) && <SubmitButton data-help="amc-visit-take" variant="secondary" className="w-full">{acc.manage ? "Save engineer" : "Take this visit"}</SubmitButton>}
           {!acc.manage && v.engineerId === user.id && <p className="text-sm text-ink-soft">This visit is assigned to you.</p>}
         </form>
       </SectionCard>
@@ -103,8 +103,8 @@ export default async function VisitPage({ params, searchParams }: { params: Prom
           <form action={markVisitMissed} className="space-y-3">
             <input type="hidden" name="contractId" value={c.id} />
             <input type="hidden" name="visitId" value={v.id} />
-            <Field label="Reason"><Textarea name="reason" rows={2} maxLength={500} placeholder="e.g. Site closed for shutdown" /></Field>
-            <ConfirmButton variant="secondary" className="w-full text-danger" confirmVariant="danger" stacked pendingText="Saving…"
+            <Field label="Reason"><Textarea data-help="amc-visit-missed-reason" name="reason" rows={2} maxLength={500} placeholder="e.g. Site closed for shutdown" /></Field>
+            <ConfirmButton data-help="amc-visit-missed" variant="secondary" className="w-full text-danger" confirmVariant="danger" stacked pendingText="Saving…"
               confirm="Mark this visit as missed?" confirmLabel="Yes, mark missed">
               Mark missed
             </ConfirmButton>
@@ -148,7 +148,7 @@ export default async function VisitPage({ params, searchParams }: { params: Prom
       )}
 
       {!showForm && (
-        <SectionCard title="Checklist" icon={ClipboardList} flush={stats.total > 0}
+        <div data-help="amc-visit-checklist-result"><SectionCard title="Checklist" icon={ClipboardList} flush={stats.total > 0}
           description={stats.total > 0 ? `${stats.ok} OK${stats.notOk ? `, ${stats.notOk} not OK` : ""}` : undefined}
           empty={stats.total === 0 && (v.status === "done" ? "No checklist was recorded on this visit." : "The checklist is filled in when the visit is recorded.")}>
           <ul className="divide-y divide-line">
@@ -162,7 +162,7 @@ export default async function VisitPage({ params, searchParams }: { params: Prom
               </li>
             ))}
           </ul>
-        </SectionCard>
+        </SectionCard></div>
       )}
       {v.status !== "scheduled" && !showForm && (
         <SectionCard title="Report"

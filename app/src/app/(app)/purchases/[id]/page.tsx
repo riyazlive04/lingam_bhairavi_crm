@@ -92,7 +92,7 @@ export default async function PurchaseDetailPage({ params, searchParams }: { par
       },
     },
     {
-      key: "change", header: "Change", align: "right",
+      key: "change", header: <span data-help="pi-col-change">Change</span>, label: "Change", align: "right",
       cell: ({ l }) => {
         const p = prev.get(l.itemId);
         const ch = p && p.rate ? ((l.rate - p.rate) / p.rate) * 100 : null;
@@ -117,17 +117,17 @@ export default async function PurchaseDetailPage({ params, searchParams }: { par
 
   const primary = isDraft ? (
     <form action={postPurchase.bind(null, inv.id)}>
-      <SubmitButton pendingText="Posting…" confirm="Post this invoice? It will update latest prices, vendor rates and stock. This cannot be undone.">
+      <SubmitButton data-help="pi-post" pendingText="Posting…" confirm="Post this invoice? It will update latest prices, vendor rates and stock. This cannot be undone.">
         <CheckCircle2 className="icon-sm" aria-hidden /> Post invoice
       </SubmitButton>
     </form>
   ) : canPay ? (
-    <LinkButton href="#record-payment"><Wallet className="icon-sm" aria-hidden /> Record payment</LinkButton>
+    <LinkButton href="#record-payment" data-help="pi-record-payment"><Wallet className="icon-sm" aria-hidden /> Record payment</LinkButton>
   ) : null;
   const secondary = (isDraft || canReturn) ? (
     <>
-      {isDraft && <LinkButton href={`/purchases/${inv.id}/edit`} variant="secondary"><Pencil className="icon-sm" aria-hidden /> Edit</LinkButton>}
-      {canReturn && <LinkButton href={`/returns/vendor/new?invoiceId=${inv.id}`} variant="secondary"><Undo2 className="icon-sm" aria-hidden /> Return to vendor</LinkButton>}
+      {isDraft && <LinkButton href={`/purchases/${inv.id}/edit`} variant="secondary" data-help="pi-edit"><Pencil className="icon-sm" aria-hidden /> Edit</LinkButton>}
+      {canReturn && <LinkButton href={`/returns/vendor/new?invoiceId=${inv.id}`} variant="secondary" data-help="pi-return"><Undo2 className="icon-sm" aria-hidden /> Return to vendor</LinkButton>}
     </>
   ) : undefined;
   const more = isDraft ? (
@@ -175,7 +175,7 @@ export default async function PurchaseDetailPage({ params, searchParams }: { par
       }
       aside={
         <>
-          <SectionCard title="Summary">
+          <div data-help="pi-summary"><SectionCard title="Summary">
             <SummaryRows rows={[
               ["Subtotal", money(inv.subtotal)],
               ["GST", money(inv.taxAmount)],
@@ -184,7 +184,7 @@ export default async function PurchaseDetailPage({ params, searchParams }: { par
               ["Outstanding", <span key="o" className={cx(overdue ? "text-danger" : out > 0.5 ? "text-warning" : inv.status === "posted" && "text-success")}>{inv.status === "posted" ? money(out) : "-"}</span>],
               ["Due date", fmtDate(inv.dueDate)],
             ]} />
-          </SectionCard>
+          </SectionCard></div>
           <SectionCard title="Details">
             <KeyValueGrid columns={1} items={[
               { label: "Vendor GSTIN", value: vendor?.gstin ? <span className="font-mono">{vendor.gstin}</span> : null },
@@ -199,34 +199,34 @@ export default async function PurchaseDetailPage({ params, searchParams }: { par
         </>
       }
     >
-      <SectionCard title="Lines" count={lines.length} flush empty={lines.length === 0 && "No lines on this invoice."}>
+      <div data-help="pi-lines-card"><SectionCard title="Lines" count={lines.length} flush empty={lines.length === 0 && "No lines on this invoice."}>
         <ResponsiveTable flush rows={lines} columns={lineCols} rowKey={(x) => x.l.id} caption="Invoice lines"
           footerRows={[
             { key: "sub", label: "Subtotal", labelAlign: "right", className: "", labelClassName: "text-ink-soft", cells: { amount: money(inv.subtotal) } },
             { key: "gst", label: "GST", labelAlign: "right", className: "", labelClassName: "text-ink-soft", cells: { amount: money(inv.taxAmount) } },
             { key: "total", label: "Total", labelAlign: "right", className: "", labelClassName: "font-semibold", cells: { amount: { value: money(inv.total), className: "font-semibold" } } },
           ]} />
-      </SectionCard>
+      </SectionCard></div>
 
-      <SectionCard title="Payments" count={pays.length} icon={Wallet} flush
+      <div data-help="pi-payments"><SectionCard title="Payments" count={pays.length} icon={Wallet} flush
         empty={pays.length === 0 && (inv.status === "draft" ? "No payments yet. Payments can be recorded after the invoice is posted." : "No payments yet.")}>
         <ResponsiveTable flush rows={pays} columns={payCols} rowKey={(x) => x.p.id} caption="Payments" />
-      </SectionCard>
+      </SectionCard></div>
 
       {canPay && (
         <SectionCard id="record-payment" title="Record payment to vendor" icon={Wallet} description={`Defaults to the full outstanding amount of ${money(out)}.`}>
           <form action={recordPayment.bind(null, inv.id)} className="space-y-4">
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              <Field label="Amount (₹)" required><Input name="amount" type="number" inputMode="decimal" step="0.01" min={0.01} max={out + 0.5} required defaultValue={out} className="text-right" /></Field>
+              <Field label="Amount (₹)" required><Input name="amount" data-help="pi-pay-amount" type="number" inputMode="decimal" step="0.01" min={0.01} max={out + 0.5} required defaultValue={out} className="text-right" /></Field>
               <Field label="Date" required><Input name="date" type="date" required defaultValue={today} max={today} /></Field>
               <Field label="Mode" required>
-                <Select name="mode" defaultValue="bank">{PAYMENT_MODES.map((m) => <option key={m} value={m}>{m.toUpperCase()}</option>)}</Select>
+                <Select name="mode" data-help="pi-pay-mode" defaultValue="bank">{PAYMENT_MODES.map((m) => <option key={m} value={m}>{m.toUpperCase()}</option>)}</Select>
               </Field>
-              <Field label="Reference"><Input name="reference" maxLength={80} placeholder="UTR or cheque no." /></Field>
+              <Field label="Reference"><Input name="reference" data-help="pi-pay-reference" maxLength={80} placeholder="UTR or cheque no." /></Field>
               <Field label="Notes" className="sm:col-span-2 lg:col-span-4"><Input name="notes" maxLength={500} /></Field>
             </div>
             <div className="flex justify-end">
-              <SubmitButton pendingText="Recording…" className="max-sm:w-full">Record payment</SubmitButton>
+              <SubmitButton data-help="pi-pay-submit" pendingText="Recording…" className="max-sm:w-full">Record payment</SubmitButton>
             </div>
           </form>
         </SectionCard>

@@ -387,3 +387,50 @@ body {
     --ink: #000; --ink-soft: #333; --ink-faint: #555; --zebra: #fff; color-scheme: light;
   }
 }
+
+/* ======================================================================== Contextual help
+ * "?" button, help panel, animated step player and live tour (src/components/help).
+ * All motion is switched off under prefers-reduced-motion. Maintainer: Sirah Digital. */
+:root { --help-scrim: rgb(9 11 16 / 0.58); --help-spot: var(--color-brand-500); }
+
+@keyframes help-ping { 0% { transform: scale(1); opacity: 0.75; } 80%, 100% { transform: scale(2.6); opacity: 0; } }
+@keyframes help-ripple { 0% { transform: translate(-50%, -50%) scale(0.2); opacity: 0.9; } 100% { transform: translate(-50%, -50%) scale(2.6); opacity: 0; } }
+@keyframes help-ring { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--help-spot) 55%, transparent); } 70% { box-shadow: 0 0 0 14px color-mix(in srgb, var(--help-spot) 0%, transparent); } 100% { box-shadow: 0 0 0 0 transparent; } }
+@keyframes help-caret { 0%, 49% { opacity: 1; } 50%, 100% { opacity: 0; } }
+@keyframes help-slide-in { from { transform: translateX(100%); } to { transform: none; } }
+@keyframes help-sheet-up { from { transform: translateY(100%); } to { transform: none; } }
+@keyframes help-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes help-press { 0%, 100% { transform: scale(1); } 45% { transform: scale(0.82); } }
+
+.help-ping { animation: help-ping 1.6s cubic-bezier(0, 0, 0.2, 1) infinite; }
+.help-fade { animation: help-fade 0.2s ease-out both; }
+.help-panel { animation: help-sheet-up 0.32s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+@media (min-width: 640px) { .help-panel { animation-name: help-slide-in; } }
+
+/* Player stage: the camera layer zooms and pans toward the target (Ken Burns). */
+.help-stage { position: relative; overflow: hidden; isolation: isolate; background: var(--muted); }
+.help-camera { position: absolute; inset: 0; transform-origin: 0 0; will-change: transform; }
+.help-camera.help-anim { transition: transform var(--help-cam-ms, 1100ms) cubic-bezier(0.45, 0, 0.2, 1); }
+.help-frame-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 0 0; transition: opacity 0.5s ease; user-select: none; -webkit-user-drag: none; }
+/* Spotlight: a rounded cut-out in a dark scrim (one huge box-shadow). */
+.help-spot { position: absolute; border-radius: 10px; box-shadow: 0 0 0 4000px var(--help-scrim); outline: 2px solid color-mix(in srgb, var(--help-spot) 85%, white); outline-offset: 2px; pointer-events: none; }
+.help-anim .help-spot, .help-spot.help-anim { transition: left 0.9s cubic-bezier(0.45, 0, 0.2, 1), top 0.9s cubic-bezier(0.45, 0, 0.2, 1), width 0.9s cubic-bezier(0.45, 0, 0.2, 1), height 0.9s cubic-bezier(0.45, 0, 0.2, 1), opacity 0.4s ease; }
+.help-spot-dim { position: absolute; inset: 0; background: rgb(9 11 16 / 0.18); pointer-events: none; }
+.help-ring { animation: help-ring 1.3s ease-out infinite; }
+.help-ripple { position: absolute; width: 44px; height: 44px; border-radius: 9999px; border: 3px solid var(--help-spot); background: color-mix(in srgb, var(--help-spot) 25%, transparent); animation: help-ripple 0.7s ease-out both; pointer-events: none; }
+.help-cursor { position: absolute; left: 0; top: 0; width: 28px; height: 28px; pointer-events: none; z-index: 5; filter: drop-shadow(0 2px 3px rgb(0 0 0 / 0.35)); will-change: transform; }
+.help-cursor svg { transform-origin: 4px 3px; }
+.help-cursor.help-pressing svg { animation: help-press 0.35s ease-out; }
+.help-caret { display: inline-block; width: 2px; height: 1.05em; margin-left: 1px; vertical-align: -0.15em; background: currentColor; animation: help-caret 1s steps(1) infinite; }
+.help-bar-fill { transform-origin: 0 50%; }
+.help-bar-fill.help-anim { transition: transform 0.2s linear; }
+/* Live tour: the spotlight follows the real element on the page. */
+.help-tour-spot { position: fixed; border-radius: 12px; box-shadow: 0 0 0 200vmax var(--help-scrim); outline: 3px solid var(--help-spot); outline-offset: 3px; pointer-events: none; }
+.help-tour-spot.help-anim { transition: left 0.45s cubic-bezier(0.45, 0, 0.2, 1), top 0.45s cubic-bezier(0.45, 0, 0.2, 1), width 0.45s cubic-bezier(0.45, 0, 0.2, 1), height 0.45s cubic-bezier(0.45, 0, 0.2, 1); }
+.help-tour-cursor { position: fixed; left: 0; top: 0; width: 32px; height: 32px; pointer-events: none; filter: drop-shadow(0 2px 4px rgb(0 0 0 / 0.4)); transition: transform 0.75s cubic-bezier(0.45, 0, 0.2, 1); }
+
+@media (prefers-reduced-motion: reduce) {
+  .help-ping, .help-ring, .help-ripple, .help-caret, .help-panel, .help-fade, .help-cursor.help-pressing svg { animation: none !important; }
+  .help-camera.help-anim, .help-spot, .help-tour-spot.help-anim, .help-tour-cursor, .help-frame-img, .help-bar-fill.help-anim { transition: none !important; }
+}
+@media print { .help-root { display: none !important; } }

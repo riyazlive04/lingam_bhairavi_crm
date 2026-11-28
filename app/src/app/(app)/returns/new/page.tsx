@@ -101,19 +101,19 @@ export default async function NewCustomerReturnPage({ searchParams }: { searchPa
           empty={orders.length === 0 && "No orders with delivered material yet."}>
           <form method="get" className="grid gap-3">
             <Field label="Order" required>
-              <Select name="orderId" required defaultValue="">
+              <Select name="orderId" required defaultValue="" data-help="return-pick-order">
                 <option value="" disabled>Select order</option>
                 {orders.map((o) => <option key={o.id} value={o.id}>{o.number} · {o.customerName} · {fmtDate(o.orderDate)}</option>)}
               </Select>
             </Field>
-            <div><Button type="submit" className="max-sm:w-full">Next: choose items</Button></div>
+            <div><Button type="submit" className="max-sm:w-full" data-help="return-next-order">Next: choose items</Button></div>
           </form>
         </SectionCard>
         <SectionCard title="From an invoice" description="Use this when the goods were already billed."
           empty={invoices.length === 0 && "No invoices issued yet."}>
           <form method="get" className="grid gap-3">
             <Field label="Invoice" required>
-              <Select name="invoiceId" required defaultValue="">
+              <Select name="invoiceId" required defaultValue="" data-help="return-pick-invoice">
                 <option value="" disabled>Select invoice</option>
                 {invoices.map((i) => <option key={i.id} value={i.id}>{i.number} · {i.customerName} · {fmtDate(i.invoiceDate)}</option>)}
               </Select>

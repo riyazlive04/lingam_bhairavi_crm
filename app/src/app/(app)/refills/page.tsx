@@ -137,25 +137,25 @@ export default async function RefillsPage({ searchParams }: { searchParams: Prom
     <ListPage
       title="Extinguisher refill tracker"
       subtitle="Internal reminders only. Customers are not notified automatically. Refills due within 10 days also appear on the dashboard."
-      primaryAction={writable && <LinkButton href="/refills/new"><Plus className="icon-sm" aria-hidden /> Add assets</LinkButton>}
+      primaryAction={writable && <LinkButton href="/refills/new" data-help="refills-add"><Plus className="icon-sm" aria-hidden /> Add assets</LinkButton>}
       notices={<Flash ok={sp.ok} err={sp.err} />}
       stats={
-        <MetricStrip>
+        <div data-help="refills-buckets"><MetricStrip>
           {BUCKETS.map((b) => (
             <Metric key={b} label={BUCKET_LABELS[b]} value={c[b]} icon={BUCKET_TILE[b].icon} tone={c[b] ? BUCKET_TILE[b].tone : "default"}
               hint={bucket === b ? "Units, showing only these" : "Units"} href={keep({ bucket: bucket === b ? undefined : b })} />
           ))}
-        </MetricStrip>
+        </MetricStrip></div>
       }
       filters={
         <>
-          <FilterPills label="Filter by due date" items={[
+          <div data-help="refills-due-filter"><FilterPills label="Filter by due date" items={[
             { label: "All due dates", href: keep({ bucket: undefined }), active: !bucket },
             ...BUCKETS.map((b) => ({ label: BUCKET_LABELS[b], href: keep({ bucket: b }), active: bucket === b, count: c[b], attention: b === "overdue" && c[b] > 0 })),
-          ]} />
-          <ListFilters q={sp.q} placeholder="Customer, location, serial" activeCount={activeFilters}
+          ]} /></div>
+          <div data-help="refills-search"><ListFilters q={sp.q} placeholder="Customer, location, serial" activeCount={activeFilters}
             clearHref={keep({ customerId: undefined, type: undefined, make: undefined, q: undefined })} hidden={{ bucket }}>
-            <Select name="customerId" defaultValue={sp.customerId ?? ""} aria-label="Customer">
+            <Select name="customerId" defaultValue={sp.customerId ?? ""} aria-label="Customer" data-help="refills-customer">
               <option value="">All customers</option>
               {customerList.map((cu) => <option key={cu.id} value={cu.id}>{cu.name}</option>)}
             </Select>
@@ -171,7 +171,7 @@ export default async function RefillsPage({ searchParams }: { searchParams: Prom
               <option value="active">Active</option>
               <option value="retired">Retired</option>
             </Select>
-          </ListFilters>
+          </ListFilters></div>
         </>
       }
       density={false}
@@ -188,9 +188,9 @@ export default async function RefillsPage({ searchParams }: { searchParams: Prom
         {rows.length >= 1000 && <p className="text-caption text-ink-soft">Showing the first 1,000 assets. Use the filters to narrow things down.</p>}
 
         {summary.length > 0 && (
-          <SectionCard title="By customer" count={summary.length} flush description="Tap a customer to see only their extinguishers.">
+          <div data-help="refills-by-customer"><SectionCard title="By customer" count={summary.length} flush description="Tap a customer to see only their extinguishers.">
             <ResponsiveTable flush rows={summary} columns={summaryCols} rowKey={(s) => s.customerId} caption="Refills by customer" />
-          </SectionCard>
+          </SectionCard></div>
         )}
       </div>
     </ListPage>

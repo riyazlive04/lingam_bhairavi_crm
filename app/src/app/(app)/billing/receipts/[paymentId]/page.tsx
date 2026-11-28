@@ -60,7 +60,7 @@ export default async function ReceiptPage({ params }: { params: Promise<{ paymen
         Received with thanks from <strong>{c.name}</strong>{c.city ? `, ${c.city}` : ""} the sum of <strong>{money(p.amount)}</strong>.
       </p>
 
-      <DocTable>
+      <div data-help="receipt-towards"><DocTable>
         <thead>
           <tr><th>Towards</th><th className="num">Amount</th></tr>
         </thead>
@@ -70,10 +70,10 @@ export default async function ReceiptPage({ params }: { params: Promise<{ paymen
             <td className="num">{money(p.amount)}</td>
           </tr>
         </tbody>
-      </DocTable>
+      </DocTable></div>
 
       {p.isAdvance && allocs.length > 0 && (
-        <DocTable>
+        <div data-help="receipt-adjusted"><DocTable>
           <thead>
             <tr><th>Adjusted against</th><th>Date</th><th className="num">Amount</th></tr>
           </thead>
@@ -82,10 +82,10 @@ export default async function ReceiptPage({ params }: { params: Promise<{ paymen
               <tr key={a.id}><td>Invoice {a.invNo}</td><td>{fmtDate(a.date)}</td><td className="num">{money(a.amount)}</td></tr>
             ))}
           </tbody>
-        </DocTable>
+        </DocTable></div>
       )}
 
-      <section className="grid gap-4 sm:grid-cols-2">
+      <section data-help="receipt-total" className="grid gap-4 sm:grid-cols-2">
         <div />
         <DocTotals total={Number(p.amount)} totalLabel="Amount received" words={amountInWords(Number(p.amount))} />
       </section>

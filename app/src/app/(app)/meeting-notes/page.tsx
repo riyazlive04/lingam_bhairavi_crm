@@ -60,9 +60,9 @@ export default async function MeetingNotesPage({ searchParams }: { searchParams:
     <ListPage
       title="Meeting notes"
       subtitle="Living, versioned notes. Every edit keeps the previous version."
-      primaryAction={writable && <LinkButton href="/meeting-notes/new"><Plus className="icon-sm" aria-hidden /> New meeting note</LinkButton>}
+      primaryAction={writable && <LinkButton href="/meeting-notes/new" data-help="meetings-new"><Plus className="icon-sm" aria-hidden /> New meeting note</LinkButton>}
       notices={<Flash ok={sp.ok} err={sp.err} />}
-      filters={<ListFilters q={sp.q} placeholder="Search title, attendees, summary" clearHref="/meeting-notes" activeCount={q ? 1 : 0} />}
+      filters={<div data-help="meetings-search"><ListFilters q={sp.q} placeholder="Search title, attendees, summary" clearHref="/meeting-notes" activeCount={q ? 1 : 0} /></div>}
       isEmpty={rows.length === 0}
       empty={
         <ListEmpty filtered={!!q} noun="meeting notes" clearHref="/meeting-notes"
@@ -73,7 +73,7 @@ export default async function MeetingNotesPage({ searchParams }: { searchParams:
       density={false}
       resultSummary={`${rows.length} note${rows.length === 1 ? "" : "s"}${rows.length >= 300 ? " (latest 300)" : ""}`}
     >
-      <ResponsiveTable rows={rows} columns={columns} rowKey={(r) => r.id} caption="Meeting notes" />
+      <div data-help="meetings-table"><ResponsiveTable rows={rows} columns={columns} rowKey={(r) => r.id} caption="Meeting notes" /></div>
     </ListPage>
   );
 }

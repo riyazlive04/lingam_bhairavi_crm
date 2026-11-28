@@ -23,12 +23,14 @@ export type ActionMenuProps = {
   side?: "bottom" | "top";
   className?: string;
   menuClassName?: string;
+  /** data-help id on the trigger for help tours. Defaults to "more-actions" for the default "More" label. */
+  dataHelp?: string;
   children: ReactNode;
 };
 
 export function ActionMenu({
   label = "More", icon: Icon = MoreHorizontal, iconOnly, variant = "secondary", size = "md", align = "end", side = "bottom",
-  className, menuClassName, children,
+  className, menuClassName, children, dataHelp,
 }: ActionMenuProps) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
@@ -55,6 +57,7 @@ export function ActionMenu({
         ref={btn}
         type="button"
         aria-haspopup="true"
+        data-help={dataHelp ?? (label === "More" ? "more-actions" : undefined)}
         aria-expanded={open}
         aria-controls={id}
         onClick={() => setOpen((o) => !o)}

@@ -65,7 +65,7 @@ export default async function InvoicePrintPage({ params }: { params: Promise<{ i
       watermark={inv.status === "cancelled" ? "Cancelled" : undefined}
       toolbar={{ backHref: `/billing/invoices/${inv.id}`, backLabel: `Back to ${inv.number}` }}
     >
-      <DocTable>
+      <div data-help="inv-print-lines"><DocTable>
         <thead>
           <tr>
             <th>#</th><th>Description</th><th>HSN/SAC</th><th className="num">Qty</th><th className="num">Rate</th><th className="num">Taxable value</th><th className="num">GST %</th>
@@ -84,9 +84,9 @@ export default async function InvoicePrintPage({ params }: { params: Promise<{ i
             </tr>
           ))}
         </tbody>
-      </DocTable>
+      </DocTable></div>
 
-      <section className="grid gap-4 sm:grid-cols-2">
+      <section data-help="inv-print-totals" className="grid gap-4 sm:grid-cols-2">
         <GstSummaryTable intra={intra} rows={summary} />
         <DocTotals
           taxable={Number(inv.subtotal)}
@@ -98,11 +98,11 @@ export default async function InvoicePrintPage({ params }: { params: Promise<{ i
         />
       </section>
 
-      <DocNotes title="Terms">
+      <div data-help="inv-print-terms"><DocNotes title="Terms">
         {inv.notes && <p className="whitespace-pre-line"><strong>Notes:</strong> {inv.notes}</p>}
         {company.bank && <p><strong>Bank details:</strong> {company.bank}</p>}
         <p>Payment due within {c.paymentTermsDays} days of invoice date. Interest may be charged on overdue amounts. Subject to Hosur jurisdiction. E. &amp; O.E.</p>
-      </DocNotes>
+      </DocNotes></div>
 
       <DocSignature company={company.name} left="Received by (name and signature)" />
     </DocumentSheet>

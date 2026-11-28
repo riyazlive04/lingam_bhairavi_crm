@@ -15,11 +15,11 @@ function generate(len = 12) {
 }
 
 /** Password field with show/hide and a "generate" helper (generated value never leaves the browser except on submit). */
-export function PasswordInput({ name = "password", label = "Temporary password", id }: { name?: string; label?: string; id?: string }) {
+export function PasswordInput({ name = "password", label = "Temporary password", id, help }: { name?: string; label?: string; id?: string; help?: string }) {
   const [value, setValue] = useState("");
   const [show, setShow] = useState(false);
   return (
-    <div className="flex gap-1">
+    <div data-help={help} className="flex gap-1">
       <Input
         id={id} name={name} type={show ? "text" : "password"} required minLength={8} maxLength={200} autoComplete="new-password"
         value={value} onChange={(e) => setValue(e.target.value)} aria-label={label} className="font-mono"
@@ -27,7 +27,7 @@ export function PasswordInput({ name = "password", label = "Temporary password",
       <Button type="button" variant="secondary" onClick={() => setShow((s) => !s)} aria-label={show ? "Hide password" : "Show password"}>
         {show ? <EyeOff className="icon-sm" aria-hidden /> : <Eye className="icon-sm" aria-hidden />}
       </Button>
-      <Button type="button" variant="secondary" onClick={() => { setValue(generate()); setShow(true); }} aria-label="Generate password" title="Generate a password">
+      <Button data-help={help ? `${help}-generate` : undefined} type="button" variant="secondary" onClick={() => { setValue(generate()); setShow(true); }} aria-label="Generate password" title="Generate a password">
         <Wand2 className="icon-sm" aria-hidden />
       </Button>
     </div>

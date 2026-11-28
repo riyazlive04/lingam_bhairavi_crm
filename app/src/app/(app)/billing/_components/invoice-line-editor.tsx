@@ -49,7 +49,7 @@ export function InvoiceLineEditor({ items, initial }: { items: InvPickItem[]; in
       <input type="hidden" name="lines" value={JSON.stringify(valid.map((l) => ({
         orderLineId: l.orderLineId, itemId: l.itemId, description: l.description.trim(), qty: l.qty, rate: l.rate, gstRate: l.gstRate,
       })))} />
-      <LineItemsTable minWidth={820} caption="Invoice lines">
+      <div data-help="inv-lines"><LineItemsTable minWidth={820} caption="Invoice lines">
         <thead>
           <tr>
             <th className="w-10">#</th>
@@ -108,12 +108,12 @@ export function InvoiceLineEditor({ items, initial }: { items: InvPickItem[]; in
             <tr><td colSpan={7} className="py-6 text-center text-ink-soft">No lines yet. Add a line to invoice.</td></tr>
           )}
         </tbody>
-      </LineItemsTable>
+      </LineItemsTable></div>
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-        <Button type="button" variant="secondary" onClick={() => setLines((ls) => [...ls, { orderLineId: null, itemId: null, description: "", uom: "Nos", qty: 1, rate: 0, gstRate: 18 }])}>
+        <Button type="button" variant="secondary" data-help="inv-add-line" onClick={() => setLines((ls) => [...ls, { orderLineId: null, itemId: null, description: "", uom: "Nos", qty: 1, rate: 0, gstRate: 18 }])}>
           <Plus className="icon-sm" aria-hidden /> Add line
         </Button>
-        <div className="sm:w-72" aria-live="polite">
+        <div className="sm:w-72" aria-live="polite" data-help="inv-total">
           <MoneySummary taxable={subtotal} tax={tax} total={round2(subtotal + tax)} totalLabel="Invoice total" note="Lines with zero quantity are not invoiced." />
         </div>
       </div>

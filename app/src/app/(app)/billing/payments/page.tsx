@@ -97,7 +97,7 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Pro
     <ListPage
       title="Payments"
       subtitle="Receipts from customers and payments to vendors."
-      secondaryActions={write && <LinkButton href="/billing/advances" variant="secondary"><HandCoins className="icon-sm" aria-hidden /> Record advance</LinkButton>}
+      secondaryActions={write && <LinkButton href="/billing/advances" variant="secondary" data-help="pmt-record-advance"><HandCoins className="icon-sm" aria-hidden /> Record advance</LinkButton>}
       tabs={<BillingTabs active="payments" />}
       notices={<Flash ok={sp.ok} err={sp.err} />}
       stats={
@@ -110,18 +110,18 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Pro
                 <input type="hidden" name="back" value="/billing/payments" />
                 <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-6">
                   <Field label="Purchase invoice" className="sm:col-span-2" required>
-                    <Select name="purchaseInvoiceId" required defaultValue="">
+                    <Select name="purchaseInvoiceId" data-help="pmt-vendor-bill" required defaultValue="">
                       <option value="" disabled>Select vendor bill</option>
                       {openPI.map((p) => <option key={p.id} value={p.id}>{p.partyName} · {p.number} · balance {money(p.outstanding)}{p.daysOverdue > 0 ? ` · ${p.daysOverdue} days overdue` : ""}</option>)}
                     </Select>
                   </Field>
-                  <Field label="Amount (₹)" required><Input name="amount" type="number" inputMode="decimal" step="0.01" min="0.01" className="text-right" required /></Field>
+                  <Field label="Amount (₹)" required><Input name="amount" data-help="pmt-amount" type="number" inputMode="decimal" step="0.01" min="0.01" className="text-right" required /></Field>
                   <Field label="Date" required><Input name="date" type="date" defaultValue={today} max={today} required /></Field>
-                  <Field label="Mode" required><Select name="mode" defaultValue="bank">{PAYMENT_MODES.map((m) => <option key={m} value={m}>{m.toUpperCase()}</option>)}</Select></Field>
-                  <Field label="Reference"><Input name="reference" maxLength={80} placeholder="UTR or cheque no." /></Field>
+                  <Field label="Mode" required><Select name="mode" data-help="pmt-mode" defaultValue="bank">{PAYMENT_MODES.map((m) => <option key={m} value={m}>{m.toUpperCase()}</option>)}</Select></Field>
+                  <Field label="Reference"><Input name="reference" data-help="pmt-reference" maxLength={80} placeholder="UTR or cheque no." /></Field>
                 </div>
                 <div className="flex justify-end">
-                  <SubmitButton variant="success" pendingText="Saving…" className="max-sm:w-full">Record vendor payment</SubmitButton>
+                  <SubmitButton data-help="pmt-submit" variant="success" pendingText="Saving…" className="max-sm:w-full">Record vendor payment</SubmitButton>
                 </div>
               </form>
             </SectionCard>
@@ -135,26 +135,26 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Pro
       }
       filters={
         <>
-          <FilterPills label="Filter by direction" items={[
+          <div data-help="pmt-direction"><FilterPills label="Filter by direction" items={[
             { label: "In and out", href: qs({ direction: undefined }), active: !direction },
             { label: "Received", href: qs({ direction: "in" }), active: direction === "in" },
             { label: "Paid", href: qs({ direction: "out" }), active: direction === "out" },
-          ]} />
-          <ListFilters searchName={false} clearHref={qs({ mode: undefined, from: undefined, to: undefined })} activeCount={activeFilters} hidden={{ direction }}>
+          ]} /></div>
+          <div data-help="pmt-filters"><ListFilters searchName={false} clearHref={qs({ mode: undefined, from: undefined, to: undefined })} activeCount={activeFilters} hidden={{ direction }}>
             <Select name="mode" defaultValue={mode ?? ""} aria-label="Mode">
               <option value="">All modes</option>
               {PAYMENT_MODES.map((m) => <option key={m} value={m}>{m.toUpperCase()}</option>)}
             </Select>
             <Input type="date" name="from" defaultValue={from} aria-label="From date" title="From date" />
             <Input type="date" name="to" defaultValue={to} aria-label="To date" title="To date" />
-          </ListFilters>
+          </ListFilters></div>
         </>
       }
       isEmpty={rows.length === 0}
       empty={<ListEmpty filtered={filtered} noun="payments" clearHref="/billing/payments">Customer receipts, advances and vendor payments show up here once recorded.</ListEmpty>}
       resultSummary={`${rows.length} entr${rows.length === 1 ? "y" : "ies"}${rows.length === 500 ? ", latest 500" : ""}`}
     >
-      <ResponsiveTable rows={rows} columns={cols} rowKey={({ p }) => p.id} caption="Payments" />
+      <div data-help="pmt-list"><ResponsiveTable rows={rows} columns={cols} rowKey={({ p }) => p.id} caption="Payments" /></div>
     </ListPage>
   );
 }

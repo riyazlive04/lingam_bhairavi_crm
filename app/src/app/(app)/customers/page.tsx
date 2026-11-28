@@ -70,9 +70,9 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
   const columns: Column<Row>[] = [
     {
       key: "name", header: "Customer", card: "title",
-      cell: (c) => (
+      cell: (c, i) => (
         <>
-          <Link href={`/customers/${c.id}`} className="rt-stretch font-medium text-brand-700 hover:underline dark:text-brand-300">{c.name}</Link>
+          <Link href={`/customers/${c.id}`} data-help={i === 0 ? "customer-first-row" : undefined} className="rt-stretch font-medium text-brand-700 hover:underline dark:text-brand-300">{c.name}</Link>
           {!c.active && <> <StatusPill semantic="neutral" label="Inactive" noDot /></>}
         </>
       ),
@@ -101,7 +101,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
       },
     },
     {
-      key: "net", header: "Net due", align: "right", card: "amount", nowrap: true,
+      key: "net", header: <span data-help="customer-net-due-header">Net due</span>, label: "Net due", align: "right", card: "amount", nowrap: true,
       cell: (c) => {
         const r = recvBy.get(c.id);
         if (!r || Math.abs(r.netDue) <= 0.5) return <span className="text-ink-faint">-</span>;
@@ -121,29 +121,29 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
     <ListPage
       title="Customers"
       subtitle="Customers, consultants and builders, with their quotations, orders, invoices and refill assets."
-      primaryAction={write && <LinkButton href="/customers/new"><Plus className="icon-sm" aria-hidden /> New customer</LinkButton>}
+      primaryAction={write && <LinkButton href="/customers/new" data-help="customer-new"><Plus className="icon-sm" aria-hidden /> New customer</LinkButton>}
       notices={<Flash ok={sp.ok} err={sp.err} />}
       stats={
-        <MetricStrip>
+        <div data-help="customer-metrics"><MetricStrip>
           <Metric label="Customers" value={all.length} />
           <Metric label="Invoices due" value={money(totalOut)} href={qs({ due: "1", page: undefined })} />
           <Metric label="Net due" value={money(totalNet)} hint="After credit notes and advances" />
           <Metric label="Overdue" value={money(totalOverdue)} tone={totalOverdue > 0 ? "bad" : "default"} />
-        </MetricStrip>
+        </MetricStrip></div>
       }
       filters={
         <>
           <FilterPills label="Filter by status" items={statusPills} />
-          <ListFilters q={sp.q} placeholder="Search name, city, phone, GSTIN" clearHref={qs({ q: undefined, type: undefined, due: undefined, page: undefined })}
+          <div data-help="customer-search"><ListFilters q={sp.q} placeholder="Search name, city, phone, GSTIN" clearHref={qs({ q: undefined, type: undefined, due: undefined, page: undefined })}
             activeCount={activeFilters} hidden={{ status: sp.status }}>
             <Select name="type" defaultValue={type} aria-label="Type">
               <option value="">All types</option>
               {Object.entries(CUSTOMER_TYPES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
             </Select>
-            <label className="flex h-9.5 items-center gap-2 rounded-lg px-1 text-sm whitespace-nowrap text-ink-soft">
+            <label className="flex h-9.5 items-center gap-2 rounded-lg px-1 text-sm whitespace-nowrap text-ink-soft" data-help="customer-dues-only">
               <input type="checkbox" name="due" value="1" defaultChecked={sp.due === "1"} className="icon-sm accent-brand-600" /> With dues only
             </label>
-          </ListFilters>
+          </ListFilters></div>
         </>
       }
       isEmpty={list.length === 0}

@@ -82,11 +82,11 @@ export default async function CreditNotePage({ params, searchParams }: { params:
     ? (
       <form action={postSalesReturnAction}>
         <input type="hidden" name="returnId" value={r.id} />
-        <SubmitButton pendingText="Posting…" confirm="Post this credit note? Order quantities and stock will be updated and the number is final.">Post credit note</SubmitButton>
+        <SubmitButton pendingText="Posting…" confirm="Post this credit note? Order quantities and stock will be updated and the number is final." data-help="return-post-note">Post credit note</SubmitButton>
       </form>
     )
     : isPosted
-      ? <LinkButton href={`/returns/${r.id}/print`}><Printer className="icon-sm" aria-hidden /> Print credit note</LinkButton>
+      ? <LinkButton href={`/returns/${r.id}/print`} data-help="return-print"><Printer className="icon-sm" aria-hidden /> Print credit note</LinkButton>
       : null;
 
   return (
@@ -105,7 +105,7 @@ export default async function CreditNotePage({ params, searchParams }: { params:
         </>
       }
       primaryAction={primary}
-      secondaryActions={isDraft && write ? <LinkButton href={`/returns/${r.id}/edit`} variant="secondary"><Pencil className="icon-sm" aria-hidden /> Edit draft</LinkButton> : undefined}
+      secondaryActions={isDraft && write ? <LinkButton href={`/returns/${r.id}/edit`} variant="secondary" data-help="return-edit"><Pencil className="icon-sm" aria-hidden /> Edit draft</LinkButton> : undefined}
       moreActions={isDraft && write ? (
         <form action={deleteSalesReturnDraft}>
           <input type="hidden" name="returnId" value={r.id} />
@@ -123,7 +123,7 @@ export default async function CreditNotePage({ params, searchParams }: { params:
       }
       aside={
         <>
-          <SectionCard title="Summary">
+          <div data-help="return-summary"><SectionCard title="Summary">
             <SummaryRows rows={[
               ["Taxable value", money(r.subtotal)],
               ["GST", money(r.taxAmount)],
@@ -131,31 +131,31 @@ export default async function CreditNotePage({ params, searchParams }: { params:
               ["Adjusted", <span key="a" className="text-success">{money(r.adjustedAmount)}</span>],
               ["Balance credit", isPosted ? money(balance) : "-"],
             ]} />
-          </SectionCard>
+          </SectionCard></div>
           {isPosted && balance > 0 && write && billingWrite ? (
-            <SectionCard title="Adjust against invoice" icon={Scale}
+            <div data-help="return-adjust"><SectionCard title="Adjust against invoice" icon={Scale}
               empty={open.length === 0 && "This customer has no open invoices right now. The credit stays on their account and reduces their net due."}>
               <form action={adjustCreditNoteAction} className="grid gap-3">
                 <input type="hidden" name="returnId" value={r.id} />
                 <Field label="Invoice" required>
-                  <Select name="invoiceId" required defaultValue={preferred ? String(preferred.id) : ""}>
+                  <Select name="invoiceId" required defaultValue={preferred ? String(preferred.id) : ""} data-help="return-adjust-invoice">
                     {open.map((o) => <option key={o.id} value={o.id}>{o.number} · due {money(o.outstanding)}</option>)}
                   </Select>
                 </Field>
                 <Field label="Amount (₹)" required hint={`Up to the credit balance ${money(balance)} or the invoice outstanding, whichever is lower`}>
-                  <Input name="amount" type="number" inputMode="decimal" step="0.01" min="0.01" max={balance} defaultValue={preferred ? maxAdjustable(balance, preferred.outstanding) : balance} required className="text-right" />
+                  <Input name="amount" data-help="return-adjust-amount" type="number" inputMode="decimal" step="0.01" min="0.01" max={balance} defaultValue={preferred ? maxAdjustable(balance, preferred.outstanding) : balance} required className="text-right" />
                 </Field>
-                <SubmitButton pendingText="Adjusting…">Adjust against invoice</SubmitButton>
+                <SubmitButton pendingText="Adjusting…" data-help="return-adjust-save">Adjust against invoice</SubmitButton>
               </form>
-            </SectionCard>
+            </SectionCard></div>
           ) : (
-            <SectionCard title="Settlement">
+            <div data-help="return-settlement"><SectionCard title="Settlement">
               <p className="text-sm text-ink-soft">
                 {isDraft ? "Post the credit note first. Then it can be adjusted against the customer's invoices."
                   : balance <= 0 ? "This credit note is fully adjusted."
                     : "Accounts can adjust the balance against one of the customer's invoices."}
               </p>
-            </SectionCard>
+            </SectionCard></div>
           )}
         </>
       }
@@ -172,7 +172,7 @@ export default async function CreditNotePage({ params, searchParams }: { params:
         ]} />
       </SectionCard>
 
-      <SectionCard title="Lines" count={lines.length} flush empty={lines.length === 0 && "No lines on this credit note yet. Edit the draft to add the items coming back."}>
+      <div data-help="return-note-lines"><SectionCard title="Lines" count={lines.length} flush empty={lines.length === 0 && "No lines on this credit note yet. Edit the draft to add the items coming back."}>
         <ResponsiveTable flush rows={lines} columns={lineCols} rowKey={(l) => l.id} caption="Credit note lines"
           footerRows={[{
             label: "Totals", labelAlign: "right", className: "", labelClassName: "font-medium",
@@ -181,7 +181,7 @@ export default async function CreditNotePage({ params, searchParams }: { params:
               gst: <>{money(r.taxAmount)}<div className="text-caption font-semibold text-ink">Total {money(r.total)}</div></>,
             },
           }]} />
-      </SectionCard>
+      </SectionCard></div>
 
       <SectionCard title="Adjustments" count={history.length} flush
         empty={history.length === 0 && "Not adjusted yet. Adjustments against invoices appear here."}>

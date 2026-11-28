@@ -89,17 +89,17 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
     <>
       <div className="space-y-4">
         <Flash ok={sp.ok} err={sp.err} />
-        <ListFilters searchName={false} clearHref="/settings/audit" activeCount={activeCount}>
-          <Select name="entity" defaultValue={sp.entity ?? ""} aria-label="Record type">
+        <div data-help="audit-filters"><ListFilters searchName={false} clearHref="/settings/audit" activeCount={activeCount}>
+          <Select data-help="audit-record-type" name="entity" defaultValue={sp.entity ?? ""} aria-label="Record type">
             <option value="">All record types</option>
             {entities.map((e) => <option key={e.v} value={e.v}>{label(e.v)}</option>)}
           </Select>
-          <Input name="entityId" type="number" min={1} inputMode="numeric" defaultValue={sp.entityId ?? ""} placeholder="Record number" aria-label="Record number" />
-          <Select name="userId" defaultValue={sp.userId ?? ""} aria-label="User">
+          <Input data-help="audit-record-number" name="entityId" type="number" min={1} inputMode="numeric" defaultValue={sp.entityId ?? ""} placeholder="Record number" aria-label="Record number" />
+          <Select data-help="audit-user" name="userId" defaultValue={sp.userId ?? ""} aria-label="User">
             <option value="">All users</option>
             {userList.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
           </Select>
-        </ListFilters>
+        </ListFilters></div>
         {rows.length === 0 ? (
           <ListEmpty filtered={activeCount > 0} noun="audit entries" clearHref="/settings/audit">
             Every create, update, approval and sign-in is recorded here.
@@ -107,7 +107,7 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
         ) : (
           <div>
             <p className="mb-2 text-caption text-ink-soft">Latest {rows.length === 200 ? "200" : rows.length} entries. The audit trail cannot be edited.</p>
-            <ResponsiveTable rows={rows} columns={columns} rowKey={(r) => r.id} caption="Audit log" />
+            <div data-help="audit-table"><ResponsiveTable rows={rows} columns={columns} rowKey={(r) => r.id} caption="Audit log" /></div>
           </div>
         )}
       </div>

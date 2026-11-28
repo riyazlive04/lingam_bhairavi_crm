@@ -46,28 +46,28 @@ export default async function PayablesPage({ searchParams }: { searchParams: Pro
     { key: "paid", header: "Paid", align: "right", nowrap: true, priority: 3, cell: (d) => money(d.paidAmount) },
     { key: "bal", header: "Balance", align: "right", card: "amount", nowrap: true, className: "font-medium", cell: (d) => money(d.outstanding) },
     ...(write ? [{ key: "pay", header: <span className="sr-only">Pay</span>, label: "Pay", card: "actions" as const, align: "right" as const,
-      cell: (d: Doc) => <LinkButton href={payHref(d.id)} variant={paying?.id === d.id ? "primary" : "secondary"} size="sm" scroll={false}>Pay bill</LinkButton> }] : []),
+      cell: (d: Doc) => <LinkButton href={payHref(d.id)} variant={paying?.id === d.id ? "primary" : "secondary"} size="sm" scroll={false} data-help={d.id === docs[0]?.id ? "pay-bill-first" : undefined}>Pay bill</LinkButton> }] : []),
   ];
 
   return (
     <ListPage
       title="Vendor outstanding"
       subtitle="Posted purchase invoices with a balance to pay. Net payable takes off debit notes not yet adjusted."
-      secondaryActions={<a href="/billing/export/payables" className={buttonClass("secondary")}><Download className="icon-sm" aria-hidden /> Download Excel</a>}
+      secondaryActions={<a href="/billing/export/payables" className={buttonClass("secondary")} data-help="pay-export"><Download className="icon-sm" aria-hidden /> Download Excel</a>}
       tabs={<BillingTabs active="payables" />}
       notices={<Flash ok={sp.ok} err={sp.err} />}
       stats={
-        <MetricStrip>
+        <div data-help="pay-metrics"><MetricStrip>
           <Metric label="Net payable" value={moneyShort(t.netDue)} hint={t.debitNotes ? `Bills ${moneyShort(t.outstanding)} less debit notes ${moneyShort(t.debitNotes)}` : undefined} />
           <Metric label="Overdue" value={moneyShort(t.overdue)} tone={t.overdue ? "warn" : "good"} />
           <Metric label="Due in 7 days" value={moneyShort(t.dueNext7)} />
           <Metric label="Over 90 days" value={moneyShort(t.d90p)} tone={t.d90p ? "bad" : "default"} />
-        </MetricStrip>
+        </MetricStrip></div>
       }
     >
       <div className="space-y-4">
-        <AgeingTable kind="vendor" rows={rows} hrefFor={(id) => `/billing/payables?vendor=${id}#bills`}
-          emptyTitle="No vendor payables outstanding" emptyText="Posted purchase invoices with a balance show up here." />
+        <div data-help="pay-ageing"><AgeingTable kind="vendor" rows={rows} hrefFor={(id) => `/billing/payables?vendor=${id}#bills`}
+          emptyTitle="No vendor payables outstanding" emptyText="Posted purchase invoices with a balance show up here." /></div>
 
         {paying && (
           <SectionCard id="pay" title={`Pay ${paying.number}`} icon={FileText}
@@ -77,25 +77,25 @@ export default async function PayablesPage({ searchParams }: { searchParams: Pro
               <input type="hidden" name="purchaseInvoiceId" value={paying.id} />
               <input type="hidden" name="back" value={back} />
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                <Field label="Amount (₹)" required><Input name="amount" type="number" inputMode="decimal" step="0.01" min="0.01" max={paying.outstanding + 0.5} defaultValue={paying.outstanding} className="text-right" required /></Field>
+                <Field label="Amount (₹)" required><Input name="amount" data-help="pay-amount" type="number" inputMode="decimal" step="0.01" min="0.01" max={paying.outstanding + 0.5} defaultValue={paying.outstanding} className="text-right" required /></Field>
                 <Field label="Date" required><Input name="date" type="date" defaultValue={today} max={today} required /></Field>
-                <Field label="Mode" required><Select name="mode" defaultValue="bank">{PAYMENT_MODES.map((m) => <option key={m} value={m}>{m.toUpperCase()}</option>)}</Select></Field>
-                <Field label="Reference"><Input name="reference" maxLength={80} placeholder="UTR or cheque no." /></Field>
+                <Field label="Mode" required><Select name="mode" data-help="pay-mode" defaultValue="bank">{PAYMENT_MODES.map((m) => <option key={m} value={m}>{m.toUpperCase()}</option>)}</Select></Field>
+                <Field label="Reference"><Input name="reference" data-help="pay-reference" maxLength={80} placeholder="UTR or cheque no." /></Field>
               </div>
               <div className="flex justify-end">
-                <SubmitButton variant="success" pendingText="Saving…" className="max-sm:w-full">Record payment</SubmitButton>
+                <SubmitButton data-help="pay-submit" variant="success" pendingText="Saving…" className="max-sm:w-full">Record payment</SubmitButton>
               </div>
             </form>
           </SectionCard>
         )}
 
-        <SectionCard id="bills" title={`Unpaid purchase bills${vendorName ? `: ${vendorName}` : ""}`} count={docs.length} flush={docs.length > 0}
+        <div data-help="pay-bills"><SectionCard id="bills" title={`Unpaid purchase bills${vendorName ? `: ${vendorName}` : ""}`} count={docs.length} flush={docs.length > 0}
           actions={vendorId ? <LinkButton href="/billing/payables" variant="ghost" size="sm">All vendors</LinkButton> : undefined}>
           {docs.length === 0
             ? <EmptyState title="No unpaid bills">{vendorId ? "This vendor has no posted bills with a balance." : "Posted purchase invoices with a balance show up here."}</EmptyState>
             : <ResponsiveTable flush rows={docs} columns={cols} rowKey={(d) => d.id} caption="Unpaid purchase bills"
                 rowClassName={(d) => paying?.id === d.id && "bg-brand-50 dark:bg-brand-950/40"} />}
-        </SectionCard>
+        </SectionCard></div>
       </div>
     </ListPage>
   );

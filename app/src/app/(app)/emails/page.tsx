@@ -71,29 +71,29 @@ export default async function EmailsPage({ searchParams }: { searchParams: Promi
       title="Email outbox"
       subtitle="Every e-mail the CRM generates: reminders, statements and agent notifications."
       secondaryActions={write && configured && count("failed") > 0 && (
-        <form action={retryEmails}><SubmitButton variant="secondary" pendingText="Retrying…"><RotateCcw className="icon-sm" aria-hidden /> Retry failed ({count("failed")})</SubmitButton></form>
+        <form action={retryEmails}><SubmitButton data-help="emails-retry" variant="secondary" pendingText="Retrying…"><RotateCcw className="icon-sm" aria-hidden /> Retry failed ({count("failed")})</SubmitButton></form>
       )}
       primaryAction={write && configured && (
-        <form action={sendQueuedNow}><SubmitButton pendingText="Sending…"><Send className="icon-sm" aria-hidden /> Send queued now ({count("queued")})</SubmitButton></form>
+        <form action={sendQueuedNow}><SubmitButton data-help="emails-send-queued" pendingText="Sending…"><Send className="icon-sm" aria-hidden /> Send queued now ({count("queued")})</SubmitButton></form>
       )}
-      notices={<><SmtpBanner configured={configured} /><Flash ok={sp.ok} err={sp.err} /></>}
+      notices={<><div data-help="emails-smtp"><SmtpBanner configured={configured} /></div><Flash ok={sp.ok} err={sp.err} /></>}
       filters={
         <>
-          <FilterPills label="Filter by status" items={pills} />
-          <ListFilters q={q} placeholder="Recipient or subject" clearHref={qs({ q: undefined, agent: undefined })}
+          <div data-help="emails-status-filter"><FilterPills label="Filter by status" items={pills} /></div>
+          <div data-help="emails-search"><ListFilters q={q} placeholder="Recipient or subject" clearHref={qs({ q: undefined, agent: undefined })}
             activeCount={[q, agent].filter(Boolean).length} hidden={{ status }}>
             <Select name="agent" defaultValue={agent ?? ""} aria-label="Source">
               <option value="">All sources</option>
               {agents.filter((a) => a.agent).map((a) => <option key={a.agent!} value={a.agent!}>{a.agent}</option>)}
             </Select>
-          </ListFilters>
+          </ListFilters></div>
         </>
       }
       isEmpty={rows.length === 0}
       empty={<ListEmpty filtered={filtered} noun="e-mails" title={filtered ? undefined : "The outbox is empty"} clearHref="/emails">Payment reminders, statements and agent e-mails will appear here.</ListEmpty>}
       resultSummary={rows.length === 300 ? "Showing the latest 300 e-mails" : `${rows.length} e-mail${rows.length === 1 ? "" : "s"}`}
     >
-      <ResponsiveTable rows={rows} columns={columns} rowKey={(r) => r.id} caption="E-mails" />
+      <div data-help="emails-list"><ResponsiveTable rows={rows} columns={columns} rowKey={(r) => r.id} caption="E-mails" /></div>
     </ListPage>
   );
 }

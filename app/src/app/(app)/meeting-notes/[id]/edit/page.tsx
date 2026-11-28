@@ -36,11 +36,11 @@ export default async function EditMeetingNotePage({ params, searchParams }: { pa
         <NoteFields v={{ ...n, actionItems: n.actionItems ?? [] }} />
         <FormSection title="What changed?" columns={1}>
           <Field label="Change summary" required hint="For example: “Updated after the 2 Dec demo. A-03 closed, new decision D-07 on expense approval.”">
-            <Input name="changeSummary" required maxLength={500} />
+            <Input data-help="meeting-change-summary" name="changeSummary" required maxLength={500} />
           </Field>
         </FormSection>
         <FormFooter cancelHref={`/meeting-notes/${n.id}`}>
-          <SubmitButton pendingText="Saving…">Save as v{n.version + 1}</SubmitButton>
+          <SubmitButton data-help="meeting-save-version" pendingText="Saving…">Save as v{n.version + 1}</SubmitButton>
         </FormFooter>
       </form>
     </FormPage>

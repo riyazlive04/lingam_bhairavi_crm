@@ -44,32 +44,32 @@ export default async function BillingOverview({ searchParams }: { searchParams: 
         title="Billing and outstanding"
         subtitle="Customer receivables, vendor payables and collections."
         actions={<>
-          <a href="/billing/export/receivables" className={buttonClass("secondary")}><Download className="icon-sm" aria-hidden /> Download receivables Excel</a>
-          {write && <LinkButton href="/billing/advances" variant="secondary"><HandCoins className="icon-sm" aria-hidden /> Record advance</LinkButton>}
-          {write && <LinkButton href="/billing/invoices/new"><Plus className="icon-sm" aria-hidden /> New invoice</LinkButton>}
+          <a href="/billing/export/receivables" className={buttonClass("secondary")} data-help="billing-export-receivables"><Download className="icon-sm" aria-hidden /> Download receivables Excel</a>
+          {write && <LinkButton href="/billing/advances" variant="secondary" data-help="billing-record-advance"><HandCoins className="icon-sm" aria-hidden /> Record advance</LinkButton>}
+          {write && <LinkButton href="/billing/invoices/new" data-help="billing-new-invoice"><Plus className="icon-sm" aria-hidden /> New invoice</LinkButton>}
         </>}
       />
       <BillingTabs active="overview" />
       <Flash ok={sp.ok} err={sp.err} />
 
-      <SectionCard title="Receivables from customers" icon={HandCoins} flush
+      <div data-help="billing-receivables"><SectionCard title="Receivables from customers" icon={HandCoins} flush
         actions={recv.length > 0 && <CardLink href="/billing/receivables">{recv.length > 10 ? `View all ${recv.length} customers` : "View all"}</CardLink>}>
         <div className="border-b border-line p-4 sm:p-5">
           <MetricStrip>
             <Metric label="Net receivable" value={moneyShort(rt.netDue)} href="/billing/receivables"
               hint={rt.creditNotes + rt.advances > 0 ? `Invoices ${moneyShort(rt.outstanding)} less ${moneyShort(rt.creditNotes + rt.advances)} credits and advances` : `${recv.length} customer${recv.length === 1 ? "" : "s"}`} />
-            <Metric label="Overdue" value={moneyShort(rt.overdue)} tone={rt.overdue > 0 ? "bad" : "good"} hint="Past the due date" href="/billing/invoices?overdue=1" />
+            <div data-help="billing-metric-overdue"><Metric label="Overdue" value={moneyShort(rt.overdue)} tone={rt.overdue > 0 ? "bad" : "good"} hint="Past the due date" href="/billing/invoices?overdue=1" /></div>
             <Metric label="Over 90 days" value={moneyShort(rt.d90p)} tone={rt.d90p > 0 ? "bad" : "default"} hint="Follow up by phone" />
             <Metric label="Collected this month" value={moneyShort(month.in.total)} tone="good" hint={`${month.in.count} receipt${month.in.count === 1 ? "" : "s"} since ${fmtDate(monthStart)}`} href="/billing/payments?direction=in" />
           </MetricStrip>
         </div>
         <AgeingTable flush kind="customer" rows={recv} limit={10} hrefFor={(id) => `/billing/receivables/${id}`}
           emptyTitle="Nothing outstanding" emptyText="All customer invoices are paid." />
-      </SectionCard>
+      </SectionCard></div>
 
-      <SectionCard title="Payables to vendors" icon={Truck} flush
+      <div data-help="billing-payables"><SectionCard title="Payables to vendors" icon={Truck} flush
         actions={<>
-          <a href="/billing/export/payables" className="text-sm font-semibold text-brand-700 hover:underline dark:text-brand-300">Download Excel</a>
+          <a href="/billing/export/payables" data-help="billing-export-payables" className="text-sm font-semibold text-brand-700 hover:underline dark:text-brand-300">Download Excel</a>
           {pay.length > 0 && <CardLink href="/billing/payables">View all</CardLink>}
         </>}>
         <div className="border-b border-line p-4 sm:p-5">
@@ -83,12 +83,12 @@ export default async function BillingOverview({ searchParams }: { searchParams: 
         </div>
         <AgeingTable flush kind="vendor" rows={pay} limit={10} hrefFor={(id) => `/billing/payables?vendor=${id}`}
           emptyTitle="No vendor payables outstanding" emptyText="Posted purchase invoices with a balance show up here." />
-      </SectionCard>
+      </SectionCard></div>
 
-      <SectionCard title="Vendor bills due in the next 7 days" icon={CalendarClock} count={dueSoon.length} flush={dueSoon.length > 0}
+      <div data-help="billing-due-soon"><SectionCard title="Vendor bills due in the next 7 days" icon={CalendarClock} count={dueSoon.length} flush={dueSoon.length > 0}
         empty={dueSoon.length === 0 && "Nothing due this week."}>
         <ResponsiveTable flush rows={dueSoon} columns={dueCols} rowKey={(p) => p.id} caption="Vendor bills due in the next 7 days" />
-      </SectionCard>
+      </SectionCard></div>
 
       <p className="text-caption text-ink-faint">Ageing buckets are by days past the due date. Net receivable is invoices due less unadjusted credit notes and unused advances. Net payable is bills due less unadjusted debit notes. Payables include posted purchase invoices only, and the due date defaults to the invoice date plus the vendor&apos;s credit days. Amounts in ₹ (INR).</p>
     </div>

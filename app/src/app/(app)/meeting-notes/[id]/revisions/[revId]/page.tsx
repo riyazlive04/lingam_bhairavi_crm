@@ -46,17 +46,17 @@ export default async function RevisionSnapshotPage({ params, searchParams }: { p
       notices={
         <>
           <Flash ok={sp.ok} err={sp.err} />
-          <Callout tone="warning" title={`Read-only view of v${row.r.version}`}
-            action={<LinkButton href={`/meeting-notes/${nid}`} variant="secondary" size="sm">Open current version</LinkButton>}>
+          <div data-help="meeting-snapshot-notice"><Callout tone="warning" title={`Read-only view of v${row.r.version}`}
+            action={<LinkButton href={`/meeting-notes/${nid}`} variant="secondary" size="sm" data-help="meeting-open-current">Open current version</LinkButton>}>
             This is how the note looked before {row.by ?? "someone"} saved v{row.r.version + 1} on {fmtDateTime(row.r.createdAt)}
             {row.r.changeSummary ? <>: “{row.r.changeSummary}”</> : null}.
-          </Callout>
+          </Callout></div>
         </>
       }
     >
       <SectionCard title="Summary"><Markdown md={s.summary} empty="No summary written." /></SectionCard>
       <SectionCard title="Decisions"><Markdown md={s.decisions} empty="No decisions recorded." /></SectionCard>
-      <SectionCard title="Action items" count={s.actionItems.length} empty={s.actionItems.length === 0 && "No action items in this version."}>
+      <div data-help="meeting-snapshot-actions"><SectionCard title="Action items" count={s.actionItems.length} empty={s.actionItems.length === 0 && "No action items in this version."}>
         <ul className="space-y-2 text-sm">
           {s.actionItems.map((a, i) => (
             <li key={i} className="flex items-start gap-2">
@@ -67,7 +67,7 @@ export default async function RevisionSnapshotPage({ params, searchParams }: { p
             </li>
           ))}
         </ul>
-      </SectionCard>
+      </SectionCard></div>
       <SectionCard title="Open questions"><Markdown md={s.openQuestions} empty="No open questions." /></SectionCard>
       <SectionCard title="Transcript or raw notes" empty={!s.transcript && "No transcript saved."}>
         <details className="group">

@@ -34,13 +34,15 @@ export function ReturnLineEditor({ initial, showRestock, totalLabel }: { initial
   const subtotal = round2(valid.reduce((s, l) => s + round2(l.qty * (l.rate || 0)), 0));
   const tax = round2(valid.reduce((s, l) => s + (round2(l.qty * (l.rate || 0)) * l.gstRate) / 100, 0));
   const over = lines.some((l) => l.qty > l.returnable + 1e-6);
+  /** Help tour: the first line that can be returned carries the data-help ids. */
+  const firstReturnable = lines.findIndex((l) => l.returnable > 1e-6);
 
   if (!lines.length) {
     return <p className="rounded-xl border border-dashed border-line-strong p-4 text-center text-sm text-ink-soft">Nothing on this document can be returned. Every delivered quantity has already come back.</p>;
   }
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-3" data-help="return-lines">
       <input type="hidden" name="lines" value={JSON.stringify(valid.map((l) => ({
         key: l.key, qty: l.qty, rate: l.rate || 0, gstRate: l.gstRate, restock: showRestock && l.stockable ? l.restock : false,
       })))} />
@@ -72,7 +74,7 @@ export function ReturnLineEditor({ initial, showRestock, totalLabel }: { initial
                 </td>
                 <td className="w-28">
                   <div className="flex items-center gap-1">
-                    <input className={cx(li.numInput, tooMuch && "border-danger")} type="number" inputMode="decimal" step="any" min={0} max={l.returnable} disabled={none}
+                    <input className={cx(li.numInput, tooMuch && "border-danger")} data-help={idx === firstReturnable ? "return-qty" : undefined} type="number" inputMode="decimal" step="any" min={0} max={l.returnable} disabled={none}
                       value={Number.isFinite(l.qty) ? l.qty : ""} aria-invalid={tooMuch || undefined} aria-describedby={tooMuch ? errId : undefined}
                       aria-label={`Line ${idx + 1} quantity in ${l.uom}`}
                       onChange={(e) => set(idx, { qty: e.target.value === "" ? 0 : Number(e.target.value) })} />
@@ -91,7 +93,7 @@ export function ReturnLineEditor({ initial, showRestock, totalLabel }: { initial
                 </td>
                 {showRestock && (
                   <td className="w-52">
-                    <select className={li.input} value={l.stockable && l.restock ? "yes" : "no"} disabled={none || !l.stockable} aria-label={`Line ${idx + 1} back to stock`}
+                    <select className={li.input} data-help={idx === firstReturnable ? "return-restock" : undefined} value={l.stockable && l.restock ? "yes" : "no"} disabled={none || !l.stockable} aria-label={`Line ${idx + 1} back to stock`}
                       onChange={(e) => set(idx, { restock: e.target.value === "yes" })} title={l.stockable ? undefined : "Not linked to an item, so it cannot go into stock"}>
                       <option value="yes">Yes, restock</option>
                       <option value="no">No (scrap or send to vendor)</option>
@@ -107,7 +109,7 @@ export function ReturnLineEditor({ initial, showRestock, totalLabel }: { initial
       {over && <Callout tone="danger" title="Some quantities are too high">They are more than what can be returned. Lower them to the limit shown under each item.</Callout>}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <p className="max-w-md text-caption text-ink-faint">Lines left at 0 are not included. Set the rate to 0 if you are replacing the goods free of charge and not giving credit.</p>
-        <div className="sm:w-72" aria-live="polite">
+        <div className="sm:w-72" aria-live="polite" data-help="return-total">
           <MoneySummary taxable={subtotal} tax={tax} total={round2(subtotal + tax)} totalLabel={totalLabel} />
         </div>
       </div>

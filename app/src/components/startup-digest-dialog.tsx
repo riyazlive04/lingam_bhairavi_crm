@@ -63,6 +63,7 @@ export function StartupDigestDialog({ userName, sections, refreshed }: { userNam
       <div className="absolute inset-0 bg-gray-950/55 backdrop-blur-[2px]" onClick={dismiss} aria-hidden />
       <div
         ref={panelRef}
+        data-help="digest-panel"
         role="dialog"
         aria-modal="true"
         aria-labelledby="digest-title"
@@ -75,14 +76,14 @@ export function StartupDigestDialog({ userName, sections, refreshed }: { userNam
             <div className="min-w-0">
               <p className="text-xs font-medium uppercase tracking-wider text-white/75">{dateLabel}</p>
               <h2 id="digest-title" className="mt-1 font-display text-xl font-bold sm:text-2xl">{greet}, {userName.split(" ")[0]}</h2>
-              <p id="digest-desc" className="mt-1 text-sm text-white/85">
+              <p id="digest-desc" data-help="digest-summary" className="mt-1 text-sm text-white/85">
                 {nonEmpty.length
                   ? `Here is your day at a glance: ${totalCount} thing${totalCount === 1 ? "" : "s"} could use your attention.`
                   : "You are all caught up. Nothing is waiting on you right now."}
                 {refreshed && " The automation agents have just refreshed."}
               </p>
             </div>
-            <button ref={closeRef} type="button" onClick={dismiss} aria-label="Close daily summary"
+            <button ref={closeRef} type="button" onClick={dismiss} aria-label="Close daily summary" data-help="digest-close"
               className="grid h-9 w-9 shrink-0 place-items-center rounded-lg text-white/80 hover:bg-white/15 hover:text-white focus-visible:outline-2 focus-visible:outline-white">
               <X className="icon-lg" aria-hidden />
             </button>
@@ -97,24 +98,24 @@ export function StartupDigestDialog({ userName, sections, refreshed }: { userNam
               <p className="text-sm text-ink-soft">New work will show up here when you sign in.</p>
             </div>
           )}
-          {nonEmpty.map((s) => {
+          {nonEmpty.map((s, si) => {
             const Icon = ICONS[s.key] ?? Bell;
             return (
-              <section key={s.key} aria-labelledby={`dg-${s.key}`} className="rounded-2xl border border-line bg-surface shadow-xs">
+              <section key={s.key} aria-labelledby={`dg-${s.key}`} data-help={si === 0 ? "digest-section" : undefined} className="rounded-2xl border border-line bg-surface shadow-xs">
                 <div className="flex items-center justify-between gap-2 border-b border-line px-4 py-2.5">
                   <h3 id={`dg-${s.key}`} className="flex min-w-0 items-center gap-2 text-subheading text-ink">
                     <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-brand-50 text-brand-700 dark:bg-brand-950/60 dark:text-brand-300"><Icon className="icon-sm" aria-hidden /></span>
                     <span className="truncate">{s.title}</span>
                     <span className="rounded-full bg-muted px-1.5 text-[11px] font-medium leading-[18px] tabular-nums text-ink-soft">{s.total ?? s.items.length}</span>
                   </h3>
-                  <Link href={s.href} onClick={dismiss} className="inline-flex shrink-0 items-center gap-1 rounded-md text-xs font-semibold text-brand-700 hover:underline dark:text-brand-300">
+                  <Link href={s.href} onClick={dismiss} data-help={si === 0 ? "digest-view-all" : undefined} className="inline-flex shrink-0 items-center gap-1 rounded-md text-xs font-semibold text-brand-700 hover:underline dark:text-brand-300">
                     View all <ArrowRight className="icon-xs" aria-hidden />
                   </Link>
                 </div>
                 <ul className="divide-y divide-line">
                   {s.items.map((i, idx) => (
                     <li key={idx}>
-                      <Link href={i.href} onClick={dismiss} className="flex items-start gap-2.5 px-4 py-2.5 text-sm hover:bg-muted">
+                      <Link href={i.href} onClick={dismiss} data-help={si === 0 && idx === 0 ? "digest-item" : undefined} className="flex items-start gap-2.5 px-4 py-2.5 text-sm hover:bg-muted">
                         {i.tone === "bad" ? <AlertTriangle className="icon-sm mt-0.5 text-danger" aria-label="Overdue" />
                           : <span className={clsx("mt-1.5 h-2 w-2 shrink-0 rounded-full", i.tone === "warn" ? "bg-warning" : "bg-info")} aria-hidden />}
                         <span className="min-w-0">
@@ -132,7 +133,7 @@ export function StartupDigestDialog({ userName, sections, refreshed }: { userNam
 
         <footer className="flex flex-col-reverse gap-2 border-t border-line bg-surface px-5 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:flex-row sm:items-center sm:justify-between sm:px-6">
           <span className="text-caption text-ink-soft">Prepared by your rule-based automation agents</span>
-          <button type="button" onClick={dismiss} className={buttonClass("primary", "lg", "max-sm:w-full")}>
+          <button type="button" onClick={dismiss} data-help="digest-start" className={buttonClass("primary", "lg", "max-sm:w-full")}>
             Start my day <ArrowRight className="icon-sm" aria-hidden />
           </button>
         </footer>

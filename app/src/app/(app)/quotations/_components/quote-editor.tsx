@@ -121,6 +121,8 @@ export function QuoteEditor({
     return lines.filter((l) => (!onlyQty || l.qty > 0) && (!f || `${l.boqRef} ${l.description} ${l.section}`.toLowerCase().includes(f)));
   }, [lines, onlyQty, find]);
   const groups = useMemo(() => groupBySection(visible), [visible]);
+  /** Help tour: the first quantity cell on screen carries data-help="quote-qty-cell". */
+  const firstVisibleKey = groups[0]?.lines[0]?.key;
   const withQty = lines.filter((l) => l.qty > 0).length;
   const targetSection = addSection.trim() || (lines.length ? lines[lines.length - 1].section : "Additional Items");
 
@@ -245,14 +247,14 @@ export function QuoteEditor({
             <Input type="date" name="validUntil" defaultValue={header.validUntil} />
           </Field>
           <Field label="Markup %" hint={canChangeMarkup ? "Over the latest purchase cost" : "Set by the quotation"}>
-            <Input type="number" inputMode="decimal" min={0} max={500} step="0.5" value={markup} disabled={!canChangeMarkup} className="text-right"
+            <Input data-help="quote-markup" type="number" inputMode="decimal" min={0} max={500} step="0.5" value={markup} disabled={!canChangeMarkup} className="text-right"
               onChange={(e) => { const m = n(e.target.value); setMarkup(m); applyMarkup(m, false); }} />
           </Field>
           <Field label="Discount %">
-            <Input type="number" inputMode="decimal" min={0} max={100} step="0.5" value={discount} className="text-right" onChange={(e) => setDiscount(Math.min(100, n(e.target.value)))} />
+            <Input data-help="quote-discount" type="number" inputMode="decimal" min={0} max={100} step="0.5" value={discount} className="text-right" onChange={(e) => setDiscount(Math.min(100, n(e.target.value)))} />
           </Field>
           <Field label="GST %">
-            <Input type="number" inputMode="decimal" min={0} max={100} step="0.5" value={gst} className="text-right" onChange={(e) => setGst(Math.min(100, n(e.target.value)))} />
+            <Input data-help="quote-gst" type="number" inputMode="decimal" min={0} max={100} step="0.5" value={gst} className="text-right" onChange={(e) => setGst(Math.min(100, n(e.target.value)))} />
           </Field>
         </FormSection>
       </div>
@@ -274,7 +276,7 @@ export function QuoteEditor({
       )}
 
       {/* ------------------------------------------------------------ bill of quantities */}
-      <section className="rounded-2xl border border-line bg-surface shadow-sm" aria-labelledby="boq-title">
+      <section className="rounded-2xl border border-line bg-surface shadow-sm" aria-labelledby="boq-title" data-help="quote-boq-grid">
         <header className="flex flex-col gap-3 border-b border-line px-4 py-3 sm:px-5 lg:flex-row lg:items-center lg:justify-between">
           <div className="min-w-0">
             <h2 id="boq-title" className="text-subheading text-ink">Bill of quantities</h2>
@@ -286,14 +288,14 @@ export function QuoteEditor({
             <label className="relative min-w-0 sm:w-64">
               <span className="sr-only">Find in BOQ</span>
               <Search className="icon-sm pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-faint" aria-hidden />
-              <Input type="search" placeholder="Find in BOQ" value={find} onChange={(e) => setFind(e.target.value)} className="pl-9" />
+              <Input data-help="quote-boq-find" type="search" placeholder="Find in BOQ" value={find} onChange={(e) => setFind(e.target.value)} className="pl-9" />
             </label>
-            <label className="inline-flex h-9.5 items-center gap-2 rounded-lg border border-line px-3 text-sm text-ink">
+            <label className="inline-flex h-9.5 items-center gap-2 rounded-lg border border-line px-3 text-sm text-ink" data-help="quote-only-qty">
               <input type="checkbox" checked={onlyQty} onChange={(e) => setOnlyQty(e.target.checked)} />
               Only lines with a quantity
             </label>
             {showCost && canChangeMarkup && (
-              <ConfirmButton variant="ghost" confirm={`Re-price every item line at ${markup}%? Hand-typed rates are replaced.`}
+              <ConfirmButton variant="ghost" data-help="quote-reapply-markup" confirm={`Re-price every item line at ${markup}%? Hand-typed rates are replaced.`}
                 confirmLabel="Yes, re-price all" onConfirm={() => applyMarkup(markup, true)}>
                 <RotateCcw className="icon-sm" aria-hidden /> Re-apply markup to all
               </ConfirmButton>
@@ -314,14 +316,14 @@ export function QuoteEditor({
                 <tr>
                   <th className="w-20">BOQ ref</th>
                   <th className="min-w-72">Description</th>
-                  <th className={cx(li.num, "w-24")}>Qty</th>
+                  <th className={cx(li.num, "w-24")} data-help="quote-qty-header">Qty</th>
                   <th className="w-16">UOM</th>
-                  <th className={cx(li.num, "w-28")}>Supply rate</th>
+                  <th className={cx(li.num, "w-28")} data-help="quote-supply-rate-header">Supply rate</th>
                   <th className={cx(li.num, "w-28")}>Supply amt</th>
                   <th className={cx(li.num, "w-24")}>Erection rate</th>
                   <th className={cx(li.num, "w-28")}>Erection amt</th>
                   {showCost && <th className={cx(li.num, "w-24")}>Cost rate</th>}
-                  {showCost && <th className={cx(li.num, "w-20")}>Margin</th>}
+                  {showCost && <th className={cx(li.num, "w-20")} data-help="quote-margin-header">Margin</th>}
                   <th className="w-44">Remarks</th>
                   <th className="w-10"><span className="sr-only">Remove</span></th>
                 </tr>
@@ -364,7 +366,7 @@ export function QuoteEditor({
                               <div className="px-2">{lineMeta(l, warn)}</div>
                             </td>
                             <td>
-                              <input aria-label={`Quantity for ${lineLabel(l)}`} type="number" min={0} step="any" inputMode="decimal"
+                              <input aria-label={`Quantity for ${lineLabel(l)}`} data-help={l.key === firstVisibleKey ? "quote-qty-cell" : undefined} type="number" min={0} step="any" inputMode="decimal"
                                 className={cx(li.numInput, active && "font-semibold text-brand-700 dark:text-brand-300")}
                                 value={l.qty === 0 ? "" : l.qty} placeholder="0"
                                 onChange={(e) => update(l.key, { qty: n(e.target.value) })} />
@@ -492,12 +494,12 @@ export function QuoteEditor({
           <Field label="Add to section" hint={`New lines go to “${targetSection}”`}>
             <Input list="quote-sections" value={addSection} onChange={(e) => setAddSection(e.target.value)} placeholder={targetSection} />
           </Field>
-          <Field label="Add an item from the item master">
+          <div data-help="quote-add-item"><Field label="Add an item from the item master">
             <ItemPicker items={catalog} systemFilter={header.system || undefined} onPick={addItem}
               renderMeta={(c) => <>{showCost && c.cost != null ? `cost ${money(c.cost)} · ` : ""}sell {money(c.cost != null ? priceFor(c.cost, markup) : c.supply)}</>} />
-          </Field>
+          </Field></div>
           <div className="md:pt-7">
-            <Button type="button" variant="secondary" onClick={addFree} className="max-md:w-full"><Plus className="icon-sm" aria-hidden /> Add free-text line</Button>
+            <Button type="button" variant="secondary" onClick={addFree} className="max-md:w-full" data-help="quote-add-free-line"><Plus className="icon-sm" aria-hidden /> Add free-text line</Button>
           </div>
         </div>
       </section>
@@ -505,13 +507,13 @@ export function QuoteEditor({
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_24rem]">
         <FormSection title="Terms and notes" columns={1}>
           <Field label="Terms and conditions" hint="Printed on the quotation. Leave blank to use the company default terms.">
-            <Textarea name="terms" defaultValue={header.terms} rows={6} maxLength={8000} />
+            <Textarea data-help="quote-terms" name="terms" defaultValue={header.terms} rows={6} maxLength={8000} />
           </Field>
           <Field label="Internal notes" hint="Not printed">
             <Textarea name="notes" defaultValue={header.notes} rows={3} maxLength={4000} />
           </Field>
         </FormSection>
-        <section className="h-fit rounded-2xl border border-line bg-surface shadow-sm lg:sticky lg:top-20" aria-labelledby="totals-title">
+        <section className="h-fit rounded-2xl border border-line bg-surface shadow-sm lg:sticky lg:top-20" aria-labelledby="totals-title" data-help="quote-total">
           <header className="border-b border-line px-4 py-3 sm:px-5"><h2 id="totals-title" className="text-subheading text-ink">Totals</h2></header>
           <div className="space-y-4 p-4 sm:p-5">
             <MoneySummary
@@ -540,7 +542,7 @@ export function QuoteEditor({
       </div>
 
       <FormFooter cancelHref={cancelHref} note={footerNote}>
-        <SubmitButton disabled={withQty === 0} pendingText="Saving…">{header.id ? "Save changes" : "Save quotation"}</SubmitButton>
+        <SubmitButton disabled={withQty === 0} pendingText="Saving…" data-help="quote-save">{header.id ? "Save changes" : "Save quotation"}</SubmitButton>
       </FormFooter>
     </form>
   );

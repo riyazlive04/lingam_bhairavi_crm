@@ -40,7 +40,7 @@ export default async function MeetingNotePage({ params, searchParams }: { params
   const today = todayIST();
 
   const history: TimelineItem[] = [
-    ...revisions.map((r) => {
+    ...revisions.map((r, ri) => {
       const current = r.version + 1 === n.version;
       return {
         id: r.id,
@@ -49,7 +49,7 @@ export default async function MeetingNotePage({ params, searchParams }: { params
         by: r.by ?? undefined,
         semantic: current ? ("progress" as const) : ("neutral" as const),
         body: (
-          <a href={`/meeting-notes/${n.id}/revisions/${r.id}`} className="text-caption font-medium text-brand-700 hover:underline dark:text-brand-300">
+          <a href={`/meeting-notes/${n.id}/revisions/${r.id}`} data-help={ri === 0 ? "meeting-revision-link" : undefined} className="text-caption font-medium text-brand-700 hover:underline dark:text-brand-300">
             View v{r.version} as it was before this change
           </a>
         ),
@@ -76,9 +76,9 @@ export default async function MeetingNotePage({ params, searchParams }: { params
           <MetaChip label="Updated">{fmtDateTime(n.updatedAt)}{row.updatedByName ? ` by ${row.updatedByName}` : ""}</MetaChip>
         </>
       }
-      primaryAction={writable && <LinkButton href={`/meeting-notes/${n.id}/edit`}><Pencil className="icon-sm" aria-hidden /> Update notes</LinkButton>}
+      primaryAction={writable && <LinkButton href={`/meeting-notes/${n.id}/edit`} data-help="meeting-update"><Pencil className="icon-sm" aria-hidden /> Update notes</LinkButton>}
       secondaryActions={
-        <a href={`/meeting-notes/${n.id}/export`} className={buttonClass("secondary")}>
+        <a href={`/meeting-notes/${n.id}/export`} className={buttonClass("secondary")} data-help="meeting-download">
           <Download className="icon-sm" aria-hidden /> Download Markdown
         </a>
       }
@@ -92,16 +92,16 @@ export default async function MeetingNotePage({ params, searchParams }: { params
               { label: "Current version", value: `v${n.version}` },
             ]} />
           </SectionCard>
-          <SectionCard title="Revision history" count={n.version}>
+          <div data-help="meeting-revisions"><SectionCard title="Revision history" count={n.version}>
             <StatusTimeline items={history} />
-          </SectionCard>
+          </SectionCard></div>
         </>
       }
     >
-      <SectionCard title="Summary" icon={FileText}><Markdown md={n.summary} empty="No summary written yet." /></SectionCard>
+      <div data-help="meeting-summary-view"><SectionCard title="Summary" icon={FileText}><Markdown md={n.summary} empty="No summary written yet." /></SectionCard></div>
       <SectionCard title="Decisions"><Markdown md={n.decisions} empty="No decisions recorded." /></SectionCard>
 
-      <SectionCard id="actions" title="Action items" icon={ListChecks} count={items.length}
+      <div data-help="meeting-actions"><SectionCard id="actions" title="Action items" icon={ListChecks} count={items.length}
         description={items.length ? `${openCount} open of ${items.length}` : undefined}
         actions={items.length > 0 && <StatusPill semantic={openCount ? "warning" : "success"} label={openCount ? `${openCount} open` : "All done"} />}
         empty={items.length === 0 && (writable ? "No action items yet. Use “Update notes” to add the follow-ups agreed in the meeting." : "No action items yet.")}>
@@ -127,7 +127,7 @@ export default async function MeetingNotePage({ params, searchParams }: { params
                     <input type="hidden" name="index" value={i} />
                     <input type="hidden" name="text" value={a.text} />
                     <input type="hidden" name="done" value={a.done ? "0" : "1"} />
-                    <button type="submit" className="grid h-9.5 w-9.5 shrink-0 place-items-center rounded-lg text-ink-soft hover:bg-muted hover:text-brand-700" aria-label={a.done ? `Mark “${a.text}” as open` : `Mark “${a.text}” as done`}>
+                    <button type="submit" data-help={i === 0 ? "meeting-action-toggle" : undefined} className="grid h-9.5 w-9.5 shrink-0 place-items-center rounded-lg text-ink-soft hover:bg-muted hover:text-brand-700" aria-label={a.done ? `Mark “${a.text}” as open` : `Mark “${a.text}” as done`}>
                       {a.done ? <CheckSquare className="icon-lg text-success" aria-hidden /> : <Square className="icon-lg" aria-hidden />}
                     </button>
                     {body}
@@ -144,14 +144,14 @@ export default async function MeetingNotePage({ params, searchParams }: { params
             );
           })}
         </ul>
-      </SectionCard>
+      </SectionCard></div>
 
       <SectionCard title="Open questions"><Markdown md={n.openQuestions} empty="No open questions." /></SectionCard>
 
       <SectionCard title="Full transcript or raw notes" description={n.transcript ? `${Math.ceil(n.transcript.length / 1000)}k characters` : undefined}
         empty={!n.transcript && "No transcript saved."}>
         <details className="group">
-          <summary className="cursor-pointer select-none rounded-md text-sm font-medium text-brand-700 hover:underline dark:text-brand-300">
+          <summary data-help="meeting-transcript-toggle" className="cursor-pointer select-none rounded-md text-sm font-medium text-brand-700 hover:underline dark:text-brand-300">
             <span className="group-open:hidden">Show transcript</span><span className="hidden group-open:inline">Hide transcript</span>
           </summary>
           <div className="mt-3 max-h-[70vh] overflow-y-auto rounded-xl border border-line bg-surface-2 p-4">

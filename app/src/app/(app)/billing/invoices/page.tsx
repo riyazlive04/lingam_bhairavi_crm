@@ -75,7 +75,7 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
     { key: "customer", header: "Customer", card: "subtitle", className: "max-w-60 truncate",
       cell: (r) => <Link href={`/billing/receivables/${r.customerId}`} className="relative z-[1] hover:underline">{r.customerName ?? "-"}</Link> },
     { key: "total", header: "Total", align: "right", nowrap: true, cell: (r) => money(r.total) },
-    { key: "out", header: "Outstanding", align: "right", card: "amount", nowrap: true,
+    { key: "out", header: <span data-help="inv-col-outstanding">Outstanding</span>, label: "Outstanding", align: "right", card: "amount", nowrap: true,
       cell: (r) => {
         const out = r.status === "cancelled" ? 0 : outstandingOf(r.total, r.paidAmount);
         return <span className="font-medium">{out > 0 ? money(out) : "-"}</span>;
@@ -93,19 +93,19 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
     <ListPage
       title="Sales invoices"
       subtitle="Tax invoices, payments and reminders."
-      primaryAction={write && <LinkButton href="/billing/invoices/new"><Plus className="icon-sm" aria-hidden /> New invoice</LinkButton>}
+      primaryAction={write && <LinkButton href="/billing/invoices/new" data-help="inv-new"><Plus className="icon-sm" aria-hidden /> New invoice</LinkButton>}
       tabs={<BillingTabs active="invoices" />}
       notices={<Flash ok={sp.ok} err={sp.err} />}
       filters={
         <>
-          <FilterPills label="Filter by status" items={pills} />
-          <ListFilters q={q} placeholder="Search invoice no., customer, PO" clearHref={qs({ q: undefined, customer: undefined })}
+          <div data-help="inv-status-filter"><FilterPills label="Filter by status" items={pills} /></div>
+          <div data-help="inv-search"><ListFilters q={q} placeholder="Search invoice no., customer, PO" clearHref={qs({ q: undefined, customer: undefined })}
             activeCount={[q, customerId].filter(Boolean).length} hidden={{ status, overdue: overdueOnly ? "1" : undefined }}>
-            <Select name="customer" defaultValue={customerId ? String(customerId) : ""} aria-label="Customer">
+            <Select name="customer" defaultValue={customerId ? String(customerId) : ""} aria-label="Customer" data-help="inv-customer-filter">
               <option value="">All customers</option>
               {custList.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
             </Select>
-          </ListFilters>
+          </ListFilters></div>
         </>
       }
       isEmpty={rows.length === 0}
@@ -117,7 +117,7 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
       }
       resultSummary={rows.length >= 300 ? "Showing the latest 300 invoices. Search or filter to narrow down." : `${rows.length} invoice${rows.length === 1 ? "" : "s"}`}
     >
-      <ResponsiveTable rows={rows} columns={columns} rowKey={(r) => r.id} caption="Sales invoices" />
+      <div data-help="inv-list"><ResponsiveTable rows={rows} columns={columns} rowKey={(r) => r.id} caption="Sales invoices" /></div>
     </ListPage>
   );
 }

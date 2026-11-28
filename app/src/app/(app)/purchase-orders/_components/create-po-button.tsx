@@ -13,7 +13,7 @@ export function CreateVendorPoButton({ salesOrderId, label = "Create vendor PO",
   size?: "sm" | "md";
 }) {
   return (
-    <LinkButton href={`/purchase-orders/new?salesOrderId=${encodeURIComponent(String(salesOrderId))}`} variant={variant} size={size}>
+    <LinkButton href={`/purchase-orders/new?salesOrderId=${encodeURIComponent(String(salesOrderId))}`} variant={variant} size={size} data-help="po-create-from-order">
       <ClipboardList className="icon-sm" aria-hidden /> {label}
     </LinkButton>
   );

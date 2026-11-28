@@ -277,7 +277,7 @@ export function BoqReview({ data, catalog, showCost, defaultMarkup, defaultGst, 
           </Field>
           {makes.length > 0 && (
             <Field label="Preferred make" hint="Switches matched rows to this make where the catalogue has it">
-              <Select value={preferredMake} onChange={(e) => applyPreferredMake(e.target.value)}>
+              <Select value={preferredMake} onChange={(e) => applyPreferredMake(e.target.value)} data-help="boq-review-make">
                 <option value="">No preference</option>
                 {makes.map((m) => <option key={m} value={m}>{m}</option>)}
               </Select>
@@ -285,7 +285,7 @@ export function BoqReview({ data, catalog, showCost, defaultMarkup, defaultGst, 
           )}
           {showCost && (
             <Field label="Markup % on cost" hint="Applies to every auto-priced row">
-              <Input type="number" inputMode="decimal" min={0} max={500} step="0.5" value={markupText} className="text-right" onChange={(e) => setMarkupText(e.target.value)} />
+              <Input data-help="boq-review-markup" type="number" inputMode="decimal" min={0} max={500} step="0.5" value={markupText} className="text-right" onChange={(e) => setMarkupText(e.target.value)} />
             </Field>
           )}
           <Field label="GST %">
@@ -299,21 +299,21 @@ export function BoqReview({ data, catalog, showCost, defaultMarkup, defaultGst, 
           </Callout>
         )}
 
-        <section className="rounded-2xl border border-line bg-surface shadow-sm" aria-labelledby="boq-rows-title">
+        <section className="rounded-2xl border border-line bg-surface shadow-sm" aria-labelledby="boq-rows-title" data-help="boq-review-rows">
           <header className="space-y-3 border-b border-line px-4 py-3 sm:px-5">
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex min-w-0 items-center gap-2">
                 <FileSpreadsheet className="icon-sm text-ink-faint" aria-hidden />
                 <h2 id="boq-rows-title" className="truncate text-subheading text-ink">BOQ rows</h2>
               </div>
-              <p className="flex flex-wrap items-center gap-1.5" aria-live="polite">
+              <p className="flex flex-wrap items-center gap-1.5" aria-live="polite" data-help="boq-review-summary">
                 <StatusPill semantic="success" label={`${summary.matched} matched`} />
                 <StatusPill semantic="warning" label={`${summary.check} to check`} />
                 <StatusPill semantic="danger" label={`${summary.unmatched} unmatched`} />
                 <StatusPill semantic="neutral" label={`${summary.excluded} excluded`} />
               </p>
             </div>
-            <ClientPills label="Show rows" items={filters} active={filter} onChange={setFilter} />
+            <div data-help="boq-review-filters"><ClientPills label="Show rows" items={filters} active={filter} onChange={setFilter} /></div>
           </header>
 
           {multiSheet && (
@@ -345,7 +345,7 @@ export function BoqReview({ data, catalog, showCost, defaultMarkup, defaultGst, 
                     <th>Description</th>
                     <th className={cx(li.num, "w-24")}>Qty</th>
                     <th className="w-20">Unit</th>
-                    <th>Matched item</th>
+                    <th data-help="boq-review-matched-header">Matched item</th>
                     {showCost && <th>Latest cost</th>}
                     <th className={cx(li.num, "w-28")}>Supply rate</th>
                     <th className={cx(li.num, "w-24")}>Erection rate</th>
@@ -388,7 +388,7 @@ export function BoqReview({ data, catalog, showCost, defaultMarkup, defaultGst, 
         <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_24rem]">
           {canTemplate ? (
             <SectionCard title="Save for the next similar job" className="h-fit">
-              <label className="flex items-center gap-2 text-sm font-medium text-ink">
+              <label className="flex items-center gap-2 text-sm font-medium text-ink" data-help="boq-review-save-template">
                 <input type="checkbox" checked={saveTemplate} onChange={(e) => setSaveTemplate(e.target.checked)} className="icon-sm" />
                 Also save as a BOQ template
               </label>
@@ -397,7 +397,7 @@ export function BoqReview({ data, catalog, showCost, defaultMarkup, defaultGst, 
               </Field>
             </SectionCard>
           ) : <div className="max-lg:hidden" />}
-          <SectionCard title="Totals" description="Only ticked rows with a quantity above zero are counted." className="h-fit">
+          <div data-help="boq-review-totals"><SectionCard title="Totals" description="Only ticked rows with a quantity above zero are counted." className="h-fit">
             <MoneySummary
               rows={[{ label: "Supply", value: totals.supply }, { label: "Erection", value: totals.erection }]}
               tax={totals.tax} taxLabel={`GST (${gstPct}%)`}
@@ -409,7 +409,7 @@ export function BoqReview({ data, catalog, showCost, defaultMarkup, defaultGst, 
                 <SummaryRows rows={[["Material cost", money(totals.cost)], ["Material margin", `${totals.marginPct}%`], ["Lines in quotation", totals.lineCount]]} />
               </div>
             )}
-          </SectionCard>
+          </SectionCard></div>
         </div>
 
         {errorText && <Callout tone="danger" title="Nothing was created yet">{errorText}</Callout>}
@@ -420,7 +420,7 @@ export function BoqReview({ data, catalog, showCost, defaultMarkup, defaultGst, 
               Save as template only
             </Button>
           )}
-          <Button type="button" onClick={() => submit("quote")} disabled={creating}>
+          <Button type="button" onClick={() => submit("quote")} disabled={creating} data-help="boq-review-create">
             {creating ? "Creating…" : "Create quotation"}
           </Button>
         </FormFooter>

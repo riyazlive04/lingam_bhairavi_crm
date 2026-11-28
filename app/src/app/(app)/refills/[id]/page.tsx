@@ -60,7 +60,7 @@ export default async function AssetPage({ params, searchParams }: { params: Prom
       <input type="hidden" name="id" value={a.id} />
       <input type="hidden" name="status" value={active ? "retired" : "active"} />
       {active ? (
-        <ConfirmButton variant="ghost" className="text-danger" confirmVariant="danger" stacked pendingText="Retiring…" confirmLabel="Yes, retire asset"
+        <ConfirmButton data-help="refill-retire" variant="ghost" className="text-danger" confirmVariant="danger" stacked pendingText="Retiring…" confirmLabel="Yes, retire asset"
           confirm="Retire this asset? It will be removed from due lists and reminders.">
           <Archive className="icon-sm" aria-hidden /> Retire asset
         </ConfirmButton>
@@ -84,8 +84,8 @@ export default async function AssetPage({ params, searchParams }: { params: Prom
           {a.serialNo && <MetaChip label="Serial">#{a.serialNo}</MetaChip>}
         </>
       }
-      primaryAction={writable && active && <LinkButton href={`${base}#record`}><RefreshCw className="icon-sm" aria-hidden /> Record refill</LinkButton>}
-      secondaryActions={row.customerPhone ? <LinkButton variant="secondary" href={`tel:${row.customerPhone}`}><Phone className="icon-sm" aria-hidden /> Call customer</LinkButton> : undefined}
+      primaryAction={writable && active && <LinkButton href={`${base}#record`} data-help="refill-record"><RefreshCw className="icon-sm" aria-hidden /> Record refill</LinkButton>}
+      secondaryActions={row.customerPhone ? <LinkButton variant="secondary" href={`tel:${row.customerPhone}`} data-help="refill-call-customer"><Phone className="icon-sm" aria-hidden /> Call customer</LinkButton> : undefined}
       moreActions={more || undefined}
       notices={
         <>
@@ -94,11 +94,11 @@ export default async function AssetPage({ params, searchParams }: { params: Prom
         </>
       }
       tabs={writable ? <Tabs label="Asset sections" basePath={base} params={{ tab: sp.tab }} active={tab} items={[
-        { id: "history", label: "Service history", count: history.length },
-        { id: "edit", label: "Edit asset" },
+        { id: "history", label: <span data-help="refill-tab-history">Service history</span>, count: history.length },
+        { id: "edit", label: <span data-help="refill-tab-edit">Edit asset</span> },
       ]} /> : undefined}
       aside={
-        <SectionCard title="Refill schedule" icon={CalendarClock}>
+        <div data-help="refill-schedule"><SectionCard title="Refill schedule" icon={CalendarClock}>
           <KeyValueGrid columns={1} items={[
             { label: "Next refill due", value: fmtDate(a.nextDueDate) },
             { label: "Interval", value: a.refillIntervalMonths % 12 === 0 ? `${a.refillIntervalMonths / 12} year${a.refillIntervalMonths === 12 ? "" : "s"}` : `${a.refillIntervalMonths} months` },
@@ -109,7 +109,7 @@ export default async function AssetPage({ params, searchParams }: { params: Prom
             { label: "Customer phone", value: row.customerPhone ? <a href={`tel:${row.customerPhone}`} className="text-brand-700 hover:underline dark:text-brand-300">{row.customerPhone}</a> : null },
             { label: "Notes", value: a.notes },
           ]} />
-        </SectionCard>
+        </SectionCard></div>
       }
     >
       {tab === "history" && (
@@ -120,24 +120,24 @@ export default async function AssetPage({ params, searchParams }: { params: Prom
                 <input type="hidden" name="ids" value={a.id} />
                 <input type="hidden" name="back" value={`/refills/${a.id}`} />
                 <div className="grid gap-4 sm:grid-cols-2">
-                  <Field label="Date" required><Input type="date" name="date" required defaultValue={today} max={today} /></Field>
+                  <Field label="Date" required><Input data-help="refill-date" type="date" name="date" required defaultValue={today} max={today} /></Field>
                   <Field label="Kind" required>
-                    <Select name="kind" defaultValue="refill">
+                    <Select data-help="refill-kind" name="kind" defaultValue="refill">
                       {Object.entries(REFILL_KINDS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
                     </Select>
                   </Field>
-                  <Field label="Amount (₹)"><Input type="number" name="amount" min={0} step="0.01" inputMode="decimal" className="text-right" /></Field>
+                  <Field label="Amount (₹)"><Input data-help="refill-amount" type="number" name="amount" min={0} step="0.01" inputMode="decimal" className="text-right" /></Field>
                   <Field label="Next HPT due" hint="Optional. Defaults to 5 years after an HPT."><Input type="date" name="hptDueDate" /></Field>
-                  <Field label="Notes" className="sm:col-span-2"><Textarea name="notes" rows={2} maxLength={1000} /></Field>
+                  <Field label="Notes" className="sm:col-span-2"><Textarea data-help="refill-notes" name="notes" rows={2} maxLength={1000} /></Field>
                 </div>
                 <div className="flex justify-end">
-                  <SubmitButton pendingText="Recording…" className="max-sm:w-full">Record service</SubmitButton>
+                  <SubmitButton data-help="refill-save" pendingText="Recording…" className="max-sm:w-full">Record service</SubmitButton>
                 </div>
               </form>
             </SectionCard>
           )}
 
-          <SectionCard title="Service history" count={history.length} icon={History}
+          <div data-help="refill-history"><SectionCard title="Service history" count={history.length} icon={History}
             empty={history.length === 0 && (writable && active ? "No refills recorded yet. Record one above after the next visit." : "No refills recorded yet.")}>
             <StatusTimeline items={history.map((h) => ({
               id: h.id,
@@ -147,7 +147,7 @@ export default async function AssetPage({ params, searchParams }: { params: Prom
               semantic: KIND_SEMANTIC[h.kind] ?? "neutral",
               body: h.notes ? <span className="whitespace-pre-wrap">{h.notes}</span> : undefined,
             }))} />
-          </SectionCard>
+          </SectionCard></div>
         </>
       )}
 

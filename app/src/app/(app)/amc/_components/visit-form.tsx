@@ -56,7 +56,7 @@ export function VisitForm(p: {
       <input type="hidden" name="checklist" value={JSON.stringify(payload)} />
 
       {allKeys.length > 0 && (
-        <div className="sticky top-16 z-10 rounded-xl border border-line bg-surface/95 px-4 py-2.5 shadow-sm backdrop-blur-md" aria-live="polite">
+        <div data-help="amc-visit-progress" className="sticky top-16 z-10 rounded-xl border border-line bg-surface/95 px-4 py-2.5 shadow-sm backdrop-blur-md" aria-live="polite">
           <div className="flex items-center justify-between gap-3 text-sm">
             <span><span className="font-semibold text-ink tabular-nums">{answered.length} of {allKeys.length}</span> <span className="text-ink-soft">items checked</span></span>
             {notOk > 0 && <span className="font-medium text-danger tabular-nums">{notOk} not OK</span>}
@@ -71,30 +71,31 @@ export function VisitForm(p: {
         <Callout tone="info" title="No standard checklist">This contract has no systems with a standard checklist. Write what was checked in the findings below.</Callout>
       )}
 
-      {sections.map((s) => (
+      {sections.map((s, si) => (
         <SectionCard key={s.key} title={s.title} flush
           actions={
-            <button type="button"
+            <button type="button" data-help={si === 0 ? "amc-visit-mark-rest" : undefined}
               className="inline-flex h-9 items-center gap-1.5 rounded-lg px-2.5 text-[13px] font-semibold text-brand-700 hover:bg-muted dark:text-brand-300"
               onClick={() => setAnswers((a) => { const n = { ...a }; for (const i of s.items) { const k = keyOf(s, i); if (n[k]?.ok == null) n[k] = { ok: true, remark: n[k]?.remark ?? "" }; } return n; })}>
               <CheckCheck className="icon-sm" aria-hidden /> Mark rest OK
             </button>
           }>
           <ul className="divide-y divide-line">
-            {s.items.map((i) => {
+            {s.items.map((i, ii) => {
+              const first = si === 0 && ii === 0;
               const k = keyOf(s, i);
               const a = answers[k];
               return (
-                <li key={k} className={cx("px-4 py-3 sm:px-5", a?.ok === false && "bg-danger-soft")}>
+                <li key={k} data-help={first ? "amc-visit-item" : undefined} className={cx("px-4 py-3 sm:px-5", a?.ok === false && "bg-danger-soft")}>
                   <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
                     <span className="text-sm text-ink">{i}</span>
                     <div className="grid shrink-0 grid-cols-2 gap-2 sm:flex" role="group" aria-label={`${i}: result`}>
-                      <button type="button" aria-pressed={a?.ok === true} onClick={() => set(k, { ok: a?.ok === true ? null : true })}
+                      <button type="button" data-help={first ? "amc-visit-ok" : undefined} aria-pressed={a?.ok === true} onClick={() => set(k, { ok: a?.ok === true ? null : true })}
                         className={cx("inline-flex h-11 min-w-24 items-center justify-center gap-1.5 rounded-lg border px-3 text-sm font-semibold transition",
                           a?.ok === true ? "border-success bg-success-soft text-success ring-1 ring-inset ring-success" : "border-line bg-surface text-ink-soft hover:border-line-strong")}>
                         <Check className="icon-sm" aria-hidden /> OK
                       </button>
-                      <button type="button" aria-pressed={a?.ok === false} onClick={() => set(k, { ok: a?.ok === false ? null : false })}
+                      <button type="button" data-help={first ? "amc-visit-not-ok" : undefined} aria-pressed={a?.ok === false} onClick={() => set(k, { ok: a?.ok === false ? null : false })}
                         className={cx("inline-flex h-11 min-w-24 items-center justify-center gap-1.5 rounded-lg border px-3 text-sm font-semibold transition",
                           a?.ok === false ? "border-danger bg-danger-soft text-danger ring-1 ring-inset ring-danger" : "border-line bg-surface text-ink-soft hover:border-line-strong")}>
                         <X className="icon-sm" aria-hidden /> Not OK
@@ -102,7 +103,7 @@ export function VisitForm(p: {
                     </div>
                   </div>
                   {(a?.ok === false || a?.remark || a?.open) && (
-                    <Input className="mt-2.5 h-11" value={a?.remark ?? ""} maxLength={300} placeholder={a?.ok === false ? "What is wrong? e.g. gland leaking, needs replacement" : "Remark"}
+                    <Input data-help={first ? "amc-visit-remark" : undefined} className="mt-2.5 h-11" value={a?.remark ?? ""} maxLength={300} placeholder={a?.ok === false ? "What is wrong? e.g. gland leaking, needs replacement" : "Remark"}
                       aria-label={`${i}: remark`} onChange={(e) => set(k, { remark: e.target.value })} />
                   )}
                   {a?.ok === true && !a.remark && !a.open && (
@@ -116,7 +117,7 @@ export function VisitForm(p: {
       ))}
 
       <FormSection title="Report" description="What you found on site and who accepted the visit.">
-        <Field label="Visit date" required><Input type="date" name="doneDate" required defaultValue={p.doneDate ?? p.today} max={p.today} className="h-11" /></Field>
+        <Field label="Visit date" required><Input data-help="amc-visit-date" type="date" name="doneDate" required defaultValue={p.doneDate ?? p.today} max={p.today} className="h-11" /></Field>
         <Field label="Engineer">
           {p.canPickEngineer ? (
             <Select name="engineerId" defaultValue={p.engineerId ?? ""} className="h-11">
@@ -128,19 +129,19 @@ export function VisitForm(p: {
           )}
         </Field>
         <Field label="Findings" className="sm:col-span-2" hint="What you saw on site, readings taken, faults found.">
-          <Textarea name="findings" rows={4} maxLength={5000} defaultValue={p.findings ?? ""} />
+          <Textarea data-help="amc-visit-findings" name="findings" rows={4} maxLength={5000} defaultValue={p.findings ?? ""} />
         </Field>
         <Field label="Recommendations" className="sm:col-span-2" hint="Repairs or spares to quote, actions for the customer.">
-          <Textarea name="recommendations" rows={3} maxLength={5000} defaultValue={p.recommendations ?? ""} />
+          <Textarea data-help="amc-visit-recommendations" name="recommendations" rows={3} maxLength={5000} defaultValue={p.recommendations ?? ""} />
         </Field>
         <Field label="Customer sign-off (name)" className="sm:col-span-2">
-          <Input name="customerSignoff" maxLength={120} defaultValue={p.customerSignoff ?? ""} placeholder="Name of the person who accepted the visit" autoComplete="off" className="h-11" />
+          <Input data-help="amc-visit-signoff" name="customerSignoff" maxLength={120} defaultValue={p.customerSignoff ?? ""} placeholder="Name of the person who accepted the visit" autoComplete="off" className="h-11" />
         </Field>
       </FormSection>
 
       <FormFooter cancelHref={p.cancelHref}
         note={allKeys.length > 0 ? `${answered.length} of ${allKeys.length} checked${notOk ? ` · ${notOk} not OK` : ""}` : undefined}>
-        <SubmitButton size="lg" pendingText="Saving report…">Save visit report</SubmitButton>
+        <SubmitButton data-help="amc-visit-save" size="lg" pendingText="Saving report…">Save visit report</SubmitButton>
       </FormFooter>
     </form>
   );

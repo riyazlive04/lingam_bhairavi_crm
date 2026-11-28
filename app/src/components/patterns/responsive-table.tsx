@@ -76,6 +76,8 @@ export type ResponsiveTableProps<T> = {
   /** Content of the group header row. Defaults to the group key. */
   groupHeader?: (group: string, rows: T[]) => ReactNode;
   className?: string;
+  /** data-help id on the root, for help tours. */
+  dataHelp?: string;
 };
 
 type CellObj = { value: ReactNode; className?: string; slot?: CardSlot };
@@ -110,7 +112,7 @@ function labelOf<T>(c: Column<T>) {
  * <ResponsiveTable cards={false} stickyFirst tall rows={groups} columns={[groupCol, ...sizeCols]} rowKey={(g) => g.key} />
  */
 export function ResponsiveTable<T>({
-  rows, columns, rowKey, rowClassName, rowId, footerRows, footer, caption, tall, flush, cards = true, stickyFirst, groupBy, groupHeader, className,
+  rows, columns, rowKey, rowClassName, rowId, footerRows, footer, caption, tall, flush, cards = true, stickyFirst, groupBy, groupHeader, className, dataHelp,
 }: ResponsiveTableProps<T>) {
   const renderRow = (r: T, i: number) => (
     <tr key={rowKey(r, i)} id={rowId?.(r)} className={rowClassName?.(r, i) || undefined}>
@@ -155,7 +157,7 @@ export function ResponsiveTable<T>({
     : footer;
 
   return (
-    <div className={cx("ui-table-wrap bg-surface", flush ? "rounded-none border-0" : "rounded-2xl border border-line shadow-sm", tall && "ui-table-tall", className)}>
+    <div data-help={dataHelp} className={cx("ui-table-wrap bg-surface", flush ? "rounded-none border-0" : "rounded-2xl border border-line shadow-sm", tall && "ui-table-tall", className)}>
       <table className={cx("ui-table", cards && "rt", stickyFirst && "rt-sticky-first")}>
         {caption && <caption className="sr-only">{caption}</caption>}
         <thead>

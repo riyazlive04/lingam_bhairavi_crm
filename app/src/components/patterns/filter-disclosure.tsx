@@ -20,7 +20,7 @@ export function FilterDisclosure({ activeCount, children, className }: { activeC
   }, []);
   return (
     <details ref={ref} open={activeCount > 0 || undefined} className={cx("lf-more min-w-0", className)}>
-      <summary className={buttonClass("secondary", "md", "w-full list-none sm:hidden [&::-webkit-details-marker]:hidden")}>
+      <summary data-help="list-filters-toggle" className={buttonClass("secondary", "md", "w-full list-none sm:hidden [&::-webkit-details-marker]:hidden")}>
         <SlidersHorizontal className="icon-sm" aria-hidden /> Filters{activeCount > 0 ? ` (${activeCount})` : ""}
       </summary>
       {children}

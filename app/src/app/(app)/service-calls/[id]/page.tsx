@@ -45,11 +45,11 @@ export default async function CallPage({ params, searchParams }: { params: Promi
   const engineerList = acc.manage
     ? await db.select({ id: users.id, name: users.name }).from(users).where(and(eq(users.role, "engineer"), eq(users.active, true))).orderBy(asc(users.name))
     : [];
-  const statusForm = (status: string, children: ReactNode, opts: { variant?: "primary" | "secondary" | "ghost"; pending?: string } = {}) => (
+  const statusForm = (status: string, children: ReactNode, opts: { variant?: "primary" | "secondary" | "ghost"; pending?: string; help?: string } = {}) => (
     <form action={updateCallStatus} key={status}>
       <input type="hidden" name="id" value={s.id} />
       <input type="hidden" name="status" value={status} />
-      <SubmitButton variant={opts.variant ?? "secondary"} pendingText={opts.pending ?? "Saving…"}>{children}</SubmitButton>
+      <SubmitButton data-help={opts.help} variant={opts.variant ?? "secondary"} pendingText={opts.pending ?? "Saving…"}>{children}</SubmitButton>
     </form>
   );
   const canInvoice = !openish && s.chargeable && acc.billing && !s.salesInvoiceId && Number(s.chargeAmount) > 0;
@@ -59,26 +59,26 @@ export default async function CallPage({ params, searchParams }: { params: Promi
   // ------------------------------------------------------------------ actions
   const primary = canWork && openish
     ? (s.status === "in_progress"
-      ? <LinkButton href="#resolve"><CheckCircle2 className="icon-sm" aria-hidden /> Mark resolved</LinkButton>
-      : statusForm("in_progress", <><Play className="icon-sm" aria-hidden /> {s.status === "open" && user.role === "engineer" ? "Take and start work" : "Start work"}</>, { variant: "primary", pending: "Starting…" }))
+      ? <LinkButton href="#resolve" data-help="sc-go-resolve"><CheckCircle2 className="icon-sm" aria-hidden /> Mark resolved</LinkButton>
+      : statusForm("in_progress", <><Play className="icon-sm" aria-hidden /> {s.status === "open" && user.role === "engineer" ? "Take and start work" : "Start work"}</>, { variant: "primary", pending: "Starting…", help: "sc-start-work" }))
     : canInvoice
-      ? <LinkButton href={invoiceHref}><Receipt className="icon-sm" aria-hidden /> Create invoice</LinkButton>
+      ? <LinkButton href={invoiceHref} data-help="sc-create-invoice"><Receipt className="icon-sm" aria-hidden /> Create invoice</LinkButton>
       : null;
   const secondary = row.customerPhone
-    ? <LinkButton variant="secondary" href={`tel:${row.customerPhone}`}><Phone className="icon-sm" aria-hidden /> Call customer</LinkButton>
+    ? <LinkButton variant="secondary" href={`tel:${row.customerPhone}`} data-help="sc-call-customer"><Phone className="icon-sm" aria-hidden /> Call customer</LinkButton>
     : undefined;
   const showPause = canWork && s.status === "in_progress" && !!s.engineerId;
   const showReopen = acc.write && s.status === "resolved" && canWork;
   const showClose = acc.write && s.status === "resolved" && acc.manage;
   const more = (showPause || showReopen || showClose) && (
     <>
-      {showPause && statusForm("assigned", <><Pause className="icon-sm" aria-hidden /> Pause (back to assigned)</>, { variant: "ghost", pending: "Pausing…" })}
-      {showReopen && statusForm("in_progress", <><RotateCcw className="icon-sm" aria-hidden /> Reopen call</>, { variant: "ghost", pending: "Reopening…" })}
+      {showPause && statusForm("assigned", <><Pause className="icon-sm" aria-hidden /> Pause (back to assigned)</>, { variant: "ghost", pending: "Pausing…", help: "sc-pause" })}
+      {showReopen && statusForm("in_progress", <><RotateCcw className="icon-sm" aria-hidden /> Reopen call</>, { variant: "ghost", pending: "Reopening…", help: "sc-reopen" })}
       {showClose && (
         <form action={updateCallStatus}>
           <input type="hidden" name="id" value={s.id} />
           <input type="hidden" name="status" value="closed" />
-          <ConfirmButton variant="ghost" stacked pendingText="Closing…" confirmLabel="Yes, close call"
+          <ConfirmButton data-help="sc-close" variant="ghost" stacked pendingText="Closing…" confirmLabel="Yes, close call"
             confirm="Close this call? A closed call cannot be reopened.">
             <Lock className="icon-sm" aria-hidden /> Close call
           </ConfirmButton>
@@ -132,7 +132,7 @@ export default async function CallPage({ params, searchParams }: { params: Promi
       }
       aside={
         <>
-          <SectionCard title="Call details" icon={FileText}>
+          <div data-help="sc-details"><SectionCard title="Call details" icon={FileText}>
             <KeyValueGrid columns={1} items={[
               { label: "Customer", value: <>{row.customerName}{row.customerPhone && <> · <a href={`tel:${row.customerPhone}`} className="text-brand-700 hover:underline dark:text-brand-300">{row.customerPhone}</a></>}</> },
               { label: "Reported by", value: s.reportedBy },
@@ -143,14 +143,14 @@ export default async function CallPage({ params, searchParams }: { params: Promi
               { label: "Response due by", value: `${fmtDateTime(s.dueBy)}${row.responseHours ? ` (${row.responseHours} h AMC)` : " (48 h, no AMC)"}` },
               ...(s.resolvedAt ? [{ label: "Resolved", value: fmtDateTime(s.resolvedAt) }] : []),
             ]} />
-          </SectionCard>
-          <SectionCard title="History">
+          </SectionCard></div>
+          <div data-help="sc-history"><SectionCard title="History">
             <StatusTimeline items={history} />
-          </SectionCard>
+          </SectionCard></div>
         </>
       }
     >
-      <SectionCard title="Problem reported" icon={Wrench}>
+      <div data-help="sc-problem"><SectionCard title="Problem reported" icon={Wrench}>
         <p className="whitespace-pre-line text-sm text-ink">{s.description}</p>
         {s.resolution && (
           <div className="mt-4 border-t border-line pt-4">
@@ -158,7 +158,7 @@ export default async function CallPage({ params, searchParams }: { params: Promi
             <p className="mt-1 whitespace-pre-line text-sm text-ink">{s.resolution}</p>
           </div>
         )}
-      </SectionCard>
+      </SectionCard></div>
 
       {acc.write && openish && (acc.manage || !s.engineerId) && (
         <SectionCard title="Engineer" icon={UserCheck}>
@@ -166,18 +166,18 @@ export default async function CallPage({ params, searchParams }: { params: Promi
             <form action={assignCall} className="flex flex-col gap-3 sm:flex-row sm:items-end">
               <input type="hidden" name="id" value={s.id} />
               <Field label="Assigned engineer" className="flex-1">
-                <Select name="engineerId" defaultValue={s.engineerId ?? ""} className="h-11 sm:h-9.5">
+                <Select data-help="sc-assign" name="engineerId" defaultValue={s.engineerId ?? ""} className="h-11 sm:h-9.5">
                   <option value="">Unassigned</option>
                   {engineerList.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
                 </Select>
               </Field>
-              <SubmitButton variant="secondary" className="max-sm:h-11">Save engineer</SubmitButton>
+              <SubmitButton data-help="sc-assign-save" variant="secondary" className="max-sm:h-11">Save engineer</SubmitButton>
             </form>
           ) : (
             <form action={assignCall}>
               <input type="hidden" name="id" value={s.id} />
               <input type="hidden" name="engineerId" value={user.id} />
-              <SubmitButton size="lg" variant="secondary" className="w-full sm:w-auto">Take this call</SubmitButton>
+              <SubmitButton data-help="sc-take" size="lg" variant="secondary" className="w-full sm:w-auto">Take this call</SubmitButton>
             </form>
           )}
         </SectionCard>
@@ -188,19 +188,19 @@ export default async function CallPage({ params, searchParams }: { params: Promi
           <form action={resolveCall} className="space-y-4">
             <input type="hidden" name="id" value={s.id} />
             <Field label="What was done?" required>
-              <Textarea name="resolution" required rows={4} maxLength={4000} placeholder="e.g. Replaced jockey pump pressure switch, tested auto start, system normal" />
+              <Textarea data-help="sc-resolution" name="resolution" required rows={4} maxLength={4000} placeholder="e.g. Replaced jockey pump pressure switch, tested auto start, system normal" />
             </Field>
             <div className="grid gap-4 sm:grid-cols-2">
-              <label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg border border-line px-3 text-sm text-ink hover:border-line-strong">
+              <label data-help="sc-chargeable" className="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg border border-line px-3 text-sm text-ink hover:border-line-strong">
                 <input type="checkbox" name="chargeable" defaultChecked={s.chargeable} className="icon-sm accent-brand-600" />
                 Chargeable to the customer
               </label>
               <Field label="Charge amount (₹, excl. GST)" hint={s.contractId ? "Only for work or spares outside the AMC coverage." : "No AMC, so this call is billable."}>
-                <Input type="number" name="chargeAmount" min={0} step="0.01" inputMode="decimal" className="h-11 text-right sm:h-9.5" defaultValue={Number(s.chargeAmount) || ""} />
+                <Input data-help="sc-charge-amount" type="number" name="chargeAmount" min={0} step="0.01" inputMode="decimal" className="h-11 text-right sm:h-9.5" defaultValue={Number(s.chargeAmount) || ""} />
               </Field>
             </div>
             <div className="flex justify-end">
-              <SubmitButton size="lg" pendingText="Saving…" className="w-full sm:w-auto"><CheckCircle2 className="icon-sm" aria-hidden /> Mark resolved</SubmitButton>
+              <SubmitButton data-help="sc-resolve" size="lg" pendingText="Saving…" className="w-full sm:w-auto"><CheckCircle2 className="icon-sm" aria-hidden /> Mark resolved</SubmitButton>
             </div>
           </form>
         </SectionCard>
@@ -218,7 +218,7 @@ export default async function CallPage({ params, searchParams }: { params: Promi
                 <input type="checkbox" name="chargeable" defaultChecked={s.chargeable} className="icon-sm accent-brand-600" /> Chargeable
               </label>
               <Field label="Amount (₹)"><Input type="number" name="chargeAmount" min={0} step="0.01" inputMode="decimal" className="text-right" defaultValue={Number(s.chargeAmount) || ""} /></Field>
-              <SubmitButton variant="secondary">Update charge</SubmitButton>
+              <SubmitButton data-help="sc-update-charge" variant="secondary">Update charge</SubmitButton>
             </form>
           )}
         </SectionCard>

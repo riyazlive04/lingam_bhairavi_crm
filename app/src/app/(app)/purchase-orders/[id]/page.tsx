@@ -122,17 +122,17 @@ export default async function PurchaseOrderPage({ params, searchParams }: { para
   const primary = isDraft ? (
     <form action={markPoSent}>
       <input type="hidden" name="id" value={id} />
-      <SubmitButton pendingText="Updating…" confirm="Mark this PO as sent to the vendor? Linked customer order lines will show as ordered.">
+      <SubmitButton data-help="po-mark-sent" pendingText="Updating…" confirm="Mark this PO as sent to the vendor? Linked customer order lines will show as ordered.">
         <Send className="icon-sm" aria-hidden /> Mark as sent
       </SubmitButton>
     </form>
   ) : canBill ? (
-    <LinkButton href={`/purchases/new?po=${id}`}><FileText className="icon-sm" aria-hidden /> Create purchase invoice</LinkButton>
+    <LinkButton href={`/purchases/new?po=${id}`} data-help="po-create-bill"><FileText className="icon-sm" aria-hidden /> Create purchase invoice</LinkButton>
   ) : null;
   const secondary = (
     <>
-      <LinkButton href={`/purchase-orders/${id}/print`} variant="secondary"><Printer className="icon-sm" aria-hidden /> Print</LinkButton>
-      {isDraft && <LinkButton href={`/purchase-orders/${id}/edit`} variant="secondary"><Pencil className="icon-sm" aria-hidden /> Edit</LinkButton>}
+      <LinkButton href={`/purchase-orders/${id}/print`} variant="secondary" data-help="po-print"><Printer className="icon-sm" aria-hidden /> Print</LinkButton>
+      {isDraft && <LinkButton href={`/purchase-orders/${id}/edit`} variant="secondary" data-help="po-edit"><Pencil className="icon-sm" aria-hidden /> Edit</LinkButton>}
     </>
   );
   const more = (canCancel || canClose) ? (
@@ -141,9 +141,9 @@ export default async function PurchaseOrderPage({ params, searchParams }: { para
         <form action={closePo} className="space-y-2 p-1">
           <input type="hidden" name="id" value={id} />
           <Field label="Reason for closing" hint="Nothing more will come from the vendor. Bills already raised stay as they are.">
-            <Input name="reason" maxLength={500} placeholder="e.g. balance not required" />
+            <Input name="reason" maxLength={500} placeholder="e.g. balance not required" data-help="po-close-reason" />
           </Field>
-          <ConfirmButton variant="ghost" stacked pendingText="Closing…" confirmLabel="Yes, close PO" confirm="Close this purchase order?">
+          <ConfirmButton variant="ghost" data-help="po-close" stacked pendingText="Closing…" confirmLabel="Yes, close PO" confirm="Close this purchase order?">
             <Lock className="icon-sm" aria-hidden /> Close PO
           </ConfirmButton>
         </form>
@@ -208,7 +208,7 @@ export default async function PurchaseOrderPage({ params, searchParams }: { para
       }
       aside={
         <>
-          <SectionCard title="Summary">
+          <div data-help="po-summary"><SectionCard title="Summary">
             <SummaryRows rows={[
               ["Subtotal", money(po.subtotal)],
               ["GST", money(po.taxAmount)],
@@ -217,14 +217,14 @@ export default async function PurchaseOrderPage({ params, searchParams }: { para
               ["Bills", activeBills.length ? `${activeBills.length} · ${money(activeBills.reduce((s, b) => s + b.total, 0))}` : "None yet"],
               ["Expected delivery", <span key="e" className={cx(late && "text-danger")}>{po.expectedDate ? fmtDate(po.expectedDate) : "-"}</span>],
             ]} />
-          </SectionCard>
+          </SectionCard></div>
           <SectionCard title="Activity">
             <ActivityFeed items={activityItems} />
           </SectionCard>
         </>
       }
     >
-      <SectionCard title="Lines" count={lines.length} flush
+      <div data-help="po-lines-card"><SectionCard title="Lines" count={lines.length} flush
         actions={isDraft && lines.length === 0 ? <LinkButton href={`/purchase-orders/${id}/edit`} size="sm" variant="secondary">Add lines</LinkButton> : undefined}
         empty={lines.length === 0 && "No lines on this PO yet. Edit the draft to add items."}>
         <ResponsiveTable flush rows={lines} columns={lineCols} rowKey={(x) => x.l.id} caption="PO lines"
@@ -233,12 +233,12 @@ export default async function PurchaseOrderPage({ params, searchParams }: { para
             { key: "gst", label: "GST", labelAlign: "right", className: "", labelClassName: "text-ink-soft", cells: { amount: money(po.taxAmount) } },
             { key: "total", label: "Total", labelAlign: "right", className: "", labelClassName: "font-semibold", cells: { amount: { value: money(po.total), className: "font-semibold" } } },
           ]} />
-      </SectionCard>
+      </SectionCard></div>
 
-      <SectionCard title="Bills" count={bills.length} icon={FileText} flush
+      <div data-help="po-bills"><SectionCard title="Bills" count={bills.length} icon={FileText} flush
         empty={bills.length === 0 && (live ? "No bills yet. When the vendor's invoice arrives, use Create purchase invoice." : "No bills raised against this PO.")}>
         <ResponsiveTable flush rows={bills} columns={billCols} rowKey={(b) => b.id} caption="Bills" />
-      </SectionCard>
+      </SectionCard></div>
 
       <SectionCard title="Details">
         <KeyValueGrid items={[

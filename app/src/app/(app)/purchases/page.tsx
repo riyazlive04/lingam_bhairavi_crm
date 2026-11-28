@@ -111,22 +111,22 @@ export default async function PurchasesPage({ searchParams }: { searchParams: Pr
     <ListPage
       title="Purchase invoices"
       subtitle="Supplier bills. Posting an invoice updates latest item prices, the vendor master and stock automatically."
-      primaryAction={write && <LinkButton href="/purchases/new"><Plus className="icon-sm" aria-hidden /> New invoice</LinkButton>}
+      primaryAction={write && <LinkButton href="/purchases/new" data-help="pi-new"><Plus className="icon-sm" aria-hidden /> New invoice</LinkButton>}
       notices={<Flash ok={sp.ok} err={sp.err} />}
       stats={
         <MetricStrip>
-          <Metric label="Outstanding payable" value={moneyShort(summary.outstanding)} href={href({ status: "unpaid", page: undefined })} />
-          <Metric label="Overdue" value={moneyShort(summary.overdue)} tone={summary.overdue > 0.5 ? "bad" : "default"} href={href({ status: "overdue", page: undefined })} />
+          <div data-help="pi-metric-outstanding"><Metric label="Outstanding payable" value={moneyShort(summary.outstanding)} href={href({ status: "unpaid", page: undefined })} /></div>
+          <div data-help="pi-metric-overdue"><Metric label="Overdue" value={moneyShort(summary.overdue)} tone={summary.overdue > 0.5 ? "bad" : "default"} href={href({ status: "overdue", page: undefined })} /></div>
           <Metric label="Purchases this month" value={moneyShort(summary.month)} />
-          <Metric label="Drafts to post" value={summary.drafts} tone={summary.drafts > 0 ? "warn" : "default"} href={href({ status: "draft", page: undefined })} hint="Prices update only after posting" />
+          <div data-help="pi-metric-drafts"><Metric label="Drafts to post" value={summary.drafts} tone={summary.drafts > 0 ? "warn" : "default"} href={href({ status: "draft", page: undefined })} hint="Prices update only after posting" /></div>
         </MetricStrip>
       }
       filters={
         <>
-          <FilterPills label="Filter by status" items={pills} />
-          <ListFilters q={sp.q} placeholder="Search invoice no. or vendor" clearHref={href({ q: undefined, vendor: undefined, project: undefined, from: undefined, to: undefined, page: undefined })}
+          <div data-help="pi-status-filter"><FilterPills label="Filter by status" items={pills} /></div>
+          <div data-help="pi-search"><ListFilters q={sp.q} placeholder="Search invoice no. or vendor" clearHref={href({ q: undefined, vendor: undefined, project: undefined, from: undefined, to: undefined, page: undefined })}
             activeCount={activeFilters} hidden={{ status }}>
-            <Select name="vendor" defaultValue={sp.vendor ?? ""} aria-label="Vendor">
+            <Select name="vendor" defaultValue={sp.vendor ?? ""} aria-label="Vendor" data-help="pi-vendor-filter">
               <option value="">All vendors</option>
               {vendorList.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
             </Select>
@@ -137,7 +137,7 @@ export default async function PurchasesPage({ searchParams }: { searchParams: Pr
             </Select>
             <Input type="date" name="from" defaultValue={sp.from} aria-label="From date" title="From date" />
             <Input type="date" name="to" defaultValue={sp.to} aria-label="To date" title="To date" />
-          </ListFilters>
+          </ListFilters></div>
         </>
       }
       isEmpty={rows.length === 0}
@@ -150,7 +150,7 @@ export default async function PurchasesPage({ searchParams }: { searchParams: Pr
       resultSummary={`${total} purchase invoice${total === 1 ? "" : "s"}`}
       pagination={<Pagination page={page} pages={pages} total={total} noun="invoices" href={(p) => href({ page: p })} />}
     >
-      <ResponsiveTable rows={rows} columns={columns} rowKey={(r) => r.inv.id} caption="Purchase invoices" />
+      <div data-help="pi-list"><ResponsiveTable rows={rows} columns={columns} rowKey={(r) => r.inv.id} caption="Purchase invoices" /></div>
     </ListPage>
   );
 }

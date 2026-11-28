@@ -111,7 +111,7 @@ export function ListFilters({ q, placeholder = "Search", children, clearHref, ac
       )}>
       {hidden && Object.entries(hidden).map(([k, v]) => (v != null && v !== "" ? <input key={k} type="hidden" name={k} value={String(v)} /> : null))}
       {searchName !== false && (
-        <label className="relative col-span-2 min-w-0 lg:w-72 lg:flex-none">
+        <label data-help="list-search" className="relative col-span-2 min-w-0 lg:w-72 lg:flex-none">
           <span className="sr-only">Search</span>
           <Search className="icon-sm pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-faint" aria-hidden />
           <Input name={searchName} type="search" defaultValue={q} placeholder={placeholder} className="pl-9" />

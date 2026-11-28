@@ -57,7 +57,7 @@ export default async function PrintPurchaseOrderPage({ params }: { params: Promi
     >
       <p>Dear Sir or Madam, please supply the following material as per the terms below.</p>
 
-      <DocTable>
+      <div data-help="po-print-lines"><DocTable>
         <thead>
           <tr>
             <th>#</th><th>Description</th><th>HSN</th><th className="num">Qty</th><th>UOM</th><th className="num">Rate</th><th className="num">GST</th><th className="num">Amount</th>
@@ -81,9 +81,9 @@ export default async function PrintPurchaseOrderPage({ params }: { params: Promi
             </tr>
           ))}
         </tbody>
-      </DocTable>
+      </DocTable></div>
 
-      <section className="grid gap-4 sm:grid-cols-2">
+      <section data-help="po-print-totals" className="grid gap-4 sm:grid-cols-2">
         <GstSummaryTable intra={intra} rows={summary} />
         <DocTotals
           taxable={Number(po.subtotal)}
@@ -95,11 +95,11 @@ export default async function PrintPurchaseOrderPage({ params }: { params: Promi
       </section>
 
       {terms.length > 0 && (
-        <DocNotes title="Terms and conditions">
+        <div data-help="po-print-terms"><DocNotes title="Terms and conditions">
           <ol className="list-decimal space-y-0.5 pl-5">
             {terms.map((t, i) => <li key={i}>{t.replace(/^\d+[.)]\s*/, "")}</li>)}
           </ol>
-        </DocNotes>
+        </DocNotes></div>
       )}
 
       {row.raisedBy && <DocNotes><p>Raised by {row.raisedBy}{row.raisedPhone ? ` · ${row.raisedPhone}` : ""}</p></DocNotes>}

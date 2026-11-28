@@ -72,9 +72,9 @@ export default async function ExpenseDetailPage({ params, searchParams }: { para
       <input type="hidden" name="ids" value={e.id} />
       <input type="hidden" name="back" value={`/expenses/${e.id}`} />
       {decision === "approve" ? (
-        <SubmitButton name="decision" value="approve" variant="success" pendingText="Approving…"><Check className="icon-sm" aria-hidden /> Approve voucher</SubmitButton>
+        <SubmitButton data-help="expense-approve" name="decision" value="approve" variant="success" pendingText="Approving…"><Check className="icon-sm" aria-hidden /> Approve voucher</SubmitButton>
       ) : (
-        <ConfirmButton name="decision" value="reject" variant="secondary" className="text-danger" confirmVariant="danger" stacked pendingText="Rejecting…"
+        <ConfirmButton data-help="expense-reject" name="decision" value="reject" variant="secondary" className="text-danger" confirmVariant="danger" stacked pendingText="Rejecting…"
           confirm="Reject this voucher? It will not be added to the project cost." confirmLabel="Yes, reject voucher">
           <X className="icon-sm" aria-hidden /> Reject voucher
         </ConfirmButton>
@@ -96,12 +96,12 @@ export default async function ExpenseDetailPage({ params, searchParams }: { para
           <MetaChip label="By">{row.userName ?? "-"}</MetaChip>
         </>
       }
-      primaryAction={canReview ? reviewForm("approve") : canEdit ? <LinkButton href="#edit-voucher"><Pencil className="icon-sm" aria-hidden /> Edit voucher</LinkButton> : undefined}
+      primaryAction={canReview ? reviewForm("approve") : canEdit ? <LinkButton href="#edit-voucher" data-help="expense-edit"><Pencil className="icon-sm" aria-hidden /> Edit voucher</LinkButton> : undefined}
       secondaryActions={canReview ? reviewForm("reject") : undefined}
       moreActions={canDelete ? (
         <form action={deleteExpense}>
           <input type="hidden" name="id" value={e.id} />
-          <ConfirmButton variant="ghost" className="text-danger" confirmVariant="danger" stacked pendingText="Deleting…"
+          <ConfirmButton data-help="expense-delete" variant="ghost" className="text-danger" confirmVariant="danger" stacked pendingText="Deleting…"
             confirm={`Delete voucher ${e.voucherNo}? This cannot be undone.`} confirmLabel="Yes, delete voucher">
             <Trash2 className="icon-sm" aria-hidden /> Delete voucher
           </ConfirmButton>
@@ -109,7 +109,7 @@ export default async function ExpenseDetailPage({ params, searchParams }: { para
       ) : undefined}
       notices={<Flash ok={sp.ok} err={sp.err} />}
     >
-      <SectionCard title="Details">
+      <div data-help="expense-details"><SectionCard title="Details">
         <KeyValueGrid items={[
           { label: "Date", value: fmtDate(e.date) },
           { label: "Amount", value: money(e.amount) },
@@ -120,12 +120,12 @@ export default async function ExpenseDetailPage({ params, searchParams }: { para
           { label: "Reviewed by", value: e.status === "pending" ? <StatusPill status="pending" label="Awaiting approval" /> : row.approverName },
           { label: "Description", value: e.description, wide: true },
         ]} />
-      </SectionCard>
+      </SectionCard></div>
 
-      <SectionCard title="Charged to" icon={FolderKanban} count={allocs.length} flush={allocs.length > 0}
+      <div data-help="expense-charged-to"><SectionCard title="Charged to" icon={FolderKanban} count={allocs.length} flush={allocs.length > 0}
         empty={allocs.length === 0 && "Office overhead. This voucher is not charged to any project."}>
         <ResponsiveTable flush rows={allocs} columns={allocCols} rowKey={(a) => a.id} caption="Project allocations" />
-      </SectionCard>
+      </SectionCard></div>
 
       {canEdit && (
         <section id="edit-voucher" className="scroll-mt-36 space-y-4">

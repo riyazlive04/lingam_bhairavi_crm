@@ -199,69 +199,71 @@ export default async function Dashboard() {
   const monthName = (m: string) => new Date(`${m}-01T00:00:00Z`).toLocaleDateString("en-IN", { month: "long", timeZone: "UTC" });
 
   // ------------------------------------------------------------------ metric groups
+  /** Each tile gets a data-help id so the help tour can point at it. */
+  const tile = (id: string, node: ReactNode) => <div key={id} data-help={`home-metric-${id}`}>{node}</div>;
   const focus: ReactNode[] = [];
   if (show.approval && approvals != null) focus.push(
-    <Metric key="appr" icon={ClipboardCheck} label="Awaiting your approval" value={qty(approvals)}
-      hint={approvals ? "Quotes waiting before they can be sent" : "No quotes waiting"} tone={approvals ? "warn" : "good"} href="/quotations?approval=pending" />,
+    tile("approvals", <Metric icon={ClipboardCheck} label="Awaiting your approval" value={qty(approvals)}
+      hint={approvals ? "Quotes waiting before they can be sent" : "No quotes waiting"} tone={approvals ? "warn" : "good"} href="/quotations?approval=pending" />),
   );
   if (show.followups && qk) focus.push(
-    <Metric key="fu" icon={PhoneCall} label="Follow-ups due" value={qty(qk.fuOverdue + qk.fuToday)}
-      hint={`${qk.fuToday} today · ${qk.fuOverdue} overdue`} tone={qk.fuOverdue ? "bad" : qk.fuToday ? "warn" : "good"} href="/follow-ups" />,
+    tile("followups", <Metric icon={PhoneCall} label="Follow-ups due" value={qty(qk.fuOverdue + qk.fuToday)}
+      hint={`${qk.fuToday} today · ${qk.fuOverdue} overdue`} tone={qk.fuOverdue ? "bad" : qk.fuToday ? "warn" : "good"} href="/follow-ups" />),
   );
   if (show.amc && amc) focus.push(
-    <Metric key="amc" icon={Wrench} label="AMC visits this week" value={qty(amc.due)}
-      hint={amc.overdue ? `${amc.overdue} overdue` : "Next 7 days"} tone={amc.overdue ? "bad" : amc.due ? "warn" : "good"} href="/amc" />,
+    tile("amc", <Metric icon={Wrench} label="AMC visits this week" value={qty(amc.due)}
+      hint={amc.overdue ? `${amc.overdue} overdue` : "Next 7 days"} tone={amc.overdue ? "bad" : amc.due ? "warn" : "good"} href="/amc" />),
   );
   if (show.deliveries && pd) focus.push(
-    <Metric key="del" icon={Truck} label="PO lines to deliver" value={qty(pd.total)}
-      hint={`${pd.overdue} overdue across ${pd.orders} orders`} tone={pd.overdue ? "bad" : pd.total ? "warn" : "good"} href="/orders" />,
+    tile("deliveries", <Metric icon={Truck} label="PO lines to deliver" value={qty(pd.total)}
+      hint={`${pd.overdue} overdue across ${pd.orders} orders`} tone={pd.overdue ? "bad" : pd.total ? "warn" : "good"} href="/orders" />),
   );
 
   const sales: ReactNode[] = [];
   if (show.quotes && qk) {
     sales.push(
-      <Metric key="pipe" icon={TrendingUp} label="Open pipeline" value={moneyShort(qk.pipeline)} hint={`${qk.pipelineCount} quotes sent or in negotiation`} href="/quotations?status=sent" />,
-      <Metric key="qm" icon={FileText} label="Quoted this month" value={moneyShort(qk.thisMonthValue)}
+      tile("pipeline", <Metric icon={TrendingUp} label="Open pipeline" value={moneyShort(qk.pipeline)} hint={`${qk.pipelineCount} quotes sent or in negotiation`} href="/quotations?status=sent" />),
+      tile("quoted", <Metric icon={FileText} label="Quoted this month" value={moneyShort(qk.thisMonthValue)}
         trend={quoteTrend == null ? undefined : { value: quoteTrend, goodWhen: "up", label: "vs same days last month" }}
-        hint={`${qty(qk.thisMonth)} quotes · win rate ${qk.decided ? pct((qk.won / qk.decided) * 100, 0) : "-"} (12 months)`} href="/quotations" />,
+        hint={`${qty(qk.thisMonth)} quotes · win rate ${qk.decided ? pct((qk.won / qk.decided) * 100, 0) : "-"} (12 months)`} href="/quotations" />),
     );
   }
   if (show.chart && lastFull) sales.push(
-    <Metric key="inv" icon={Receipt} label={`Invoiced in ${monthName(lastFull.month)}`} value={moneyShort(lastFull.sales)}
+    tile("invoiced", <Metric icon={Receipt} label={`Invoiced in ${monthName(lastFull.month)}`} value={moneyShort(lastFull.sales)}
       trend={salesTrend == null ? undefined : { value: salesTrend, goodWhen: "up", label: prevFull ? `vs ${monthName(prevFull.month)}` : undefined }}
-      hint={salesTrend == null ? "Last full month" : undefined} />,
+      hint={salesTrend == null ? "Last full month" : undefined} />),
   );
 
   const moneyTiles: ReactNode[] = [];
   if (show.profit && profit) moneyTiles.push(
-    <Metric key="pnl" icon={LineChart} label="Profit this month" value={moneyShort(profit.netProfit)}
+    tile("profit", <Metric icon={LineChart} label="Profit this month" value={moneyShort(profit.netProfit)}
       hint={`${moneyShort(profit.sales)} sales · gross ${moneyShort(profit.grossProfit)}${profit.sales ? ` (${pct(profit.grossMarginPct, 0)})` : ""}`}
-      tone={profit.netProfit < 0 ? "bad" : profit.sales ? "good" : "default"} href="/reports?tab=pnl" />,
+      tone={profit.netProfit < 0 ? "bad" : profit.sales ? "good" : "default"} href="/reports?tab=pnl" />),
   );
   if (show.receivables && rk) moneyTiles.push(
-    <Metric key="rcv" icon={Wallet} label="Receivables" value={moneyShort(rk.outstanding)}
-      hint={`${moneyShort(rk.overdue)} overdue (${rk.overdueCount} invoices)`} tone={rk.overdue ? "bad" : "default"} href="/billing" />,
+    tile("receivables", <Metric icon={Wallet} label="Receivables" value={moneyShort(rk.outstanding)}
+      hint={`${moneyShort(rk.overdue)} overdue (${rk.overdueCount} invoices)`} tone={rk.overdue ? "bad" : "default"} href="/billing" />),
   );
   if (show.payables && pk) moneyTiles.push(
-    <Metric key="pay" icon={ShoppingCart} label="Payables due in 7 days" value={moneyShort(pk.due)}
-      hint={`${pk.count} vendor bills, overdue included`} tone={pk.count ? "warn" : "good"} href="/purchases" />,
+    tile("payables", <Metric icon={ShoppingCart} label="Payables due in 7 days" value={moneyShort(pk.due)}
+      hint={`${pk.count} vendor bills, overdue included`} tone={pk.count ? "warn" : "good"} href="/purchases" />),
   );
 
   const ops: ReactNode[] = [];
   if (show.refills && rf) ops.push(
-    <Metric key="ref" icon={FireExtinguisher} label="Refills due in 10 days" value={qty(rf.units)}
-      hint={`${rf.customers} customers · ${rf.overdue} overdue`} tone={rf.overdue ? "bad" : rf.units ? "warn" : "good"} href="/refills" />,
+    tile("refills", <Metric icon={FireExtinguisher} label="Refills due in 10 days" value={qty(rf.units)}
+      hint={`${rf.customers} customers · ${rf.overdue} overdue`} tone={rf.overdue ? "bad" : rf.units ? "warn" : "good"} href="/refills" />),
   );
   if (show.projects && pj) ops.push(
-    <Metric key="prj" icon={FolderKanban} label="Active projects" value={qty(pj.active)}
+    tile("projects", <Metric icon={FolderKanban} label="Active projects" value={qty(pj.active)}
       hint={money ? `Average margin ${pj.avgMargin == null ? "-" : pct(pj.avgMargin, 0)}` : "Open the list for site details"}
-      tone={money && pj.avgMargin != null && pj.avgMargin < 10 ? "warn" : "default"} href="/projects" />,
+      tone={money && pj.avgMargin != null && pj.avgMargin < 10 ? "warn" : "default"} href="/projects" />),
   );
   if (show.stale && stale != null) ops.push(
-    <Metric key="stale" icon={Tags} label="Prices to confirm again" value={qty(stale)} hint="Item groups with old prices" tone={stale ? "warn" : "good"} href="/alerts?agent=stale_price" />,
+    tile("stale-prices", <Metric icon={Tags} label="Prices to confirm again" value={qty(stale)} hint="Item groups with old prices" tone={stale ? "warn" : "good"} href="/alerts?agent=stale_price" />),
   );
   if (show.lowStock && low != null) ops.push(
-    <Metric key="low" icon={Warehouse} label="Low stock items" value={qty(low)} hint="Below the reorder level" tone={low ? "warn" : "good"} href="/alerts?agent=low_stock" />,
+    tile("low-stock", <Metric icon={Warehouse} label="Low stock items" value={qty(low)} hint="Below the reorder level" tone={low ? "warn" : "good"} href="/alerts?agent=low_stock" />),
   );
 
   const groups = [
@@ -305,7 +307,7 @@ export default async function Dashboard() {
           <div className="min-w-0">
             <p className="flex items-center gap-2 text-overline uppercase text-white/80"><CalendarDays className="icon-sm" aria-hidden />{longDate}</p>
             <h1 className="mt-2 font-display text-[1.75rem] font-bold leading-9 tracking-tight sm:text-display">{greet}, {firstName}</h1>
-            <p className="mt-1.5 max-w-xl text-sm text-white/90">{ROLES[role]} workspace. {summary}</p>
+            <p data-help="home-summary" className="mt-1.5 max-w-xl text-sm text-white/90">{ROLES[role]} workspace. {summary}</p>
             <p className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-white/12 px-3 py-1 text-caption text-white/90 ring-1 ring-inset ring-white/20">
               <Clock className="icon-xs" aria-hidden />
               Agents saved about {qty(Math.round(hoursSaved * 10) / 10)} h of checking this month
@@ -313,11 +315,11 @@ export default async function Dashboard() {
           </div>
           <div className="flex flex-wrap gap-2">
             {canWrite(role, "quotations") && (
-              <Link href="/quotations/new" className={buttonClass("secondary", "lg", "border-transparent text-brand-700 dark:text-brand-300")}>
+              <Link href="/quotations/new" data-help="home-new-quote" className={buttonClass("secondary", "lg", "border-transparent text-brand-700 dark:text-brand-300")}>
                 <Plus className="icon-sm" aria-hidden /> New quotation
               </Link>
             )}
-            <Link href="/alerts" className={buttonClass("ghost", "lg", "bg-white/15 text-white ring-1 ring-inset ring-white/25 hover:bg-white/25 hover:text-white")}>
+            <Link href="/alerts" data-help="home-view-alerts" className={buttonClass("ghost", "lg", "bg-white/15 text-white ring-1 ring-inset ring-white/25 hover:bg-white/25 hover:text-white")}>
               <Bell className="icon-sm" aria-hidden /> View alerts
             </Link>
           </div>
@@ -326,7 +328,7 @@ export default async function Dashboard() {
 
       {/* Role-based summary */}
       {groups.map((g) => (
-        <section key={g.id} aria-labelledby={`kpi-${g.id}`}>
+        <section key={g.id} aria-labelledby={`kpi-${g.id}`} data-help={`home-group-${g.id}`}>
           <h2 id={`kpi-${g.id}`} className="mb-2 text-overline uppercase text-ink-soft">{g.title}</h2>
           <MetricStrip className={cx(g.tiles.length === 3 && "lg:grid-cols-3", g.tiles.length === 2 && "lg:grid-cols-2")}>{g.tiles}</MetricStrip>
         </section>
@@ -334,7 +336,7 @@ export default async function Dashboard() {
 
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_24rem]">
         <div className="min-w-0 space-y-4">
-          <SectionCard title="Needs your attention" icon={Bell} count={attention.length} flush
+          <div data-help="home-attention"><SectionCard title="Needs your attention" icon={Bell} count={attention.length} flush
             actions={<CardLink href="/alerts">All alerts</CardLink>}
             empty={attention.length === 0 && "All clear. The agents found nothing for you today."}>
             <ul className="divide-y divide-line">
@@ -356,10 +358,10 @@ export default async function Dashboard() {
                 );
               })}
             </ul>
-          </SectionCard>
+          </SectionCard></div>
 
           {show.chart && series.length > 0 && (
-            <SectionCard title="Sales vs quotes" description="Last 6 months, by month" icon={BarChart3} actions={show.profit ? <CardLink href="/reports">Reports</CardLink> : undefined}>
+            <div data-help="home-chart"><SectionCard title="Sales vs quotes" description="Last 6 months, by month" icon={BarChart3} actions={show.profit ? <CardLink href="/reports">Reports</CardLink> : undefined}>
               <BarChart data={series} title="Invoiced sales and quoted value for the last six months" description="The table below has the same numbers."
                 category={(d) => chartMonth(d.month)} categoryLong={(d) => chartMonth(d.month, false)} width={640} height={240} table
                 emptyText="No quotes or invoices yet"
@@ -367,19 +369,19 @@ export default async function Dashboard() {
                   { key: "sales", label: "Sales (invoiced)", shortLabel: "Sales", value: (d) => d.sales },
                   { key: "quoted", label: "Quoted (sent quotes)", shortLabel: "Quoted", value: (d) => d.quoted },
                 ]} />
-            </SectionCard>
+            </SectionCard></div>
           )}
 
           {recent.length > 0 && (
-            <SectionCard title="Recent quotations" icon={FileText} flush actions={<CardLink href="/quotations">All quotations</CardLink>}>
+            <div data-help="home-recent-quotes"><SectionCard title="Recent quotations" icon={FileText} flush actions={<CardLink href="/quotations">All quotations</CardLink>}>
               <ResponsiveTable flush rows={recent} columns={recentCols} rowKey={(q) => q.id} caption="Recent quotations" />
-            </SectionCard>
+            </SectionCard></div>
           )}
         </div>
 
         <div className="min-w-0 space-y-4">
           {show.deliveries && (
-            <SectionCard title="Pending deliveries" icon={Truck} flush actions={<CardLink href="/orders">All orders</CardLink>}
+            <div data-help="home-deliveries"><SectionCard title="Pending deliveries" icon={Truck} flush actions={<CardLink href="/orders">All orders</CardLink>}
               empty={lines.length === 0 && "Every customer PO line has been delivered."}>
               <ul className="divide-y divide-line">
                 {lines.map((l) => {
@@ -402,11 +404,11 @@ export default async function Dashboard() {
                   );
                 })}
               </ul>
-            </SectionCard>
+            </SectionCard></div>
           )}
 
           {show.refills && (
-            <SectionCard title="Refills due in 10 days" icon={FireExtinguisher} flush actions={<CardLink href="/refills">Refill tracker</CardLink>}
+            <div data-help="home-refills"><SectionCard title="Refills due in 10 days" icon={FireExtinguisher} flush actions={<CardLink href="/refills">Refill tracker</CardLink>}
               empty={refills.length === 0 && "No refills due in the next 10 days."}>
               <ul className="divide-y divide-line">
                 {refills.map((r) => (
@@ -421,7 +423,7 @@ export default async function Dashboard() {
                   </li>
                 ))}
               </ul>
-            </SectionCard>
+            </SectionCard></div>
           )}
         </div>
       </div>

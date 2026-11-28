@@ -72,16 +72,17 @@ export function BoqImport(props: BoqImportProps) {
         >
           <FormSection title="Upload the consultant's BOQ" description="Excel (.xlsx) or CSV, up to 8 MB.">
             <Field label="Customer" required className="sm:col-span-2" hint="The quotation is made out to this customer">
-              <CustomerPicker customers={props.customers} value={customerId} onChange={setCustomerId} />
+              <div data-help="boq-import-customer"><CustomerPicker customers={props.customers} value={customerId} onChange={setCustomerId} /></div>
             </Field>
             <Field label="Project name">
-              <Input name="projectName" maxLength={200} value={projectName} onChange={(e) => setProjectName(e.target.value)} placeholder="For example: hydrant and sprinkler for new plant" />
+              <Input data-help="boq-import-project" name="projectName" maxLength={200} value={projectName} onChange={(e) => setProjectName(e.target.value)} placeholder="For example: hydrant and sprinkler for new plant" />
             </Field>
             <Field label="Site location">
               <Input name="siteLocation" maxLength={200} value={siteLocation} onChange={(e) => setSiteLocation(e.target.value)} placeholder="For example: SIPCOT Phase II, Hosur" />
             </Field>
             <Field label="BOQ file" required className="sm:col-span-2" hint="All sheets are read. Formulas are not run; we read the values Excel saved.">
               <Input
+                data-help="boq-import-file"
                 name="file"
                 type="file"
                 required
@@ -104,14 +105,14 @@ export function BoqImport(props: BoqImportProps) {
             )}
           </FormSection>
           <FormFooter cancelHref="/quotations" note={!ready && !pending ? "Choose a customer and a file to continue." : undefined}>
-            <Button type="submit" disabled={!ready || pending}>
+            <Button type="submit" disabled={!ready || pending} data-help="boq-import-read">
               <FileSpreadsheet className="icon-sm" aria-hidden />
               {pending ? "Reading the BOQ…" : "Read BOQ and match items"}
             </Button>
           </FormFooter>
         </form>
 
-        <SectionCard title="How it works" className="h-fit">
+        <div data-help="boq-import-how"><SectionCard title="How it works" className="h-fit">
           <ol className="space-y-4">
             <Step n={1} icon={Upload} title="Upload the BOQ">
               Use the Excel file exactly as the customer or consultant sent it. Every sheet is read, with its sections and BOQ refs.
@@ -126,7 +127,7 @@ export function BoqImport(props: BoqImportProps) {
           <p className="mt-5 rounded-lg bg-muted px-3 py-2 text-caption text-ink-soft">
             Rows with zero quantity are left out of the quotation. You can still enter a quantity on the review screen.
           </p>
-        </SectionCard>
+        </SectionCard></div>
       </div>
     </FormPage>
   );

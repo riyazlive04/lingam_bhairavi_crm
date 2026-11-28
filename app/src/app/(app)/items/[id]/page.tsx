@@ -100,8 +100,8 @@ export default async function ItemDetailPage({ params, searchParams }: { params:
   const tab = activeTab(sp.tab, tabIds);
   const tabItems: TabItem[] = [
     { id: "overview", label: "Overview" },
-    ...(seeCost ? [{ id: "purchases", label: "Purchase prices", count: purchases.length, alert: stale }] : []),
-    { id: "sales", label: "Selling prices", count: salesPoints.length },
+    ...(seeCost ? [{ id: "purchases", label: <span data-help="item-tab-purchases">Purchase prices</span>, count: purchases.length, alert: stale }] : []),
+    { id: "sales", label: <span data-help="item-tab-sales">Selling prices</span>, count: salesPoints.length },
   ];
   const base = `/items/${it.id}`;
   const systemLabel = SYSTEMS[it.system as keyof typeof SYSTEMS] ?? it.system;
@@ -229,13 +229,13 @@ export default async function ItemDetailPage({ params, searchParams }: { params:
           <MetaChip label="UOM">{it.uom}</MetaChip>
         </>
       }
-      primaryAction={write && <LinkButton href={`/items/${it.id}/edit`}><Pencil className="icon-sm" aria-hidden /> Edit item</LinkButton>}
-      secondaryActions={can.stock ? <LinkButton href={`/stock/${it.id}`} variant="secondary"><Warehouse className="icon-sm" aria-hidden /> Stock ledger</LinkButton> : undefined}
+      primaryAction={write && <LinkButton href={`/items/${it.id}/edit`} data-help="item-edit"><Pencil className="icon-sm" aria-hidden /> Edit item</LinkButton>}
+      secondaryActions={can.stock ? <LinkButton href={`/stock/${it.id}`} variant="secondary" data-help="item-stock-ledger"><Warehouse className="icon-sm" aria-hidden /> Stock ledger</LinkButton> : undefined}
       notices={<Flash ok={sp.ok} err={sp.err} />}
       tabs={<Tabs label="Item sections" basePath={base} params={{ tab: sp.tab }} active={tab} items={tabItems} />}
       aside={
         <>
-          <SectionCard title="Price summary" icon={Tag}>
+          <div data-help="item-price-summary"><SectionCard title="Price summary" icon={Tag}>
             <SummaryRows rows={[
               ...(seeCost ? [["Latest cost", money(cost.rate)] as [string, string]] : []),
               ["Suggested sell", money(sell)],
@@ -243,18 +243,18 @@ export default async function ItemDetailPage({ params, searchParams }: { params:
               ["Stock available", <span key="a" className={cx(lowStock && "text-danger")}>{qty(stock.available)} {it.uom}</span>],
             ]} />
             {!seeCost && <p className="mt-3 text-caption text-ink-soft">Buying prices and margins are hidden for your role. Suggested selling rate: {money0(sell)}.</p>}
-          </SectionCard>
+          </SectionCard></div>
           {seeCost && (
             <SectionCard title="List price" description="Only used until a purchase invoice sets the latest cost. Updating it records a list price point.">
               {write ? (
                 <form action={updateListPrice.bind(null, it.id)} className="space-y-3">
                   <Field label="New list price (₹)" required>
-                    <Input name="listPrice" type="number" inputMode="decimal" step="0.01" min={0.01} required defaultValue={it.listPrice ?? ""} className="text-right" />
+                    <Input name="listPrice" data-help="item-list-price-input" type="number" inputMode="decimal" step="0.01" min={0.01} required defaultValue={it.listPrice ?? ""} className="text-right" />
                   </Field>
                   <Field label="Effective date">
                     <Input name="date" type="date" defaultValue={today} max={today} />
                   </Field>
-                  <SubmitButton size="sm" pendingText="Saving…">Update list price</SubmitButton>
+                  <SubmitButton data-help="item-list-price-save" size="sm" pendingText="Saving…">Update list price</SubmitButton>
                 </form>
               ) : <p className="text-heading text-ink">{money(it.listPrice)}</p>}
               {listHist.length > 0 && (
@@ -295,11 +295,11 @@ export default async function ItemDetailPage({ params, searchParams }: { params:
 
       {tab === "purchases" && seeCost && (
         <>
-          <SectionCard title="Purchase rate over time" icon={LineChart}
+          <div data-help="item-price-chart"><SectionCard title="Purchase rate over time" icon={LineChart}
             description="Each point is a posted purchase invoice. The purchase history table below lists the same numbers."
             empty={purchases.length === 0 && "No purchase prices yet. Post a purchase invoice to start the history."}>
             <PriceChart points={purchases.map((p) => ({ date: p.date, rate: p.rate, label: p.vendorName ?? undefined }))} />
-          </SectionCard>
+          </SectionCard></div>
           {purchases.length > 0 && (
             <div className="grid gap-4 xl:grid-cols-2">
               <SectionCard title="Year-wise summary" flush>
@@ -310,24 +310,24 @@ export default async function ItemDetailPage({ params, searchParams }: { params:
               </SectionCard>
             </div>
           )}
-          <SectionCard title="Vendor comparison" icon={Users} count={vendorRows.length} flush
+          <div data-help="item-vendor-compare"><SectionCard title="Vendor comparison" icon={Users} count={vendorRows.length} flush
             empty={vendorRows.length === 0 && "No suppliers yet. Vendors appear here when a purchase invoice for this item is posted."}>
             <ResponsiveTable flush rows={vendorRows} columns={vendorCols} rowKey={(v) => v.key} caption="Vendor comparison" />
-          </SectionCard>
-          <SectionCard title="Purchase history" icon={History} count={purchases.length} flush
+          </SectionCard></div>
+          <div data-help="item-purchase-history"><SectionCard title="Purchase history" icon={History} count={purchases.length} flush
             empty={purchases.length === 0 && "No purchases yet. Purchases appear here once an invoice for this item is posted."}>
             <ResponsiveTable flush rows={purchaseRows} columns={purchaseCols} rowKey={(r) => r.p.id} caption="Purchase history" />
-          </SectionCard>
+          </SectionCard></div>
         </>
       )}
 
       {tab === "sales" && (
         <>
-          <SectionCard title="Last price by customer" icon={Users} count={customerRows.length} flush
+          <div data-help="item-customer-prices"><SectionCard title="Last price by customer" icon={Users} count={customerRows.length} flush
             description={`Quoted and invoiced selling rates, kept separate from purchase prices.${seeCost ? " Margin is against today's latest cost." : ""}`}
             empty={salesPoints.length === 0 && "Not quoted or sold yet. Selling rates appear here once this item is used in a quotation or sales invoice."}>
             <ResponsiveTable flush rows={customerRows} columns={customerCols} rowKey={(c) => String(c.customerId)} caption="Last price by customer" />
-          </SectionCard>
+          </SectionCard></div>
           {salesPoints.length > 0 && (
             <SectionCard title="All selling price points" count={salesPoints.length} flush>
               <ResponsiveTable flush rows={salesPoints} columns={salesCols} rowKey={(p) => p.key} caption="Selling price points" />

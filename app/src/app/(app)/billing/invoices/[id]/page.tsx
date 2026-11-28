@@ -86,8 +86,8 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
   const tab = activeTab(sp.tab, ["lines", "payments", "emails"] as const);
   const tabItems: TabItem[] = [
     { id: "lines", label: "Lines", count: lines.length },
-    { id: "payments", label: "Payments and credits", count: receipts.length + cns.length },
-    { id: "emails", label: "E-mails", count: mails.length },
+    { id: "payments", label: <span data-help="inv-tab-payments">Payments and credits</span>, count: receipts.length + cns.length },
+    { id: "emails", label: <span data-help="inv-tab-emails">E-mails</span>, count: mails.length },
   ];
   const canPay = write && isOpen;
   const canReturn = returnsWrite && inv.status !== "cancelled" && inv.status !== "draft";
@@ -131,7 +131,7 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
   ];
 
   const printBtn = (variant: "primary" | "secondary") => (
-    <LinkButton href={`${base}/print`} variant={variant}><Printer className="icon-sm" aria-hidden /> Print tax invoice</LinkButton>
+    <LinkButton href={`${base}/print`} variant={variant} data-help="inv-print"><Printer className="icon-sm" aria-hidden /> Print tax invoice</LinkButton>
   );
 
   return (
@@ -151,16 +151,16 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
         <MetaChip label="Total">{money(inv.total)}</MetaChip>
       </>}
       primaryAction={canPay
-        ? <LinkButton href={`${tabHref(base, tabParams, "payments", "lines")}#record-payment`}><Wallet className="icon-sm" aria-hidden /> Record payment</LinkButton>
+        ? <LinkButton href={`${tabHref(base, tabParams, "payments", "lines")}#record-payment`} data-help="inv-record-payment"><Wallet className="icon-sm" aria-hidden /> Record payment</LinkButton>
         : printBtn("primary")}
       secondaryActions={(canPay || canReturn) ? (
         <>
           {canPay && printBtn("secondary")}
-          {canReturn && <LinkButton href={`/returns/new?invoiceId=${inv.id}`} variant="secondary"><Undo2 className="icon-sm" aria-hidden /> Record return</LinkButton>}
+          {canReturn && <LinkButton href={`/returns/new?invoiceId=${inv.id}`} variant="secondary" data-help="inv-return"><Undo2 className="icon-sm" aria-hidden /> Record return</LinkButton>}
           {canPay && (
             <form action={sendReminderNow}>
               <input type="hidden" name="invoiceId" value={inv.id} />
-              <SubmitButton variant="secondary" pendingText="Sending…" disabled={!c.email} title={c.email ? `E-mail ${c.email}` : "Customer has no e-mail address"}
+              <SubmitButton data-help="inv-send-reminder" variant="secondary" pendingText="Sending…" disabled={!c.email} title={c.email ? `E-mail ${c.email}` : "Customer has no e-mail address"}
                 confirm={`Send a payment reminder to ${c.email ?? "the customer"} now?`}>
                 <Mail className="icon-sm" aria-hidden /> Send reminder
               </SubmitButton>
@@ -190,7 +190,7 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
       </>}
       tabs={<Tabs label="Invoice sections" basePath={base} params={tabParams} active={tab} items={tabItems} />}
       aside={<>
-        <SectionCard title="Summary" icon={FileText}>
+        <div data-help="inv-summary"><SectionCard title="Summary" icon={FileText}>
           <SummaryRows rows={[
             ["Total", money(inv.total)],
             ["Received", <span key="r" className="text-success">{money(inv.paidAmount)}</span>],
@@ -198,7 +198,7 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
             ["Reminders sent", inv.reminderCount],
           ]} />
           <p className="mt-3 text-caption text-ink-soft">{inv.lastReminderAt ? `Last reminder ${fmtDateTime(inv.lastReminderAt)}` : "No reminders sent yet."}</p>
-        </SectionCard>
+        </SectionCard></div>
         <SectionCard title="Invoice details">
           <KeyValueGrid columns={1} items={[
             { label: "Invoice date", value: fmtDate(inv.invoiceDate) },
@@ -229,16 +229,16 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
               <form action={recordPayment} className="space-y-4">
                 <input type="hidden" name="invoiceId" value={inv.id} />
                 <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-                  <Field label="Amount (₹)" required><Input name="amount" type="number" inputMode="decimal" step="0.01" min="0.01" max={outstanding + 0.5} defaultValue={outstanding} required className="text-right" /></Field>
+                  <Field label="Amount (₹)" required><Input name="amount" data-help="inv-pay-amount" type="number" inputMode="decimal" step="0.01" min="0.01" max={outstanding + 0.5} defaultValue={outstanding} required className="text-right" /></Field>
                   <Field label="Date" required><Input name="date" type="date" defaultValue={today} max={today} required /></Field>
                   <Field label="Mode" required>
-                    <Select name="mode" defaultValue="bank">{PAYMENT_MODES.map((m) => <option key={m} value={m}>{m.toUpperCase()}</option>)}</Select>
+                    <Select name="mode" data-help="inv-pay-mode" defaultValue="bank">{PAYMENT_MODES.map((m) => <option key={m} value={m}>{m.toUpperCase()}</option>)}</Select>
                   </Field>
-                  <Field label="Reference" hint="UTR or cheque no."><Input name="reference" maxLength={80} /></Field>
+                  <Field label="Reference" hint="UTR or cheque no."><Input name="reference" data-help="inv-pay-reference" maxLength={80} /></Field>
                   <Field label="Notes" className="xl:col-span-2"><Input name="notes" maxLength={1000} /></Field>
                 </div>
                 <div className="flex justify-end">
-                  <SubmitButton variant="success" pendingText="Recording…" className="max-sm:w-full">Record payment</SubmitButton>
+                  <SubmitButton data-help="inv-pay-submit" variant="success" pendingText="Recording…" className="max-sm:w-full">Record payment</SubmitButton>
                 </div>
               </form>
             </SectionCard>
@@ -253,22 +253,22 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
               <form action={applyAdvance} className="grid gap-4 sm:grid-cols-3 sm:items-end">
                 <input type="hidden" name="invoiceId" value={inv.id} />
                 <Field label="Advance" required>
-                  <Select name="paymentId" required defaultValue={String(bestAdvance.id)}>
+                  <Select name="paymentId" data-help="advance-select" required defaultValue={String(bestAdvance.id)}>
                     {advances.map((a) => <option key={a.id} value={a.id}>{receiptNumber(a)} · {fmtDate(a.date)}{a.orderNumber ? ` · ${a.orderNumber}` : ""} · balance {money(a.balance)}</option>)}
                   </Select>
                 </Field>
                 <Field label="Amount (₹)" required hint="Up to the advance balance or this invoice's outstanding, whichever is lower">
-                  <Input name="amount" type="number" inputMode="decimal" step="0.01" min="0.01" max={outstanding} defaultValue={round2(Math.min(bestAdvance.balance, outstanding))} required className="text-right" />
+                  <Input name="amount" data-help="advance-amount" type="number" inputMode="decimal" step="0.01" min="0.01" max={outstanding} defaultValue={round2(Math.min(bestAdvance.balance, outstanding))} required className="text-right" />
                 </Field>
-                <div><SubmitButton variant="success" pendingText="Applying…" className="max-sm:w-full">Apply advance</SubmitButton></div>
+                <div><SubmitButton data-help="advance-apply" variant="success" pendingText="Applying…" className="max-sm:w-full">Apply advance</SubmitButton></div>
               </form>
             </SectionCard>
           )}
 
-          <SectionCard title="Payments and credits" count={receipts.length} flush={receipts.length > 0}
+          <div data-help="inv-receipts"><SectionCard title="Payments and credits" count={receipts.length} flush={receipts.length > 0}
             empty={receipts.length === 0 && (canPay ? "No payments yet. Record one above when the customer pays." : "No payments yet.")}>
             <ResponsiveTable flush rows={receipts} columns={recCols} rowKey={(p) => p.key} caption="Payments and credits" />
-          </SectionCard>
+          </SectionCard></div>
 
           {cns.length > 0 && (
             <SectionCard title="Credit notes against this invoice" count={cns.length} icon={Undo2} flush>
@@ -279,10 +279,10 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
       )}
 
       {tab === "emails" && (
-        <SectionCard title="E-mails" count={mails.length} icon={Mail} flush={mails.length > 0}
+        <div data-help="inv-emails"><SectionCard title="E-mails" count={mails.length} icon={Mail} flush={mails.length > 0}
           empty={mails.length === 0 && "No reminders sent yet. Reminders sent by hand or by the dunning agent appear here."}>
           <ResponsiveTable flush rows={mails} columns={mailCols} rowKey={(m) => m.id} caption="E-mails" />
-        </SectionCard>
+        </SectionCard></div>
       )}
     </DetailPage>
   );

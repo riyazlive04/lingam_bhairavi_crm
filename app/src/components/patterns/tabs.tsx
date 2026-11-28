@@ -45,6 +45,7 @@ export function Tabs({ items, active, basePath, params = {}, label = "Sections",
               key={t.id}
               href={href}
               scroll={false}
+              data-help={`tab-${t.id}`}
               aria-current={on ? "page" : undefined}
               className={cx(
                 "-mb-px inline-flex h-10 items-center gap-1.5 whitespace-nowrap rounded-t-md border-b-2 px-3 text-sm font-medium transition-colors",

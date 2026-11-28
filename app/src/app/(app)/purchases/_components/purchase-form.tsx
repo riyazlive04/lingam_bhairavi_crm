@@ -99,23 +99,23 @@ export function PurchaseForm({ action, vendors, projects, items, vendorRates, in
       <FormSection title="Supplier bill" description="As printed on the vendor's invoice." columns={3}>
         <Field label="Vendor" required className="sm:col-span-2">
           {po && <input type="hidden" name="vendorId" value={vendorId} />}
-          <Select name={po ? undefined : "vendorId"} required value={vendorId} disabled={!!po} title={po ? "Fixed by the purchase order" : undefined}
+          <Select data-help="pi-vendor-select" name={po ? undefined : "vendorId"} required value={vendorId} disabled={!!po} title={po ? "Fixed by the purchase order" : undefined}
             onChange={(e) => { setVendorId(e.target.value); recomputeDue(e.target.value, invoiceDate); }}>
             <option value="" disabled>Choose vendor…</option>
             {vendors.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
           </Select>
         </Field>
         <Field label="Supplier invoice no." required>
-          <Input name="invoiceNo" required maxLength={60} defaultValue={initial.invoiceNo} />
+          <Input name="invoiceNo" data-help="pi-invoice-no" required maxLength={60} defaultValue={initial.invoiceNo} />
         </Field>
         <Field label="Invoice date" required>
-          <Input name="invoiceDate" type="date" required value={invoiceDate} onChange={(e) => { setInvoiceDate(e.target.value); recomputeDue(vendorId, e.target.value); }} />
+          <Input name="invoiceDate" data-help="pi-invoice-date" type="date" required value={invoiceDate} onChange={(e) => { setInvoiceDate(e.target.value); recomputeDue(vendorId, e.target.value); }} />
         </Field>
         <Field label="Due date" hint={vendor ? `Default: invoice date + ${vendor.paymentTermsDays} days (vendor terms)` : undefined}>
-          <Input name="dueDate" type="date" value={dueDate} min={invoiceDate} onChange={(e) => { setDueDate(e.target.value); setDueTouched(true); }} />
+          <Input name="dueDate" data-help="pi-due-date" type="date" value={dueDate} min={invoiceDate} onChange={(e) => { setDueDate(e.target.value); setDueTouched(true); }} />
         </Field>
         <Field label="Project (cost centre)" hint="Leave empty to receive into stock. With a project, material is issued straight to site.">
-          <Select name="projectId" defaultValue={initial.projectId ? String(initial.projectId) : ""}>
+          <Select name="projectId" data-help="pi-project" defaultValue={initial.projectId ? String(initial.projectId) : ""}>
             <option value="">Into stock</option>
             {projects.map((p) => <option key={p.id} value={p.id}>{p.code} · {p.name}</option>)}
           </Select>
@@ -130,7 +130,7 @@ export function PurchaseForm({ action, vendors, projects, items, vendorRates, in
           <label htmlFor="pf-item-search" className="mb-1 block text-sm font-medium text-ink">Add item</label>
           <div className="relative">
             <Search className="icon-sm pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-faint" aria-hidden />
-            <Input id="pf-item-search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Type code, name, size or make (e.g. pipe gi 150)…" className="pl-9"
+            <Input id="pf-item-search" data-help="pi-item-search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Type code, name, size or make (e.g. pipe gi 150)…" className="pl-9"
               autoComplete="off" role="combobox" aria-expanded={matches.length > 0} aria-controls="pf-item-results"
               onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); if (matches[0]) addItem(matches[0]); } }} />
           </div>
@@ -157,9 +157,9 @@ export function PurchaseForm({ action, vendors, projects, items, vendorRates, in
         </div>
 
         {lines.length === 0 ? (
-          <p className="rounded-lg border border-dashed border-line p-6 text-center text-sm text-ink-soft">No lines yet. Search above to add items from the item master.</p>
+          <p data-help="pi-lines" className="rounded-lg border border-dashed border-line p-6 text-center text-sm text-ink-soft">No lines yet. Search above to add items from the item master.</p>
         ) : (
-          <LineItemsTable minWidth={980} caption="Purchase invoice lines">
+          <div data-help="pi-lines"><LineItemsTable minWidth={980} caption="Purchase invoice lines">
             <thead>
               <tr>
                 <th>#</th><th>Item</th><th>Description</th><th className={li.num}>Qty</th><th className={li.num}>Rate (₹)</th><th className={li.num}>GST %</th><th className={li.num}>Amount</th>
@@ -215,7 +215,7 @@ export function PurchaseForm({ action, vendors, projects, items, vendorRates, in
                 );
               })}
             </tbody>
-          </LineItemsTable>
+          </LineItemsTable></div>
         )}
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div className="min-w-0 sm:max-w-md">
@@ -225,14 +225,14 @@ export function PurchaseForm({ action, vendors, projects, items, vendorRates, in
               </Callout>
             )}
           </div>
-          <MoneySummary className="sm:w-80" subtotal={totals.sub} tax={totals.tax} total={totals.total}
-            note={`${validLines.length} line${validLines.length === 1 ? "" : "s"} · total qty ${fmtQty(validLines.reduce((s, l) => s + l.qty, 0))}`} />
+          <div data-help="pi-total"><MoneySummary className="sm:w-80" subtotal={totals.sub} tax={totals.tax} total={totals.total}
+            note={`${validLines.length} line${validLines.length === 1 ? "" : "s"} · total qty ${fmtQty(validLines.reduce((s, l) => s + l.qty, 0))}`} /></div>
         </div>
       </FormSection>
 
       <FormFooter cancelHref={po ? `/purchase-orders/${po.id}` : "/purchases"} note={`Invoice total ${money(totals.total)}`}>
-        <SubmitButton name="intent" value="draft" variant="secondary" pendingText="Saving…" disabled={!validLines.length || !vendorId}>Save draft</SubmitButton>
-        <SubmitButton name="intent" value="post" pendingText="Posting…" disabled={!validLines.length || !vendorId}
+        <SubmitButton name="intent" value="draft" data-help="pi-save-draft" variant="secondary" pendingText="Saving…" disabled={!validLines.length || !vendorId}>Save draft</SubmitButton>
+        <SubmitButton name="intent" value="post" data-help="pi-save-post" pendingText="Posting…" disabled={!validLines.length || !vendorId}
           confirm="Post this invoice? Posting updates latest prices, vendor rates and stock, and cannot be undone.">Save and post</SubmitButton>
       </FormFooter>
     </form>

@@ -90,27 +90,27 @@ export function VoucherForm({
       <FormSection title="Voucher" description="What was spent, when and on what.">
         <Field label="Amount (₹)" required className="sm:col-span-2">
           <Input
-            type="number" name="amount" required min={0.01} step="0.01" inputMode="decimal"
+            data-help="expense-amount" type="number" name="amount" required min={0.01} step="0.01" inputMode="decimal"
             value={amount} onChange={(e) => setAmount(e.target.value)} className="h-12 text-xl font-semibold tabular-nums" placeholder="0.00"
           />
         </Field>
         <Field label="Date" required>
-          <Input type="date" name="date" required defaultValue={initial.date} max={maxDate} className={big} />
+          <Input data-help="expense-date" type="date" name="date" required defaultValue={initial.date} max={maxDate} className={big} />
         </Field>
         <Field label="Category" required>
-          <Select name="category" required defaultValue={initial.category} className={big}>
+          <Select data-help="expense-category" name="category" required defaultValue={initial.category} className={big}>
             <option value="" disabled>Select a category</option>
             {Object.entries(categories).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
           </Select>
         </Field>
         <Field label="Paid to">
-          <Input name="paidTo" maxLength={120} defaultValue={initial.paidTo} placeholder="e.g. HP petrol bunk, Sri Lodge" className={big} />
+          <Input data-help="expense-paid-to" name="paidTo" maxLength={120} defaultValue={initial.paidTo} placeholder="e.g. HP petrol bunk, Sri Lodge" className={big} />
         </Field>
         <Field label="Bill or receipt no.">
-          <Input name="billRef" maxLength={80} defaultValue={initial.billRef} className={big} />
+          <Input data-help="expense-bill-ref" name="billRef" maxLength={80} defaultValue={initial.billRef} className={big} />
         </Field>
         <Field label="Description" className="sm:col-span-2">
-          <Textarea name="description" rows={2} maxLength={1000} defaultValue={initial.description} className="text-base sm:text-sm"
+          <Textarea data-help="expense-description" name="description" rows={2} maxLength={1000} defaultValue={initial.description} className="text-base sm:text-sm"
             placeholder="Purpose, e.g. site visit to ABC Foods and XYZ Pharma, 64 km" />
         </Field>
       </FormSection>
@@ -122,6 +122,7 @@ export function VoucherForm({
             <li key={r.key} className="grid grid-cols-[1fr_auto] gap-2 rounded-xl border border-line bg-surface-2 p-2 sm:grid-cols-[1fr_10rem_auto] sm:border-0 sm:bg-transparent sm:p-0">
               <Select
                 aria-label={`Project ${i + 1}`}
+                data-help={i < 2 ? `expense-project-${i + 1}` : undefined}
                 value={r.projectId}
                 onChange={(e) => update(r.key, { projectId: e.target.value })}
                 className={cx("col-span-2 sm:col-span-1", big)}
@@ -131,6 +132,7 @@ export function VoucherForm({
               </Select>
               <Input
                 aria-label={`Amount for project ${i + 1}`}
+                data-help={i < 2 ? `expense-project-amount-${i + 1}` : undefined}
                 type="number" min={0} step="0.01" inputMode="decimal"
                 placeholder={active.length === 1 && r.projectId ? String(total || "") : "0.00"}
                 value={r.amount}
@@ -144,10 +146,10 @@ export function VoucherForm({
           ))}
         </ul>
         <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
-          <Button type="button" variant="secondary" onClick={addRow} disabled={rows.length >= 20} className="h-11 sm:h-8">
+          <Button data-help="expense-add-project" type="button" variant="secondary" onClick={addRow} disabled={rows.length >= 20} className="h-11 sm:h-8">
             <Plus className="icon-sm" aria-hidden /> Add project
           </Button>
-          <Button type="button" variant="secondary" onClick={splitEqually} disabled={active.length < 1 || !total} className="h-11 sm:h-8">
+          <Button data-help="expense-split-equally" type="button" variant="secondary" onClick={splitEqually} disabled={active.length < 1 || !total} className="h-11 sm:h-8">
             <Split className="icon-sm" aria-hidden /> Split equally
           </Button>
         </div>
@@ -155,16 +157,16 @@ export function VoucherForm({
 
       <FormFooter
         sticky={stickyFooter}
-        note={<span aria-live="polite" className={cx((mismatch || dupes) && "font-medium text-danger")}>{status}</span>}
+        note={<span data-help="expense-allocation-status" aria-live="polite" className={cx((mismatch || dupes) && "font-medium text-danger")}>{status}</span>}
       >
         <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
           {cancelHref && <Link href={cancelHref} className={buttonClass("ghost", "md", "max-sm:hidden")}>Cancel</Link>}
           {!initial.id && (
-            <SubmitButton variant="secondary" name="next" value="new" disabled={blocked} pendingText="Submitting…" className="max-sm:order-2 max-sm:h-11">
+            <SubmitButton data-help="expense-submit-another" variant="secondary" name="next" value="new" disabled={blocked} pendingText="Submitting…" className="max-sm:order-2 max-sm:h-11">
               Submit and add another
             </SubmitButton>
           )}
-          <SubmitButton disabled={blocked} pendingText={initial.id ? "Saving…" : "Submitting…"} className="max-sm:order-1 max-sm:h-11 max-sm:text-base">
+          <SubmitButton data-help="expense-submit" disabled={blocked} pendingText={initial.id ? "Saving…" : "Submitting…"} className="max-sm:order-1 max-sm:h-11 max-sm:text-base">
             {initial.id ? "Save changes" : "Submit voucher"}
           </SubmitButton>
         </div>

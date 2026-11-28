@@ -65,7 +65,7 @@ export default async function AgentsPage({ searchParams }: { searchParams: Promi
         subtitle="Rule-based agents that check your data every morning and tell the right person what needs doing."
         actions={admin ? (
           <form action={runAllAgentsAction}>
-            <SubmitButton pendingText="Running agents…"><Play className="icon-sm" aria-hidden /> Run all agents now</SubmitButton>
+            <SubmitButton data-help="agents-run-all" pendingText="Running agents…"><Play className="icon-sm" aria-hidden /> Run all agents now</SubmitButton>
           </form>
         ) : null}
       />
@@ -77,20 +77,20 @@ export default async function AgentsPage({ searchParams }: { searchParams: Promi
         Only new findings, emails and automatic updates count, so running an agent again never inflates it.
       </Callout>
 
-      <MetricStrip>
+      <div data-help="agents-metrics"><MetricStrip>
         <Metric label="Hours saved (all time)" value={hours(allTime[0]?.m ?? 0)} icon={Clock} hint={`${hours(monthTotal)} this month`} />
         <Metric label="Open alerts" value={qty(openTotal)} href="/alerts" tone={openTotal ? "warn" : "good"} hint="Waiting for someone to act" />
         <Metric label="Reminder emails sent" value={qty(allTime[0]?.emails ?? 0)} href={canRead(user.role, "emails") ? "/emails" : undefined} hint="Queued by the agents" />
         <Metric label="Last run" value={<span className="text-base leading-8">{lastAny ? fmtDateTime(lastAny) : "Never"}</span>} hint="Daily at 08:00 IST" />
-      </MetricStrip>
+      </MetricStrip></div>
 
       <div className="grid gap-4 lg:grid-cols-2">
-        {rules.map(({ agent, enabled, params }) => {
+        {rules.map(({ agent, enabled, params }, ai) => {
+          const h = (id: string) => (ai === 0 ? id : undefined);
           const last = lastBy.get(agent.key);
           const paramKeys = Object.keys(agent.defaultParams);
           return (
-            <SectionCard
-              key={agent.key}
+            <div key={agent.key} data-help={h("agents-card")}><SectionCard
               icon={Bot}
               title={agent.name}
               description={`Owned by ${ROLES[agent.ownerRole]}`}
@@ -110,7 +110,7 @@ export default async function AgentsPage({ searchParams }: { searchParams: Promi
               </div>
 
               {paramKeys.length > 0 && (admin ? (
-                <form action={saveAgentParamsAction} className="mt-4 space-y-3">
+                <form action={saveAgentParamsAction} data-help={h("agents-params")} className="mt-4 space-y-3">
                   <input type="hidden" name="agent" value={agent.key} />
                   <div className="grid gap-3 sm:grid-cols-2">
                     {paramKeys.map((k) => {
@@ -122,7 +122,7 @@ export default async function AgentsPage({ searchParams }: { searchParams: Promi
                       );
                     })}
                   </div>
-                  <SubmitButton size="sm" variant="secondary">Save settings</SubmitButton>
+                  <SubmitButton data-help={h("agents-save-params")} size="sm" variant="secondary">Save settings</SubmitButton>
                 </form>
               ) : (
                 <SummaryRows className="mt-4" rows={paramKeys.map((k) => [agent.paramMeta[k].label, params[k]])} />
@@ -132,25 +132,25 @@ export default async function AgentsPage({ searchParams }: { searchParams: Promi
                 <div className="mt-4 flex flex-wrap gap-2 border-t border-line pt-3">
                   <form action={runAgentAction}>
                     <input type="hidden" name="agent" value={agent.key} />
-                    <SubmitButton size="sm" pendingText="Running…"><Play className="icon-xs" aria-hidden /> Run now</SubmitButton>
+                    <SubmitButton data-help={h("agents-run")} size="sm" pendingText="Running…"><Play className="icon-xs" aria-hidden /> Run now</SubmitButton>
                   </form>
                   <form action={toggleAgentAction}>
                     <input type="hidden" name="agent" value={agent.key} />
                     <input type="hidden" name="enabled" value={enabled ? "false" : "true"} />
-                    <SubmitButton size="sm" variant="ghost" pendingText={enabled ? "Turning off…" : "Turning on…"} aria-pressed={enabled}>{enabled ? "Turn off" : "Turn on"}</SubmitButton>
+                    <SubmitButton data-help={h("agents-toggle")} size="sm" variant="ghost" pendingText={enabled ? "Turning off…" : "Turning on…"} aria-pressed={enabled}>{enabled ? "Turn off" : "Turn on"}</SubmitButton>
                   </form>
                 </div>
               )}
-            </SectionCard>
+            </SectionCard></div>
           );
         })}
       </div>
 
-      <SectionCard title="Run history" icon={History} count={history.length} flush={history.length > 0}
+      <div data-help="agents-history"><SectionCard title="Run history" icon={History} count={history.length} flush={history.length > 0}
         description="The latest 50 runs"
         empty={history.length === 0 && (admin ? "No runs yet. Use \"Run all agents now\" to run them for the first time." : "No runs yet. Agents run automatically every morning.")}>
         <ResponsiveTable flush rows={history} columns={runCols} rowKey={(r) => r.id} caption="Agent run history" />
-      </SectionCard>
+      </SectionCard></div>
     </div>
   );
 }

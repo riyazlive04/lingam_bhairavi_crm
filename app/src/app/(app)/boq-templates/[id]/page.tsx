@@ -70,12 +70,12 @@ export default async function TemplateDetailPage({ params, searchParams }: { par
         <MetaChip label="Lines">{lines.length}</MetaChip>
         <MetaChip label="Used in">{Number(used)} quotation{Number(used) === 1 ? "" : "s"}</MetaChip>
       </>}
-      primaryAction={canWrite(user.role, "quotations") && <LinkButton href={`/quotations/new?templateId=${t.id}`}><FileText className="icon-sm" aria-hidden /> New quotation</LinkButton>}
+      primaryAction={canWrite(user.role, "quotations") && <LinkButton href={`/quotations/new?templateId=${t.id}`} data-help="boq-new-quote"><FileText className="icon-sm" aria-hidden /> New quotation</LinkButton>}
       secondaryActions={writable && <>
-        <LinkButton href={`/boq-templates/${t.id}/edit`} variant="secondary"><Pencil className="icon-sm" aria-hidden /> Edit template</LinkButton>
+        <LinkButton href={`/boq-templates/${t.id}/edit`} variant="secondary" data-help="boq-edit"><Pencil className="icon-sm" aria-hidden /> Edit template</LinkButton>
         <form action={duplicateTemplate}>
           <input type="hidden" name="id" value={t.id} />
-          <SubmitButton variant="secondary" pendingText="Duplicating…"><Copy className="icon-sm" aria-hidden /> Duplicate</SubmitButton>
+          <SubmitButton variant="secondary" pendingText="Duplicating…" data-help="boq-duplicate"><Copy className="icon-sm" aria-hidden /> Duplicate</SubmitButton>
         </form>
       </>}
       moreActions={writable && <>

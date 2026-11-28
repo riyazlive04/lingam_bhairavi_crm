@@ -55,10 +55,10 @@ export function ApprovalPanel(p: Props) {
   }
 
   return (
-    <SectionCard id="approval" title="Approval" icon={ShieldCheck} actions={<StatusPill semantic={chip.semantic} label={chip.label} />}>
+    <div data-help="quote-approval-panel"><SectionCard id="approval" title="Approval" icon={ShieldCheck} actions={<StatusPill semantic={chip.semantic} label={chip.label} />}>
       <div className="space-y-3 text-sm">
         {needs ? (
-          <ul className="list-disc space-y-0.5 pl-5 text-ink-soft">
+          <ul className="list-disc space-y-0.5 pl-5 text-ink-soft" data-help="quote-approval-reasons">
             {p.reasons.map((r) => <li key={r}>{r}</li>)}
           </ul>
         ) : (
@@ -76,9 +76,9 @@ export function ApprovalPanel(p: Props) {
           <form action={requestApproval} className="space-y-2">
             <input type="hidden" name="id" value={p.quotationId} />
             <Field label="Note for the approver" hint="Optional, for example why the price is lower than usual">
-              <Textarea name="note" rows={2} maxLength={1000} className="min-h-16" />
+              <Textarea name="note" rows={2} maxLength={1000} className="min-h-16" data-help="quote-approval-request-note" />
             </Field>
-            <SubmitButton className="w-full" pendingText="Requesting…">{status === "rejected" ? "Request approval again" : "Request approval"}</SubmitButton>
+            <SubmitButton className="w-full" pendingText="Requesting…" data-help="quote-request-approval">{status === "rejected" ? "Request approval again" : "Request approval"}</SubmitButton>
           </form>
         )}
 
@@ -86,17 +86,17 @@ export function ApprovalPanel(p: Props) {
           <div className="space-y-3">
             <form action={approveQuotation} className="space-y-2">
               <input type="hidden" name="id" value={p.quotationId} />
-              <Field label="Approval note" hint="Optional"><Textarea name="note" rows={2} maxLength={1000} className="min-h-16" /></Field>
-              <SubmitButton className="w-full" pendingText="Approving…">Approve prices</SubmitButton>
+              <Field label="Approval note" hint="Optional"><Textarea name="note" rows={2} maxLength={1000} className="min-h-16" data-help="quote-approve-note" /></Field>
+              <SubmitButton className="w-full" pendingText="Approving…" data-help="quote-approve">Approve prices</SubmitButton>
             </form>
             <details className="group rounded-lg border border-line">
-              <summary className="cursor-pointer select-none rounded-lg px-3 py-2 text-sm font-medium text-ink hover:bg-muted">Send back with a note</summary>
+              <summary className="cursor-pointer select-none rounded-lg px-3 py-2 text-sm font-medium text-ink hover:bg-muted" data-help="quote-reject-open">Send back with a note</summary>
               <form action={rejectQuotation} className="space-y-2 border-t border-line p-3">
                 <input type="hidden" name="id" value={p.quotationId} />
                 <Field label="What should sales change?" required>
-                  <Textarea name="note" rows={2} required minLength={3} maxLength={1000} className="min-h-16" />
+                  <Textarea name="note" rows={2} required minLength={3} maxLength={1000} className="min-h-16" data-help="quote-reject-note" />
                 </Field>
-                <SubmitButton variant="danger" className="w-full" pendingText="Saving…" confirm="Send this quotation back to sales as not approved?">Reject with note</SubmitButton>
+                <SubmitButton variant="danger" className="w-full" pendingText="Saving…" confirm="Send this quotation back to sales as not approved?" data-help="quote-reject">Reject with note</SubmitButton>
               </form>
             </details>
           </div>
@@ -105,12 +105,12 @@ export function ApprovalPanel(p: Props) {
         {showDirectApprove && (
           <form action={approveQuotation}>
             <input type="hidden" name="id" value={p.quotationId} />
-            <SubmitButton variant="secondary" size="sm" className="w-full" pendingText="Approving…" confirm="Approve these prices now as admin?">Approve now</SubmitButton>
+            <SubmitButton variant="secondary" size="sm" className="w-full" pendingText="Approving…" confirm="Approve these prices now as admin?" data-help="quote-approve-now">Approve now</SubmitButton>
           </form>
         )}
 
         {p.history.length > 0 && (
-          <div className="border-t border-line pt-3">
+          <div className="border-t border-line pt-3" data-help="quote-approval-history">
             <p className="mb-2 text-overline uppercase text-ink-faint">History</p>
             <ActivityFeed items={p.history.map((h) => ({
               id: h.id,
@@ -124,6 +124,6 @@ export function ApprovalPanel(p: Props) {
         )}
         <p className="text-caption text-ink-faint">Policy: {APPROVAL_MODE_LABEL[p.mode]}.</p>
       </div>
-    </SectionCard>
+    </SectionCard></div>
   );
 }

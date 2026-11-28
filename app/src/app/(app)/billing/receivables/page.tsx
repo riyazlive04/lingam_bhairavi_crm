@@ -20,22 +20,22 @@ export default async function ReceivablesPage({ searchParams }: { searchParams: 
     <ListPage
       title="Customer outstanding"
       subtitle="Receivables by customer with ageing (days past due). Net due takes off credit notes and advances not yet used."
-      secondaryActions={<a href="/billing/export/receivables" className={buttonClass("secondary")}><Download className="icon-sm" aria-hidden /> Download Excel</a>}
+      secondaryActions={<a href="/billing/export/receivables" className={buttonClass("secondary")} data-help="recv-export"><Download className="icon-sm" aria-hidden /> Download Excel</a>}
       tabs={<BillingTabs active="receivables" />}
       notices={<Flash ok={sp.ok} err={sp.err} />}
       stats={
-        <MetricStrip>
+        <div data-help="recv-metrics"><MetricStrip>
           <Metric label="Net due" value={moneyShort(t.netDue)} hint={`Invoices ${moneyShort(t.outstanding)} · credits ${moneyShort(t.creditNotes)} · advances ${moneyShort(t.advances)}`} />
           <Metric label="Overdue" value={moneyShort(t.overdue)} tone={t.overdue ? "bad" : "good"} />
           <Metric label="Due in 7 days" value={moneyShort(t.dueNext7)} tone="warn" />
           <Metric label="Over 90 days" value={moneyShort(t.d90p)} tone={t.d90p ? "bad" : "default"} />
-        </MetricStrip>
+        </MetricStrip></div>
       }
       isEmpty={rows.length === 0}
       empty={<EmptyState title="Nothing outstanding">All customer invoices are paid. New invoices show up here until they are settled.</EmptyState>}
       resultSummary={`${rows.length} customer${rows.length === 1 ? "" : "s"} with a balance`}
     >
-      <AgeingTable kind="customer" rows={rows} hrefFor={(id) => `/billing/receivables/${id}`} emptyTitle="Nothing outstanding" />
+      <div data-help="recv-table"><AgeingTable kind="customer" rows={rows} hrefFor={(id) => `/billing/receivables/${id}`} emptyTitle="Nothing outstanding" /></div>
     </ListPage>
   );
 }

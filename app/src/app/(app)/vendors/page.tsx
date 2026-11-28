@@ -90,7 +90,7 @@ export default async function VendorsPage({ searchParams }: { searchParams: Prom
       cell: (v) => { const due = outstanding.get(v.id) ?? 0; return due > 0.5 ? <span className="font-medium text-warning">{money(due)}</span> : <span className="text-ink-faint">-</span>; },
     },
     {
-      key: "net", header: "Net due", align: "right", nowrap: true,
+      key: "net", header: <span data-help="vendor-col-net">Net due</span>, label: "Net due", align: "right", nowrap: true,
       cell: (v) => { const net = netOf(v.id); return Math.abs(net) > 0.5 ? money(net) : <span className="text-ink-faint">-</span>; },
     },
   ];
@@ -99,12 +99,12 @@ export default async function VendorsPage({ searchParams }: { searchParams: Prom
     <ListPage
       title="Vendors"
       subtitle="Vendor master: who supplies what, at what rate, and what we owe them."
-      primaryAction={write && <LinkButton href="/vendors/new"><Plus className="icon-sm" aria-hidden /> New vendor</LinkButton>}
+      primaryAction={write && <LinkButton href="/vendors/new" data-help="vendor-new"><Plus className="icon-sm" aria-hidden /> New vendor</LinkButton>}
       notices={<Flash ok={sp.ok} err={sp.err} />}
       stats={
         <MetricStrip>
           <Metric label="Vendors" value={list.length} />
-          <Metric label="Bills due" value={moneyShort(totalPayable)} tone={totalPayable > 0 ? "warn" : "default"} />
+          <div data-help="vendor-metric-due"><Metric label="Bills due" value={moneyShort(totalPayable)} tone={totalPayable > 0 ? "warn" : "default"} /></div>
           <Metric label="Net due" value={moneyShort(totalNet)} hint="After debit notes" />
           <Metric label="Vendors with dues" value={withDues} />
         </MetricStrip>
@@ -112,12 +112,12 @@ export default async function VendorsPage({ searchParams }: { searchParams: Prom
       filters={
         <>
           <FilterPills label="Filter by status" items={pills} />
-          <ListFilters q={sp.q} placeholder="Search name, city, GSTIN" clearHref={href({ q: undefined, system: undefined })} activeCount={activeFilters} hidden={{ status }}>
-            <Select name="system" defaultValue={system} aria-label="System">
+          <div data-help="vendor-search"><ListFilters q={sp.q} placeholder="Search name, city, GSTIN" clearHref={href({ q: undefined, system: undefined })} activeCount={activeFilters} hidden={{ status }}>
+            <Select name="system" defaultValue={system} aria-label="System" data-help="vendor-system-filter">
               <option value="">All systems</option>
               {Object.entries(SYSTEMS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
             </Select>
-          </ListFilters>
+          </ListFilters></div>
         </>
       }
       isEmpty={list.length === 0}
@@ -129,7 +129,7 @@ export default async function VendorsPage({ searchParams }: { searchParams: Prom
       }
       resultSummary={`${list.length} vendor${list.length === 1 ? "" : "s"}`}
     >
-      <ResponsiveTable rows={list} columns={columns} rowKey={(v) => v.id} caption="Vendors" />
+      <div data-help="vendor-list"><ResponsiveTable rows={list} columns={columns} rowKey={(v) => v.id} caption="Vendors" /></div>
     </ListPage>
   );
 }

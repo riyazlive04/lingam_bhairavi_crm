@@ -53,13 +53,13 @@ export default async function ProjectSheetPage({ params, searchParams }: { param
     : (["orders"] as const);
   const tab = activeTab(sp.tab, tabIds);
   const tabItems: TabItem[] = [
-    { id: "costing", label: "Costing" },
-    { id: "materials", label: "Materials", count: s.issues.length },
-    ...(acc.full ? [{ id: "buy-vs-sell", label: "Buy vs sell" }] : []),
-    { id: "expenses", label: "Expenses", count: s.expenses.length, alert: s.expenses.some((e) => e.status === "pending") },
-    ...(acc.full ? [{ id: "billing", label: "Billing", count: s.invoices.length }] : []),
-    { id: "orders", label: "Orders", count: s.orders.length },
-    { id: "history", label: "History" },
+    { id: "costing", label: <span data-help="project-tab-costing">Costing</span> },
+    { id: "materials", label: <span data-help="project-tab-materials">Materials</span>, count: s.issues.length },
+    ...(acc.full ? [{ id: "buy-vs-sell", label: <span data-help="project-tab-buy-vs-sell">Buy vs sell</span> }] : []),
+    { id: "expenses", label: <span data-help="project-tab-expenses">Expenses</span>, count: s.expenses.length, alert: s.expenses.some((e) => e.status === "pending") },
+    ...(acc.full ? [{ id: "billing", label: <span data-help="project-tab-billing">Billing</span>, count: s.invoices.length }] : []),
+    { id: "orders", label: <span data-help="project-tab-orders">Orders</span>, count: s.orders.length },
+    { id: "history", label: <span data-help="project-tab-history">History</span> },
   ];
   const base = `/projects/${p.id}`;
   const filter = historyFilter(sp);
@@ -159,10 +159,10 @@ export default async function ProjectSheetPage({ params, searchParams }: { param
 
   // ------------------------------------------------------------------ actions
   const expenseBtn = (variant: "primary" | "secondary") => (
-    <LinkButton variant={variant} href={`/expenses/new?projectId=${p.id}`}><Receipt className="icon-sm" aria-hidden /> Add expense</LinkButton>
+    <LinkButton variant={variant} href={`/expenses/new?projectId=${p.id}`} data-help="project-add-expense"><Receipt className="icon-sm" aria-hidden /> Add expense</LinkButton>
   );
   const editBtn = (variant: "primary" | "secondary") => (
-    <LinkButton variant={variant} href={`/projects/${p.id}/edit`}><Pencil className="icon-sm" aria-hidden /> Edit project</LinkButton>
+    <LinkButton variant={variant} href={`/projects/${p.id}/edit`} data-help="project-edit"><Pencil className="icon-sm" aria-hidden /> Edit project</LinkButton>
   );
   const primary = acc.spend ? expenseBtn("primary") : acc.edit ? editBtn("primary") : null;
   const hasSecondary = (acc.spend && acc.edit) || acc.full;
@@ -170,7 +170,7 @@ export default async function ProjectSheetPage({ params, searchParams }: { param
     <>
       {acc.spend && acc.edit && editBtn("secondary")}
       {acc.full && (
-        <a className={buttonClass("secondary")} href={`/projects/${p.id}/export`}>
+        <a className={buttonClass("secondary")} href={`/projects/${p.id}/export`} data-help="project-export">
           <Download className="icon-sm" aria-hidden /> Download Excel
         </a>
       )}
@@ -224,17 +224,17 @@ export default async function ProjectSheetPage({ params, searchParams }: { param
       tabs={acc.spend && <Tabs label="Project sections" basePath={base} params={{ tab: sp.tab }} active={tab} items={tabItems} />}
       aside={
         <>
-          <SectionCard title="Project details">{details}</SectionCard>
+          <div data-help="project-details"><SectionCard title="Project details">{details}</SectionCard></div>
           <SectionCard title="Status and notes" icon={StickyNote}>
             {acc.edit && (
               <form action={setProjectStatus} className="mb-4 flex flex-col gap-2">
                 <input type="hidden" name="id" value={p.id} />
                 <Field label="Status">
-                  <Select name="status" defaultValue={p.status}>
+                  <Select name="status" defaultValue={p.status} data-help="project-status-select">
                     {PROJECT_STATUSES.map((st) => <option key={st} value={st}>{statusLabel(st)}</option>)}
                   </Select>
                 </Field>
-                <SubmitButton variant="secondary" pendingText="Updating…">Update status</SubmitButton>
+                <SubmitButton variant="secondary" pendingText="Updating…" data-help="project-status-update">Update status</SubmitButton>
               </form>
             )}
             {p.notes ? (
@@ -245,8 +245,8 @@ export default async function ProjectSheetPage({ params, searchParams }: { param
             {acc.edit && (
               <form action={addProjectNote} className="mt-3 space-y-2">
                 <input type="hidden" name="id" value={p.id} />
-                <Textarea name="note" rows={2} required maxLength={2000} placeholder="Add a site update or note" aria-label="New note" />
-                <SubmitButton size="sm" pendingText="Adding…" className="max-sm:w-full">Add note</SubmitButton>
+                <Textarea data-help="project-note-input" name="note" rows={2} required maxLength={2000} placeholder="Add a site update or note" aria-label="New note" />
+                <SubmitButton data-help="project-note-add" size="sm" pendingText="Adding…" className="max-sm:w-full">Add note</SubmitButton>
               </form>
             )}
           </SectionCard>
@@ -256,18 +256,18 @@ export default async function ProjectSheetPage({ params, searchParams }: { param
       {tab === "costing" && (
         <>
           <MetricStrip>
-            {acc.full && <Metric label="Contract value" value={money0(c.contractValue)} hint="Excl. GST" />}
-            <Metric label="Budget" value={money0(c.budget)} hint={c.budget ? `Remaining ${money0(remainingBudget)}` : "Not set"} tone={c.budget && remainingBudget < 0 ? "bad" : "default"} />
-            <Metric label="Actual cost" value={money0(c.actualCost)} hint={c.pendingExpenses ? `Plus ${money0(c.pendingExpenses)} in vouchers awaiting approval` : "Materials and approved expenses"} />
+            {acc.full && <div data-help="project-metric-contract"><Metric label="Contract value" value={money0(c.contractValue)} hint="Excl. GST" /></div>}
+            <div data-help="project-metric-budget"><Metric label="Budget" value={money0(c.budget)} hint={c.budget ? `Remaining ${money0(remainingBudget)}` : "Not set"} tone={c.budget && remainingBudget < 0 ? "bad" : "default"} /></div>
+            <div data-help="project-metric-actual"><Metric label="Actual cost" value={money0(c.actualCost)} hint={c.pendingExpenses ? `Plus ${money0(c.pendingExpenses)} in vouchers awaiting approval` : "Materials and approved expenses"} /></div>
             {acc.full ? (
-              <Metric label="Margin" value={money0(c.margin)} hint={c.contractValue ? `${pct(c.marginPct)} of contract` : "Set the contract value"}
-                tone={c.margin < 0 ? "bad" : c.contractValue && c.marginPct < 10 ? "warn" : "good"} />
+              <div data-help="project-metric-margin"><Metric label="Margin" value={money0(c.margin)} hint={c.contractValue ? `${pct(c.marginPct)} of contract` : "Set the contract value"}
+                tone={c.margin < 0 ? "bad" : c.contractValue && c.marginPct < 10 ? "warn" : "good"} /></div>
             ) : (
-              <Metric label="Budget used" value={c.budget ? pct(c.budgetUsedPct, 0) : "-"} tone={c.budgetUsedPct > 100 ? "bad" : c.budgetUsedPct >= 80 ? "warn" : "default"} />
+              <div data-help="project-metric-budget-used"><Metric label="Budget used" value={c.budget ? pct(c.budgetUsedPct, 0) : "-"} tone={c.budgetUsedPct > 100 ? "bad" : c.budgetUsedPct >= 80 ? "warn" : "default"} /></div>
             )}
           </MetricStrip>
 
-          <SectionCard title="Budget burn">
+          <div data-help="project-budget-burn"><SectionCard title="Budget burn">
             {c.budget ? <ProgressBar mode="budget" value={c.budgetUsedPct} label="Budget used" className="min-w-32" /> : <span className="text-caption text-ink-faint">No budget set</span>}
             {c.budget > 0 && (
               <p className="mt-2 text-sm text-ink-soft">
@@ -275,10 +275,10 @@ export default async function ProjectSheetPage({ params, searchParams }: { param
                 {c.budgetUsedPct > 100 && <span className="font-semibold text-danger">, over budget by {money0(-remainingBudget)}</span>}
               </p>
             )}
-          </SectionCard>
+          </SectionCard></div>
 
           <div className="grid gap-4 xl:grid-cols-2">
-            <SectionCard title="Cost breakdown">
+            <div data-help="project-cost-breakdown"><SectionCard title="Cost breakdown">
               <SummaryRows rows={[
                 ["Materials issued to site", amt(c.materials)],
                 ["Less materials returned", amt(-c.returns)],
@@ -290,13 +290,13 @@ export default async function ProjectSheetPage({ params, searchParams }: { param
               {acc.full && (
                 <>
                   <SummaryRows className="mt-3" rows={[["Contract value", amt(c.contractValue)]]} />
-                  <TotalLine label={`Profit${c.contractValue ? ` (${pct(c.marginPct)})` : ""}`} value={c.margin} tone={c.margin < 0 ? "bad" : "good"} />
+                  <TotalLine help="project-profit" label={`Profit${c.contractValue ? ` (${pct(c.marginPct)})` : ""}`} value={c.margin} tone={c.margin < 0 ? "bad" : "good"} />
                 </>
               )}
-            </SectionCard>
+            </SectionCard></div>
 
             {acc.full && (
-              <SectionCard title="Billed, received and standing" description="Invoiced amounts exclude GST. Received and net due include GST, count advances as cash and leave out credit note adjustments.">
+              <div data-help="project-billed-received"><SectionCard title="Billed, received and standing" description="Invoiced amounts exclude GST. Received and net due include GST, count advances as cash and leave out credit note adjustments.">
                 <SummaryRows rows={[
                   ["Invoiced to customer (excl. GST)", amt(c.invoicedGross)],
                   ...(c.creditNotes > 0 ? [["Less credit notes (excl. GST)", amt(-c.creditNotes)] as [ReactNode, ReactNode]] : []),
@@ -306,7 +306,7 @@ export default async function ProjectSheetPage({ params, searchParams }: { param
                 ]} />
                 <TotalLine label="Net due from customer (incl. GST)" value={c.netDue} tone={c.netDue > 0.5 ? "warn" : undefined} />
                 <TotalLine label="Cash position (received less spent)" value={round(c.received - c.actualCost)} tone={c.received - c.actualCost < 0 ? "bad" : "good"} />
-              </SectionCard>
+              </SectionCard></div>
             )}
           </div>
         </>
@@ -314,11 +314,11 @@ export default async function ProjectSheetPage({ params, searchParams }: { param
 
       {tab === "materials" && (
         <>
-          <SectionCard title="Materials issued" count={s.issues.length} icon={Package} flush={s.issues.length > 0}
+          <div data-help="project-materials"><SectionCard title="Materials issued" count={s.issues.length} icon={Package} flush={s.issues.length > 0}
             empty={s.issues.length === 0 && "No materials issued to this project yet. Store issues and project-tagged purchase invoices appear here."}>
             <ResponsiveTable flush rows={s.issues} columns={issueCols} rowKey={(m) => m.id} caption="Materials issued"
               footerRows={totalRow("Total issued", c.materials)} />
-          </SectionCard>
+          </SectionCard></div>
           {s.returns.length > 0 && (
             <SectionCard title="Materials returned" count={s.returns.length} flush>
               <ResponsiveTable flush rows={s.returns} columns={returnCols} rowKey={(m) => m.id} caption="Materials returned"
@@ -337,30 +337,30 @@ export default async function ProjectSheetPage({ params, searchParams }: { param
       )}
 
       {tab === "buy-vs-sell" && acc.full && (
-        <SectionCard title="Buy vs sell" icon={Scale} flush description="Average buying rate of what went to site, against the rate we sell it at.">
+        <div data-help="project-buy-vs-sell"><SectionCard title="Buy vs sell" icon={Scale} flush description="Average buying rate of what went to site, against the rate we sell it at.">
           <BuyVsSellTable rows={buyVsSell} />
-        </SectionCard>
+        </SectionCard></div>
       )}
 
       {tab === "expenses" && (
-        <SectionCard title="Expense vouchers" count={s.expenses.length} icon={Wallet} flush={s.expenses.length > 0}
+        <div data-help="project-expenses"><SectionCard title="Expense vouchers" count={s.expenses.length} icon={Wallet} flush={s.expenses.length > 0}
           description="Only approved vouchers count in the actual cost."
           actions={<CardLink href={`/expenses/new?projectId=${p.id}`}>Add expense</CardLink>}
           empty={s.expenses.length === 0 && "No expense vouchers allocated to this project yet. Add one for petrol, lodging, food or labour at site."}>
           <ResponsiveTable flush rows={s.expenses} columns={expCols} rowKey={(e) => e.allocationId} caption="Expense vouchers" />
-        </SectionCard>
+        </SectionCard></div>
       )}
 
       {tab === "billing" && acc.full && (
         <>
-          <SectionCard title="Sales invoices" count={s.invoices.length} icon={FileText} flush={s.invoices.length > 0}
+          <div data-help="project-invoices"><SectionCard title="Sales invoices" count={s.invoices.length} icon={FileText} flush={s.invoices.length > 0}
             empty={s.invoices.length === 0 && "Nothing invoiced yet. Invoices raised against this project's orders appear here."}>
             <ResponsiveTable flush rows={s.invoices} columns={invCols} rowKey={(i) => i.id} caption="Sales invoices" />
-          </SectionCard>
-          <SectionCard title="Receipts" count={s.receipts.length} icon={Wallet} flush={s.receipts.length > 0}
+          </SectionCard></div>
+          <div data-help="project-receipts"><SectionCard title="Receipts" count={s.receipts.length} icon={Wallet} flush={s.receipts.length > 0}
             empty={s.receipts.length === 0 && "No payments received yet."}>
             <ResponsiveTable flush rows={s.receipts} columns={recCols} rowKey={(r) => r.id} caption="Receipts" />
-          </SectionCard>
+          </SectionCard></div>
           {s.creditNotes.length > 0 && (
             <SectionCard title="Credit notes" count={s.creditNotes.length} flush
               description="Posted credit notes reduce what was invoiced. Restocked goods also come off the actual cost.">
@@ -371,16 +371,16 @@ export default async function ProjectSheetPage({ params, searchParams }: { param
       )}
 
       {tab === "orders" && (
-        <SectionCard title="Customer orders and delivery" count={s.orders.length} icon={Truck} flush={s.orders.length > 0}
+        <div data-help="project-orders"><SectionCard title="Customer orders and delivery" count={s.orders.length} icon={Truck} flush={s.orders.length > 0}
           empty={s.orders.length === 0 && "No customer orders are linked to this project."}>
           <ResponsiveTable flush rows={s.orders} columns={ordCols} rowKey={(o) => o.id} caption="Customer orders" />
-        </SectionCard>
+        </SectionCard></div>
       )}
 
       {tab === "history" && (
         <SectionCard title="Project history" icon={History}
           description="Everything that happened on this project, from the first quote to the last service call."
-          actions={<LinkButton variant="secondary" size="sm" href={printHref}><Printer className="icon-sm" aria-hidden /> Printable view</LinkButton>}>
+          actions={<LinkButton variant="secondary" size="sm" href={printHref} data-help="project-history-print"><Printer className="icon-sm" aria-hidden /> Printable view</LinkButton>}>
           <div className="space-y-5">
             <HistoryFilters action={base} events={history} filter={filter} hidden={{ tab: "history" }} />
             <HistoryFeed events={applyHistoryFilter(history, filter)} />
@@ -400,9 +400,9 @@ function amt(value: number) {
   return <span className={cx(value < 0 ? "text-danger" : "text-ink")}>{money(value)}</span>;
 }
 
-function TotalLine({ label, value, tone }: { label: string; value: number; tone?: "good" | "warn" | "bad" }) {
+function TotalLine({ label, value, tone, help }: { label: string; value: number; tone?: "good" | "warn" | "bad"; help?: string }) {
   return (
-    <div className={cx("mt-2 flex items-baseline justify-between gap-3 border-t border-line pt-2 text-sm font-semibold",
+    <div data-help={help} className={cx("mt-2 flex items-baseline justify-between gap-3 border-t border-line pt-2 text-sm font-semibold",
       tone === "good" ? "text-success" : tone === "warn" ? "text-warning" : tone === "bad" ? "text-danger" : "text-ink")}>
       <span>{label}</span>
       <span className="tabular-nums">{money(value)}</span>

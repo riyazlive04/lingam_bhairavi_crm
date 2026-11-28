@@ -127,16 +127,17 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
     })),
   ];
   const showSelect = approver && reviewable > 0;
+  const firstReviewId = rows.find(canReview)?.id;
   const projectsReadable = canRead(user.role, "projects");
 
   type Row = (typeof rows)[number];
   const projectChip = "relative z-[1] rounded-md bg-muted px-1.5 py-0.5 text-caption text-ink";
   const columns: Column<Row>[] = [
     ...(showSelect ? [{
-      key: "select", header: <SelectAll label="Select all awaiting review" />, label: "Select", card: "actions" as const, className: "w-8",
+      key: "select", header: <span data-help="expenses-select-all" className="inline-flex"><SelectAll label="Select all awaiting review" /></span>, label: "Select", card: "actions" as const, className: "w-8",
       cell: (r: Row) => (canReview(r) ? (
         <label className="relative z-[1] inline-flex items-center gap-2 text-sm text-ink-soft max-sm:h-9">
-          <input type="checkbox" name="ids" value={r.id} aria-label={`Select ${r.voucherNo}`} className="icon-sm accent-brand-600 max-sm:h-5 max-sm:w-5" />
+          <input type="checkbox" name="ids" value={r.id} aria-label={`Select ${r.voucherNo}`} data-help={r.id === firstReviewId ? "expenses-select-first" : undefined} className="icon-sm accent-brand-600 max-sm:h-5 max-sm:w-5" />
           <span className="sm:hidden" aria-hidden>Select for review</span>
         </label>
       ) : null),
@@ -190,21 +191,21 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
     <ListPage
       title={approver ? "Expenses" : "My expense vouchers"}
       subtitle={approver ? "Review site vouchers. Approved amounts are added to each project's cost centre." : "Vouchers you submitted. Approved amounts are added to the project cost."}
-      primaryAction={<LinkButton href="/expenses/new"><Plus className="icon-sm" aria-hidden /> New voucher</LinkButton>}
+      primaryAction={<LinkButton href="/expenses/new" data-help="expenses-new"><Plus className="icon-sm" aria-hidden /> New voucher</LinkButton>}
       notices={<Flash ok={sp.ok} err={sp.err} />}
       stats={
         <MetricStrip>
-          <Metric label="Approved" value={money0(approvedTotal)} hint={periodLabel} tone="good" />
-          <Metric label="Awaiting approval" value={money0(pendingTotal)} hint={`${pendingCount} voucher${pendingCount === 1 ? "" : "s"}`} tone={pendingCount ? "warn" : "default"} href={`/expenses?status=pending&month=${month}`} />
-          <Metric label="Charged to projects" value={money0(allocatedTotal)} />
-          <Metric label="Office overhead" value={money0(overhead)} hint="Not allocated to any project" />
+          <div data-help="expenses-metric-approved"><Metric label="Approved" value={money0(approvedTotal)} hint={periodLabel} tone="good" /></div>
+          <div data-help="expenses-metric-pending"><Metric label="Awaiting approval" value={money0(pendingTotal)} hint={`${pendingCount} voucher${pendingCount === 1 ? "" : "s"}`} tone={pendingCount ? "warn" : "default"} href={`/expenses?status=pending&month=${month}`} /></div>
+          <div data-help="expenses-metric-projects"><Metric label="Charged to projects" value={money0(allocatedTotal)} /></div>
+          <div data-help="expenses-metric-overhead"><Metric label="Office overhead" value={money0(overhead)} hint="Not allocated to any project" /></div>
         </MetricStrip>
       }
       filters={
         <>
-          <FilterPills label="Filter by status" items={pills} />
-          <ListFilters searchName={false} activeCount={activeFilters} clearHref={href({ category: undefined, projectId: undefined, userId: undefined, month: undefined })} hidden={{ status }}>
-            <Select name="month" defaultValue={month} aria-label="Month">
+          <div data-help="expenses-status-filter"><FilterPills label="Filter by status" items={pills} /></div>
+          <div data-help="expenses-filters"><ListFilters searchName={false} activeCount={activeFilters} clearHref={href({ category: undefined, projectId: undefined, userId: undefined, month: undefined })} hidden={{ status }}>
+            <Select name="month" defaultValue={month} aria-label="Month" data-help="expenses-month">
               {monthOptions.map((mo) => <option key={mo} value={mo}>{mo === thisMonth ? `This month (${monthName(mo)})` : monthName(mo)}</option>)}
               <option value="all">All months</option>
             </Select>
@@ -222,7 +223,7 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
                 {userList.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
               </Select>
             )}
-          </ListFilters>
+          </ListFilters></div>
         </>
       }
       isEmpty={rows.length === 0}
@@ -238,29 +239,29 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
         <form action={reviewExpenses} className="space-y-3">
           <input type="hidden" name="back" value={`/expenses${qs ? `?${qs}` : ""}`} />
           {showSelect && (
-            <div className="flex flex-col gap-2 rounded-2xl border border-warning-line bg-warning-soft p-3 sm:flex-row sm:items-center sm:justify-between">
+            <div data-help="expenses-review-bar" className="flex flex-col gap-2 rounded-2xl border border-warning-line bg-warning-soft p-3 sm:flex-row sm:items-center sm:justify-between">
               <p className="text-sm text-ink">{reviewable} voucher{reviewable === 1 ? "" : "s"} awaiting your review. Tick them, then approve or reject.</p>
               <div className="flex flex-wrap gap-2 max-sm:[&>*]:flex-1">
-                <SubmitButton name="decision" value="approve" variant="success" size="sm" pendingText="Approving…"><Check className="icon-sm" aria-hidden /> Approve selected</SubmitButton>
-                <ConfirmButton name="decision" value="reject" variant="secondary" size="sm" className="text-danger" confirmVariant="danger" pendingText="Rejecting…"
+                <SubmitButton data-help="expenses-approve-selected" name="decision" value="approve" variant="success" size="sm" pendingText="Approving…"><Check className="icon-sm" aria-hidden /> Approve selected</SubmitButton>
+                <ConfirmButton data-help="expenses-reject-selected" name="decision" value="reject" variant="secondary" size="sm" className="text-danger" confirmVariant="danger" pendingText="Rejecting…"
                   confirm="Reject the selected vouchers?" confirmLabel="Yes, reject selected">
                   <X className="icon-sm" aria-hidden /> Reject selected
                 </ConfirmButton>
               </div>
             </div>
           )}
-          <ResponsiveTable rows={rows} columns={columns} rowKey={(r) => r.id} caption="Expense vouchers" />
+          <div data-help="expenses-table"><ResponsiveTable rows={rows} columns={columns} rowKey={(r) => r.id} caption="Expense vouchers" /></div>
         </form>
 
         {(byCat.size > 0 || byProj.size > 0) && (
           <div className="grid gap-4 lg:grid-cols-2">
-            <SectionCard title="By category" description={periodLabel} icon={Tags} flush>
+            <div data-help="expenses-by-category"><SectionCard title="By category" description={periodLabel} icon={Tags} flush>
               <ResponsiveTable flush rows={catRows} columns={totalCols} rowKey={(t) => t.key} caption="Totals by category" />
-            </SectionCard>
-            <SectionCard title="By project" description={periodLabel} icon={FolderKanban} flush={projRows.length > 0}
+            </SectionCard></div>
+            <div data-help="expenses-by-project"><SectionCard title="By project" description={periodLabel} icon={FolderKanban} flush={projRows.length > 0}
               empty={projRows.length === 0 && "No project allocations in this period."}>
               <ResponsiveTable flush rows={projRows} columns={totalCols} rowKey={(t) => t.key} caption="Totals by project" />
-            </SectionCard>
+            </SectionCard></div>
           </div>
         )}
       </div>

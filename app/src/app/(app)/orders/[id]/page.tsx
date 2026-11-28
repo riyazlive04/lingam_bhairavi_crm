@@ -35,21 +35,21 @@ function effectiveExpected(l: Line, orderExpected: string | null) {
 }
 
 /** Quick per-line status / expected date / remarks form. */
-function LineUpdateForm({ orderId, line }: { orderId: number; line: Line }) {
+function LineUpdateForm({ orderId, line, help }: { orderId: number; line: Line; help?: boolean }) {
   const current = (MANUAL_LINE_STATUSES as readonly string[]).includes(line.deliveryStatus) ? line.deliveryStatus : "pending";
   return (
     <details className="group">
-      <summary className="cursor-pointer select-none rounded-md px-2 py-1 text-xs font-medium text-brand-700 hover:bg-muted dark:text-brand-300">Update</summary>
+      <summary className="cursor-pointer select-none rounded-md px-2 py-1 text-xs font-medium text-brand-700 hover:bg-muted dark:text-brand-300" data-help={help ? "order-line-update" : undefined}>Update</summary>
       <form action={updateOrderLine} className="mt-2 grid w-64 gap-2 rounded-lg border border-line bg-surface p-3 shadow-sm">
         <input type="hidden" name="orderId" value={orderId} />
         <input type="hidden" name="lineId" value={line.id} />
         <Field label="Status">
-          <Select name="status" defaultValue={current}>
+          <Select name="status" defaultValue={current} data-help={help ? "order-line-status" : undefined}>
             {MANUAL_LINE_STATUSES.map((s) => <option key={s} value={s}>{LINE_STATUS_LABEL[s]}</option>)}
           </Select>
         </Field>
         <Field label="Expected date" hint="Required for in-transit items">
-          <Input type="date" name="expectedDate" defaultValue={line.expectedDate ?? ""} />
+          <Input type="date" name="expectedDate" defaultValue={line.expectedDate ?? ""} data-help={help ? "order-line-expected" : undefined} />
         </Field>
         <Field label="Remarks">
           <Textarea name="remarks" defaultValue={line.remarks ?? ""} maxLength={1000} className="min-h-14" placeholder="e.g. Vendor dispatch on 25th, LR no…" />
@@ -124,14 +124,16 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
     ...(showPurchasing ? ["purchasing" as const] : [])] as const;
   const tab = activeTab(sp.tab, tabIds);
   const tabItems: TabItem[] = [
-    { id: "lines", label: "Lines", count: lines.length, alert: isOpen && overdue.length > 0 },
-    { id: "deliveries", label: "Deliveries", count: dels.length },
-    ...(billingRead ? [{ id: "billing", label: "Invoices & advances", count: invs.length + advances.length }] : []),
-    ...(returnsRead ? [{ id: "returns", label: "Returns", count: creditNotes.length }] : []),
-    ...(showPurchasing ? [{ id: "purchasing", label: "Vendor POs & profit" }] : []),
+    { id: "lines", label: <span data-help="order-tab-lines">Lines</span>, count: lines.length, alert: isOpen && overdue.length > 0 },
+    { id: "deliveries", label: <span data-help="order-tab-deliveries">Deliveries</span>, count: dels.length },
+    ...(billingRead ? [{ id: "billing", label: <span data-help="order-tab-invoices">Invoices &amp; advances</span>, count: invs.length + advances.length }] : []),
+    ...(returnsRead ? [{ id: "returns", label: <span data-help="order-tab-returns">Returns</span>, count: creditNotes.length }] : []),
+    ...(showPurchasing ? [{ id: "purchasing", label: <span data-help="order-tab-purchasing">Vendor POs &amp; profit</span> }] : []),
   ];
   const base = `/orders/${o.id}`;
   const tabParams = { tab: sp.tab };
+  /** Help tour: the first line that can still be updated carries the data-help ids. */
+  const firstOpenLineId = lines.find((l) => l.deliveryStatus !== "delivered")?.id;
 
   // ------------------------------------------------------------------ table columns
   const lineCols: Column<Line>[] = [
@@ -139,11 +141,11 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
     { key: "item", header: "Item", card: "title", className: "max-w-72 whitespace-normal",
       cell: (l) => <>{l.description}{l.itemCode && <div className="text-caption font-normal text-ink-faint">{l.itemCode}</div>}</> },
     { key: "ordered", header: "Ordered", align: "right", nowrap: true, cell: (l) => <>{qty(l.qty)} <span className="text-caption text-ink-soft">{l.uom}</span></> },
-    { key: "delivered", header: "Delivered", align: "right", cell: (l) => qty(l.deliveredQty) },
+    { key: "delivered", header: <span data-help="order-delivered-header">Delivered</span>, label: "Delivered", align: "right", cell: (l) => qty(l.deliveredQty) },
     ...(anyReturned ? [{ key: "returned", header: "Returned", align: "right" as const,
       cell: (l: Line) => Number(l.returnedQty) > 0 ? <span className="text-danger">{qty(l.returnedQty)}</span> : "-" }] : []),
-    { key: "invoiced", header: "Invoiced", align: "right", priority: 3, cell: (l) => qty(l.invoicedQty) },
-    { key: "pending", header: "Pending", align: "right", card: "amount",
+    { key: "invoiced", header: <span data-help="order-invoiced-header">Invoiced</span>, label: "Invoiced", align: "right", priority: 3, cell: (l) => qty(l.invoicedQty) },
+    { key: "pending", header: <span data-help="order-pending-header">Pending</span>, label: "Pending", align: "right", card: "amount",
       cell: (l) => {
         if (l.deliveryStatus === "cancelled") return "-";
         const pend = pendingQtyOf(l);
@@ -165,12 +167,12 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
       } },
     { key: "remarks", header: "Remarks", priority: 3, className: "max-w-56 whitespace-normal text-ink-soft", cell: (l) => l.remarks || "-" },
     ...(write && isOpen ? [{ key: "actions", header: <span className="sr-only">Actions</span>, label: "Actions", card: "actions" as const,
-      cell: (l: Line) => l.deliveryStatus !== "delivered" ? <LineUpdateForm orderId={o.id} line={l} /> : null }] : []),
+      cell: (l: Line) => l.deliveryStatus !== "delivered" ? <LineUpdateForm orderId={o.id} line={l} help={l.id === firstOpenLineId} /> : null }] : []),
   ];
   type Del = (typeof dels)[number];
   const delCols: Column<Del>[] = [
     { key: "no", header: "Challan", card: "title", nowrap: true,
-      cell: (d) => <Link href={`/orders/${o.id}/challan/${d.id}`} className="rt-stretch font-medium text-brand-700 hover:underline dark:text-brand-300">{d.number}</Link> },
+      cell: (d, i) => <Link href={`/orders/${o.id}/challan/${d.id}`} data-help={i === 0 ? "order-first-challan" : undefined} className="rt-stretch font-medium text-brand-700 hover:underline dark:text-brand-300">{d.number}</Link> },
     { key: "date", header: "Date", card: "subtitle", nowrap: true, cell: (d) => fmtDate(d.date) },
     { key: "vehicle", header: "Vehicle", cell: (d) => d.vehicleNo || "-" },
     { key: "by", header: "Received by", cell: (d) => d.receivedBy || "-" },
@@ -205,7 +207,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
 
   // ------------------------------------------------------------------ actions
   const invoiceBtn = (variant: "primary" | "secondary") => (
-    <LinkButton href={`/billing/invoices/new?orderId=${o.id}`} variant={variant}>
+    <LinkButton href={`/billing/invoices/new?orderId=${o.id}`} variant={variant} data-help="order-create-invoice">
       <FileText className="icon-sm" aria-hidden /> Create invoice
     </LinkButton>
   );
@@ -213,19 +215,19 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
   const primary = canInvoice && uninvoiced
     ? invoiceBtn("primary")
     : canDeliver
-      ? <LinkButton href={`${base}#record-delivery`}><Truck className="icon-sm" aria-hidden /> Record delivery</LinkButton>
+      ? <LinkButton href={`${base}#record-delivery`} data-help="order-record-delivery"><Truck className="icon-sm" aria-hidden /> Record delivery</LinkButton>
       : null;
   const secondary = (
     <>
       {canInvoice && !uninvoiced && invoiceBtn("secondary")}
       {billingWrite && o.status !== "cancelled" && o.status !== "closed" && (
-        <LinkButton href={`/billing/advances?orderId=${o.id}&from=order`} variant="secondary">
+        <LinkButton href={`/billing/advances?orderId=${o.id}&from=order`} variant="secondary" data-help="order-record-advance">
           <Wallet className="icon-sm" aria-hidden /> Record advance
         </LinkButton>
       )}
       {poWrite && isOpen && pendingLines.length > 0 && <CreateVendorPoButton salesOrderId={o.id} />}
       {returnsWrite && canReturn && (
-        <LinkButton href={`/returns/new?orderId=${o.id}`} variant="secondary">
+        <LinkButton href={`/returns/new?orderId=${o.id}`} variant="secondary" data-help="order-record-return">
           <Undo2 className="icon-sm" aria-hidden /> Record return
         </LinkButton>
       )}
@@ -239,7 +241,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
         <form action={changeOrderStatus}>
           <input type="hidden" name="orderId" value={o.id} />
           <input type="hidden" name="op" value="close" />
-          <ConfirmButton variant="ghost" stacked pendingText="Closing…" confirmLabel="Yes, close order"
+          <ConfirmButton variant="ghost" stacked pendingText="Closing…" confirmLabel="Yes, close order" data-help="order-close"
             confirm={pendingLines.length ? `${pendingLines.length} line(s) are still pending. Close anyway? Pending lines will no longer be tracked.` : "Close this order?"}>
             <Lock className="icon-sm" aria-hidden /> Close order
           </ConfirmButton>
@@ -298,7 +300,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
       tabs={<Tabs label="Order sections" basePath={base} params={tabParams} active={tab} items={tabItems} />}
       aside={
         <>
-          <SectionCard title="Delivery progress" icon={Truck}>
+          <div data-help="order-progress"><SectionCard title="Delivery progress" icon={Truck}>
             <ProgressBar value={deliveredLines} max={active.length} label={`${deliveredLines} of ${active.length} lines delivered`} caption={`${deliveredLines}/${active.length} lines`} />
             <SummaryRows className="mt-4" rows={[
               ["Pending lines", pendingLines.length],
@@ -306,7 +308,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
               ["Challans", dels.length],
               ["Invoices", invs.filter((i) => i.status !== "cancelled").length],
             ]} />
-          </SectionCard>
+          </SectionCard></div>
           <SectionCard title="Order details">
             <KeyValueGrid columns={1} items={[
               { label: "Customer", value: order.customerName },
@@ -324,28 +326,28 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
     >
       {tab === "lines" && (
         <>
-          <SectionCard title="Order lines" count={lines.length} flush>
+          <div data-help="order-lines"><SectionCard title="Order lines" count={lines.length} flush>
             <ResponsiveTable flush rows={lines} columns={lineCols} rowKey={(l) => l.id} rowId={(l) => `line-${l.id}`} caption="Order lines"
               rowClassName={(l) => {
                 const exp = effectiveExpected(l, o.expectedDelivery);
                 const late = isOpen && l.deliveryStatus !== "delivered" && l.deliveryStatus !== "cancelled" && exp && exp < today;
                 return cx("scroll-mt-36 target:bg-warning-soft", late && "bg-danger-soft", l.deliveryStatus === "cancelled" && "opacity-60");
               }} />
-          </SectionCard>
+          </SectionCard></div>
 
           {canDeliver && (
-            <SectionCard id="record-delivery" title="Record delivery (challan)" icon={Truck} description="Defaults to the full pending quantity. Set 0 to skip a line.">
+            <div data-help="order-delivery-form"><SectionCard id="record-delivery" title="Record delivery (challan)" icon={Truck} description="Defaults to the full pending quantity. Set 0 to skip a line.">
               <form action={recordDelivery} className="space-y-4">
                 <input type="hidden" name="orderId" value={o.id} />
                 <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-                  <Field label="Challan date" required><Input type="date" name="date" required defaultValue={today} max={today} /></Field>
-                  <Field label="Vehicle no."><Input name="vehicleNo" maxLength={30} placeholder="TN 70 AB 1234" autoCapitalize="characters" /></Field>
-                  <Field label="Received by"><Input name="receivedBy" maxLength={120} placeholder="Name at site" /></Field>
+                  <Field label="Challan date" required><Input type="date" name="date" required defaultValue={today} max={today} data-help="order-challan-date" /></Field>
+                  <Field label="Vehicle no."><Input name="vehicleNo" maxLength={30} placeholder="TN 70 AB 1234" autoCapitalize="characters" data-help="order-vehicle" /></Field>
+                  <Field label="Received by"><Input name="receivedBy" maxLength={120} placeholder="Name at site" data-help="order-received-by" /></Field>
                   <Field label="Notes"><Input name="notes" maxLength={2000} /></Field>
                 </div>
                 <fieldset>
                   <legend className="mb-2 text-sm font-medium text-ink">Quantity delivered now</legend>
-                  <ul className="divide-y divide-line rounded-xl border border-line">
+                  <ul className="divide-y divide-line rounded-xl border border-line" data-help="order-delivery-qty">
                     {pendingLines.map((l) => {
                       const pend = pendingQtyOf(l);
                       return (
@@ -364,39 +366,39 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
                   </ul>
                 </fieldset>
                 <div className="flex justify-end">
-                  <SubmitButton pendingText="Recording…" className="max-sm:w-full">Record delivery</SubmitButton>
+                  <SubmitButton pendingText="Recording…" className="max-sm:w-full" data-help="order-delivery-save">Record delivery</SubmitButton>
                 </div>
               </form>
-            </SectionCard>
+            </SectionCard></div>
           )}
         </>
       )}
 
       {tab === "deliveries" && (
-        <SectionCard title="Deliveries" count={dels.length} icon={Truck} flush
+        <div data-help="order-deliveries"><SectionCard title="Deliveries" count={dels.length} icon={Truck} flush
           empty={dels.length === 0 && (canDeliver ? "No deliveries yet. Record a challan from the Lines tab when material leaves for the site." : "No deliveries yet.")}>
           <ResponsiveTable flush rows={dels} columns={delCols} rowKey={(d) => d.id} caption="Deliveries" />
-        </SectionCard>
+        </SectionCard></div>
       )}
 
       {tab === "billing" && billingRead && (
         <>
-          <SectionCard title="Invoices" count={invs.length} icon={FileText} flush
+          <div data-help="order-invoices"><SectionCard title="Invoices" count={invs.length} icon={FileText} flush
             empty={invs.length === 0 && (canInvoice ? "Not invoiced yet. Use “Create invoice” to bill delivered quantities." : "Not invoiced yet. Accounts will raise the invoice.")}>
             <ResponsiveTable flush rows={invs} columns={invCols} rowKey={(v) => v.id} caption="Invoices" />
-          </SectionCard>
-          <SectionCard title="Advances received" count={advances.length} icon={Wallet} flush
+          </SectionCard></div>
+          <div data-help="order-advances"><SectionCard title="Advances received" count={advances.length} icon={Wallet} flush
             empty={advances.length === 0 && (billingWrite && o.status !== "cancelled" ? "No advance recorded. If the customer paid an advance against this PO, use “Record advance”." : "Advances against this order appear here.")}>
             <ResponsiveTable flush rows={advances} columns={advCols} rowKey={(a) => a.id} caption="Advances" />
-          </SectionCard>
+          </SectionCard></div>
         </>
       )}
 
       {tab === "returns" && returnsRead && (
-        <SectionCard title="Credit notes" count={creditNotes.length} icon={Undo2} flush
+        <div data-help="order-credit-notes"><SectionCard title="Credit notes" count={creditNotes.length} icon={Undo2} flush
           empty={creditNotes.length === 0 && (returnsWrite && canReturn ? "No returns on this order. If the customer sends material back, use “Record return”." : "Customer returns against this order appear here.")}>
           <ResponsiveTable flush rows={creditNotes} columns={cnCols} rowKey={(r) => r.id} caption="Credit notes" />
-        </SectionCard>
+        </SectionCard></div>
       )}
 
       {tab === "purchasing" && showPurchasing && (

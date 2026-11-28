@@ -78,14 +78,14 @@ export default async function NewOrderPage({ searchParams }: { searchParams: Pro
           empty={won.length === 0 && "No quotations are marked as won yet. Enter the order by hand below."}>
           <form method="get" className="flex flex-col gap-2 sm:flex-row sm:items-end">
             <Field label="Won quotation" className="flex-1">
-              <Select name="quotationId" defaultValue={quotationId ? String(quotationId) : ""}>
+              <Select name="quotationId" defaultValue={quotationId ? String(quotationId) : ""} data-help="order-from-quote">
                 <option value="">Manual entry</option>
                 {won.map((w) => (
                   <option key={w.id} value={w.id}>{w.number} · {w.customerName ?? "-"}{w.projectName ? ` · ${w.projectName}` : ""} · {money0(w.grandTotal)}</option>
                 ))}
               </Select>
             </Field>
-            <Button type="submit" variant="secondary">Load lines</Button>
+            <Button type="submit" variant="secondary" data-help="order-load-lines">Load lines</Button>
           </form>
           {quote && (
             <p className="mt-2 text-caption text-ink-soft">
@@ -98,7 +98,7 @@ export default async function NewOrderPage({ searchParams }: { searchParams: Pro
           {quote && <input type="hidden" name="quotationId" value={quote.id} />}
           <FormSection title="Customer and PO" description="As printed on the customer's purchase order.">
             <Field label="Customer" required>
-              <Select name="customerId" required defaultValue={quote ? String(quote.customerId) : ""}>
+              <Select name="customerId" required defaultValue={quote ? String(quote.customerId) : ""} data-help="order-customer">
                 <option value="" disabled>Select customer</option>
                 {custList.map((c) => <option key={c.id} value={c.id}>{c.name}{c.city ? ` (${c.city})` : ""}</option>)}
               </Select>
@@ -110,16 +110,16 @@ export default async function NewOrderPage({ searchParams }: { searchParams: Pro
               </Select>
             </Field>
             <Field label="Customer PO number">
-              <Input name="customerPoNumber" maxLength={80} placeholder="e.g. PO/4500012345" />
+              <Input name="customerPoNumber" maxLength={80} placeholder="e.g. PO/4500012345" data-help="order-po-number" />
             </Field>
             <Field label="Customer PO date">
-              <Input name="customerPoDate" type="date" max={today} />
+              <Input name="customerPoDate" type="date" max={today} data-help="order-po-date" />
             </Field>
             <Field label="Order date" required>
               <Input name="orderDate" type="date" required defaultValue={today} />
             </Field>
             <Field label="Expected delivery" hint="Used for lines without their own expected date">
-              <Input name="expectedDelivery" type="date" />
+              <Input name="expectedDelivery" type="date" data-help="order-expected" />
             </Field>
             <Field label="Notes" className="sm:col-span-2">
               <Textarea name="notes" maxLength={4000} defaultValue={quote?.projectName ? `Project: ${quote.projectName}${quote.siteLocation ? `, ${quote.siteLocation}` : ""}` : ""} />
@@ -127,11 +127,11 @@ export default async function NewOrderPage({ searchParams }: { searchParams: Pro
           </FormSection>
           <FormSection title="Lines" description="Pick from the item master or type a free-text line." columns={1}>
             <div className="min-w-0">
-              <OrderLineEditor key={quote?.id ?? "manual"} items={pickItems} initial={initial} defaultExpected="" />
+              <div data-help="order-lines-editor"><OrderLineEditor key={quote?.id ?? "manual"} items={pickItems} initial={initial} defaultExpected="" /></div>
             </div>
           </FormSection>
           <FormFooter cancelHref="/orders">
-            <SubmitButton pendingText="Creating…">Create order</SubmitButton>
+            <SubmitButton pendingText="Creating…" data-help="order-create">Create order</SubmitButton>
           </FormFooter>
         </form>
       </div>

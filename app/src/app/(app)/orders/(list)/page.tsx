@@ -85,9 +85,9 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
   type Order = (typeof orders)[number];
   const orderCols: Column<Order>[] = [
     { key: "no", header: "Order", card: "title", nowrap: true,
-      cell: (o) => (
+      cell: (o, i) => (
         <>
-          <Link href={`/orders/${o.id}`} className="rt-stretch font-medium text-brand-700 hover:underline dark:text-brand-300">{o.number}</Link>
+          <Link href={`/orders/${o.id}`} data-help={i === 0 ? "order-first-row" : undefined} className="rt-stretch font-medium text-brand-700 hover:underline dark:text-brand-300">{o.number}</Link>
           <div className="text-caption font-normal text-ink-soft">{fmtDate(o.orderDate)}</div>
         </>
       ) },
@@ -152,27 +152,27 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
     <ListPage
       title="Orders & delivery"
       subtitle="Customer purchase orders, line-wise delivery status and challans."
-      primaryAction={write && <LinkButton href="/orders/new"><Plus className="icon-sm" aria-hidden /> New order</LinkButton>}
+      primaryAction={write && <LinkButton href="/orders/new" data-help="order-new"><Plus className="icon-sm" aria-hidden /> New order</LinkButton>}
       notices={<Flash ok={sp.ok} err={sp.err} />}
       stats={
-        <MetricStrip>
+        <div data-help="order-metrics"><MetricStrip>
           <Metric label="Pending lines" value={pending.length} hint={`Across ${pendingOrderIds.size} open order${pendingOrderIds.size === 1 ? "" : "s"}`}
             tone={pending.length ? "warn" : "good"} href={qs({ tab: "pending" })} />
           <Metric label="Overdue lines" value={overdueCount} hint="Expected date has passed" tone={overdueCount ? "bad" : "good"} href={qs({ tab: "pending" })} />
           <Metric label="In transit" value={inTransit} hint="Waiting for vendor supply" />
           <Metric label="Pending value" value={money0(pending.reduce((s, l) => s + l.pendingQty * l.rate, 0))} hint="Ex-GST, yet to deliver" />
-        </MetricStrip>
+        </MetricStrip></div>
       }
       tabs={
         <Tabs label="Order views" basePath="/orders" params={{ ...sp, ok: undefined, err: undefined }} active={tab} items={[
-          { id: "orders", label: "Customer orders", count: orders.length },
-          { id: "pending", label: "Pending delivery lines", count: pending.length, alert: overdueCount > 0 },
+          { id: "orders", label: <span data-help="order-tab-orders">Customer orders</span>, count: orders.length },
+          { id: "pending", label: <span data-help="order-tab-pending">Pending delivery lines</span>, count: pending.length, alert: overdueCount > 0 },
         ]} />
       }
       filters={
         <>
           {tab === "orders" ? (
-            <ListFilters q={q} placeholder="Search order, PO number, customer" clearHref="/orders" activeCount={orderFilters}>
+            <div data-help="order-search"><ListFilters q={q} placeholder="Search order, PO number, customer" clearHref="/orders" activeCount={orderFilters}>
               <Select name="status" defaultValue={status ?? ""} aria-label="Status">
                 <option value="">All statuses</option>
                 {ORDER_STATUSES.map((s) => <option key={s} value={s}>{statusLabel(s)}</option>)}
@@ -183,12 +183,12 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
                 <option value="">Any delivery state</option>
                 <option value="1">Has pending lines</option>
               </Select>
-            </ListFilters>
+            </ListFilters></div>
           ) : (
-            <ListFilters searchName={false} clearHref="/orders?tab=pending" activeCount={lineFilters} hidden={{ tab: "pending" }}>
+            <div data-help="order-pending-filters"><ListFilters searchName={false} clearHref="/orders?tab=pending" activeCount={lineFilters} hidden={{ tab: "pending" }}>
               {custSelect}
               {projSelect}
-            </ListFilters>
+            </ListFilters></div>
           )}
         </>
       }
@@ -210,10 +210,10 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
         : `${pending.length} pending line${pending.length === 1 ? "" : "s"}${overdueCount ? ` · ${overdueCount} overdue` : ""}`}
     >
       {tab === "orders"
-        ? <ResponsiveTable rows={orders} columns={orderCols} rowKey={(o) => o.id} caption="Customer orders" />
+        ? <div data-help="order-list"><ResponsiveTable rows={orders} columns={orderCols} rowKey={(o) => o.id} caption="Customer orders" /></div>
         : (
-          <ResponsiveTable rows={pending} columns={lineCols} rowKey={(l) => l.lineId} caption="Pending delivery lines"
-            rowClassName={(l) => cx((l.daysOverdue ?? 0) > 0 && "bg-danger-soft")} />
+          <div data-help="order-pending-list"><ResponsiveTable rows={pending} columns={lineCols} rowKey={(l) => l.lineId} caption="Pending delivery lines"
+            rowClassName={(l) => cx((l.daysOverdue ?? 0) > 0 && "bg-danger-soft")} /></div>
         )}
     </ListPage>
   );

@@ -108,14 +108,18 @@ export default async function FollowUpsPage({ searchParams }: { searchParams: Pr
   // Without a bucket filter, "Later" only shows when it has quotations (it is the least urgent list).
   const shown = bucket ? sections.filter((x) => x.key === bucket) : sections.filter((x) => x.key !== "later" || x.list.length > 0);
 
+  /** Help tour: the first quotation shown carries the data-help ids. */
+  const firstId = shown.find((x) => x.list.length > 0)?.list[0]?.id;
   function renderRow(r: Row) {
+    const first = r.id === firstId;
+    const h = (id: string) => (first ? id : undefined);
     const lf = last.get(r.id);
     const sentDays = r.sentAt ? daysBetween(istDate(r.sentAt), today) : null;
     const wa = whatsappLink(r.phone, `Dear ${r.contactPerson || r.customerName || "Sir/Madam"}, following up on our quotation ${r.number}${r.projectName ? ` for ${r.projectName}` : ""} (₹${Math.round(r.grandTotal).toLocaleString("en-IN")}). Kindly let us know your feedback or if you need any clarification. Regards, ${user.name}, Linga Bhairavi Enterprise`);
     const tel = telLink(r.phone);
     const late = r.nextFollowUpDate && r.nextFollowUpDate < today ? daysBetween(r.nextFollowUpDate, today) : 0;
     return (
-      <li key={r.id} className="p-4 sm:px-5">
+      <li key={r.id} className="p-4 sm:px-5" data-help={h("fu-row")}>
         <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
@@ -147,15 +151,15 @@ export default async function FollowUpsPage({ searchParams }: { searchParams: Pr
 
         <div className="mt-3 flex flex-wrap items-center gap-2">
           {tel
-            ? <a href={tel} className={buttonClass("secondary", "sm")}><Phone className="icon-sm" aria-hidden /> {r.phone}</a>
+            ? <a href={tel} className={buttonClass("secondary", "sm")} data-help={h("fu-call")}><Phone className="icon-sm" aria-hidden /> {r.phone}</a>
             : <span className="text-caption text-ink-faint">No phone on record</span>}
           {wa && (
-            <a href={wa} target="_blank" rel="noopener noreferrer" className={buttonClass("secondary", "sm", "border-success-line text-success hover:border-success-line hover:bg-success-soft")}>
+            <a href={wa} target="_blank" rel="noopener noreferrer" data-help={h("fu-whatsapp")} className={buttonClass("secondary", "sm", "border-success-line text-success hover:border-success-line hover:bg-success-soft")}>
               <MessageCircle className="icon-sm" aria-hidden /> WhatsApp
             </a>
           )}
           {quoteWritable && (
-            <LinkButton href={`/quotations/${r.id}?action=won#won`} variant="secondary" size="sm"><CheckCircle2 className="icon-sm text-success" aria-hidden /> Mark won</LinkButton>
+            <LinkButton href={`/quotations/${r.id}?action=won#won`} variant="secondary" size="sm" data-help={h("fu-mark-won")}><CheckCircle2 className="icon-sm text-success" aria-hidden /> Mark won</LinkButton>
           )}
         </div>
 
@@ -163,18 +167,18 @@ export default async function FollowUpsPage({ searchParams }: { searchParams: Pr
           <div className="mt-3 grid gap-2 lg:grid-cols-[1fr_20rem]">
             {writable && (
               <details className="group rounded-xl border border-line">
-                <summary className="flex cursor-pointer select-none items-center gap-1.5 rounded-xl px-3 py-2 text-sm font-medium text-brand-700 hover:bg-muted dark:text-brand-300">
+                <summary className="flex cursor-pointer select-none items-center gap-1.5 rounded-xl px-3 py-2 text-sm font-medium text-brand-700 hover:bg-muted dark:text-brand-300" data-help={h("fu-log-call")}>
                   <CalendarClock className="icon-sm" aria-hidden /> Log a call
                 </summary>
-                <div className="border-t border-line p-3"><FollowUpForm quotationId={r.id} back={back} idPrefix={`fu${r.id}`} compact /></div>
+                <div className="border-t border-line p-3"><FollowUpForm quotationId={r.id} back={back} idPrefix={`fu${r.id}`} compact help={first} /></div>
               </details>
             )}
             {quoteWritable && (
               <details className="rounded-xl border border-line">
-                <summary className="flex cursor-pointer select-none items-center gap-1.5 rounded-xl px-3 py-2 text-sm font-medium text-danger hover:bg-muted">
+                <summary className="flex cursor-pointer select-none items-center gap-1.5 rounded-xl px-3 py-2 text-sm font-medium text-danger hover:bg-muted" data-help={h("fu-mark-lost")}>
                   <XCircle className="icon-sm" aria-hidden /> Mark lost
                 </summary>
-                <div className="border-t border-line p-3"><LostForm quotationId={r.id} back={back} idPrefix={`lost${r.id}`} /></div>
+                <div className="border-t border-line p-3"><LostForm quotationId={r.id} back={back} idPrefix={`lost${r.id}`} help={first} /></div>
               </details>
             )}
           </div>
@@ -190,7 +194,7 @@ export default async function FollowUpsPage({ searchParams }: { searchParams: Pr
       notices={<Flash ok={sp.ok} err={sp.err} />}
       density={false}
       stats={
-        <MetricStrip>
+        <div data-help="fu-metrics"><MetricStrip>
           <Metric label="Overdue" value={overdue.length} tone={overdue.length ? "bad" : "good"} hint={moneyShort(sum(overdue))}
             href={qs({ bucket: "overdue" })} />
           <Metric label="Due today" value={dueToday.length} tone={dueToday.length ? "warn" : "default"} hint={moneyShort(sum(dueToday))}
@@ -198,13 +202,13 @@ export default async function FollowUpsPage({ searchParams }: { searchParams: Pr
           <Metric label={`Won in ${monthLabel}`} value={wonN} tone="good"
             hint={`${moneyShort(wonM?.value ?? 0)} · ${lostN} lost · ${conv == null ? "no closes yet" : `${pct(conv, 0)} conversion`}`} />
           <Metric label="Activity this month" value={Number(fuMonth)} hint={`Follow-ups logged · ${Number(sentMonth)} quotations sent`} />
-        </MetricStrip>
+        </MetricStrip></div>
       }
       filters={
         <>
-          <FilterPills label="Filter by follow-up date" items={pills} />
+          <div data-help="fu-buckets"><FilterPills label="Filter by follow-up date" items={pills} /></div>
           <ListFilters searchName={false} clearHref={qs({ sp: undefined })} activeCount={sp.sp ? 1 : 0} hidden={{ bucket: bucket ?? undefined }}>
-            <Select name="sp" defaultValue={sp.sp ?? ""} aria-label="Salesperson">
+            <Select name="sp" defaultValue={sp.sp ?? ""} aria-label="Salesperson" data-help="fu-salesperson">
               <option value="">Everyone</option>
               <option value="me">My quotations</option>
               {salespeople.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}

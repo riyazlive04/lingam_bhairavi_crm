@@ -84,13 +84,13 @@ export default async function CustomerDetailPage({ params, searchParams }: { par
 
   const base = `/customers/${c.id}`;
   const tabItems: TabItem[] = [
-    { id: "overview", label: "Overview" },
-    { id: "quotations", label: "Quotations", count: quotes.length },
-    { id: "orders", label: "Orders", count: orders.length },
-    { id: "invoices", label: "Invoices and dues", count: invoices.length, alert: overdue > 0 },
-    { id: "assets", label: "Extinguishers", count: assetQty, alert: dueSoon > 0 },
-    { id: "projects", label: "Projects", count: projs.length },
-    { id: "prices", label: "Price history", count: prices.length },
+    { id: "overview", label: <span data-help="customer-tab-overview">Overview</span> },
+    { id: "quotations", label: <span data-help="customer-tab-quotations">Quotations</span>, count: quotes.length },
+    { id: "orders", label: <span data-help="customer-tab-orders">Orders</span>, count: orders.length },
+    { id: "invoices", label: <span data-help="customer-tab-invoices">Invoices and dues</span>, count: invoices.length, alert: overdue > 0 },
+    { id: "assets", label: <span data-help="customer-tab-assets">Extinguishers</span>, count: assetQty, alert: dueSoon > 0 },
+    { id: "projects", label: <span data-help="customer-tab-projects">Projects</span>, count: projs.length },
+    { id: "prices", label: <span data-help="customer-tab-prices">Price history</span>, count: prices.length },
   ];
 
   const L = (mod: Parameters<typeof canRead>[1], href: string, text: string, stretch = false) =>
@@ -199,23 +199,23 @@ export default async function CustomerDetailPage({ params, searchParams }: { par
         {c.gstin && <MetaChip label="GSTIN">{c.gstin}</MetaChip>}
         <MetaChip label="Terms">{c.paymentTermsDays} days</MetaChip>
       </>}
-      primaryAction={quoteWrite && <LinkButton href={`/quotations/new?customerId=${c.id}`}><Plus className="icon-sm" aria-hidden /> New quotation</LinkButton>}
-      secondaryActions={custWrite && <LinkButton href={`/customers/${c.id}/edit`} variant="secondary"><Pencil className="icon-sm" aria-hidden /> Edit customer</LinkButton>}
+      primaryAction={quoteWrite && <LinkButton href={`/quotations/new?customerId=${c.id}`} data-help="customer-new-quote"><Plus className="icon-sm" aria-hidden /> New quotation</LinkButton>}
+      secondaryActions={custWrite && <LinkButton href={`/customers/${c.id}/edit`} variant="secondary" data-help="customer-edit"><Pencil className="icon-sm" aria-hidden /> Edit customer</LinkButton>}
       notices={<Flash ok={sp.ok} err={sp.err} />}
       tabs={
         <div className="space-y-4">
-          <MetricStrip>
+          <div data-help="customer-metrics"><MetricStrip>
             <Metric label="Net due" value={money(netDue)} tone={overdue > 0 ? "bad" : netDue > 0.5 ? "warn" : "default"}
               hint={`Invoices due ${money(outstanding)}${lessText ? `, less ${lessText}` : ""}${overdue > 0 ? ` · ${money(overdue)} overdue` : ""}`} />
             <Metric label="Quotations" value={quotes.length} hint={`${openQuotes.length} open · ${won.length} won (${money(won.reduce((s, q) => s + q.grandTotal, 0))})`} />
             <Metric label="Extinguishers" value={qty(assetQty)} tone={dueSoon > 0 ? "warn" : "default"} hint={nextDue ? `Next refill due ${fmtDate(nextDue)}${dueSoon ? ` · ${dueSoon} due now` : ""}` : "None tracked yet"} />
             <Metric label="Projects" value={projs.length} hint={`${projs.filter((p) => p.status === "active").length} active`} />
-          </MetricStrip>
+          </MetricStrip></div>
           <Tabs label="Customer sections" basePath={base} params={{ tab: sp.tab }} active={tab} items={tabItems} />
         </div>
       }
       aside={
-        <SectionCard title="Open receivables" icon={Wallet} count={openInv.length}
+        <div data-help="customer-receivables"><SectionCard title="Open receivables" icon={Wallet} count={openInv.length}
           empty={openInv.length === 0 && "Nothing outstanding. Unpaid invoices for this customer appear here."}>
           <SummaryRows rows={[
             ["Invoices due", money(outstanding)],
@@ -231,7 +231,7 @@ export default async function CustomerDetailPage({ params, searchParams }: { par
               </li>
             ))}
           </ul>
-        </SectionCard>
+        </SectionCard></div>
       }
     >
       {tab === "overview" && (

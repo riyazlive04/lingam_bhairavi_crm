@@ -35,15 +35,15 @@ export function SalesReturnForm(p: SalesReturnFormProps) {
       {p.invoiceId && <input type="hidden" name="salesInvoiceId" value={p.invoiceId} />}
       <FormSection title="Return details" description="When the goods came back and why.">
         <div className="rounded-xl border border-line bg-surface-2 p-3 sm:col-span-2"><KeyValueGrid columns={2} items={p.details} /></div>
-          <Field label="Return date" required><Input type="date" name="date" required defaultValue={p.date ?? today} max={today} /></Field>
+          <Field label="Return date" required><Input type="date" name="date" required defaultValue={p.date ?? today} max={today} data-help="return-date" /></Field>
           <Field label="Reason" required>
-            <Select name="reason" required defaultValue={p.reason ?? "damaged"}>
+            <Select name="reason" required defaultValue={p.reason ?? "damaged"} data-help="return-reason">
               {RETURN_REASON_KEYS.map((k) => <option key={k} value={k}>{RETURN_REASONS[k]}</option>)}
             </Select>
           </Field>
           {!p.invoiceId && p.invoiceChoices && (
             <Field label="Against invoice" hint={p.invoiceChoices.length ? "Shown on the credit note as the original invoice" : "This order has not been invoiced yet"}>
-              <Select name="salesInvoiceId" defaultValue={p.selectedInvoiceId ? String(p.selectedInvoiceId) : p.invoiceChoices.length === 1 ? String(p.invoiceChoices[0].id) : ""}>
+              <Select name="salesInvoiceId" data-help="return-against-invoice" defaultValue={p.selectedInvoiceId ? String(p.selectedInvoiceId) : p.invoiceChoices.length === 1 ? String(p.invoiceChoices[0].id) : ""}>
                 <option value="">Not linked to an invoice</option>
                 {p.invoiceChoices.map((i) => <option key={i.id} value={i.id}>{i.number} ({fmtDate(i.invoiceDate)})</option>)}
               </Select>
@@ -59,8 +59,8 @@ export function SalesReturnForm(p: SalesReturnFormProps) {
       </FormSection>
       {canSave && (
         <FormFooter cancelHref={p.cancelHref} note="Save a draft to finish later. Posting gives the credit note its final number.">
-          <SubmitButton name="intent" value="draft" variant="secondary" pendingText="Saving…">Save draft</SubmitButton>
-          <SubmitButton name="intent" value="post" pendingText="Posting…" confirm="Post this credit note? Quantities and stock will be updated and the number is final.">Save and post</SubmitButton>
+          <SubmitButton name="intent" value="draft" variant="secondary" pendingText="Saving…" data-help="return-save-draft">Save draft</SubmitButton>
+          <SubmitButton name="intent" value="post" pendingText="Posting…" data-help="return-post" confirm="Post this credit note? Quantities and stock will be updated and the number is final.">Save and post</SubmitButton>
         </FormFooter>
       )}
     </form>

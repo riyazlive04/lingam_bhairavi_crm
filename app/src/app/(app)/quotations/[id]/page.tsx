@@ -109,9 +109,9 @@ export default async function QuotationDetailPage({ params, searchParams }: { pa
   const tabParams = { tab: sp.tab };
   const relatedCount = orders.length + projs.length + family.length;
   const tabItems: TabItem[] = [
-    { id: "lines", label: "Bill of quantities", count: totals.lineCount },
-    { id: "follow-ups", label: "Follow-ups", count: fups.length, alert: !!overdue },
-    { id: "details", label: "Details", count: relatedCount || undefined },
+    { id: "lines", label: <span data-help="quote-tab-lines">Bill of quantities</span>, count: totals.lineCount },
+    { id: "follow-ups", label: <span data-help="quote-tab-follow-ups">Follow-ups</span>, count: fups.length, alert: !!overdue },
+    { id: "details", label: <span data-help="quote-tab-details">Details</span>, count: relatedCount || undefined },
   ];
   const canWin = writable && editable && !sendBlocked;
   const canLose = writable && editable;
@@ -121,25 +121,25 @@ export default async function QuotationDetailPage({ params, searchParams }: { pa
 
   // ------------------------------------------------------------------ actions
   const editBtn = (variant: "primary" | "secondary") => (
-    <LinkButton href={`/quotations/${id}/edit`} variant={variant}><Pencil className="icon-sm" aria-hidden /> Edit quotation</LinkButton>
+    <LinkButton href={`/quotations/${id}/edit`} variant={variant} data-help="quote-edit"><Pencil className="icon-sm" aria-hidden /> Edit quotation</LinkButton>
   );
   const primary = !writable ? null
     : q.status === "draft" && !sendBlocked ? (
       <form action={markSent} title={`Schedules the first follow-up for ${fmtDate(addDays(today, 2))}`}>
         <input type="hidden" name="id" value={id} />
-        <SubmitButton pendingText="Updating…"><Send className="icon-sm" aria-hidden /> Mark as sent</SubmitButton>
+        <SubmitButton pendingText="Updating…" data-help="quote-mark-sent"><Send className="icon-sm" aria-hidden /> Mark as sent</SubmitButton>
       </form>
     )
-      : open && canWin ? <LinkButton href={actionHref("won")}><CheckCircle2 className="icon-sm" aria-hidden /> Mark won</LinkButton>
+      : open && canWin ? <LinkButton href={actionHref("won")} data-help="quote-mark-won"><CheckCircle2 className="icon-sm" aria-hidden /> Mark won</LinkButton>
         : editable ? editBtn("primary")
           : null;
   const primaryIsEdit = writable && !(q.status === "draft" && !sendBlocked) && !(open && canWin) && editable;
   const secondary = (
     <>
       {writable && editable && !primaryIsEdit && editBtn("secondary")}
-      {canEmail && <LinkButton href={actionHref("email")} variant="secondary"><Mail className="icon-sm" aria-hidden /> Email</LinkButton>}
-      <LinkButton href={`/quotations/${id}/print`} variant="secondary"><Printer className="icon-sm" aria-hidden /> Print</LinkButton>
-      <a href={`/quotations/${id}/export`} className={buttonClass("secondary")} download><FileSpreadsheet className="icon-sm" aria-hidden /> Download Excel</a>
+      {canEmail && <LinkButton href={actionHref("email")} variant="secondary" data-help="quote-email"><Mail className="icon-sm" aria-hidden /> Email</LinkButton>}
+      <LinkButton href={`/quotations/${id}/print`} variant="secondary" data-help="quote-print"><Printer className="icon-sm" aria-hidden /> Print</LinkButton>
+      <a href={`/quotations/${id}/export`} className={buttonClass("secondary")} download data-help="quote-excel"><FileSpreadsheet className="icon-sm" aria-hidden /> Download Excel</a>
     </>
   );
   const more = writable && (
@@ -152,18 +152,18 @@ export default async function QuotationDetailPage({ params, searchParams }: { pa
       )}
       <form action={duplicateQuotation}>
         <input type="hidden" name="id" value={id} />
-        <SubmitButton variant="ghost" pendingText="Copying…"><Copy className="icon-sm" aria-hidden /> Duplicate</SubmitButton>
+        <SubmitButton variant="ghost" pendingText="Copying…" data-help="quote-duplicate"><Copy className="icon-sm" aria-hidden /> Duplicate</SubmitButton>
       </form>
       {q.status !== "draft" && q.status !== "won" && (
         <form action={reviseQuotation}>
           <input type="hidden" name="id" value={id} />
           {open ? (
-            <ConfirmButton variant="ghost" stacked pendingText="Revising…" confirmLabel="Yes, create revision"
+            <ConfirmButton variant="ghost" stacked pendingText="Revising…" confirmLabel="Yes, create revision" data-help="quote-revise"
               confirm="Create a new revision? This version will be marked superseded (expired).">
               <GitBranch className="icon-sm" aria-hidden /> Revise
             </ConfirmButton>
           ) : (
-            <SubmitButton variant="ghost" pendingText="Revising…"><GitBranch className="icon-sm" aria-hidden /> Revise</SubmitButton>
+            <SubmitButton variant="ghost" pendingText="Revising…" data-help="quote-revise"><GitBranch className="icon-sm" aria-hidden /> Revise</SubmitButton>
           )}
         </form>
       )}
@@ -177,7 +177,7 @@ export default async function QuotationDetailPage({ params, searchParams }: { pa
         </form>
       )}
       {(canLose || q.status === "draft") && <MenuSeparator />}
-      {canLose && <MenuLink href={actionHref("lost")} icon={XCircle} danger>Mark lost</MenuLink>}
+      {canLose && <MenuLink href={actionHref("lost")} icon={XCircle} danger data-help="quote-mark-lost">Mark lost</MenuLink>}
       {q.status === "draft" && (
         <form action={deleteDraft}>
           <input type="hidden" name="id" value={id} />
@@ -193,30 +193,30 @@ export default async function QuotationDetailPage({ params, searchParams }: { pa
   // ------------------------------------------------------------------ inline action forms
   const cancelAction = <LinkButton href={back} variant="ghost" size="sm">Cancel</LinkButton>;
   const actionCard = action === "won" ? (
-    <SectionCard id="won" title="Mark won and create the sales order" icon={CheckCircle2} actions={cancelAction}
+    <div data-help="quote-won-form"><SectionCard id="won" title="Mark won and create the sales order" icon={CheckCircle2} actions={cancelAction}
       description={`Contract value excluding GST: ${money(totals.taxable)}`}>
       <form action={markWon} className="space-y-4">
         <input type="hidden" name="id" value={id} />
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Customer PO number"><Input name="customerPoNumber" maxLength={80} /></Field>
-          <Field label="Customer PO date"><Input type="date" name="customerPoDate" defaultValue={today} max={today} /></Field>
-          <Field label="Expected delivery"><Input type="date" name="expectedDelivery" min={today} /></Field>
+          <Field label="Customer PO number"><Input name="customerPoNumber" maxLength={80} data-help="quote-won-po-number" /></Field>
+          <Field label="Customer PO date"><Input type="date" name="customerPoDate" defaultValue={today} max={today} data-help="quote-won-po-date" /></Field>
+          <Field label="Expected delivery"><Input type="date" name="expectedDelivery" min={today} data-help="quote-won-expected" /></Field>
           <Field label="Project name"><Input name="projectName" defaultValue={q.projectName ?? ""} maxLength={200} /></Field>
           {showCost && (
             <Field label="Project budget (₹)" hint={`Leave blank to use material cost plus erection (${money(totals.cost + totals.erection * (1 - q.discountPct / 100))})`}>
               <Input type="number" name="budget" min={0} step="0.01" inputMode="decimal" className="text-right" />
             </Field>
           )}
-          <label className="flex items-center gap-2 self-end pb-2 text-sm text-ink"><input type="checkbox" name="createProject" defaultChecked /> Also create a project</label>
+          <label className="flex items-center gap-2 self-end pb-2 text-sm text-ink" data-help="quote-won-create-project"><input type="checkbox" name="createProject" defaultChecked /> Also create a project</label>
         </div>
         <div className="flex justify-end">
-          <SubmitButton pendingText="Creating order…" className="max-sm:w-full" confirm="Mark as won and create the sales order?">Mark won and create order</SubmitButton>
+          <SubmitButton pendingText="Creating order…" className="max-sm:w-full" confirm="Mark as won and create the sales order?" data-help="quote-won-submit">Mark won and create order</SubmitButton>
         </div>
       </form>
-    </SectionCard>
+    </SectionCard></div>
   ) : action === "lost" ? (
     <SectionCard id="lost" title="Mark lost" icon={XCircle} actions={cancelAction} description="The reason helps when you review lost business later.">
-      <LostForm quotationId={id} back={back} idPrefix="lost" />
+      <LostForm quotationId={id} back={back} idPrefix="lost" help />
     </SectionCard>
   ) : action === "email" ? (
     <SectionCard id="email" title="Email to customer" icon={Mail} actions={cancelAction}
@@ -224,14 +224,14 @@ export default async function QuotationDetailPage({ params, searchParams }: { pa
       <form action={emailQuotation} className="space-y-4">
         <input type="hidden" name="id" value={id} />
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="To" required><Input type="email" name="to" defaultValue={cust?.email ?? ""} required maxLength={200} /></Field>
+          <Field label="To" required><Input data-help="quote-email-to" type="email" name="to" defaultValue={cust?.email ?? ""} required maxLength={200} /></Field>
           <Field label="CC"><Input type="email" name="cc" maxLength={200} /></Field>
           <Field label="Message" className="sm:col-span-2" hint="Optional. A standard covering note is used if you leave this empty.">
             <Textarea name="message" rows={3} maxLength={2000} />
           </Field>
         </div>
         <div className="flex justify-end">
-          <SubmitButton pendingText="Queuing…" className="max-sm:w-full"><Send className="icon-sm" aria-hidden /> Send email{q.status === "draft" ? " and mark sent" : ""}</SubmitButton>
+          <SubmitButton pendingText="Queuing…" className="max-sm:w-full" data-help="quote-email-send"><Send className="icon-sm" aria-hidden /> Send email{q.status === "draft" ? " and mark sent" : ""}</SubmitButton>
         </div>
       </form>
     </SectionCard>
@@ -277,7 +277,7 @@ export default async function QuotationDetailPage({ params, searchParams }: { pa
           <Flash ok={sp.ok} err={sp.err} />
           {writable && sendBlocked && (
             <Callout tone="warning" title={q.approvalStatus === "pending" ? "Waiting for approval" : "Needs approval before sending"}
-              action={<LinkButton href="#approval" variant="secondary" size="sm">Review approval</LinkButton>}>
+              action={<LinkButton href="#approval" variant="secondary" size="sm" data-help="quote-review-approval">Review approval</LinkButton>}>
               Mark as sent, email and mark won unlock once an admin approves this quotation.
             </Callout>
           )}
@@ -305,7 +305,7 @@ export default async function QuotationDetailPage({ params, searchParams }: { pa
               reasons={reasons} mode={pricing.approvalMode} editable={editable} canRequest={writable} isAdmin={user.role === "admin"} history={history}
             />
           )}
-          <SectionCard title="Summary" icon={IndianRupee}>
+          <div data-help="quote-summary"><SectionCard title="Summary" icon={IndianRupee}>
             <SummaryRows rows={[
               ["Grand total", <span key="g" className="font-display text-heading font-bold">{money(totals.grand)}</span>],
               ["Taxable value", money(totals.taxable)],
@@ -318,9 +318,9 @@ export default async function QuotationDetailPage({ params, searchParams }: { pa
             {writable && q.status === "draft" && !sendBlocked && (
               <p className="mt-3 text-caption text-ink-soft">Marking as sent schedules the first follow-up for {fmtDate(addDays(today, 2))}.</p>
             )}
-          </SectionCard>
+          </SectionCard></div>
           {showCost && (
-            <SectionCard title="Cost and margin" description="Internal only. Never printed or exported.">
+            <div data-help="quote-cost-margin"><SectionCard title="Cost and margin" description="Internal only. Never printed or exported.">
               <SummaryRows rows={[
                 ["Material cost (snapshot)", money(totals.cost)],
                 ["Supply value (net of discount)", money(totals.supply * (1 - q.discountPct / 100))],
@@ -334,7 +334,7 @@ export default async function QuotationDetailPage({ params, searchParams }: { pa
                   {below > 0 && `${below} line${below === 1 ? "" : "s"} below cost. `}{lowMargin > 0 && `${lowMargin} line${lowMargin === 1 ? "" : "s"} under ${pricing.minMarginPct}% margin.`}
                 </Callout>
               )}
-            </SectionCard>
+            </SectionCard></div>
           )}
         </>
       }
@@ -347,31 +347,31 @@ export default async function QuotationDetailPage({ params, searchParams }: { pa
             Open the quotation in the editor to add items from the master or free-text lines.
           </EmptyState>
         ) : (
-          <>
+          <div data-help="quote-lines" className="space-y-4">
             <QuoteLinesTable lines={lines} totals={totals} discountPct={q.discountPct} gstPct={q.gstPct}
               renderMeta={(l) => (l.itemId != null || l.costSource ? (
                 <CostMeta cost={showCost ? l.costRate : null} costDate={l.costDate} vendorName={l.costVendorId ? vendorName.get(l.costVendorId) ?? null : null}
                   source={parseCostSource(l.costSource) ?? (l.itemId == null ? "manual" : null)} volatile={l.itemId != null ? volatileItem.get(l.itemId) ?? false : false} today={today} />
               ) : null)} />
             <p className="text-caption text-ink-faint">Cost dates and suppliers are for internal use only. They are not printed or exported to the customer.</p>
-          </>
+          </div>
         )
       )}
 
       {tab === "follow-ups" && (
         <>
           {fuWritable && q.status !== "draft" && (
-            <SectionCard title="Log a follow-up" icon={Phone}
+            <div data-help="quote-log-follow-up"><SectionCard title="Log a follow-up" icon={Phone}
               actions={(tel || wa) && (
                 <>
-                  {tel && <a href={tel} className={buttonClass("secondary", "sm")}><Phone className="icon-sm" aria-hidden /> Call</a>}
-                  {wa && <a href={wa} target="_blank" rel="noopener noreferrer" className={buttonClass("secondary", "sm")}><MessageCircle className="icon-sm text-success" aria-hidden /> WhatsApp</a>}
+                  {tel && <a href={tel} className={buttonClass("secondary", "sm")} data-help="quote-call"><Phone className="icon-sm" aria-hidden /> Call</a>}
+                  {wa && <a href={wa} target="_blank" rel="noopener noreferrer" className={buttonClass("secondary", "sm")} data-help="quote-whatsapp"><MessageCircle className="icon-sm text-success" aria-hidden /> WhatsApp</a>}
                 </>
               )}>
-              <FollowUpForm quotationId={id} back={`${back}?tab=follow-ups`} idPrefix="fu" />
-            </SectionCard>
+              <FollowUpForm quotationId={id} back={`${back}?tab=follow-ups`} idPrefix="fu" help />
+            </SectionCard></div>
           )}
-          <SectionCard title="Follow-up history" count={fups.length}
+          <div data-help="quote-follow-up-history"><SectionCard title="Follow-up history" count={fups.length}
             empty={fups.length === 0 && (q.status === "draft"
               ? "No follow-ups yet. They start once the quotation is marked as sent."
               : "No follow-ups logged yet. After you speak to the customer, log what they said.")}>
@@ -388,7 +388,7 @@ export default async function QuotationDetailPage({ params, searchParams }: { pa
                 </>
               ) : undefined,
             }))} />
-          </SectionCard>
+          </SectionCard></div>
         </>
       )}
 
@@ -411,7 +411,7 @@ export default async function QuotationDetailPage({ params, searchParams }: { pa
               ...(q.notes ? [{ label: "Internal notes", value: <span className="whitespace-pre-line font-normal">{q.notes}</span>, wide: true }] : []),
             ]} />
           </SectionCard>
-          <SectionCard title="Related records" count={relatedCount}
+          <div data-help="quote-related"><SectionCard title="Related records" count={relatedCount}
             empty={relatedCount === 0 && "No sales order, project or other revision yet. Marking the quotation won creates the order."}>
             <KeyValueGrid columns={1} items={[
               ...(orders.length ? [{ label: "Sales order", value: <span className="flex flex-wrap gap-3">{orders.map((o) => <Link key={o.id} href={`/orders/${o.id}`} className={link}>{o.number}</Link>)}</span> }] : []),
@@ -422,7 +422,7 @@ export default async function QuotationDetailPage({ params, searchParams }: { pa
                 </span>
               ) }] : []),
             ]} />
-          </SectionCard>
+          </SectionCard></div>
         </>
       )}
     </DetailPage>

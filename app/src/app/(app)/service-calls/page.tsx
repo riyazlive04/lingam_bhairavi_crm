@@ -84,26 +84,30 @@ export default async function ServiceCallsPage({ searchParams }: { searchParams:
   const nowMs = now.getTime();
 
   const activeFilters = [q, sp.customerId, sp.engineerId, sp.priority, sp.mine].filter(Boolean).length;
+  // first card in each action column, tagged for the help tour
+  const canWorkRow = (r: (typeof rows)[number]) => acc.write && (acc.manage || !r.engineerId || r.engineerId === user.id);
+  const firstStartId = [...sorted(rows.filter((r) => r.status === "assigned"), false), ...(user.role === "engineer" ? sorted(rows.filter((r) => r.status === "open"), false) : [])].find(canWorkRow)?.id;
+  const firstResolveId = sorted(rows.filter((r) => r.status === "in_progress"), false).find(canWorkRow)?.id;
 
   return (
     <ListPage
       title="Service calls"
       subtitle={mineFirst ? "Your calls are shown first in every column. Red means the response deadline has passed." : "Breakdown and complaint calls. The response deadline comes from the customer's AMC, or 48 hours without one."}
-      secondaryActions={<LinkButton variant="secondary" href="/amc">AMC contracts</LinkButton>}
-      primaryAction={acc.write && <LinkButton href="/service-calls/new"><Plus className="icon-sm" aria-hidden /> Log a call</LinkButton>}
+      secondaryActions={<LinkButton variant="secondary" href="/amc" data-help="sc-amc">AMC contracts</LinkButton>}
+      primaryAction={acc.write && <LinkButton href="/service-calls/new" data-help="sc-new"><Plus className="icon-sm" aria-hidden /> Log a call</LinkButton>}
       notices={<Flash ok={sp.ok} err={sp.err} />}
       stats={
-        <MetricStrip>
+        <div data-help="sc-metrics"><MetricStrip>
           <Metric label="Open calls" value={open.length} icon={Wrench} hint={mineFirst ? `${mine} assigned to you` : undefined} />
-          <Metric label="Past SLA" value={breached} icon={AlertTriangle} tone={breached ? "bad" : "good"} hint={breached ? "Needs attention now" : "All within time"} />
+          <div data-help="sc-metric-past-sla"><Metric label="Past SLA" value={breached} icon={AlertTriangle} tone={breached ? "bad" : "good"} hint={breached ? "Needs attention now" : "All within time"} /></div>
           <Metric label="Resolved in 30 days" value={resolved30.length} icon={CheckCircle2} hint={resolved30.length ? `${metSla} within SLA` : undefined} />
           {acc.money
             ? <Metric label="Chargeable (30 days)" value={money0(resolved30.filter((r) => r.chargeable).reduce((s, r) => s + Number(r.chargeAmount), 0))} hint="To invoice" />
             : <Metric label="Unassigned" value={open.filter((r) => !r.engineerId).length} tone={open.some((r) => !r.engineerId) ? "warn" : "default"} />}
-        </MetricStrip>
+        </MetricStrip></div>
       }
       filters={
-        <ListFilters q={sp.q} placeholder="Call no, customer, problem" clearHref="/service-calls" activeCount={activeFilters}>
+        <div data-help="sc-filters"><ListFilters q={sp.q} placeholder="Call no, customer, problem" clearHref="/service-calls" activeCount={activeFilters}>
           <Select name="customerId" defaultValue={sp.customerId ?? ""} aria-label="Customer">
             <option value="">All customers</option>
             {customerList.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
@@ -117,11 +121,11 @@ export default async function ServiceCallsPage({ searchParams }: { searchParams:
             {Object.entries(CALL_PRIORITIES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
           </Select>
           {mineFirst && (
-            <label className="inline-flex min-h-9.5 items-center gap-2 text-sm text-ink">
+            <label data-help="sc-only-mine" className="inline-flex min-h-9.5 items-center gap-2 text-sm text-ink">
               <input type="checkbox" name="mine" value="1" defaultChecked={sp.mine === "1"} className="icon-sm accent-brand-600" /> Only mine
             </label>
           )}
-        </ListFilters>
+        </ListFilters></div>
       }
       density={false}
       isEmpty={rows.length === 0}
@@ -132,19 +136,22 @@ export default async function ServiceCallsPage({ searchParams }: { searchParams:
         </ListEmpty>
       }
     >
-      <div className="-mx-4 grid auto-cols-[85%] grid-flow-col gap-4 overflow-x-auto px-4 pb-2 sm:mx-0 sm:grid-flow-row sm:grid-cols-2 sm:overflow-visible sm:px-0 xl:grid-cols-4">
+      <div data-help="sc-board" className="-mx-4 grid auto-cols-[85%] grid-flow-col gap-4 overflow-x-auto px-4 pb-2 sm:mx-0 sm:grid-flow-row sm:grid-cols-2 sm:overflow-visible sm:px-0 xl:grid-cols-4">
         {COLUMNS.map((col) => {
           const list = sorted(rows.filter((r) => (col.statuses as readonly string[]).includes(r.status)), col.key === "resolved");
           return (
-            <SectionCard key={col.key} title={col.title} count={list.length} icon={col.icon} flush className="self-start" empty={list.length === 0 && col.empty}>
+            <div key={col.key} data-help={`sc-column-${col.key.replace("_", "-")}`} className="self-start"><SectionCard title={col.title} count={list.length} icon={col.icon} flush empty={list.length === 0 && col.empty}>
               <ul className="space-y-3 bg-muted/40 p-3">
                 {list.map((r) => {
                   const isMine = r.engineerId === user.id;
                   const sla = slaState(r, now);
                   const canWork = acc.write && (acc.manage || !r.engineerId || isMine);
                   const late = sla.state === "breached" && col.key !== "resolved";
+                  const firstCard = r.id === list[0]?.id;
+                  const showStart = canWork && (col.key === "assigned" || (col.key === "open" && user.role === "engineer"));
+                  const startHelp = showStart && r.id === firstStartId ? "sc-start" : undefined;
                   return (
-                    <li key={r.id} className={cx("relative rounded-xl border bg-surface p-3 shadow-xs transition hover:border-line-strong hover:shadow-sm",
+                    <li key={r.id} data-help={firstCard ? `sc-card-${col.key.replace("_", "-")}` : undefined} className={cx("relative rounded-xl border bg-surface p-3 shadow-xs transition hover:border-line-strong hover:shadow-sm",
                       late ? "border-danger-line" : "border-line", isMine && "ring-1 ring-brand-500/40")}>
                       <div className="flex items-start justify-between gap-2">
                         <Link href={`/service-calls/${r.id}`} className="min-w-0 text-sm font-semibold text-brand-700 after:absolute after:inset-0 after:rounded-xl hover:underline dark:text-brand-300">{r.number}</Link>
@@ -161,23 +168,23 @@ export default async function ServiceCallsPage({ searchParams }: { searchParams:
                         {col.key === "resolved"
                           ? <span className={cx("text-caption", sla.state === "breached" ? "text-danger" : "text-success")}>{sla.label} · {fmtDateTime(r.resolvedAt)}</span>
                           : <SlaChip dueBy={r.dueBy ? new Date(r.dueBy).toISOString() : null} nowMs={nowMs} />}
-                        {canWork && (col.key === "assigned" || (col.key === "open" && user.role === "engineer")) && (
+                        {showStart && (
                           <form action={updateCallStatus} className="relative z-[1]">
                             <input type="hidden" name="id" value={r.id} />
                             <input type="hidden" name="status" value="in_progress" />
                             <input type="hidden" name="back" value="board" />
-                            <SubmitButton variant="secondary" pendingText="Starting…"><Play className="icon-sm" aria-hidden /> {col.key === "open" ? "Take and start" : "Start work"}</SubmitButton>
+                            <SubmitButton data-help={startHelp} variant="secondary" pendingText="Starting…"><Play className="icon-sm" aria-hidden /> {col.key === "open" ? "Take and start" : "Start work"}</SubmitButton>
                           </form>
                         )}
                         {canWork && col.key === "in_progress" && (
-                          <LinkButton variant="secondary" href={`/service-calls/${r.id}#resolve`} className="relative z-[1]"><CheckCircle2 className="icon-sm" aria-hidden /> Mark resolved</LinkButton>
+                          <LinkButton data-help={r.id === firstResolveId ? "sc-board-resolve" : undefined} variant="secondary" href={`/service-calls/${r.id}#resolve`} className="relative z-[1]"><CheckCircle2 className="icon-sm" aria-hidden /> Mark resolved</LinkButton>
                         )}
                       </div>
                     </li>
                   );
                 })}
               </ul>
-            </SectionCard>
+            </SectionCard></div>
           );
         })}
       </div>

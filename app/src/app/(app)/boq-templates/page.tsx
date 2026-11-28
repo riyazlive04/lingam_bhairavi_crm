@@ -43,6 +43,8 @@ export default async function BoqTemplatesPage({ searchParams }: { searchParams:
     arr.push(r);
     bySystem.set(r.system, arr);
   }
+  /** Help tour: the first template row carries the data-help ids. */
+  const firstTemplateId = rows[0]?.id;
 
   const qs = (patch: Record<string, string | undefined>) => {
     const p = new URLSearchParams();
@@ -59,7 +61,7 @@ export default async function BoqTemplatesPage({ searchParams }: { searchParams:
       key: "name", header: "Template", card: "title", className: "max-w-xl whitespace-normal",
       cell: (t) => (
         <>
-          <Link href={`/boq-templates/${t.id}`} className="rt-stretch font-medium text-brand-700 hover:underline dark:text-brand-300">{t.name}</Link>
+          <Link href={`/boq-templates/${t.id}`} data-help={t.id === firstTemplateId ? "boq-first-row" : undefined} className="rt-stretch font-medium text-brand-700 hover:underline dark:text-brand-300">{t.name}</Link>
           {t.description && <p className="mt-0.5 line-clamp-2 text-caption font-normal text-ink-soft">{t.description}</p>}
         </>
       ),
@@ -70,8 +72,8 @@ export default async function BoqTemplatesPage({ searchParams }: { searchParams:
       key: "actions", header: <span className="sr-only">Actions</span>, label: "Actions", card: "actions" as const, align: "right" as const,
       cell: (t: Row) => (
         <div className="flex justify-end gap-2 max-sm:justify-start">
-          {quoteWrite && <LinkButton href={`/quotations/new?templateId=${t.id}`} variant="secondary" size="sm">Quote with this</LinkButton>}
-          {writable && <LinkButton href={`/boq-templates/${t.id}/edit`} variant="ghost" size="sm">Edit</LinkButton>}
+          {quoteWrite && <LinkButton href={`/quotations/new?templateId=${t.id}`} variant="secondary" size="sm" data-help={t.id === firstTemplateId ? "boq-quote-with" : undefined}>Quote with this</LinkButton>}
+          {writable && <LinkButton href={`/boq-templates/${t.id}/edit`} variant="ghost" size="sm" data-help={t.id === firstTemplateId ? "boq-edit-row" : undefined}>Edit</LinkButton>}
         </div>
       ),
     }] : []),
@@ -81,7 +83,7 @@ export default async function BoqTemplatesPage({ searchParams }: { searchParams:
     <ListPage
       title="BOQ templates"
       subtitle="Standard bills of quantities for each system. Pick one when you create a quotation and just enter the quantities."
-      primaryAction={writable && <LinkButton href="/boq-templates/new"><Plus className="icon-sm" aria-hidden /> New template</LinkButton>}
+      primaryAction={writable && <LinkButton href="/boq-templates/new" data-help="boq-new"><Plus className="icon-sm" aria-hidden /> New template</LinkButton>}
       notices={<Flash ok={sp.ok} err={sp.err} />}
       filters={
         <>

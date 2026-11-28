@@ -70,7 +70,7 @@ export default async function AdvancesPage({ searchParams }: { searchParams: Pro
     { key: "amount", header: "Amount", align: "right", card: "amount", nowrap: true, cell: (a) => money(a.amount) },
     { key: "applied", header: "Applied", align: "right", nowrap: true, priority: 3, cell: (a) => (a.allocatedAmount ? money(a.allocatedAmount) : "-") },
     {
-      key: "balance", header: "Balance", align: "right", card: "badge", nowrap: true,
+      key: "balance", header: <span data-help="adv-col-balance">Balance</span>, label: "Balance", align: "right", card: "badge", nowrap: true,
       cell: (a) => (a.balance > 0.005 ? <span className="font-medium">{money(a.balance)}<span className="sm:hidden"> to apply</span></span> : <StatusPill semantic="success" label="Used" />),
     },
   ];
@@ -95,7 +95,7 @@ export default async function AdvancesPage({ searchParams }: { searchParams: Pro
         <>
           <MetricStrip className="lg:grid-cols-3">
             <Metric label="Advances received" value={moneyShort(totalAmt)} hint={`${rows.length} receipt${rows.length === 1 ? "" : "s"}${openOnly ? " with a balance" : ""}`} />
-            <Metric label="Not yet applied" value={moneyShort(unused)} tone={unused > 0 ? "warn" : "default"} hint="Apply these on the invoice page" />
+            <div data-help="adv-metric-unused"><Metric label="Not yet applied" value={moneyShort(unused)} tone={unused > 0 ? "warn" : "default"} hint="Apply these on the invoice page" /></div>
             <Metric label="Applied to invoices" value={moneyShort(round2(totalAmt - unused))} tone="good" />
           </MetricStrip>
 
@@ -121,13 +121,13 @@ export default async function AdvancesPage({ searchParams }: { searchParams: Pro
                   ) : (
                     <>
                       <Field label="Customer" required className="sm:col-span-2">
-                        <Select name="customerId" required defaultValue={customerFilter ? String(customerFilter) : ""}>
+                        <Select name="customerId" data-help="adv-customer" required defaultValue={customerFilter ? String(customerFilter) : ""}>
                           <option value="" disabled>Select customer</option>
                           {custList.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
                         </Select>
                       </Field>
                       <Field label="Against order" hint="Optional. Must be this customer's order.">
-                        <Select name="orderId" defaultValue="">
+                        <Select name="orderId" data-help="adv-order" defaultValue="">
                           <option value="">No order</option>
                           {orderList.map((o) => <option key={o.id} value={o.id}>{o.number} · {o.customerName}</option>)}
                         </Select>
@@ -141,15 +141,15 @@ export default async function AdvancesPage({ searchParams }: { searchParams: Pro
                     </>
                   )}
                   <Field label="Amount (₹)" required hint={half ? `50% of the order value is ${money(half)}` : undefined}>
-                    <Input name="amount" type="number" inputMode="decimal" step="0.01" min="0.01" defaultValue={half} className="text-right" required />
+                    <Input name="amount" data-help="adv-amount" type="number" inputMode="decimal" step="0.01" min="0.01" defaultValue={half} className="text-right" required />
                   </Field>
                   <Field label="Date" required><Input name="date" type="date" defaultValue={today} max={today} required /></Field>
-                  <Field label="Mode" required><Select name="mode" defaultValue="bank">{PAYMENT_MODES.map((m) => <option key={m} value={m}>{m.toUpperCase()}</option>)}</Select></Field>
-                  <Field label="Reference"><Input name="reference" maxLength={80} placeholder="UTR or cheque no." /></Field>
+                  <Field label="Mode" required><Select name="mode" data-help="adv-mode" defaultValue="bank">{PAYMENT_MODES.map((m) => <option key={m} value={m}>{m.toUpperCase()}</option>)}</Select></Field>
+                  <Field label="Reference"><Input name="reference" data-help="adv-reference" maxLength={80} placeholder="UTR or cheque no." /></Field>
                   <Field label="Notes" className="sm:col-span-2 lg:col-span-4"><Input name="notes" maxLength={1000} placeholder="For example: 50% advance as per quotation terms" /></Field>
                 </div>
                 <div className="flex justify-end">
-                  <SubmitButton variant="success" pendingText="Saving…" className="max-sm:w-full">Record advance</SubmitButton>
+                  <SubmitButton data-help="adv-save" variant="success" pendingText="Saving…" className="max-sm:w-full">Record advance</SubmitButton>
                 </div>
               </form>
             </SectionCard>
@@ -157,10 +157,10 @@ export default async function AdvancesPage({ searchParams }: { searchParams: Pro
         </>
       }
       filters={
-        <FilterPills label="Filter advances" items={[
+        <div data-help="adv-filter"><FilterPills label="Filter advances" items={[
           { label: "All advances", href: listHref(false), active: !openOnly },
           { label: "With balance to apply", href: listHref(true), active: openOnly, attention: !openOnly && unused > 0 },
-        ]} />
+        ]} /></div>
       }
       isEmpty={shown.length === 0}
       empty={
@@ -170,7 +170,7 @@ export default async function AdvancesPage({ searchParams }: { searchParams: Pro
       }
       resultSummary={`${shown.length} advance${shown.length === 1 ? "" : "s"}`}
     >
-      <ResponsiveTable rows={shown} columns={cols} rowKey={(a) => a.id} caption="Advances" />
+      <div data-help="adv-list"><ResponsiveTable rows={shown} columns={cols} rowKey={(a) => a.id} caption="Advances" /></div>
     </ListPage>
   );
 }

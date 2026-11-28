@@ -48,7 +48,7 @@ export function HistoryFilters({ action, events, filter, hidden }: {
   const clearHref = action + (hidden ? `?${new URLSearchParams(hidden).toString()}` : "");
   const active = filter.types.length + (filter.oldestFirst ? 1 : 0);
   return (
-    <form method="get" action={action} role="search" className="no-print rounded-2xl border border-line bg-surface p-3 shadow-xs">
+    <form data-help="project-history-filters" method="get" action={action} role="search" className="no-print rounded-2xl border border-line bg-surface p-3 shadow-xs">
       {hidden && Object.entries(hidden).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
       <fieldset>
         <legend className="mb-2 text-caption font-medium text-ink-soft">Show only these (leave all unticked to see everything)</legend>
@@ -63,11 +63,11 @@ export function HistoryFilters({ action, events, filter, hidden }: {
         </div>
       </fieldset>
       <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center">
-        <Select name="order" defaultValue={filter.oldestFirst ? "oldest" : "newest"} aria-label="Order" className="sm:max-w-44">
+        <Select data-help="project-history-order" name="order" defaultValue={filter.oldestFirst ? "oldest" : "newest"} aria-label="Order" className="sm:max-w-44">
           <option value="newest">Newest first</option>
           <option value="oldest">Oldest first</option>
         </Select>
-        <Button type="submit" variant="secondary">Apply</Button>
+        <Button data-help="project-history-apply" type="submit" variant="secondary">Apply</Button>
         {active > 0 && (
           <Link href={clearHref} className="inline-flex h-9.5 items-center justify-center rounded-lg px-3 text-sm font-medium text-ink-soft hover:bg-muted hover:text-ink">Clear</Link>
         )}
@@ -115,7 +115,7 @@ export function HistoryFeed({ events }: { events: HistoryEvent[] }) {
     else days.push({ day: d, items: [e] });
   }
   return (
-    <div className="space-y-6">
+    <div data-help="project-history-feed" className="space-y-6">
       {days.map((g) => (
         <section key={g.day} aria-label={fmtDate(g.day)}>
           <h3 className="mb-3 text-overline uppercase text-ink-soft">{fmtDate(g.day)}</h3>

@@ -121,7 +121,7 @@ export default async function NewInvoicePage({ searchParams }: { searchParams: P
           ) : (
             <>
               <Field label="Customer" required>
-                <Select name="customerId" required defaultValue={presetCustomer ? String(presetCustomer) : ""}>
+                <Select name="customerId" data-help="inv-customer" required defaultValue={presetCustomer ? String(presetCustomer) : ""}>
                   <option value="" disabled>Select customer</option>
                   {custList.map((c) => <option key={c.id} value={c.id}>{c.name} ({c.terms} days credit)</option>)}
                 </Select>
@@ -134,9 +134,9 @@ export default async function NewInvoicePage({ searchParams }: { searchParams: P
               </Field>
             </>
           )}
-          <Field label="Invoice date" required><Input type="date" name="invoiceDate" required defaultValue={today} /></Field>
+          <Field label="Invoice date" required><Input type="date" name="invoiceDate" data-help="inv-date" required defaultValue={today} /></Field>
           <Field label="Due date" hint={order ? `Leave blank for ${order.c.paymentTermsDays} days credit (${fmtDate(addDays(today, order.c.paymentTermsDays))})` : "Leave blank to use the customer's credit days"}>
-            <Input type="date" name="dueDate" />
+            <Input type="date" name="dueDate" data-help="inv-due-date" />
           </Field>
           <Field label="Notes and terms" className="sm:col-span-2">
             <Textarea name="notes" maxLength={4000} defaultValue={order?.o.customerPoNumber ? `Against your PO ${order.o.customerPoNumber}${order.o.customerPoDate ? ` dated ${fmtDate(order.o.customerPoDate)}` : ""}` : ""} />
@@ -148,7 +148,7 @@ export default async function NewInvoicePage({ searchParams }: { searchParams: P
           <InvoiceLineEditor items={pick} initial={initial} />
         </FormSection>
         <FormFooter cancelHref={order ? `/orders/${order.o.id}` : "/billing/invoices"} note="Issuing updates price history and the order's invoiced quantities.">
-          <SubmitButton pendingText="Issuing…" confirm="Issue this invoice? It will update price history and order invoiced quantities.">Issue invoice</SubmitButton>
+          <SubmitButton data-help="inv-issue" pendingText="Issuing…" confirm="Issue this invoice? It will update price history and order invoiced quantities.">Issue invoice</SubmitButton>
         </FormFooter>
       </form>
     </FormPage>

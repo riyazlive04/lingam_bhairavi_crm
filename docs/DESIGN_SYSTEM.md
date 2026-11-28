@@ -737,3 +737,78 @@ Ground rules:
 10. Check the page against the checklist in section 7 at 375px and 1280px, in light and dark mode, signed in as a role that can write and as one that can only read.
 
 When two teams touch a shared component (for example `purchase-orders/_components/create-po-button.tsx`, which the orders page uses), the owning team changes it and keeps its props the same.
+
+## 9. Contextual help (the "?" on every screen)
+
+Every screen has a **?** button in the top bar (also on phones). It opens a panel with the tasks for that screen and the user's role. Each task plays as a short animated guide over real screenshots ("Watch"), or as a live tour on the real page ("Show me on this page"). The help centre at `/help` shows every task as a video, grouped by screen, with a "Start here" row per role, and keeps the full Markdown guides below.
+
+Code lives in `app/src/components/help/`. Content lives in `app/src/content/help/`.
+
+| Piece | File | What it does |
+|---|---|---|
+| `HelpProvider`, `useHelp()` | `help-provider.tsx` | Wraps the app shell. Loads help content in a separate chunk after first paint, matches the screen, counts visits for the pulse dot, handles the `?` key, mounts the panel and tour on demand. |
+| `HelpButton` | `help-button.tsx` | The `?` in the top bar (`data-help="topbar-help"`). Pulses on the first 3 visits of a screen until its help is opened (localStorage `lbe-help-seen`). |
+| `HelpPanel` | `help-panel.tsx` | Slide-over on desktop, bottom sheet on phones. Role chip ("Showing help for Sales", switch to Everyone or another role). Focus trapped, Esc closes, remembers scroll per screen. |
+| `StepPlayer` | `step-player.tsx` | The animated guide. Props: `topic`, `capture?` (defaults to `HELP_CAPTURES[topic.id]`), `screenTitle?`, `route?`, `autoPlay?` (true), `onShowMe?`. Load it with `next/dynamic`. |
+| `LiveTour` | `live-tour.tsx` | Spotlight on the real `[data-help]` elements with a step card (docked at the bottom on phones). Clicks pass through to the page. |
+| `HelpHub` | `help-hub.tsx` | The `/help` hub: search, role buttons, Start here, topics by screen, player modal. Deep links: `/help?topic=<id>`, `/help?role=<role>#guide`. |
+| Pure logic | `logic.ts` | Role filter, search, Start here picks, path tokens, step timing, camera, wireframe slots, pulse state. Tested in `tests/unit/help.test.ts`. |
+
+The command palette (Ctrl K) also lists "Help for this screen" and searches every help topic by title, summary and step text.
+
+### How the animated guide looks
+
+- The screenshot fills a rounded 16:10 frame and zooms gently toward the target so small buttons are readable.
+- A dark scrim with a rounded cut-out spotlights the target. A cursor glides there, then clicks (ripple), types (caption bubble) or points (pulse ring).
+- Story bars under the frame show progress and jump to a step. A big step number and the step text sit in the caption below ("Step 2 of 5").
+- Controls: previous, play or pause, next, speed 1x or 1.5x. Keyboard: Left and Right arrows, Space. At the end: "Replay" and "Show me on this page". It loops twice, then stops.
+- Reduced motion: nothing moves, no auto-advance, static highlight; people step through with the arrows.
+- No capture yet: an illustrated wireframe of a generic screen (list, form, detail or dashboard, picked from the route) with the same cursor and steps. The target position is guessed from the `data-help` name (see below), and the highlighted element gets a label taken from the step text ("Click New quotation" shows "New quotation").
+- A captured frame with no box (target not found in that data state, or `target: null`) plays as a plain caption over the screenshot: no spotlight, no cursor.
+
+### Writing topics (for the content writers)
+
+Add `HelpScreen` entries in `app/src/content/help/screens/*.ts`. Types are in `app/src/content/help/types.ts`.
+
+- `route` uses the Next.js pattern: `"/quotations"`, `"/quotations/[id]"`, `"/quotations/new"`. The most specific match wins.
+- Topic `id`: kebab-case and unique across all screens. It names the image folder, so do not rename it casually.
+- `title` is the task as the user says it: "Create a quotation". `summary` is one sentence.
+- 3 to 7 steps. Each step is one short sentence in plain English. Start with the verb: "Click New quotation", "Type the customer name". No em or en dashes.
+- `action`: `click` (ripple), `type` with `text` (typing bubble), `look` (pulse). Leave it out for a general step.
+- `roles`: who needs the task. Admin always sees everything. `captureAs`: the demo user to screenshot as.
+- `capturePath` and `step.path` can contain one or more `{first:<listPath>|<hrefRegex>}` tokens anywhere in the string, for example `"{first:/purchase-orders|/purchase-orders/\\d+}/edit"`. Each token opens the list page and takes the first link whose path matches the regex (anchored; a query string after it is allowed).
+- Add `path` on a step only when that step is on a different page. If the previous step clicks an in-app link, the capture follows it by itself.
+
+### `data-help` naming
+
+- Put `data-help="<id>"` on the element a step points at. Use kebab-case, prefixed by the screen or module: `quote-new`, `quote-save`, `po-vendor`, `stock-search`.
+- The id must be unique on the page. If the same control renders twice (desktop and phone copies), give both the same id: the tour and the capture take the first visible one.
+- Put it on an element with a real box. When wrapping a kit component, use a block or inline-flex wrapper, not `display: contents`.
+- The illustrated fallback guesses positions from words in the id: `new`, `add`, `create` (primary button), `save`, `submit`, `send` (save button on forms), `search`, `filter`, `tab`, `status`, `row`, `list`, `first`, `total`, `summary`, `print`, `more`, `edit`, `help`, `alerts`. Using these words makes the fallback look right before screenshots exist.
+- Ready-made hooks in the shell and kit:
+
+| id | Element |
+|---|---|
+| `topbar-help`, `topbar-search`, `topbar-new`, `topbar-alerts`, `topbar-menu` | Top bar buttons |
+| `sidebar-nav`, `tabbar` | Sidebar navigation, phone tab bar |
+| `list-search`, `list-filters-toggle` | `ListFilters` search box, phone "Filters" button |
+| `tab-<id>` | Each `Tabs` item |
+| `more-actions` | `ActionMenu` trigger with the default "More" label (or pass `dataHelp`) |
+| `doc-back`, `doc-print` | `DocumentSheet` toolbar |
+| `dataHelp` prop | `SectionCard`, `Metric`, `ResponsiveTable` render `data-help` on their root |
+
+### Capturing screenshots
+
+With the app running on port 3100 (demo data):
+
+```
+cd app
+node scripts/capture-help.mjs http://localhost:3100            # all topics
+node scripts/capture-help.mjs http://localhost:3100 quotations  # only topic ids containing "quotations" (or a regex)
+```
+
+- It runs `npx tsx scripts/export-help.ts` to read the topics, then drives headless Edge (puppeteer-core) at 1280 by 800, logs in as `<captureAs>@lbe.demo`, and saves `public/help/<topicId>/<n>.webp` plus `src/content/help/captures.generated.ts` (sorted, deterministic). Consecutive steps on an unchanged page share one image.
+- It never submits forms. `type` steps type into inputs (no Enter). `click` steps click in-app links and plain buttons that open menus or tabs; buttons that look like they save, send, delete or approve are only highlighted.
+- Topics with a `digest-*` target keep the morning summary dialog. Topics with `boq-review-*` targets analyse the sample workbook first (skipped with a note when the file is missing).
+- The summary lists failed topics, paths that did not resolve, and **missing targets** (topic, step, `data-help` id, page). Fix those by adding the attribute or the step. A filtered run keeps the other captures; a full run drops captures of deleted topics.
+- Recapture after any visible change to a screen with help.

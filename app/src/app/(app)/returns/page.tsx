@@ -28,7 +28,7 @@ export default async function ReturnsPage({ searchParams }: { searchParams: Prom
   const filtered = !!(q || status);
   const activeCount = [q, status].filter(Boolean).length;
   const clearHref = tab === "vendor" ? "/returns?tab=vendor" : "/returns";
-  const tabs = <Tabs label="Return types" basePath="/returns" active={tab} items={[{ id: "customer", label: "Customer returns" }, { id: "vendor", label: "Returns to vendor" }]} />;
+  const tabs = <Tabs label="Return types" basePath="/returns" active={tab} items={[{ id: "customer", label: <span data-help="return-tab-customer">Customer returns</span> }, { id: "vendor", label: <span data-help="return-tab-vendor">Returns to vendor</span> }]} />;
   const statusSelect = (
     <Select name="status" defaultValue={status ?? ""} aria-label="Status">
       <option value="">Any status</option>
@@ -58,7 +58,7 @@ export default async function ReturnsPage({ searchParams }: { searchParams: Prom
     type Row = (typeof rows)[number];
     const cols: Column<Row>[] = [
       { key: "no", header: "Debit note", card: "title", nowrap: true,
-        cell: ({ r }) => <Link href={`/returns/vendor/${r.id}`} className="rt-stretch font-medium text-brand-700 hover:underline dark:text-brand-300">{r.status === "draft" ? "Draft" : r.number}</Link> },
+        cell: ({ r }, i) => <Link href={`/returns/vendor/${r.id}`} data-help={i === 0 ? "return-vendor-first-row" : undefined} className="rt-stretch font-medium text-brand-700 hover:underline dark:text-brand-300">{r.status === "draft" ? "Draft" : r.number}</Link> },
       { key: "vendor", header: "Vendor", card: "subtitle", className: "max-w-56 whitespace-normal", cell: ({ vendorName }) => vendorName ?? "-" },
       { key: "status", header: "Status", card: "badge", cell: ({ r }) => <StatusPill status={r.status} /> },
       { key: "total", header: "Total", align: "right", card: "amount", nowrap: true, cell: ({ r }) => money(r.total) },
@@ -71,7 +71,7 @@ export default async function ReturnsPage({ searchParams }: { searchParams: Prom
     return (
       <ListPage
         {...pageProps}
-        primaryAction={write && <LinkButton href="/returns/vendor/new"><Plus className="icon-sm" aria-hidden /> Return to vendor</LinkButton>}
+        primaryAction={write && <LinkButton href="/returns/vendor/new" data-help="return-vendor-new"><Plus className="icon-sm" aria-hidden /> Return to vendor</LinkButton>}
         stats={
           <MetricStrip className="lg:grid-cols-3">
             <Metric label="Debit notes posted" value={posted.length} hint={moneyShort(posted.reduce((s, x) => s + Number(x.r.total), 0))} />
@@ -80,7 +80,7 @@ export default async function ReturnsPage({ searchParams }: { searchParams: Prom
           </MetricStrip>
         }
         tabs={tabs}
-        filters={<ListFilters q={q} placeholder="Search debit note, vendor or bill no." clearHref={clearHref} activeCount={activeCount} hidden={{ tab: "vendor" }}>{statusSelect}</ListFilters>}
+        filters={<div data-help="return-search"><ListFilters q={q} placeholder="Search debit note, vendor or bill no." clearHref={clearHref} activeCount={activeCount} hidden={{ tab: "vendor" }}>{statusSelect}</ListFilters></div>}
         isEmpty={rows.length === 0}
         empty={
           <ListEmpty filtered={filtered} noun="debit notes" clearHref={clearHref} title={filtered ? undefined : "No returns to vendors yet"}
@@ -112,7 +112,7 @@ export default async function ReturnsPage({ searchParams }: { searchParams: Prom
   type Row = (typeof rows)[number];
   const cols: Column<Row>[] = [
     { key: "no", header: "Credit note", card: "title", nowrap: true,
-      cell: ({ r }) => <Link href={`/returns/${r.id}`} className="rt-stretch font-medium text-brand-700 hover:underline dark:text-brand-300">{r.status === "draft" ? "Draft" : r.number}</Link> },
+      cell: ({ r }, i) => <Link href={`/returns/${r.id}`} data-help={i === 0 ? "return-first-row" : undefined} className="rt-stretch font-medium text-brand-700 hover:underline dark:text-brand-300">{r.status === "draft" ? "Draft" : r.number}</Link> },
     { key: "customer", header: "Customer", card: "subtitle", className: "max-w-56 whitespace-normal", cell: ({ customerName }) => customerName ?? "-" },
     { key: "status", header: "Status", card: "badge", cell: ({ r }) => <StatusPill status={r.status} /> },
     { key: "total", header: "Total", align: "right", card: "amount", nowrap: true, cell: ({ r }) => money(r.total) },
@@ -130,7 +130,7 @@ export default async function ReturnsPage({ searchParams }: { searchParams: Prom
   return (
     <ListPage
       {...pageProps}
-      primaryAction={write && <LinkButton href="/returns/new"><Plus className="icon-sm" aria-hidden /> Customer return</LinkButton>}
+      primaryAction={write && <LinkButton href="/returns/new" data-help="return-new"><Plus className="icon-sm" aria-hidden /> Customer return</LinkButton>}
       stats={
         <MetricStrip className="lg:grid-cols-3">
           <Metric label="Credit notes posted" value={posted.length} hint={moneyShort(posted.reduce((s, x) => s + Number(x.r.total), 0))} />
@@ -139,7 +139,7 @@ export default async function ReturnsPage({ searchParams }: { searchParams: Prom
         </MetricStrip>
       }
       tabs={tabs}
-      filters={<ListFilters q={q} placeholder="Search credit note, customer or invoice" clearHref={clearHref} activeCount={activeCount}>{statusSelect}</ListFilters>}
+      filters={<div data-help="return-search"><ListFilters q={q} placeholder="Search credit note, customer or invoice" clearHref={clearHref} activeCount={activeCount}>{statusSelect}</ListFilters></div>}
       isEmpty={rows.length === 0}
       empty={
         <ListEmpty filtered={filtered} noun="credit notes" clearHref={clearHref} title={filtered ? undefined : "No customer returns yet"}

@@ -132,20 +132,20 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
     <ListPage
       title="Projects and costing"
       subtitle="Every material issue, purchase and approved expense voucher adds to the project cost centre."
-      primaryAction={writable && <LinkButton href="/projects/new"><Plus className="icon-sm" aria-hidden /> New project</LinkButton>}
+      primaryAction={writable && <LinkButton href="/projects/new" data-help="projects-new"><Plus className="icon-sm" aria-hidden /> New project</LinkButton>}
       notices={<Flash ok={sp.ok} err={sp.err} />}
       stats={full && (
-        <MetricStrip>
+        <div data-help="projects-totals"><MetricStrip>
           <Metric label="Live contract value" value={moneyShort(tot.contract)} hint={`${live.length} live project${live.length === 1 ? "" : "s"}`} />
           <Metric label="Spent so far" value={moneyShort(tot.cost)} hint="Materials and approved expenses" />
           <Metric label="Invoiced (excl. GST)" value={moneyShort(tot.invoiced)} />
           <Metric label="Received" value={moneyShort(tot.received)} hint={`Net due ${moneyShort(tot.due)} (incl. GST)`} tone={tot.due > 0.5 ? "warn" : "default"} />
-        </MetricStrip>
+        </MetricStrip></div>
       )}
       filters={
         <>
-          <FilterPills label="Filter by status" items={pills} />
-          <ListFilters q={sp.q} placeholder="Search code, name, customer, site" activeCount={activeFilters} hidden={{ status }}
+          <div data-help="projects-status-filter"><FilterPills label="Filter by status" items={pills} /></div>
+          <div data-help="projects-search"><ListFilters q={sp.q} placeholder="Search code, name, customer, site" activeCount={activeFilters} hidden={{ status }}
             clearHref={qs({ q: undefined, customerId: undefined, engineerId: undefined, mine: undefined })}>
             <Select name="customerId" defaultValue={sp.customerId ?? ""} aria-label="Customer">
               <option value="">All customers</option>
@@ -156,11 +156,11 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
               {engineerList.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
             </Select>
             {user.role === "engineer" && (
-              <label className="inline-flex h-9.5 items-center gap-2 rounded-lg border border-line bg-surface px-3 text-sm text-ink">
+              <label data-help="projects-mine" className="inline-flex h-9.5 items-center gap-2 rounded-lg border border-line bg-surface px-3 text-sm text-ink">
                 <input type="checkbox" name="mine" value="1" defaultChecked={sp.mine === "1"} className="icon-sm accent-brand-600" /> My projects
               </label>
             )}
-          </ListFilters>
+          </ListFilters></div>
         </>
       }
       isEmpty={rows.length === 0}
@@ -172,7 +172,7 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
       }
       resultSummary={`${rows.length} project${rows.length === 1 ? "" : "s"}${rows.length >= 500 ? " (latest 500)" : ""}`}
     >
-      <ResponsiveTable rows={rows} columns={columns} rowKey={(r) => r.id} caption="Projects" />
+      <div data-help="projects-table"><ResponsiveTable rows={rows} columns={columns} rowKey={(r) => r.id} caption="Projects" /></div>
     </ListPage>
   );
 }

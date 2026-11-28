@@ -73,11 +73,11 @@ export default async function DebitNotePage({ params, searchParams }: { params: 
     ? (
       <form action={postVendorReturnAction}>
         <input type="hidden" name="returnId" value={r.id} />
-        <SubmitButton pendingText="Posting…" confirm="Post this debit note? Stock will be reduced and the number is final.">Post debit note</SubmitButton>
+        <SubmitButton pendingText="Posting…" confirm="Post this debit note? Stock will be reduced and the number is final." data-help="return-post-note">Post debit note</SubmitButton>
       </form>
     )
     : isPosted
-      ? <LinkButton href={`/returns/vendor/${r.id}/print`}><Printer className="icon-sm" aria-hidden /> Print debit note</LinkButton>
+      ? <LinkButton href={`/returns/vendor/${r.id}/print`} data-help="return-print"><Printer className="icon-sm" aria-hidden /> Print debit note</LinkButton>
       : null;
 
   return (
@@ -95,7 +95,7 @@ export default async function DebitNotePage({ params, searchParams }: { params: 
         </>
       }
       primaryAction={primary}
-      secondaryActions={isDraft && write ? <LinkButton href={`/returns/vendor/${r.id}/edit`} variant="secondary"><Pencil className="icon-sm" aria-hidden /> Edit draft</LinkButton> : undefined}
+      secondaryActions={isDraft && write ? <LinkButton href={`/returns/vendor/${r.id}/edit`} variant="secondary" data-help="return-edit"><Pencil className="icon-sm" aria-hidden /> Edit draft</LinkButton> : undefined}
       moreActions={isDraft && write ? (
         <form action={deleteVendorReturnDraft}>
           <input type="hidden" name="returnId" value={r.id} />
@@ -113,7 +113,7 @@ export default async function DebitNotePage({ params, searchParams }: { params: 
       }
       aside={
         <>
-          <SectionCard title="Summary">
+          <div data-help="return-summary"><SectionCard title="Summary">
             <SummaryRows rows={[
               ["Taxable value", money(r.subtotal)],
               ["GST", money(r.taxAmount)],
@@ -121,30 +121,30 @@ export default async function DebitNotePage({ params, searchParams }: { params: 
               ["Adjusted", <span key="a" className="text-success">{money(r.adjustedAmount)}</span>],
               ["Balance", isPosted ? money(balance) : "-"],
             ]} />
-          </SectionCard>
+          </SectionCard></div>
           {isPosted && balance > 0 && canAdjust ? (
-            <SectionCard title="Adjust against vendor bill" icon={Scale}
+            <div data-help="return-adjust"><SectionCard title="Adjust against vendor bill" icon={Scale}
               empty={open.length === 0 && "No unpaid bills from this vendor right now. The debit stays on their account and reduces what you owe them."}>
               <form action={adjustDebitNoteAction} className="grid gap-3">
                 <input type="hidden" name="returnId" value={r.id} />
                 <Field label="Vendor bill" required>
-                  <Select name="purchaseInvoiceId" required defaultValue={preferred ? String(preferred.id) : ""}>
+                  <Select name="purchaseInvoiceId" required defaultValue={preferred ? String(preferred.id) : ""} data-help="return-adjust-invoice">
                     {open.map((o) => <option key={o.id} value={o.id}>{o.number} · balance {money(o.outstanding)}</option>)}
                   </Select>
                 </Field>
                 <Field label="Amount (₹)" required hint={`Up to the debit balance ${money(balance)} or the bill balance, whichever is lower`}>
-                  <Input name="amount" type="number" inputMode="decimal" step="0.01" min="0.01" max={balance} defaultValue={preferred ? maxAdjustable(balance, preferred.outstanding) : balance} required className="text-right" />
+                  <Input name="amount" data-help="return-adjust-amount" type="number" inputMode="decimal" step="0.01" min="0.01" max={balance} defaultValue={preferred ? maxAdjustable(balance, preferred.outstanding) : balance} required className="text-right" />
                 </Field>
-                <SubmitButton pendingText="Adjusting…">Adjust against vendor bill</SubmitButton>
+                <SubmitButton pendingText="Adjusting…" data-help="return-adjust-save">Adjust against vendor bill</SubmitButton>
               </form>
-            </SectionCard>
+            </SectionCard></div>
           ) : (
-            <SectionCard title="Settlement">
+            <div data-help="return-settlement"><SectionCard title="Settlement">
               <p className="text-sm text-ink-soft">
                 {isDraft ? "Post the debit note first. Then it can be adjusted against the vendor's bills."
                   : balance <= 0 ? "This debit note is fully adjusted." : "Accounts or Purchase can adjust the balance against one of the vendor's bills."}
               </p>
-            </SectionCard>
+            </SectionCard></div>
           )}
         </>
       }

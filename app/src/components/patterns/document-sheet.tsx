@@ -65,12 +65,12 @@ export function DocumentSheet({ company, title, numberLabel = "No.", number, dat
       {screenControls && <div className="no-print mx-auto mb-4 max-w-[210mm] space-y-3">{screenControls}</div>}
       {toolbar && (
         <div className="no-print mx-auto mb-4 flex max-w-[210mm] flex-wrap items-center justify-between gap-2">
-          <Link href={toolbar.backHref} className="inline-flex items-center gap-1.5 rounded-md text-sm font-medium text-ink-soft hover:text-brand-700 dark:hover:text-brand-300">
+          <Link href={toolbar.backHref} data-help="doc-back" className="inline-flex items-center gap-1.5 rounded-md text-sm font-medium text-ink-soft hover:text-brand-700 dark:hover:text-brand-300">
             <ArrowLeft className="icon-sm" aria-hidden /> {toolbar.backLabel}
           </Link>
           <div className="flex flex-wrap items-center gap-2">
             {toolbar.actions}
-            <PrintButton label={toolbar.printLabel} />
+            <span data-help="doc-print" className="inline-flex"><PrintButton label={toolbar.printLabel} /></span>
           </div>
         </div>
       )}

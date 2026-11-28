@@ -43,16 +43,16 @@ export async function ProjectForm({ db, values, showFinancials, canAssign }: { d
       {v.id && <input type="hidden" name="id" value={v.id} />}
       <FormSection title="Project and customer" description="Who the project is for and which quotation it came from.">
         <Field label="Project name" required className="sm:col-span-2">
-          <Input name="name" required maxLength={200} defaultValue={v.name ?? ""} placeholder="e.g. ABC Foods, hydrant and sprinkler, unit 2" />
+          <Input data-help="project-form-name" name="name" required maxLength={200} defaultValue={v.name ?? ""} placeholder="e.g. ABC Foods, hydrant and sprinkler, unit 2" />
         </Field>
         <Field label="Customer" required>
-          <Select name="customerId" required defaultValue={v.customerId ?? ""}>
+          <Select data-help="project-form-customer" name="customerId" required defaultValue={v.customerId ?? ""}>
             <option value="" disabled>Select customer</option>
             {customerList.filter((c) => c.active || c.id === v.customerId).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
           </Select>
         </Field>
         <Field label="Linked quotation" hint="Optional. Must belong to the same customer. New projects copy the contract value and budget from it when those are left blank.">
-          <Select name="quotationId" defaultValue={v.quotationId ?? ""}>
+          <Select data-help="project-form-quotation" name="quotationId" defaultValue={v.quotationId ?? ""}>
             <option value="">None</option>
             {quoteList.map((q) => (
               <option key={q.id} value={q.id}>
@@ -65,13 +65,13 @@ export async function ProjectForm({ db, values, showFinancials, canAssign }: { d
 
       <FormSection title="Site and schedule" description="Where the work happens, who runs it and when.">
         <Field label="Status" required>
-          <Select name="status" defaultValue={v.status ?? "planning"}>
+          <Select data-help="project-form-status" name="status" defaultValue={v.status ?? "planning"}>
             {PROJECT_STATUSES.map((s) => <option key={s} value={s}>{statusName(s)}</option>)}
           </Select>
         </Field>
         <Field label="Site engineer" hint={canAssign ? undefined : "Only the owner can reassign the engineer."}>
           {canAssign ? (
-            <Select name="engineerId" defaultValue={v.engineerId ?? ""}>
+            <Select data-help="project-form-engineer" name="engineerId" defaultValue={v.engineerId ?? ""}>
               <option value="">Unassigned</option>
               {engineerList.filter((e) => e.active || e.id === v.engineerId).map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
             </Select>
@@ -80,23 +80,23 @@ export async function ProjectForm({ db, values, showFinancials, canAssign }: { d
           )}
         </Field>
         <Field label="Start date">
-          <Input type="date" name="startDate" defaultValue={v.startDate ?? ""} />
+          <Input data-help="project-form-start" type="date" name="startDate" defaultValue={v.startDate ?? ""} />
         </Field>
         <Field label="End date (planned or actual)">
           <Input type="date" name="endDate" defaultValue={v.endDate ?? ""} />
         </Field>
         <Field label="Site address" className="sm:col-span-2">
-          <Textarea name="siteAddress" rows={2} maxLength={1000} defaultValue={v.siteAddress ?? ""} />
+          <Textarea data-help="project-form-site" name="siteAddress" rows={2} maxLength={1000} defaultValue={v.siteAddress ?? ""} />
         </Field>
       </FormSection>
 
       {showFinancials && (
         <FormSection title="Cost centre" description="Used for the budget burn and margin on the costing sheet.">
           <Field label="Contract value (₹, excl. GST)" hint="What the customer pays us for this project.">
-            <Input type="number" name="contractValue" min={0} step="0.01" inputMode="decimal" className="text-right" defaultValue={v.contractValue || ""} />
+            <Input data-help="project-form-contract" type="number" name="contractValue" min={0} step="0.01" inputMode="decimal" className="text-right" defaultValue={v.contractValue || ""} />
           </Field>
           <Field label="Budget (₹)" hint="Planned spend on materials and site expenses.">
-            <Input type="number" name="budget" min={0} step="0.01" inputMode="decimal" className="text-right" defaultValue={v.budget || ""} />
+            <Input data-help="project-form-budget" type="number" name="budget" min={0} step="0.01" inputMode="decimal" className="text-right" defaultValue={v.budget || ""} />
           </Field>
         </FormSection>
       )}
@@ -108,7 +108,7 @@ export async function ProjectForm({ db, values, showFinancials, canAssign }: { d
       </FormSection>
 
       <FormFooter cancelHref={v.id ? `/projects/${v.id}` : "/projects"}>
-        <SubmitButton pendingText="Saving…">{v.id ? "Save changes" : "Create project"}</SubmitButton>
+        <SubmitButton data-help="project-form-save" pendingText="Saving…">{v.id ? "Save changes" : "Create project"}</SubmitButton>
       </FormFooter>
     </form>
   );

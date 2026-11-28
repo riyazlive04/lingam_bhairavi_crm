@@ -117,7 +117,7 @@ export function PurchaseOrderForm({ action, id, vendors, projects, salesOrders, 
 
       <FormSection title="Vendor and dates" description="Who you are buying from and when the material is due." columns={3}>
         <Field label="Vendor" required className="sm:col-span-2" hint="Rates default to this vendor's last price, else the latest cost">
-          <Select name="vendorId" required value={vendorId} onChange={(e) => changeVendor(e.target.value)}>
+          <Select name="vendorId" required data-help="po-vendor-select" value={vendorId} onChange={(e) => changeVendor(e.target.value)}>
             <option value="" disabled>Choose vendor…</option>
             {vendors.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
           </Select>
@@ -126,16 +126,16 @@ export function PurchaseOrderForm({ action, id, vendors, projects, salesOrders, 
           <Input name="poDate" type="date" required value={poDate} onChange={(e) => setPoDate(e.target.value)} />
         </Field>
         <Field label="Expected delivery">
-          <Input name="expectedDate" type="date" min={poDate} defaultValue={initial.expectedDate} />
+          <Input name="expectedDate" data-help="po-expected-date" type="date" min={poDate} defaultValue={initial.expectedDate} />
         </Field>
         <Field label="For customer order" hint={soLinked ? "Fixed while lines from this order are on the PO" : "Optional: the customer PO this purchase is for"}>
-          <Select name={soLinked ? undefined : "salesOrderId"} value={salesOrderId} disabled={soLinked} onChange={(e) => changeSo(e.target.value)}>
+          <Select data-help="po-for-order" name={soLinked ? undefined : "salesOrderId"} value={salesOrderId} disabled={soLinked} onChange={(e) => changeSo(e.target.value)}>
             <option value="">Not linked (for stock)</option>
             {salesOrders.map((s) => <option key={s.id} value={s.id}>{s.number} · {s.customerName}{s.customerPoNumber ? ` (PO ${s.customerPoNumber})` : ""}</option>)}
           </Select>
         </Field>
         <Field label="Project" hint="Optional: site this material is for">
-          <Select name="projectId" value={projectId} onChange={(e) => setProjectId(e.target.value)}>
+          <Select name="projectId" data-help="po-project" value={projectId} onChange={(e) => setProjectId(e.target.value)}>
             <option value="">No project</option>
             {projects.map((p) => <option key={p.id} value={p.id}>{p.code} · {p.name}</option>)}
           </Select>
@@ -147,7 +147,7 @@ export function PurchaseOrderForm({ action, id, vendors, projects, salesOrders, 
           <label htmlFor="po-item-search" className="mb-1 block text-sm font-medium text-ink">Add item</label>
           <div className="relative">
             <Search className="icon-sm pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-faint" aria-hidden />
-            <Input id="po-item-search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Type code, name, size or make (e.g. pipe gi 150)…" className="pl-9"
+            <Input id="po-item-search" data-help="po-item-search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Type code, name, size or make (e.g. pipe gi 150)…" className="pl-9"
               autoComplete="off" role="combobox" aria-expanded={matches.length > 0} aria-controls="po-item-results"
               onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); if (matches[0]) addItem(matches[0]); } }} />
           </div>
@@ -174,9 +174,9 @@ export function PurchaseOrderForm({ action, id, vendors, projects, salesOrders, 
         </div>
 
         {lines.length === 0 ? (
-          <p className="rounded-lg border border-dashed border-line p-6 text-center text-sm text-ink-soft">No lines yet. Search above to add items, or start from a customer order with Create vendor PO.</p>
+          <p data-help="po-lines" className="rounded-lg border border-dashed border-line p-6 text-center text-sm text-ink-soft">No lines yet. Search above to add items, or start from a customer order with Create vendor PO.</p>
         ) : (
-          <LineItemsTable minWidth={960} caption="Purchase order lines">
+          <div data-help="po-lines"><LineItemsTable minWidth={960} caption="Purchase order lines">
             <thead>
               <tr>
                 <th>#</th><th>Item</th><th>Description or spec</th><th className={li.num}>Qty</th><th className={li.num}>Rate (₹)</th><th className={li.num}>GST %</th><th className={li.num}>Amount</th>
@@ -225,7 +225,7 @@ export function PurchaseOrderForm({ action, id, vendors, projects, salesOrders, 
                 );
               })}
             </tbody>
-          </LineItemsTable>
+          </LineItemsTable></div>
         )}
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div className="min-w-0 sm:max-w-md">
@@ -233,14 +233,14 @@ export function PurchaseOrderForm({ action, id, vendors, projects, salesOrders, 
               <Callout tone="warning">{zeroRate} line{zeroRate === 1 ? " has" : "s have"} no rate yet. Enter the agreed price before sending the PO.</Callout>
             )}
           </div>
-          <MoneySummary className="sm:w-80" subtotal={totals.sub} tax={totals.tax} total={totals.total}
-            note={`${valid.length} line${valid.length === 1 ? "" : "s"} · total qty ${fmtQty(valid.reduce((s, l) => s + l.qty, 0))}`} />
+          <div data-help="po-total"><MoneySummary className="sm:w-80" subtotal={totals.sub} tax={totals.tax} total={totals.total}
+            note={`${valid.length} line${valid.length === 1 ? "" : "s"} · total qty ${fmtQty(valid.reduce((s, l) => s + l.qty, 0))}`} /></div>
         </div>
       </FormSection>
 
       <FormSection title="Terms and notes">
         <Field label="Terms printed on the PO" hint="One term per line">
-          <Textarea name="terms" rows={6} maxLength={8000} defaultValue={initial.terms} />
+          <Textarea name="terms" data-help="po-terms" rows={6} maxLength={8000} defaultValue={initial.terms} />
         </Field>
         <Field label="Internal notes" hint="Not printed">
           <Textarea name="notes" rows={6} maxLength={4000} defaultValue={initial.notes} />
@@ -248,8 +248,8 @@ export function PurchaseOrderForm({ action, id, vendors, projects, salesOrders, 
       </FormSection>
 
       <FormFooter cancelHref={id ? `/purchase-orders/${id}` : "/purchase-orders"} note={`PO total ${money(totals.total)}`}>
-        <SubmitButton name="intent" value="draft" variant="secondary" pendingText="Saving…" disabled={!valid.length || !vendorId}>Save draft</SubmitButton>
-        <SubmitButton name="intent" value="send" pendingText="Saving…" disabled={!valid.length || !vendorId}
+        <SubmitButton name="intent" value="draft" data-help="po-save-draft" variant="secondary" pendingText="Saving…" disabled={!valid.length || !vendorId}>Save draft</SubmitButton>
+        <SubmitButton name="intent" value="send" data-help="po-save-send" pendingText="Saving…" disabled={!valid.length || !vendorId}
           confirm="Save and mark this PO as sent to the vendor? Linked customer order lines will show as ordered.">Save and mark sent</SubmitButton>
       </FormFooter>
     </form>

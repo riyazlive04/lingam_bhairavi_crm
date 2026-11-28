@@ -1,40 +1,37 @@
 /**
- * Help centre: end-user guides for every role, with the signed-in user's guide open by default.
+ * Help centre: a visual hub of step by step help videos for every task (HelpHub, client), with the
+ * signed-in user's role selected, plus the full Markdown user guides below ("Read the full guide").
  * Guides are embedded at build time from docs/user-guides (see scripts/embed-guides.mjs).
+ * Query: ?role=<role> picks the role (tabs and guide), ?topic=<id> opens that video, ?guide=<slug>.
  * Open to every signed-in user (not mapped in ROUTE_MODULES, so the middleware only checks the login).
  */
-import { ArrowDown, ArrowUp, BookOpen, ExternalLink, Keyboard, LifeBuoy, Rocket } from "lucide-react";
+import { ArrowLeft, ArrowRight, BookOpen, CircleHelp, ExternalLink, Keyboard, LifeBuoy } from "lucide-react";
 import { requireUser } from "@/lib/auth";
-import { ROLES } from "@/lib/constants";
+import { ROLES, type Role } from "@/lib/constants";
 import { renderMarkdown } from "@/lib/markdown";
 import { GUIDES } from "@/content/guides.generated";
 import { EmptyState, PageHeader, buttonClass } from "@/components/ui";
 import { Callout, Prose, SectionCard, StatusPill, SummaryRows, Tabs, type TabItem } from "@/components/patterns";
+import { HelpHub } from "@/components/help/help-hub";
+import { SUPPORT_URL } from "@/components/help/constants";
 
 export const metadata = { title: "Help and guides" };
 
-const QUICK_START: { title: string; text: string }[] = [
-  { title: "Start on the dashboard", text: "Each morning, read the daily summary that pops up after you sign in. It lists what is due today." },
-  { title: "Jump anywhere with Ctrl K", text: "Press Ctrl K (or ⌘ K on a Mac) to open any page, or search quotations, customers, items and orders." },
-  { title: "Enter work as it happens", text: "Quotations, supplier invoices, deliveries and expenses. Reports can only show what has been entered." },
-  { title: "Clear your alerts", text: "Open the bell at the top right, act on each alert, then mark it done or snooze it." },
-  { title: "Read your role guide", text: "It walks through your daily tasks step by step. Switch tabs to see how other teams work." },
-];
-
-const SUPPORT_URL = "https://sirahdigital.in/";
 const kbd = "inline-flex items-center gap-1 rounded-md border border-line bg-muted px-1.5 py-0.5 text-caption text-ink";
+const isRole = (v: string | undefined): v is Role => !!v && v in ROLES;
 
-export default async function HelpPage({ searchParams }: { searchParams: Promise<{ guide?: string }> }) {
+export default async function HelpPage({ searchParams }: { searchParams: Promise<{ guide?: string; role?: string; topic?: string }> }) {
   const user = await requireUser();
   const sp = await searchParams;
+  const pickedRole = isRole(sp.role) ? sp.role : undefined;
   const mine = GUIDES.find((g) => g.role === user.role) ?? GUIDES[0];
-  const current = GUIDES.find((g) => g.slug === sp.guide) ?? mine;
+  const current = GUIDES.find((g) => g.slug === sp.guide) ?? (pickedRole ? GUIDES.find((g) => g.role === pickedRole) : undefined) ?? mine;
   // The card header already shows the guide title, so drop the Markdown's own top heading.
   const html = current ? renderMarkdown(current.markdown.replace(/^#\s+.+\n+/, "")) : "";
 
   const tabs: TabItem[] = GUIDES.map((g) => ({
     id: g.slug,
-    href: g.slug === mine?.slug ? "/help" : `/help?guide=${g.slug}`,
+    href: g.slug === mine?.slug ? "/help#guide" : `/help?guide=${g.slug}#guide`,
     label: (
       <>
         {g.title}
@@ -47,8 +44,8 @@ export default async function HelpPage({ searchParams }: { searchParams: Promise
     <>
       <PageHeader
         eyebrow="Help centre"
-        title="Help and guides"
-        subtitle="Short, practical guides for every role in the team. Your own guide opens first."
+        title="How can we help?"
+        subtitle="Watch a short step by step video for any task. Your role is picked for you. Press ? on any screen for help with that screen."
         actions={
           <a href={SUPPORT_URL} target="_blank" rel="noopener" className={buttonClass("secondary")}>
             <LifeBuoy className="icon-sm text-brand-600" aria-hidden /> Contact Sirah Digital <ExternalLink className="icon-xs text-ink-soft" aria-hidden />
@@ -57,8 +54,14 @@ export default async function HelpPage({ searchParams }: { searchParams: Promise
         }
       />
 
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
+      <HelpHub userRole={user.role} initialRole={pickedRole} initialTopic={sp.topic} />
+
+      <div id="guide" className="mt-10 scroll-mt-24 grid gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="min-w-0 space-y-4">
+          <div>
+            <h2 className="font-display text-xl font-bold text-ink">Read the full guide</h2>
+            <p className="mt-1 text-sm text-ink-soft">Every daily task for a role, written out step by step. Good for printing or reading on the first day.</p>
+          </div>
           {GUIDES.length > 1 && current && <Tabs label="Guides by role" items={tabs} active={current.slug} />}
 
           {current ? (
@@ -76,25 +79,20 @@ export default async function HelpPage({ searchParams }: { searchParams: Promise
         </div>
 
         <aside className="min-w-0 space-y-4 lg:sticky lg:top-24 lg:self-start" aria-label="Quick help">
-          <SectionCard title="Quick start" icon={Rocket} description="Five steps for your first week">
-            <ol className="space-y-4">
-              {QUICK_START.map((s, i) => (
-                <li key={s.title} className="flex gap-3">
-                  <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-brand-50 text-caption font-bold text-brand-700 dark:bg-brand-950/60 dark:text-brand-300" aria-hidden>{i + 1}</span>
-                  <span className="min-w-0">
-                    <span className="block text-sm font-semibold text-ink">{s.title}</span>
-                    <span className="mt-0.5 block text-[13px] leading-relaxed text-ink-soft">{s.text}</span>
-                  </span>
-                </li>
-              ))}
-            </ol>
-          </SectionCard>
           <SectionCard title="Keyboard shortcuts" icon={Keyboard}>
             <SummaryRows rows={[
+              ["Help for this screen", <kbd key="h" className={kbd}>?</kbd>],
               ["Quick search", <kbd key="k" className={kbd}>Ctrl K</kbd>],
               ["Close a pop-up", <kbd key="e" className={kbd}>Esc</kbd>],
-              ["Move through results", <kbd key="a" className={kbd}><ArrowUp className="icon-xs" aria-label="Up arrow" /><ArrowDown className="icon-xs" aria-label="Down arrow" /></kbd>],
+              ["Next or previous step", <kbd key="a" className={kbd}><ArrowLeft className="icon-xs" aria-label="Left arrow" /><ArrowRight className="icon-xs" aria-label="Right arrow" /></kbd>],
+              ["Play or pause a video", <kbd key="s" className={kbd}>Space</kbd>],
             ]} />
+          </SectionCard>
+          <SectionCard title="Help on every screen" icon={CircleHelp}>
+            <p className="text-[13px] leading-relaxed text-ink-soft">
+              Look for the <strong className="font-semibold text-ink">?</strong> at the top of every screen. It shows only the tasks for that screen and your role.
+              Choose <strong className="font-semibold text-ink">Show me on this page</strong> and we point at each button for you.
+            </p>
           </SectionCard>
           <Callout tone="info" title="Still stuck?"
             action={

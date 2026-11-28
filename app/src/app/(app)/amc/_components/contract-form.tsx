@@ -86,24 +86,24 @@ export function ContractForm(p: {
     <form action={createContract} className="space-y-4">
       <FormSection title="Customer and site" description="Who the contract is with and where the systems are.">
           <Field label="Customer" required>
-            <Select name="customerId" required value={customerId || ""} onChange={(e) => onCustomer(Number(e.target.value))}>
+            <Select data-help="amc-form-customer" name="customerId" required value={customerId || ""} onChange={(e) => onCustomer(Number(e.target.value))}>
               <option value="" disabled>Select customer</option>
               {p.customers.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
             </Select>
           </Field>
           <Field label="Project" hint={customerId && !customerProjects.length ? "This customer has no projects. That is fine for AMCs on systems installed by others." : "Optional. Fills in the site and systems."}>
-            <Select name="projectId" value={projectId || ""} onChange={(e) => onProject(Number(e.target.value))} disabled={!customerProjects.length}>
+            <Select data-help="amc-form-project" name="projectId" value={projectId || ""} onChange={(e) => onProject(Number(e.target.value))} disabled={!customerProjects.length}>
               <option value="">No project</option>
               {customerProjects.map((x) => <option key={x.id} value={x.id}>{x.code} · {x.name}</option>)}
             </Select>
           </Field>
           <Field label="Site address" className="sm:col-span-2">
-            <Textarea name="siteAddress" rows={2} maxLength={1000} value={site} onChange={(e) => setSite(e.target.value)} />
+            <Textarea data-help="amc-form-site" name="siteAddress" rows={2} maxLength={1000} value={site} onChange={(e) => setSite(e.target.value)} />
           </Field>
       </FormSection>
 
       <FormSection title="Systems covered" description="Tick every system we maintain. The scope fills in from your choice." columns={1}>
-        <fieldset>
+        <fieldset data-help="amc-form-systems">
           <legend className="sr-only">Systems covered</legend>
           <div className="grid gap-2 sm:grid-cols-2">
             {Object.entries(p.systems).map(([k, label]) => {
@@ -119,36 +119,36 @@ export function ContractForm(p: {
           </div>
         </fieldset>
         <Field label="Scope of work" hint={scopeEdited ? "Edited by you. Changing systems will not overwrite it." : "Filled in from the systems and coverage. Edit freely."}>
-          <Textarea name="scope" rows={7} maxLength={5000} value={scope} onChange={(e) => { setScope(e.target.value); setScopeEdited(true); }} />
+          <Textarea data-help="amc-form-scope" name="scope" rows={7} maxLength={5000} value={scope} onChange={(e) => { setScope(e.target.value); setScopeEdited(true); }} />
         </Field>
       </FormSection>
 
       <FormSection title="Term and commercials" description="Dates, value, billing and how fast we respond to breakdowns.">
-          <Field label="Start date" required><Input type="date" name="startDate" required value={start} onChange={(e) => onStart(e.target.value)} /></Field>
+          <Field label="Start date" required><Input data-help="amc-form-start" type="date" name="startDate" required value={start} onChange={(e) => onStart(e.target.value)} /></Field>
           <Field label="End date" required hint="Defaults to one year.">
-            <Input type="date" name="endDate" required value={end} min={start} onChange={(e) => { setEnd(e.target.value); setEndEdited(true); }} />
+            <Input data-help="amc-form-end" type="date" name="endDate" required value={end} min={start} onChange={(e) => { setEnd(e.target.value); setEndEdited(true); }} />
           </Field>
           <Field label="Contract value (₹, excl. GST)" hint={perPeriod ? `${money(perPeriod)} per billing period` : undefined}>
-            <Input type="number" name="value" min={0} step="0.01" inputMode="decimal" value={value} onChange={(e) => setValue(e.target.value)} />
+            <Input data-help="amc-form-value" type="number" name="value" min={0} step="0.01" inputMode="decimal" value={value} onChange={(e) => setValue(e.target.value)} />
           </Field>
           <Field label="Billing frequency" required>
-            <Select name="billingFrequency" value={freq} onChange={(e) => setFreq(e.target.value)}>
+            <Select data-help="amc-form-billing" name="billingFrequency" value={freq} onChange={(e) => setFreq(e.target.value)}>
               {Object.entries(p.frequencies).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
             </Select>
           </Field>
           <Field label="Preventive visits per year" required hint="Quarterly (4) is usual. Visits are spread evenly over the term.">
-            <Input type="number" name="visitsPerYear" required min={0} max={52} step={1} inputMode="numeric" value={visits} onChange={(e) => setVisits(e.target.value)} />
+            <Input data-help="amc-form-visits" type="number" name="visitsPerYear" required min={0} max={52} step={1} inputMode="numeric" value={visits} onChange={(e) => setVisits(e.target.value)} />
           </Field>
           <Field label="Coverage" required>
-            <Select name="coverage" value={coverage} onChange={(e) => { setCoverage(e.target.value); refreshScope(systems, e.target.value); }}>
+            <Select data-help="amc-form-coverage" name="coverage" value={coverage} onChange={(e) => { setCoverage(e.target.value); refreshScope(systems, e.target.value); }}>
               {Object.entries(p.coverage).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
             </Select>
           </Field>
           <Field label="Breakdown response time (hours)" required hint="Service calls on this contract are due within this time.">
-            <Input type="number" name="responseHours" required min={1} max={720} step={1} inputMode="numeric" defaultValue={24} />
+            <Input data-help="amc-form-response" type="number" name="responseHours" required min={1} max={720} step={1} inputMode="numeric" defaultValue={24} />
           </Field>
           <Field label="Engineer">
-            <Select name="engineerId" defaultValue="">
+            <Select data-help="amc-form-engineer" name="engineerId" defaultValue="">
               <option value="">Unassigned</option>
               {p.engineers.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
             </Select>
@@ -157,7 +157,7 @@ export function ContractForm(p: {
       </FormSection>
 
       <FormFooter cancelHref="/amc" note="Visits are planned for you as soon as the contract is saved.">
-        <SubmitButton pendingText="Creating…">Create contract</SubmitButton>
+        <SubmitButton data-help="amc-form-save" pendingText="Creating…">Create contract</SubmitButton>
       </FormFooter>
     </form>
   );

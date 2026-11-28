@@ -69,15 +69,15 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
       <MetricStrip>
         <Metric label="Items in stock" value={inStock} />
         {seeCost ? <Metric label="Stock value (latest cost)" value={money(totalValue)} /> : <Metric label="Tracked items" value={tracked.length} />}
-        <Metric label="Low stock" value={lowCount} tone={lowCount > 0 ? "bad" : "good"} href={stockHref({ low: 1 })} hint="Available at or below reorder level" />
+        <div data-help="stock-metric-low"><Metric label="Low stock" value={lowCount} tone={lowCount > 0 ? "bad" : "good"} href={stockHref({ low: 1 })} hint="Available at or below reorder level" /></div>
         <Metric label="Items with reservations" value={reservedLines} href={stockHref({ view: "allocations" })} />
       </MetricStrip>
     ),
   };
   const tabs = (
     <Tabs label="Stock views" active={view} items={[
-      { id: "onhand", label: "Stock on hand", href: stockHref(base) },
-      { id: "allocations", label: "Allocations", count: reservedLines, href: stockHref({ view: "allocations" }) },
+      { id: "onhand", label: <span data-help="stock-tab-onhand">Stock on hand</span>, href: stockHref(base) },
+      { id: "allocations", label: <span data-help="stock-tab-allocations">Allocations</span>, count: reservedLines, href: stockHref({ view: "allocations" }) },
     ]} />
   );
 
@@ -133,11 +133,11 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
         tabs={tabs}
         filters={
           <>
-            <FilterPills label="Filter by allocation status" items={ALLOC_STATUSES.map((s) => ({
+            <div data-help="stock-alloc-filter"><FilterPills label="Filter by allocation status" items={ALLOC_STATUSES.map((s) => ({
               label: s === "all" ? "All" : s.charAt(0).toUpperCase() + s.slice(1),
               href: stockHref({ view: "allocations", status: s === "reserved" ? undefined : s }),
               active: st === s,
-            }))} />
+            }))} /></div>
           </>
         }
         isEmpty={allocs.length === 0}
@@ -148,7 +148,7 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
         }
         resultSummary={`${allocs.length} allocation${allocs.length === 1 ? "" : "s"}`}
       >
-        <ResponsiveTable rows={allocs} columns={cols} rowKey={(r) => r.a.id} caption="Stock allocations" />
+        <div data-help="stock-alloc-list"><ResponsiveTable rows={allocs} columns={cols} rowKey={(r) => r.a.id} caption="Stock allocations" /></div>
       </ListPage>
     );
   }
@@ -166,7 +166,7 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
     { key: "uom", header: "UOM", priority: 3, cell: (r) => r.it.uom },
     { key: "onhand", header: "On hand", align: "right", cell: (r) => qty(r.onHand) },
     { key: "reserved", header: "Reserved", align: "right", cell: (r) => (r.reserved ? qty(r.reserved) : <span className="text-ink-faint">-</span>) },
-    { key: "available", header: "Available", align: "right", card: "amount", className: "font-medium",
+    { key: "available", header: <span data-help="stock-col-available">Available</span>, label: "Available", align: "right", card: "amount", className: "font-medium",
       cell: (r) => <span className={cx(r.available < 0 && "text-danger")}>{qty(r.available)}<span className="sm:hidden"> {r.it.uom} available</span></span> },
     { key: "flag", header: "Stock level", card: "badge",
       cell: (r) => (r.low ? <StatusPill semantic="danger" label={r.available <= 0 ? "Out of stock" : "Low"} /> : <span className="text-ink-faint">-</span>) },
@@ -184,18 +184,18 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
       tabs={tabs}
       filters={
         <>
-          <FilterPills label="Filter stock" items={[
+          <div data-help="stock-filter"><FilterPills label="Filter stock" items={[
             { label: "Tracked items", href: stockHref({ q: sp.q, system }), active: sp.low !== "1" && sp.all !== "1", count: tracked.length },
             { label: "Low stock", href: stockHref({ q: sp.q, system, low: 1 }), active: sp.low === "1", count: lowCount, attention: lowCount > 0 },
             { label: "Include items never stocked", href: stockHref({ q: sp.q, system, all: 1 }), active: sp.all === "1" && sp.low !== "1" },
-          ]} />
-          <ListFilters q={sp.q} placeholder="Search code, name, size" clearHref={stockHref({ low: sp.low, all: sp.all })} activeCount={activeFilters}
+          ]} /></div>
+          <div data-help="stock-search"><ListFilters q={sp.q} placeholder="Search code, name, size" clearHref={stockHref({ low: sp.low, all: sp.all })} activeCount={activeFilters}
             hidden={{ low: sp.low, all: sp.all }}>
             <Select name="system" defaultValue={system} aria-label="System">
               <option value="">All systems</option>
               {Object.entries(SYSTEMS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
             </Select>
-          </ListFilters>
+          </ListFilters></div>
         </>
       }
       isEmpty={shown.length === 0}
@@ -210,8 +210,8 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
       }
       resultSummary={`${shown.length} item${shown.length === 1 ? "" : "s"}`}
     >
-      <ResponsiveTable rows={shown} columns={cols} rowKey={(r) => r.it.id} caption="Stock on hand"
-        rowClassName={(r) => r.low && "bg-danger-soft"} />
+      <div data-help="stock-list"><ResponsiveTable rows={shown} columns={cols} rowKey={(r) => r.it.id} caption="Stock on hand"
+        rowClassName={(r) => r.low && "bg-danger-soft"} /></div>
     </ListPage>
   );
 }

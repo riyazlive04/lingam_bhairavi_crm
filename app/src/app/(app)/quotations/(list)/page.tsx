@@ -103,9 +103,9 @@ export default async function QuotationsPage({ searchParams }: { searchParams: P
   const columns: Column<Row>[] = [
     {
       key: "number", header: "Quotation", card: "title", nowrap: true,
-      cell: (r) => (
+      cell: (r, i) => (
         <>
-          <Link href={`/quotations/${r.id}`} className="rt-stretch font-medium text-brand-700 hover:underline dark:text-brand-300">{r.number}</Link>
+          <Link href={`/quotations/${r.id}`} data-help={i === 0 ? "quote-first-row" : undefined} className="rt-stretch font-medium text-brand-700 hover:underline dark:text-brand-300">{r.number}</Link>
           {r.system && <div className="text-caption font-normal text-ink-soft">{SYSTEMS[r.system as SystemKey] ?? r.system}</div>}
         </>
       ),
@@ -150,7 +150,7 @@ export default async function QuotationsPage({ searchParams }: { searchParams: P
   const pills: FilterPillItem[] = [
     { label: "All", href: qs({ status: undefined, approval: undefined, page: undefined }), active: !status && !awaiting, count: allN },
     {
-      label: "Awaiting approval", href: qs({ status: undefined, approval: awaiting ? undefined : "pending", page: undefined }),
+      label: <span data-help="quote-awaiting-filter">Awaiting approval</span>, href: qs({ status: undefined, approval: awaiting ? undefined : "pending", page: undefined }),
       active: awaiting, count: Number(awaitingN), attention: Number(awaitingN) > 0,
     },
     ...QUOTE_STATUSES.map((s) => ({
@@ -163,21 +163,21 @@ export default async function QuotationsPage({ searchParams }: { searchParams: P
     <ListPage
       title="Quotations"
       subtitle="Standard BOQ based quotations, priced from the latest purchase cost."
-      secondaryActions={writable && <LinkButton href="/boq-import" variant="secondary"><FileSpreadsheet className="icon-sm" aria-hidden /> Import consultant BOQ</LinkButton>}
-      primaryAction={writable && <LinkButton href="/quotations/new"><Plus className="icon-sm" aria-hidden /> New quotation</LinkButton>}
+      secondaryActions={writable && <LinkButton href="/boq-import" variant="secondary" data-help="quote-import-boq"><FileSpreadsheet className="icon-sm" aria-hidden /> Import consultant BOQ</LinkButton>}
+      primaryAction={writable && <LinkButton href="/quotations/new" data-help="quote-new"><Plus className="icon-sm" aria-hidden /> New quotation</LinkButton>}
       notices={<Flash ok={sp.ok} err={sp.err} />}
       stats={
-        <MetricStrip>
+        <div data-help="quote-metrics"><MetricStrip>
           <Metric label="Open pipeline" value={moneyShort(openV)} hint={`${openN} sent or in negotiation`} href={qs({ status: "sent", page: undefined })} />
           <Metric label="Won" value={moneyShort(stat("won").value)} hint={`${won} quotation${won === 1 ? "" : "s"}`} tone="good" href={qs({ status: "won", page: undefined })} />
           <Metric label="Conversion" value={conversion == null ? "-" : pct(conversion, 0)} hint={`Won out of won plus lost · ${lost} lost`} tone={conversion != null && conversion < 25 ? "warn" : "default"} />
           <Metric label="Average days to close" value={avgClose == null ? "-" : Math.round(avgClose)} hint="From quote date to won" />
-        </MetricStrip>
+        </MetricStrip></div>
       }
       filters={
         <>
-          <FilterPills label="Filter by status" items={pills} />
-          <ListFilters q={sp.q} placeholder="Search number, customer, project" clearHref={qs({ q: undefined, system: undefined, customer: undefined, sp: undefined, from: undefined, to: undefined, page: undefined })}
+          <div data-help="quote-status-filters"><FilterPills label="Filter by status" items={pills} /></div>
+          <div data-help="quote-search"><ListFilters q={sp.q} placeholder="Search number, customer, project" clearHref={qs({ q: undefined, system: undefined, customer: undefined, sp: undefined, from: undefined, to: undefined, page: undefined })}
             activeCount={activeFilters} hidden={{ status, approval: awaiting ? "pending" : undefined }}>
             <Select name="system" defaultValue={sp.system ?? ""} aria-label="System">
               <option value="">All systems</option>
@@ -193,7 +193,7 @@ export default async function QuotationsPage({ searchParams }: { searchParams: P
             </Select>
             <Input type="date" name="from" defaultValue={sp.from} aria-label="From date" title="From date" />
             <Input type="date" name="to" defaultValue={sp.to} aria-label="To date" title="To date" />
-          </ListFilters>
+          </ListFilters></div>
         </>
       }
       isEmpty={rows.length === 0}
@@ -208,7 +208,7 @@ export default async function QuotationsPage({ searchParams }: { searchParams: P
       resultSummary={`${totalN} quotation${totalN === 1 ? "" : "s"}`}
       pagination={<Pagination page={page} pages={pages} total={totalN} noun="quotations" href={(p) => qs({ page: String(p) })} />}
     >
-      <ResponsiveTable rows={rows} columns={columns} rowKey={(r) => r.id} caption="Quotations" />
+      <div data-help="quote-list"><ResponsiveTable rows={rows} columns={columns} rowKey={(r) => r.id} caption="Quotations" /></div>
     </ListPage>
   );
 }

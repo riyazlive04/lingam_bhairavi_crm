@@ -3,10 +3,10 @@ import { PageHeader } from "@/components/ui";
 import { RouteTabs } from "@/components/patterns";
 
 const SECTIONS = [
-  { label: "Company and pricing", href: "/settings" },
-  { label: "Users", href: "/settings/users" },
-  { label: "System", href: "/settings/system" },
-  { label: "Audit log", href: "/settings/audit" },
+  { label: <span data-help="settings-tab-company">Company and pricing</span>, href: "/settings" },
+  { label: <span data-help="settings-tab-users">Users</span>, href: "/settings/users" },
+  { label: <span data-help="settings-tab-system">System</span>, href: "/settings/system" },
+  { label: <span data-help="settings-tab-audit">Audit log</span>, href: "/settings/audit" },
 ];
 
 /** Settings header (the one h1 for every settings route) and the section tabs. */

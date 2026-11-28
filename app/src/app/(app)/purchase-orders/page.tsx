@@ -117,7 +117,7 @@ export default async function PurchaseOrdersPage({ searchParams }: { searchParam
       ) },
     { key: "status", header: "Status", card: "badge", cell: ({ po }) => <PoStatusBadge status={po.status} /> },
     { key: "value", header: "Value", align: "right", card: "amount", nowrap: true, cell: ({ po }) => money(po.total) },
-    { key: "recv", header: "Received", priority: 3,
+    { key: "recv", header: <span data-help="po-col-received">Received</span>, label: "Received", priority: 3,
       cell: ({ po }) => po.status === "draft" || po.status === "cancelled" ? <span className="text-ink-faint">-</span> : <ProgressBar size="sm" label="Received" value={pctOf.get(po.id) ?? 0} /> },
   ];
   const pills: FilterPillItem[] = [
@@ -132,7 +132,7 @@ export default async function PurchaseOrdersPage({ searchParams }: { searchParam
     <ListPage
       title="Purchase orders"
       subtitle="Orders placed with vendors, often against a customer's purchase order. Bills raised from a PO update what has been received."
-      primaryAction={write && <LinkButton href="/purchase-orders/new"><Plus className="icon-sm" aria-hidden /> New PO</LinkButton>}
+      primaryAction={write && <LinkButton href="/purchase-orders/new" data-help="po-new"><Plus className="icon-sm" aria-hidden /> New PO</LinkButton>}
       notices={
         <>
           <Flash ok={sp.ok} err={sp.err} />
@@ -145,18 +145,18 @@ export default async function PurchaseOrdersPage({ searchParams }: { searchParam
       }
       stats={
         <MetricStrip>
-          <Metric label="Open with vendors" value={moneyShort(summary.openValue)} hint={`${summary.openN} PO${summary.openN === 1 ? "" : "s"} awaiting material`} href={href({ status: "open", page: undefined })} />
-          <Metric label="Overdue deliveries" value={summary.overdueN} tone={summary.overdueN > 0 ? "bad" : "default"} hint="Past the expected date" href={href({ status: "overdue", page: undefined })} />
+          <div data-help="po-metric-open"><Metric label="Open with vendors" value={moneyShort(summary.openValue)} hint={`${summary.openN} PO${summary.openN === 1 ? "" : "s"} awaiting material`} href={href({ status: "open", page: undefined })} /></div>
+          <div data-help="po-metric-overdue"><Metric label="Overdue deliveries" value={summary.overdueN} tone={summary.overdueN > 0 ? "bad" : "default"} hint="Past the expected date" href={href({ status: "overdue", page: undefined })} /></div>
           <Metric label="Ordered this month" value={moneyShort(summary.monthValue)} />
           <Metric label="Drafts to send" value={summary.drafts} tone={summary.drafts > 0 ? "warn" : "default"} href={href({ status: "draft", page: undefined })} />
         </MetricStrip>
       }
       filters={
         <>
-          <FilterPills label="Filter by status" items={pills} />
-          <ListFilters q={sp.q} placeholder="Search PO no., vendor, customer order" clearHref={href({ q: undefined, vendor: undefined, project: undefined, so: undefined, page: undefined })}
+          <div data-help="po-status-filter"><FilterPills label="Filter by status" items={pills} /></div>
+          <div data-help="po-search"><ListFilters q={sp.q} placeholder="Search PO no., vendor, customer order" clearHref={href({ q: undefined, vendor: undefined, project: undefined, so: undefined, page: undefined })}
             activeCount={activeFilters} hidden={{ status, so: soId }}>
-            <Select name="vendor" defaultValue={sp.vendor ?? ""} aria-label="Vendor">
+            <Select name="vendor" defaultValue={sp.vendor ?? ""} aria-label="Vendor" data-help="po-vendor-filter">
               <option value="">All vendors</option>
               {vendorList.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
             </Select>
@@ -164,7 +164,7 @@ export default async function PurchaseOrdersPage({ searchParams }: { searchParam
               <option value="">All projects</option>
               {projectList.map((p) => <option key={p.id} value={p.id}>{p.code} · {p.name}</option>)}
             </Select>
-          </ListFilters>
+          </ListFilters></div>
         </>
       }
       isEmpty={rows.length === 0}
@@ -177,7 +177,7 @@ export default async function PurchaseOrdersPage({ searchParams }: { searchParam
       resultSummary={`${total} purchase order${total === 1 ? "" : "s"}`}
       pagination={<Pagination page={page} pages={pages} total={total} noun="purchase orders" href={(p) => href({ page: p })} />}
     >
-      <ResponsiveTable rows={rows} columns={columns} rowKey={(r) => r.po.id} caption="Purchase orders" />
+      <div data-help="po-list"><ResponsiveTable rows={rows} columns={columns} rowKey={(r) => r.po.id} caption="Purchase orders" /></div>
     </ListPage>
   );
 }

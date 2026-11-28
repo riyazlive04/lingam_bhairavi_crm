@@ -82,9 +82,9 @@ export default async function StockItemPage({ params, searchParams }: { params: 
   const tab = activeTab(sp.tab, tabIds);
   const openAllocs = allocs.filter((a) => a.a.status === "reserved").length;
   const tabItems: TabItem[] = [
-    { id: "ledger", label: "Movements", count: moves.length },
-    { id: "allocations", label: "Allocations", count: allocs.length },
-    ...(write ? [{ id: "record", label: "Record movement" }] : []),
+    { id: "ledger", label: <span data-help="stock-tab-ledger">Movements</span>, count: moves.length },
+    { id: "allocations", label: <span data-help="stock-tab-allocations">Allocations</span>, count: allocs.length },
+    ...(write ? [{ id: "record", label: <span data-help="stock-tab-record">Record movement</span> }] : []),
   ];
   const base = `/stock/${it.id}`;
   const tabParams = { tab: sp.tab };
@@ -150,9 +150,9 @@ export default async function StockItemPage({ params, searchParams }: { params: 
         </>
       }
       primaryAction={write && tab !== "record" && (
-        <LinkButton href={`${tabHref(base, tabParams, "record", "ledger")}#issue`}><PackageMinus className="icon-sm" aria-hidden /> Issue to project</LinkButton>
+        <LinkButton href={`${tabHref(base, tabParams, "record", "ledger")}#issue`} data-help="stock-issue-btn"><PackageMinus className="icon-sm" aria-hidden /> Issue to project</LinkButton>
       )}
-      secondaryActions={<LinkButton href={`/items/${it.id}`} variant="secondary"><Tag className="icon-sm" aria-hidden /> Item and prices</LinkButton>}
+      secondaryActions={<LinkButton href={`/items/${it.id}`} variant="secondary" data-help="stock-item-prices"><Tag className="icon-sm" aria-hidden /> Item and prices</LinkButton>}
       notices={
         <>
           <Flash ok={sp.ok} err={sp.err} />
@@ -165,7 +165,7 @@ export default async function StockItemPage({ params, searchParams }: { params: 
       }
       tabs={<Tabs label="Stock sections" basePath={base} params={tabParams} active={tab} items={tabItems} />}
       aside={
-        <SectionCard title="Stock position" icon={Warehouse}>
+        <div data-help="stock-position"><SectionCard title="Stock position" icon={Warehouse}>
           <SummaryRows rows={[
             ["On hand", `${qty(onHand)} ${it.uom}`],
             ["Reserved", `${qty(reserved)} ${it.uom}`],
@@ -176,21 +176,21 @@ export default async function StockItemPage({ params, searchParams }: { params: 
               ? [["Value (latest cost)", money(round2(Math.max(0, onHand) * cost))] as [string, string], ["Latest cost", `${money(cost)} / ${it.uom}`] as [string, string]]
               : [["Movements", moves.length] as [string, number]]),
           ]} />
-        </SectionCard>
+        </SectionCard></div>
       }
     >
       {tab === "ledger" && (
-        <SectionCard title="Movements ledger" count={moves.length} flush
+        <div data-help="stock-ledger"><SectionCard title="Movements ledger" count={moves.length} flush
           empty={ledger.length === 0 && "No movements yet. Post a purchase invoice or record opening stock to start the ledger."}>
           <ResponsiveTable flush rows={ledger} columns={moveCols} rowKey={(r) => r.m.id} caption="Stock movements" />
-        </SectionCard>
+        </SectionCard></div>
       )}
 
       {tab === "allocations" && (
-        <SectionCard title="Allocations" count={allocs.length} flush
+        <div data-help="stock-allocations"><SectionCard title="Allocations" count={allocs.length} flush
           empty={allocs.length === 0 && (write ? "No reservations for this item. Reserve stock from the Record movement tab." : "No reservations for this item.")}>
           <ResponsiveTable flush rows={allocs} columns={allocCols} rowKey={(r) => r.a.id} caption="Allocations" />
-        </SectionCard>
+        </SectionCard></div>
       )}
 
       {tab === "record" && write && (
@@ -200,47 +200,47 @@ export default async function StockItemPage({ params, searchParams }: { params: 
             empty={projList.length === 0 && "No open projects. Create or reopen a project to issue stock to it."}>
             <form action={issueToProject.bind(null, it.id)} className="grid gap-3 sm:grid-cols-2">
               <Field label="Project" required className="sm:col-span-2">
-                <Select name="projectId" required defaultValue=""><option value="" disabled>Choose project…</option>
+                <Select name="projectId" data-help="stock-issue-project" required defaultValue=""><option value="" disabled>Choose project…</option>
                   {projList.map((p) => <option key={p.id} value={p.id}>{p.code} · {p.name}</option>)}</Select>
               </Field>
-              <Field label={`Qty (${it.uom})`} required hint={`On hand ${qty(onHand)}`}><Input name="qty" type="number" inputMode="decimal" step="any" min={0} max={Math.max(0, onHand)} required className="text-right" /></Field>
+              <Field label={`Qty (${it.uom})`} required hint={`On hand ${qty(onHand)}`}><Input name="qty" data-help="stock-issue-qty" type="number" inputMode="decimal" step="any" min={0} max={Math.max(0, onHand)} required className="text-right" /></Field>
               <Field label="Date" required><Input name="date" type="date" defaultValue={today} max={today} required /></Field>
               <Field label="Notes" className="sm:col-span-2"><Input name="notes" maxLength={500} placeholder="DC no., engineer…" /></Field>
-              <div className="sm:col-span-2"><SubmitButton size="sm" disabled={onHand <= 0} pendingText="Issuing…">Issue to project</SubmitButton></div>
+              <div className="sm:col-span-2"><SubmitButton data-help="stock-issue-submit" size="sm" disabled={onHand <= 0} pendingText="Issuing…">Issue to project</SubmitButton></div>
             </form>
           </SectionCard>
           <SectionCard title="Return from project" icon={PackagePlus}
             empty={returnable.length === 0 && "Nothing of this item is issued to a project right now."}>
             <form action={returnFromProject.bind(null, it.id)} className="grid gap-3 sm:grid-cols-2">
               <Field label="Project" required className="sm:col-span-2">
-                <Select name="projectId" required defaultValue=""><option value="" disabled>Choose project…</option>
+                <Select name="projectId" data-help="stock-return-project" required defaultValue=""><option value="" disabled>Choose project…</option>
                   {returnable.map(([pid, v]) => <option key={pid} value={pid}>{v.code}: {qty(v.net)} {it.uom} issued</option>)}</Select>
               </Field>
-              <Field label={`Qty (${it.uom})`} required><Input name="qty" type="number" inputMode="decimal" step="any" min={0} required className="text-right" /></Field>
+              <Field label={`Qty (${it.uom})`} required><Input name="qty" data-help="stock-return-qty" type="number" inputMode="decimal" step="any" min={0} required className="text-right" /></Field>
               <Field label="Date" required><Input name="date" type="date" defaultValue={today} max={today} required /></Field>
               <Field label="Notes" className="sm:col-span-2"><Input name="notes" maxLength={500} /></Field>
-              <div className="sm:col-span-2"><SubmitButton size="sm" pendingText="Saving…">Record return</SubmitButton></div>
+              <div className="sm:col-span-2"><SubmitButton data-help="stock-return-submit" size="sm" pendingText="Saving…">Record return</SubmitButton></div>
             </form>
           </SectionCard>
           <SectionCard title="Adjust or add opening stock" icon={SlidersHorizontal}>
             <form action={adjustStock.bind(null, it.id)} className="grid gap-3 sm:grid-cols-2">
               <Field label="Type" required>
-                <Select name="kind" defaultValue={moves.length ? "adjust" : "opening"}><option value="adjust">Adjustment (plus or minus)</option><option value="opening">Opening stock</option></Select>
+                <Select name="kind" data-help="stock-adjust-type" defaultValue={moves.length ? "adjust" : "opening"}><option value="adjust">Adjustment (plus or minus)</option><option value="opening">Opening stock</option></Select>
               </Field>
-              <Field label={`Qty (${it.uom})`} required hint="Negative to reduce"><Input name="qty" type="number" inputMode="decimal" step="any" required className="text-right" /></Field>
+              <Field label={`Qty (${it.uom})`} required hint="Negative to reduce"><Input name="qty" data-help="stock-adjust-qty" type="number" inputMode="decimal" step="any" required className="text-right" /></Field>
               <Field label="Date" required><Input name="date" type="date" defaultValue={today} max={today} required /></Field>
-              <Field label="Reason" required><Input name="reason" required minLength={3} maxLength={500} placeholder="Physical count, damage…" /></Field>
-              <div className="sm:col-span-2"><SubmitButton size="sm" pendingText="Saving…">Record adjustment</SubmitButton></div>
+              <Field label="Reason" required><Input name="reason" data-help="stock-adjust-reason" required minLength={3} maxLength={500} placeholder="Physical count, damage…" /></Field>
+              <div className="sm:col-span-2"><SubmitButton data-help="stock-adjust-submit" size="sm" pendingText="Saving…">Record adjustment</SubmitButton></div>
             </form>
           </SectionCard>
           <SectionCard title="Reserve stock" icon={Lock} description="Hold stock for a customer, order or project so it is not issued elsewhere.">
             <form action={allocateStock.bind(null, it.id)} className="grid gap-3 sm:grid-cols-2">
-              <Field label={`Qty (${it.uom})`} required hint={`Available ${qty(available)}`}><Input name="qty" type="number" inputMode="decimal" step="any" min={0} max={Math.max(0, available)} required className="text-right" /></Field>
-              <Field label="Customer"><Select name="customerId" defaultValue=""><option value="">-</option>{custList.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</Select></Field>
-              <Field label="Sales order"><Select name="orderId" defaultValue=""><option value="">-</option>{orderList.map((o) => <option key={o.id} value={o.id}>{o.number}{o.customerName ? ` · ${o.customerName}` : ""}</option>)}</Select></Field>
+              <Field label={`Qty (${it.uom})`} required hint={`Available ${qty(available)}`}><Input name="qty" data-help="stock-reserve-qty" type="number" inputMode="decimal" step="any" min={0} max={Math.max(0, available)} required className="text-right" /></Field>
+              <Field label="Customer"><Select name="customerId" data-help="stock-reserve-customer" defaultValue=""><option value="">-</option>{custList.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</Select></Field>
+              <Field label="Sales order"><Select name="orderId" data-help="stock-reserve-order" defaultValue=""><option value="">-</option>{orderList.map((o) => <option key={o.id} value={o.id}>{o.number}{o.customerName ? ` · ${o.customerName}` : ""}</option>)}</Select></Field>
               <Field label="Project"><Select name="projectId" defaultValue=""><option value="">-</option>{projList.map((p) => <option key={p.id} value={p.id}>{p.code} · {p.name}</option>)}</Select></Field>
               <Field label="Notes" className="sm:col-span-2"><Input name="notes" maxLength={500} placeholder="Who asked, expected dispatch…" /></Field>
-              <div className="sm:col-span-2"><SubmitButton size="sm" disabled={available <= 0} pendingText="Reserving…">Reserve stock</SubmitButton></div>
+              <div className="sm:col-span-2"><SubmitButton data-help="stock-reserve-submit" size="sm" disabled={available <= 0} pendingText="Reserving…">Reserve stock</SubmitButton></div>
             </form>
           </SectionCard>
         </div>

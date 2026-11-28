@@ -104,7 +104,7 @@ export default async function VendorDetailPage({ params, searchParams }: { param
     { key: "date", header: "Last date", nowrap: true, cell: (r) => fmtDate(r.lastDate) },
     { key: "lead", header: "Lead time", align: "right", priority: 3, cell: (r) => (r.leadTimeDays != null ? `${r.leadTimeDays} d` : "-") },
     {
-      key: "diff", header: "vs other vendors", label: "Compared with other vendors", align: "right",
+      key: "diff", header: <span data-help="vendor-col-compare">vs other vendors</span>, label: "Compared with other vendors", align: "right",
       cell: (r) => r.diff == null ? <span className="text-ink-faint">Only vendor</span> : (
         <span className={cx(r.diff <= 0 ? "text-success" : "text-danger")}>
           {r.diff > 0 ? "+" : ""}{pct(r.diff)}
@@ -162,13 +162,13 @@ export default async function VendorDetailPage({ params, searchParams }: { param
           {v.phone && <MetaChip label="Phone">{v.phone}</MetaChip>}
         </>
       }
-      primaryAction={canWrite(user.role, "purchases") && <LinkButton href={`/purchases/new?vendor=${v.id}`}><Plus className="icon-sm" aria-hidden /> New purchase invoice</LinkButton>}
-      secondaryActions={write && <LinkButton href={`/vendors/${v.id}/edit`} variant="secondary"><Pencil className="icon-sm" aria-hidden /> Edit</LinkButton>}
+      primaryAction={canWrite(user.role, "purchases") && <LinkButton href={`/purchases/new?vendor=${v.id}`} data-help="vendor-new-bill"><Plus className="icon-sm" aria-hidden /> New purchase invoice</LinkButton>}
+      secondaryActions={write && <LinkButton href={`/vendors/${v.id}/edit`} variant="secondary" data-help="vendor-edit"><Pencil className="icon-sm" aria-hidden /> Edit</LinkButton>}
       notices={<Flash ok={sp.ok} err={sp.err} />}
       tabs={
         <Tabs label="Vendor sections" basePath={base} params={{ tab: sp.tab }} active={tab} items={[
-          { id: "items", label: "Items supplied", count: supplied.length },
-          { id: "invoices", label: "Purchase invoices", count: invoices.length, alert: overdue > 0 },
+          { id: "items", label: <span data-help="vendor-tab-items">Items supplied</span>, count: supplied.length },
+          { id: "invoices", label: <span data-help="vendor-tab-invoices">Purchase invoices</span>, count: invoices.length, alert: overdue > 0 },
         ]} />
       }
       aside={
@@ -188,16 +188,16 @@ export default async function VendorDetailPage({ params, searchParams }: { param
             <SectionCard title="Link item or update rate" description="Rates from posted purchase invoices update automatically. Use this for quoted rates or new suppliers.">
               <form action={linkVendorItem.bind(null, v.id)} className="space-y-3">
                 <Field label="Item" required>
-                  <Select name="itemId" required defaultValue="">
+                  <Select name="itemId" data-help="vendor-rate-item" required defaultValue="">
                     <option value="" disabled>Choose item…</option>
                     {allItems.map((i) => <option key={i.id} value={i.id}>{i.code} · {i.name}</option>)}
                   </Select>
                 </Field>
                 <div className="grid grid-cols-2 gap-3">
-                  <Field label="Quoted rate (₹)"><Input name="lastRate" type="number" inputMode="decimal" step="0.01" min={0} className="text-right" /></Field>
+                  <Field label="Quoted rate (₹)"><Input name="lastRate" data-help="vendor-rate-input" type="number" inputMode="decimal" step="0.01" min={0} className="text-right" /></Field>
                   <Field label="Lead time (days)"><Input name="leadTimeDays" type="number" inputMode="numeric" min={0} max={365} className="text-right" /></Field>
                 </div>
-                <SubmitButton size="sm" pendingText="Saving…">Save rate</SubmitButton>
+                <SubmitButton data-help="vendor-rate-save" size="sm" pendingText="Saving…">Save rate</SubmitButton>
               </form>
             </SectionCard>
           )}
@@ -205,26 +205,26 @@ export default async function VendorDetailPage({ params, searchParams }: { param
       }
     >
       <MetricStrip>
-        <Metric label="Outstanding payable" value={moneyShort(outstanding)} tone={overdue > 0 ? "bad" : outstanding > 0 ? "warn" : "default"} hint={overdue > 0 ? `${money(overdue)} overdue` : "Posted invoices less payments"} />
+        <div data-help="vendor-metric-outstanding"><Metric label="Outstanding payable" value={moneyShort(outstanding)} tone={overdue > 0 ? "bad" : outstanding > 0 ? "warn" : "default"} hint={overdue > 0 ? `${money(overdue)} overdue` : "Posted invoices less payments"} /></div>
         <Metric label="Purchases this FY" value={moneyShort(fyPurchases)} hint={`${posted.length} posted invoice${posted.length === 1 ? "" : "s"} in total`} />
         <Metric label="Items supplied" value={supplied.length} hint={`${cheapestCount} where this vendor is cheapest`} />
-        <Metric label="Price competitiveness" value={avgDiff == null ? "-" : `${avgDiff > 0 ? "+" : ""}${pct(avgDiff)}`}
+        <div data-help="vendor-metric-price"><Metric label="Price competitiveness" value={avgDiff == null ? "-" : `${avgDiff > 0 ? "+" : ""}${pct(avgDiff)}`}
           tone={avgDiff == null ? "default" : avgDiff <= 0 ? "good" : avgDiff > 5 ? "bad" : "warn"}
-          hint={avgDiff == null ? "No other vendor supplies the same items" : `Average vs other vendors on ${diffs.length} common item${diffs.length === 1 ? "" : "s"} (negative is cheaper)`} />
+          hint={avgDiff == null ? "No other vendor supplies the same items" : `Average vs other vendors on ${diffs.length} common item${diffs.length === 1 ? "" : "s"} (negative is cheaper)`} /></div>
       </MetricStrip>
 
       {tab === "items" && (
-        <SectionCard title="Items supplied" count={supplied.length} icon={Package} flush
+        <div data-help="vendor-items"><SectionCard title="Items supplied" count={supplied.length} icon={Package} flush
           empty={rows.length === 0 && "No items linked yet. Items are added automatically when a purchase invoice from this vendor is posted."}>
           <ResponsiveTable flush rows={rows} columns={itemCols} rowKey={(r) => r.itemId} caption="Items supplied" />
-        </SectionCard>
+        </SectionCard></div>
       )}
 
       {tab === "invoices" && (
-        <SectionCard title="Purchase invoices" count={invoices.length} icon={FileText} flush
+        <div data-help="vendor-invoices"><SectionCard title="Purchase invoices" count={invoices.length} icon={FileText} flush
           empty={invoices.length === 0 && "No purchase invoices yet."}>
           <ResponsiveTable flush rows={invoices} columns={invCols} rowKey={(r) => r.inv.id} caption="Purchase invoices" />
-        </SectionCard>
+        </SectionCard></div>
       )}
     </DetailPage>
   );

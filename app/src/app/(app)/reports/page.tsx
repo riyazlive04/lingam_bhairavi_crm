@@ -63,15 +63,15 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
       subtitle="See what you made on every sale: what you bought it for, what you sold it at, month by month, order by order and project by project."
       secondaryActions={
         // A plain link: the export is a route handler that returns a file, so it must not be prefetched.
-        <a href={exportHref} className={buttonClass("secondary")}><Download className="icon-sm" aria-hidden /> Download Excel</a>
+        <a href={exportHref} className={buttonClass("secondary")} data-help="reports-export"><Download className="icon-sm" aria-hidden /> Download Excel</a>
       }
       notices={<><Flash ok={sp.ok} err={sp.err} />{view.notices}</>}
-      stats={view.stats}
+      stats={view.stats && <div data-help="reports-stats">{view.stats}</div>}
       tabs={
         <Tabs label="Report sections" basePath="/reports" active={p.tab}
-          items={(Object.keys(REPORT_TABS) as ReportTab[]).map((t) => ({ id: t, label: REPORT_TABS[t] }))} />
+          items={(Object.keys(REPORT_TABS) as ReportTab[]).map((t) => ({ id: t, label: <span data-help={`reports-tab-${t}`}>{REPORT_TABS[t]}</span> }))} />
       }
-      filters={view.filters}
+      filters={view.filters && <div data-help="reports-filters">{view.filters}</div>}
       isEmpty={view.isEmpty}
       empty={view.empty}
       resultSummary={view.summary}
@@ -84,7 +84,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
 // ------------------------------------------------------------------------------------------------ filters
 function PeriodSelect({ p, today, all }: { p: ReportParams; today: string; all?: boolean }) {
   return (
-    <Select name="fy" defaultValue={p.fy} aria-label="Period">
+    <Select name="fy" defaultValue={p.fy} aria-label="Period" data-help="reports-period">
       {all ? <option value="all">All time</option> : <option value="last12">Last 12 months</option>}
       {all && <option value="last12">Last 12 months</option>}
       {financialYearOptions(today, 5).map((fy) => <option key={fy} value={fy}>FY {fy}</option>)}
@@ -141,7 +141,7 @@ function pnlView(report: PnlReport, p: ReportParams, today: string): TabView {
     summary: periodLabel(p.fy),
     content: (
       <div className="space-y-4">
-        <SectionCard title="Month by month" description={periodLabel(p.fy)} icon={BarChart3}>
+        <div data-help="reports-chart"><SectionCard title="Month by month" description={periodLabel(p.fy)} icon={BarChart3}>
           <BarChart data={months} title="Monthly sales, cost of goods, expenses and net profit" description="The table below has the same numbers."
             category={(m) => monthLabel(m.month, true)} categoryLong={(m) => monthLabel(m.month)}
             emptyText="No sales, deliveries or expenses in this period"
@@ -152,8 +152,8 @@ function pnlView(report: PnlReport, p: ReportParams, today: string): TabView {
             ]}
             line={{ key: "net", label: "Net profit", value: (m) => m.netProfit }}
             tooltipExtra={(m) => [["Gross profit", money0(m.grossProfit)]]} />
-        </SectionCard>
-        <SectionCard title="The numbers behind the chart" icon={Table2} flush>
+        </SectionCard></div>
+        <div data-help="reports-pnl-table"><SectionCard title="The numbers behind the chart" icon={Table2} flush>
           <ResponsiveTable flush rows={months} columns={cols} rowKey={(m) => m.month} caption="Monthly profit and loss"
             footerRows={[{
               label: "Total",
@@ -162,7 +162,7 @@ function pnlView(report: PnlReport, p: ReportParams, today: string): TabView {
                 exp: money0(total.expenses), net: { value: money0(total.netProfit), className: cx(total.netProfit < 0 && "text-danger") }, netPct: pct(total.netMarginPct),
               },
             }]} />
-        </SectionCard>
+        </SectionCard></div>
         <Footnote>
           How this is worked out: sales are invoices less credit notes (before GST) by invoice date. Cost of goods is what delivered supply orders cost us,
           plus materials issued to project sites, less site returns and customer returns put back in stock. Purchases only count once the goods are delivered or issued.
@@ -196,7 +196,7 @@ function ordersView(rows: OrderPnl[], p: ReportParams, today: string, canOrders:
     { key: "cost", header: "Cost", align: "right", nowrap: true, priority: 3, cell: (r) => money0(r.cost) },
     { key: "profit", header: "Gross profit", align: "right", card: "amount", nowrap: true,
       cell: (r) => <span className={cx("font-medium", r.grossProfit < 0 ? "text-danger" : "text-ink")}>{money0(r.grossProfit)}</span> },
-    { key: "margin", header: "Margin", align: "right", nowrap: true,
+    { key: "margin", header: <span data-help="reports-orders-margin">Margin</span>, label: "Margin", align: "right", nowrap: true,
       cell: (r) => <span className={marginTone(r.marginPct, r.revenue !== 0)}>{r.revenue ? pct(r.marginPct) : "Not billed"}</span> },
     { key: "delivered", header: "Delivered", cell: (r) => <ProgressBar value={r.deliveredPct} label="Delivered" /> },
   ];
@@ -217,7 +217,7 @@ function ordersView(rows: OrderPnl[], p: ReportParams, today: string, canOrders:
           <option value="supply">Supply only</option>
           <option value="project">Project orders</option>
         </Select>
-        <Select name="sort" defaultValue={p.sort} aria-label="Sort">
+        <Select name="sort" defaultValue={p.sort} aria-label="Sort" data-help="reports-orders-sort">
           <option value="margin_asc">Lowest margin first</option>
           <option value="margin_desc">Highest margin first</option>
           <option value="profit_desc">Biggest profit first</option>
@@ -231,7 +231,7 @@ function ordersView(rows: OrderPnl[], p: ReportParams, today: string, canOrders:
     summary: `${rows.length} order${rows.length === 1 ? "" : "s"}`,
     content: (
       <>
-        <ResponsiveTable tall rows={rows} columns={cols} rowKey={(r) => r.orderId} caption="Order profit" />
+        <div data-help="reports-orders-table"><ResponsiveTable tall rows={rows} columns={cols} rowKey={(r) => r.orderId} caption="Order profit" /></div>
         <Footnote>Revenue is invoiced value before GST less posted credit notes. Cost is each delivered line at the cost on the day it went out, less goods returned to stock.</Footnote>
       </>
     ),
@@ -258,7 +258,7 @@ function projectsView(rows: ProjectProfit[], p: ReportParams): TabView {
       cell: (r) => <>{money0(r.received)}{r.netDue > 0.5 && <div className="text-caption text-warning">{money0(r.netDue)} due</div>}</> },
     { key: "margin", header: "Margin", align: "right", card: "amount", nowrap: true,
       cell: (r) => <><span className={marginTone(r.marginPct, r.contractValue !== 0)}>{r.contractValue ? pct(r.marginPct) : "-"}</span><div className="text-caption font-normal text-ink-soft">{money0(r.margin)}</div></> },
-    { key: "budget", header: "Budget used", cell: (r) => r.budget ? <ProgressBar mode="budget" value={r.budgetUsedPct} label="Budget used" className="min-w-32" /> : <span className="text-caption text-ink-faint">No budget set</span> },
+    { key: "budget", header: <span data-help="reports-projects-budget">Budget used</span>, label: "Budget used", cell: (r) => r.budget ? <ProgressBar mode="budget" value={r.budgetUsedPct} label="Budget used" className="min-w-32" /> : <span className="text-caption text-ink-faint">No budget set</span> },
   ];
   return {
     stats: (
@@ -271,7 +271,7 @@ function projectsView(rows: ProjectProfit[], p: ReportParams): TabView {
     ),
     filters: (
       <ListFilters searchName={false} hidden={{ tab: "projects" }} clearHref={clearHref("projects")} activeCount={p.status ? 1 : 0}>
-        <Select name="status" defaultValue={p.status ?? ""} aria-label="Status">
+        <Select name="status" defaultValue={p.status ?? ""} aria-label="Status" data-help="reports-projects-status">
           <option value="">All statuses</option>
           {PROJECT_STATUSES.map((s) => <option key={s} value={s}>{statusLabel(s)}</option>)}
         </Select>
@@ -282,7 +282,7 @@ function projectsView(rows: ProjectProfit[], p: ReportParams): TabView {
     summary: `${rows.length} project${rows.length === 1 ? "" : "s"}`,
     content: (
       <>
-        <ResponsiveTable tall rows={rows} columns={cols} rowKey={(r) => r.projectId} caption="Project profit" />
+        <div data-help="reports-projects-table"><ResponsiveTable tall rows={rows} columns={cols} rowKey={(r) => r.projectId} caption="Project profit" /></div>
         <Footnote>Margin is contract value less actual cost. Actual cost is materials issued to site, less returns, plus approved expense vouchers. Received includes advances.</Footnote>
       </>
     ),
@@ -314,7 +314,7 @@ function customersView(rows: CustomerProfit[], p: ReportParams, canCustomers: bo
     summary: `${rows.length} customer${rows.length === 1 ? "" : "s"}`,
     content: (
       <>
-        <ResponsiveTable tall rows={rows} columns={cols} rowKey={(r) => r.customerId} caption="Customer profit" />
+        <div data-help="reports-customers-table"><ResponsiveTable tall rows={rows} columns={cols} rowKey={(r) => r.customerId} caption="Customer profit" /></div>
         <Footnote>Cost is what supply orders cost us when delivered (less goods returned to stock) plus the actual cost of the customer&apos;s projects. Outstanding includes GST and is after credit notes and unused advances.</Footnote>
       </>
     ),
@@ -364,7 +364,7 @@ function itemsView(rows: ItemMargin[], p: ReportParams): TabView {
           <option value="">All systems</option>
           {Object.entries(SYSTEMS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
         </Select>
-        <label className="inline-flex min-h-9.5 items-center gap-2 px-1 text-sm text-ink">
+        <label data-help="reports-items-flagged" className="inline-flex min-h-9.5 items-center gap-2 px-1 text-sm text-ink">
           <input type="checkbox" name="flagged" value="1" defaultChecked={p.flagged} className="icon-sm accent-brand-600" /> Only selling below cost
         </label>
       </ListFilters>
@@ -374,8 +374,8 @@ function itemsView(rows: ItemMargin[], p: ReportParams): TabView {
     summary: `${rows.length} item${rows.length === 1 ? "" : "s"}`,
     content: (
       <>
-        <ResponsiveTable tall rows={rows} columns={cols} rowKey={(r) => r.itemId} caption="Item margins"
-          rowClassName={(r) => r.sellingBelowCost && "bg-danger-soft"} />
+        <div data-help="reports-items-table"><ResponsiveTable tall rows={rows} columns={cols} rowKey={(r) => r.itemId} caption="Item margins"
+          rowClassName={(r) => r.sellingBelowCost && "bg-danger-soft"} /></div>
         <Footnote>Averages are weighted by quantity from the price history of posted purchase bills and issued invoices. Latest cost is the last purchase rate, or the list price when the item has never been bought.</Footnote>
       </>
     ),

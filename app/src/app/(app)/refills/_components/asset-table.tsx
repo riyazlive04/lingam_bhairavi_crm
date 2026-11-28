@@ -71,14 +71,15 @@ export function AssetTable({ rows, canWrite, today, recordAction, back }: {
     setTimeout(() => setCopied(""), 2500);
   };
 
+  const firstActiveId = activeRows[0]?.id;
   const columns: Column<AssetRow>[] = [
     {
       key: "sel", label: "Select", card: "actions",
-      header: <input type="checkbox" aria-label="Select all active assets" checked={allSelected} onChange={toggleAll} className="icon-sm accent-brand-600" />,
+      header: <input type="checkbox" data-help="refills-select-all" aria-label="Select all active assets" checked={allSelected} onChange={toggleAll} className="icon-sm accent-brand-600" />,
       headerClassName: "w-8",
       cell: (r) => (
         <label className="relative z-[1] inline-flex min-h-9 items-center gap-2 text-sm text-ink-soft">
-          <input type="checkbox" checked={sel.has(r.id)} onChange={() => toggle(r.id)} disabled={r.status !== "active"}
+          <input type="checkbox" data-help={r.id === firstActiveId ? "refills-select-first" : undefined} checked={sel.has(r.id)} onChange={() => toggle(r.id)} disabled={r.status !== "active"}
             aria-label={`Select ${r.extType} at ${r.customerName}`} className="icon-sm accent-brand-600" />
           <span className="sm:hidden">Select</span>
         </label>
@@ -112,21 +113,21 @@ export function AssetTable({ rows, canWrite, today, recordAction, back }: {
 
   return (
     <div>
-      <div className="sticky top-16 z-10 mb-3 flex flex-wrap items-center gap-2 rounded-2xl border border-line bg-surface/95 p-3 shadow-sm backdrop-blur-md" aria-live="polite">
+      <div data-help="refills-selection-bar" className="sticky top-16 z-10 mb-3 flex flex-wrap items-center gap-2 rounded-2xl border border-line bg-surface/95 p-3 shadow-sm backdrop-blur-md" aria-live="polite">
         <span className="min-w-0 flex-1 basis-full text-sm text-ink-soft sm:basis-auto">
           {selected.length ? `${selected.length} selected · ${selected.reduce((s, r) => s + r.qty, 0)} units` : "Select due assets of one customer to quote or remind."}
         </span>
         {selected.length > 0 && !oneCustomer && <StatusPill semantic="warning" label="Select assets of one customer only" />}
         {oneCustomer && (
           <>
-            <Link href={quoteHref} className={buttonClass("primary", "sm", "max-sm:h-10 max-sm:flex-1")}><FileText className="icon-sm" aria-hidden /> Create refill quotation</Link>
-            <Button type="button" size="sm" variant="secondary" onClick={copy} className="max-sm:h-10 max-sm:flex-1">
+            <Link href={quoteHref} data-help="refills-quote" className={buttonClass("primary", "sm", "max-sm:h-10 max-sm:flex-1")}><FileText className="icon-sm" aria-hidden /> Create refill quotation</Link>
+            <Button type="button" data-help="refills-whatsapp" size="sm" variant="secondary" onClick={copy} className="max-sm:h-10 max-sm:flex-1">
               <ClipboardCopy className="icon-sm" aria-hidden /> {copied === "ok" ? "Copied" : copied === "fail" ? "Copy failed" : "Copy WhatsApp reminder"}
             </Button>
           </>
         )}
         {canWrite && selected.length > 0 && (
-          <Button type="button" size="sm" variant="secondary" onClick={() => setShowRecord((v) => !v)} aria-expanded={showRecord} className="max-sm:h-10 max-sm:flex-1">
+          <Button type="button" data-help="refills-record" size="sm" variant="secondary" onClick={() => setShowRecord((v) => !v)} aria-expanded={showRecord} className="max-sm:h-10 max-sm:flex-1">
             <RefreshCw className="icon-sm" aria-hidden /> Record refill
           </Button>
         )}
@@ -142,7 +143,7 @@ export function AssetTable({ rows, canWrite, today, recordAction, back }: {
       )}
 
       {canWrite && showRecord && selected.length > 0 && (
-        <form action={recordAction} className="mb-4 rounded-2xl border border-line bg-surface shadow-sm">
+        <form action={recordAction} data-help="refills-record-form" className="mb-4 rounded-2xl border border-line bg-surface shadow-sm">
           <input type="hidden" name="back" value={back} />
           {selected.map((r) => <input key={r.id} type="hidden" name="ids" value={r.id} />)}
           <header className="border-b border-line px-4 py-3 sm:px-5">
@@ -150,21 +151,21 @@ export function AssetTable({ rows, canWrite, today, recordAction, back }: {
             <p className="mt-0.5 text-caption text-ink-soft">The next due date moves on from the date you enter.</p>
           </header>
           <div className="grid gap-4 p-4 sm:grid-cols-2 sm:p-5 lg:grid-cols-4">
-            <Field label="Date" required><Input type="date" name="date" required defaultValue={today} max={today} /></Field>
+            <Field label="Date" required><Input data-help="refills-record-date" type="date" name="date" required defaultValue={today} max={today} /></Field>
             <Field label="Kind" required>
-              <Select name="kind" defaultValue="refill">{Object.entries(KINDS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Select>
+              <Select data-help="refills-record-kind" name="kind" defaultValue="refill">{Object.entries(KINDS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Select>
             </Field>
             <Field label="Amount for job (₹)" hint="Split across assets by qty"><Input type="number" name="amount" min={0} step="0.01" inputMode="decimal" className="text-right" /></Field>
             <Field label="Notes"><Input name="notes" maxLength={1000} /></Field>
           </div>
           <div className="flex justify-end border-t border-line px-4 py-3 sm:px-5">
-            <SubmitButton pendingText="Saving…" className="max-sm:w-full">Save service record</SubmitButton>
+            <SubmitButton data-help="refills-record-save" pendingText="Saving…" className="max-sm:w-full">Save service record</SubmitButton>
           </div>
         </form>
       )}
 
-      <ResponsiveTable rows={rows} columns={columns} rowKey={(r) => r.id} caption="Extinguishers"
-        rowClassName={(r) => cx(sel.has(r.id) && "bg-brand-50/60 dark:bg-brand-950/30", r.status !== "active" && "opacity-60")} />
+      <div data-help="refills-table"><ResponsiveTable rows={rows} columns={columns} rowKey={(r) => r.id} caption="Extinguishers"
+        rowClassName={(r) => cx(sel.has(r.id) && "bg-brand-50/60 dark:bg-brand-950/30", r.status !== "active" && "opacity-60")} /></div>
     </div>
   );
 }

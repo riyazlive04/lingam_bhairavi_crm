@@ -60,14 +60,14 @@ export default async function NewVendorReturnPage({ searchParams }: { searchPara
         <form method="get">
           <FormSection title="Choose the vendor bill" description="Only posted purchase invoices are listed." columns={1}>
             <Field label="Purchase invoice" required>
-              <Select name="invoiceId" required defaultValue="">
+              <Select name="invoiceId" required defaultValue="" data-help="return-pick-bill">
                 <option value="" disabled>Select bill</option>
                 {bills.map((b) => <option key={b.id} value={b.id}>{b.vendorName} · {b.invoiceNo} · {fmtDate(b.invoiceDate)} · {money(b.total)}</option>)}
               </Select>
             </Field>
           </FormSection>
           <FormFooter cancelHref="/returns?tab=vendor">
-            <SubmitButton pendingText="Loading…">Next: choose items</SubmitButton>
+            <SubmitButton pendingText="Loading…" data-help="return-vendor-next">Next: choose items</SubmitButton>
           </FormFooter>
         </form>
       )}

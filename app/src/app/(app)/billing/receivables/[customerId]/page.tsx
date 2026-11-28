@@ -64,10 +64,10 @@ export default async function CustomerLedgerPage({ params, searchParams }: {
         screenControls={<>
           {!c.email && <Callout tone="warning" title="No email on file">Add an email address on the customer to send this statement.</Callout>}
           {!c.autoReminders && <Callout tone="info">Automatic payment reminders are off for this customer.</Callout>}
-          <ListFilters searchName={false} clearHref={base} activeCount={from || to ? 1 : 0}>
+          <div data-help="stmt-period"><ListFilters searchName={false} clearHref={base} activeCount={from || to ? 1 : 0}>
             <Input type="date" name="from" defaultValue={from} aria-label="From date" title="From date" />
             <Input type="date" name="to" defaultValue={to} aria-label="To date" title="To date" />
-          </ListFilters>
+          </ListFilters></div>
         </>}
         company={company}
         title="Statement of account"
@@ -83,7 +83,7 @@ export default async function CustomerLedgerPage({ params, searchParams }: {
           actions: write && (
             <form action={emailStatement}>
               <input type="hidden" name="customerId" value={c.id} />
-              <ConfirmButton variant="secondary" disabled={!c.email} pendingText="Sending…" confirmLabel="Yes, email statement"
+              <ConfirmButton data-help="stmt-email" variant="secondary" disabled={!c.email} pendingText="Sending…" confirmLabel="Yes, email statement"
                 confirm={`Email the full statement to ${c.email ?? "the customer"}?`}>
                 <Mail className="icon-sm" aria-hidden /> Email statement
               </ConfirmButton>
@@ -91,7 +91,7 @@ export default async function CustomerLedgerPage({ params, searchParams }: {
           ),
         }}
       >
-        <section className="space-y-2">
+        <section data-help="stmt-ledger" className="space-y-2">
           <h2 className="text-[0.8125rem] font-semibold uppercase tracking-wider">Ledger</h2>
           {ledger.entries.length === 0 && !ledger.opening ? (
             <p className="text-[var(--doc-soft)]">No invoices, payments or credit notes for this customer{from || to ? " in this period" : ""}.</p>
@@ -123,7 +123,7 @@ export default async function CustomerLedgerPage({ params, searchParams }: {
           )}
         </section>
 
-        <section className="grid gap-4 sm:grid-cols-2">
+        <section data-help="stmt-totals" className="grid gap-4 sm:grid-cols-2">
           <div />
           <DocTotals
             rows={[
@@ -139,7 +139,7 @@ export default async function CustomerLedgerPage({ params, searchParams }: {
         </section>
 
         {open.length > 0 && (
-          <section className="space-y-2">
+          <section data-help="stmt-open-invoices" className="space-y-2">
             <h2 className="text-[0.8125rem] font-semibold uppercase tracking-wider">Open invoices ({open.length})</h2>
             <DocTable>
               <thead>
@@ -163,7 +163,7 @@ export default async function CustomerLedgerPage({ params, searchParams }: {
         )}
 
         {(cns.length > 0 || advs.length > 0) && (
-          <section className="space-y-2">
+          <section data-help="stmt-credits" className="space-y-2">
             <h2 className="text-[0.8125rem] font-semibold uppercase tracking-wider">Credits not yet used ({cns.length + advs.length})</h2>
             <DocTable>
               <thead>

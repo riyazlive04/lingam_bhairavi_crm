@@ -1,7 +1,9 @@
 "use client";
 /**
  * App chrome: brand sidebar with collapsible task groups (drawer on mobile), sticky top bar with
- * page context, quick create, quick search and alerts, and a bottom tab bar on phones and tablets.
+ * page context, quick create, quick search, contextual help ("?"), alerts, and a bottom tab bar on
+ * phones and tablets. HelpProvider (src/components/help) wraps everything so the "?" button, the
+ * "?" shortcut and the command palette share one help panel and live tour.
  */
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -12,6 +14,8 @@ import { ROLES, type Role } from "@/lib/constants";
 import { mobileTabsFor, navFor, navMatch, quickCreateFor } from "./nav";
 import { CommandPalette } from "./command-palette";
 import { ActionMenu, MenuLink } from "./patterns/action-menu";
+import { HelpProvider } from "./help/help-provider";
+import { HelpButton } from "./help/help-button";
 
 const COLLAPSE_KEY = "lbe-nav-collapsed";
 
@@ -105,7 +109,7 @@ export function AppShell({ user, alertCount, demo, children }: { user: { name: s
   }, [open]);
 
   const nav = (
-    <nav className="flex-1 space-y-1 overflow-y-auto px-3 pb-4 pt-1" aria-label="Main">
+    <nav className="flex-1 space-y-1 overflow-y-auto px-3 pb-4 pt-1" aria-label="Main" data-help="sidebar-nav">
       {groups.map((g) => {
         const single = g.id === "home";
         const hasActive = g.items.some((i) => isActive(i.href));
@@ -189,6 +193,7 @@ export function AppShell({ user, alertCount, demo, children }: { user: { name: s
   );
 
   return (
+    <HelpProvider role={user.role}>
     <div className="min-h-dvh">
       <a href="#main" className="sr-only z-[80] rounded-lg bg-brand-600 px-3 py-2 text-white focus:not-sr-only focus:fixed focus:left-3 focus:top-3">Skip to content</a>
 
@@ -213,7 +218,7 @@ export function AppShell({ user, alertCount, demo, children }: { user: { name: s
       <div className="lg:pl-64 print:pl-0">
         <header className="no-print sticky top-0 z-20 border-b border-line bg-bg/80 backdrop-blur-md supports-[backdrop-filter]:bg-bg/70">
           <div className="mx-auto flex h-16 max-w-7xl items-center gap-2 px-3 sm:gap-3 sm:px-6">
-            <button type="button" aria-label="Open menu" onClick={() => setOpen(true)} className="grid h-10 w-10 place-items-center rounded-lg text-ink hover:bg-muted lg:hidden">
+            <button type="button" aria-label="Open menu" data-help="topbar-menu" onClick={() => setOpen(true)} className="grid h-10 w-10 place-items-center rounded-lg text-ink hover:bg-muted lg:hidden">
               <Menu className="h-5 w-5" aria-hidden />
             </button>
             <Link href="/" className="lg:hidden" aria-label="Dashboard"><BrandMark className="h-8 w-8" /></Link>
@@ -228,15 +233,18 @@ export function AppShell({ user, alertCount, demo, children }: { user: { name: s
             <div className="flex-1" />
 
             {quick.length > 0 && (
-              <ActionMenu label="New" icon={Plus} variant="primary" className="shrink-0" menuClassName="w-60">
-                <p className="px-2.5 pb-1 pt-1 text-overline uppercase text-ink-faint">Quick create</p>
-                {quick.map((q) => <MenuLink key={q.href} href={q.href} icon={q.icon}>{q.label}</MenuLink>)}
-              </ActionMenu>
+              <div data-help="topbar-new" className="shrink-0">
+                <ActionMenu label="New" icon={Plus} variant="primary" menuClassName="w-60">
+                  <p className="px-2.5 pb-1 pt-1 text-overline uppercase text-ink-faint">Quick create</p>
+                  {quick.map((q) => <MenuLink key={q.href} href={q.href} icon={q.icon}>{q.label}</MenuLink>)}
+                </ActionMenu>
+              </div>
             )}
 
             <button
               type="button"
               onClick={() => setPalette(true)}
+              data-help="topbar-search"
               className="flex h-10 min-w-0 items-center gap-2 rounded-xl border border-line bg-surface px-3 text-sm text-ink-soft shadow-xs hover:border-line-strong hover:text-ink sm:w-64 lg:w-80"
               aria-label="Quick search (Ctrl K)"
             >
@@ -245,7 +253,8 @@ export function AppShell({ user, alertCount, demo, children }: { user: { name: s
               <kbd className="ml-auto hidden rounded-md border border-line bg-muted px-1.5 py-0.5 font-sans text-[11px] text-ink-soft sm:inline">Ctrl K</kbd>
             </button>
             <ThemeToggle />
-            <Link href="/alerts" className="relative grid h-10 w-10 place-items-center rounded-lg text-ink-soft hover:bg-muted hover:text-ink" aria-label={`Alerts: ${alertCount} open`}>
+            <HelpButton />
+            <Link href="/alerts" data-help="topbar-alerts" className="relative grid h-10 w-10 place-items-center rounded-lg text-ink-soft hover:bg-muted hover:text-ink" aria-label={`Alerts: ${alertCount} open`}>
               <Bell className="h-5 w-5" aria-hidden />
               {alertCount > 0 && (
                 <span className="absolute right-0.5 top-0.5 grid h-5 min-w-5 place-items-center rounded-full bg-brand-600 px-1 text-[10px] font-semibold text-white ring-2 ring-bg">
@@ -259,7 +268,7 @@ export function AppShell({ user, alertCount, demo, children }: { user: { name: s
       </div>
 
       {/* Phone and tablet tab bar: four role-based destinations plus More (opens the drawer). */}
-      <nav aria-label="Quick navigation" className="no-print fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] lg:hidden">
+      <nav aria-label="Quick navigation" data-help="tabbar" className="no-print fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] lg:hidden">
         <ul className="mx-auto grid h-[3.75rem] max-w-xl grid-cols-5">
           {tabs.map((t) => {
             const active = isActive(t.href);
@@ -288,6 +297,7 @@ export function AppShell({ user, alertCount, demo, children }: { user: { name: s
 
       <CommandPalette role={user.role} open={palette} onClose={() => setPalette(false)} />
     </div>
+    </HelpProvider>
   );
 }
 

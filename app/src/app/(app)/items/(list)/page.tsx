@@ -63,19 +63,19 @@ export default async function ItemsPage({ searchParams }: { searchParams: Promis
 
   const tabs = (
     <Tabs label="Item views" active={view} items={[
-      { id: "list", label: "Item list", href: itemsHref({ ...base }) },
-      { id: "matrix", label: "Price master (size matrix)", href: itemsHref({ ...base, view: "matrix" }) },
+      { id: "list", label: <span data-help="item-tab-list">Item list</span>, href: itemsHref({ ...base }) },
+      { id: "matrix", label: <span data-help="item-tab-matrix">Price master (size matrix)</span>, href: itemsHref({ ...base, view: "matrix" }) },
     ]} />
   );
   const filters = (
     <>
       {view === "list" && (
-        <FilterPills label="Filter by price age" items={[
+        <div data-help="item-stale-filter"><FilterPills label="Filter by price age" items={[
           { label: "All items", href: itemsHref({ ...base, stale: undefined }), active: sp.stale !== "1" },
           { label: "Stale prices only", href: itemsHref({ ...base, stale: "1" }), active: sp.stale === "1" },
-        ]} />
+        ]} /></div>
       )}
-      <ListFilters q={sp.q} placeholder="Search code, name, size, make" clearHref={clearHref} activeCount={activeFilters}
+      <div data-help="item-search"><ListFilters q={sp.q} placeholder="Search code, name, size, make" clearHref={clearHref} activeCount={activeFilters}
         hidden={{ view: view === "matrix" ? "matrix" : undefined, stale: view === "list" ? sp.stale : undefined, basis: view === "matrix" ? sp.basis : undefined }}>
         <Select name="system" defaultValue={system} aria-label="System">
           <option value="">All systems</option>
@@ -89,7 +89,7 @@ export default async function ItemsPage({ searchParams }: { searchParams: Promis
           <option value="">All makes</option>
           {makes.map((m) => m.m && <option key={m.m} value={m.m}>{m.m}</option>)}
         </Select>
-      </ListFilters>
+      </ListFilters></div>
     </>
   );
 
@@ -97,11 +97,11 @@ export default async function ItemsPage({ searchParams }: { searchParams: Promis
     title: "Item and price master",
     subtitle: "Latest cost is picked up from posted supplier invoices, so you never have to re-check prices for each quotation.",
     secondaryActions: (
-      <a href={"/items/export" + qs({ system, group: sp.group, make: sp.make, q: sp.q })} className={buttonClass("secondary")}>
+      <a href={"/items/export" + qs({ system, group: sp.group, make: sp.make, q: sp.q })} className={buttonClass("secondary")} data-help="item-export">
         <Download className="icon-sm" aria-hidden /> Download Excel
       </a>
     ),
-    primaryAction: write && <LinkButton href="/items/new"><Plus className="icon-sm" aria-hidden /> New item</LinkButton>,
+    primaryAction: write && <LinkButton href="/items/new" data-help="item-new"><Plus className="icon-sm" aria-hidden /> New item</LinkButton>,
     tabs,
     notices: <Flash ok={sp.ok} err={sp.err} />,
     filters,
@@ -141,7 +141,7 @@ export default async function ItemsPage({ searchParams }: { searchParams: Promis
     { key: "make", header: "Make", priority: 3, cell: ({ it }) => it.make ?? "-" },
     { key: "uom", header: "UOM", priority: 3, cell: ({ it }) => it.uom },
     ...(seeCost ? [
-      { key: "cost", header: "Latest cost", align: "right" as const, nowrap: true, cell: ({ it }: Row) => money(latestCostOf(it).rate) },
+      { key: "cost", header: <span data-help="item-col-cost">Latest cost</span>, label: "Latest cost", align: "right" as const, nowrap: true, cell: ({ it }: Row) => money(latestCostOf(it).rate) },
       { key: "source", header: "Source", priority: 3 as const, className: "text-caption",
         cell: ({ it, vendorName }: Row) => {
           const c = latestCostOf(it);
@@ -149,7 +149,7 @@ export default async function ItemsPage({ searchParams }: { searchParams: Promis
             ? <span title={vendorName ?? undefined}>{fmtDate(c.date)}<div className="max-w-40 truncate text-ink-faint">{vendorName ?? "-"}</div></span>
             : c.source === "list" ? <StatusPill semantic="neutral" label="List price" noDot /> : <StatusPill semantic="danger" label="No price" noDot />;
         } },
-      { key: "age", header: "Age", align: "right" as const, card: "badge" as const, nowrap: true,
+      { key: "age", header: <span data-help="item-col-age">Age</span>, label: "Age", align: "right" as const, card: "badge" as const, nowrap: true,
         cell: ({ it }: Row) => {
           const age = priceAgeDays(it.lastPurchaseDate, today);
           if (age == null) return <span className="text-ink-faint">-</span>;
@@ -160,7 +160,7 @@ export default async function ItemsPage({ searchParams }: { searchParams: Promis
     { key: "lastSale", header: "Last sale", align: "right", nowrap: true, priority: 3,
       cell: ({ it }) => it.lastSaleRate != null ? <span title={fmtDate(it.lastSaleDate)}>{money(it.lastSaleRate)}</span> : "-" },
     ...(seeCost ? [{ key: "markup", header: "Markup", align: "right" as const, priority: 3 as const, cell: ({ it }: Row) => pct(it.markupPct, 0) }] : []),
-    { key: "sell", header: "Suggested sell", align: "right", card: "amount", nowrap: true, className: "font-medium",
+    { key: "sell", header: <span data-help="item-col-sell">Suggested sell</span>, label: "Suggested sell", align: "right", card: "amount", nowrap: true, className: "font-medium",
       cell: ({ it }) => money0(suggestedSupplyRate(latestCostOf(it).rate, it.markupPct)) },
   ];
 
@@ -182,7 +182,7 @@ export default async function ItemsPage({ searchParams }: { searchParams: Promis
       }
       pagination={<Pagination page={page} pages={pages} total={total} noun="items" href={(p) => itemsHref({ ...base, page: p })} />}
     >
-      <ResponsiveTable tall rows={rows} columns={columns} rowKey={(r) => r.it.id} caption="Items" />
+      <div data-help="item-list"><ResponsiveTable tall rows={rows} columns={columns} rowKey={(r) => r.it.id} caption="Items" /></div>
     </ListPage>
   );
 }
@@ -228,10 +228,10 @@ async function PriceMatrix({ header, where, seeCost, basis, base }: {
         <>
           {header.filters}
           {seeCost && (
-            <FilterPills label="Price basis" items={[
+            <div data-help="item-basis-filter"><FilterPills label="Price basis" items={[
               { label: "Buying cost", href: itemsHref({ ...base, view: "matrix" }), active: basis === "cost" },
               { label: "Selling rate", href: itemsHref({ ...base, view: "matrix", basis: "sell" }), active: basis === "sell" },
-            ]} />
+            ]} /></div>
           )}
         </>
       }
@@ -248,7 +248,7 @@ async function PriceMatrix({ header, where, seeCost, basis, base }: {
         {matrix.size === 0 ? (
           <EmptyState title="No NB sized items for these filters">The size matrix covers pipes, fittings and valves sized in NB. Other items are listed below and in the item list.</EmptyState>
         ) : (
-          <ResponsiveTable cards={false} stickyFirst tall rows={matrixRows} rowKey={(r) => r.group + (r.make ?? "")} caption="Price matrix by group and size"
+          <div data-help="item-matrix"><ResponsiveTable cards={false} stickyFirst tall rows={matrixRows} rowKey={(r) => r.group + (r.make ?? "")} caption="Price matrix by group and size"
             rowClassName={() => "hover:bg-muted/50"}
             columns={[
               { key: "group", header: "Group / make", className: "font-medium",
@@ -262,7 +262,7 @@ async function PriceMatrix({ header, where, seeCost, basis, base }: {
                     : <span className="text-ink-faint" aria-label="Not stocked">·</span>;
                 },
               })),
-            ]} />
+            ]} /></div>
         )}
         {others.length > 0 && (
           <SectionCard title="Other items not sized in NB" count={others.length} flush>

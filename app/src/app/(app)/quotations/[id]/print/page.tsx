@@ -62,7 +62,7 @@ export default async function PrintQuotationPage({ params }: { params: Promise<{
         backHref: `/quotations/${id}`,
         backLabel: `Back to ${q.number}`,
         actions: (
-          <a href={`/quotations/${id}/export`} className={buttonClass("secondary")} download>
+          <a href={`/quotations/${id}/export`} className={buttonClass("secondary")} download data-help="quote-print-excel">
             <FileSpreadsheet className="icon-sm" aria-hidden /> Download Excel
           </a>
         ),

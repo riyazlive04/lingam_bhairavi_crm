@@ -75,17 +75,17 @@ export function TemplateEditor({
       <input type="hidden" name="lines" value={payload} />
       <FormSection title="Template details" description="Name it so sales can pick the right one when quoting.">
         <Field label="Template name" required>
-          <Input name="name" defaultValue={template.name} required maxLength={160} placeholder="For example Hydrant system, 100NB to 150NB" />
+          <Input name="name" data-help="boq-name" defaultValue={template.name} required maxLength={160} placeholder="For example Hydrant system, 100NB to 150NB" />
         </Field>
         <Field label="System" required>
-          <Select name="system" value={system} onChange={(e) => setSystem(e.target.value)} required>
+          <Select name="system" value={system} onChange={(e) => setSystem(e.target.value)} required data-help="boq-system">
             {Object.entries(SYSTEMS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
           </Select>
         </Field>
         <Field label="Description" className="sm:col-span-2" hint="Size range, scope or when to use this template">
           <Textarea name="description" defaultValue={template.description} maxLength={2000} rows={2} />
         </Field>
-        <label className="inline-flex items-center gap-2 text-sm text-ink sm:col-span-2">
+        <label className="inline-flex items-center gap-2 text-sm text-ink sm:col-span-2" data-help="boq-active">
           <input type="checkbox" name="active" defaultChecked={template.active} className="icon-sm accent-brand-600" /> Active (available when creating quotations)
         </label>
       </FormSection>
@@ -102,7 +102,7 @@ export function TemplateEditor({
                 <th className="w-24">BOQ ref</th>
                 <th>Description and linked item</th>
                 <th className="w-20">UOM</th>
-                <th className={`w-24 ${li.num}`}>Default qty</th>
+                <th className={`w-24 ${li.num}`} data-help="boq-default-qty-header">Default qty</th>
                 <th className="w-28"><span className="sr-only">Actions</span></th>
               </tr>
             </thead>
@@ -175,19 +175,19 @@ export function TemplateEditor({
         <datalist id="boq-sections">{sections.map((s) => <option key={s} value={s} />)}</datalist>
         <div className="grid gap-3 rounded-xl border border-line bg-surface-2 p-3 sm:grid-cols-[minmax(0,14rem)_1fr_auto] sm:items-start">
           <Field label="Add to section" hint={targetSection ? `New lines go to "${targetSection}"` : "Leave blank for no section"}>
-            <Input list="boq-sections" value={newSection} onChange={(e) => setNewSection(e.target.value)} placeholder={lastSection || "For example A. Pump house"} />
+            <Input data-help="boq-add-section" list="boq-sections" value={newSection} onChange={(e) => setNewSection(e.target.value)} placeholder={lastSection || "For example A. Pump house"} />
           </Field>
-          <Field label="Add item from item master">
+          <div data-help="boq-add-item"><Field label="Add item from item master">
             <ItemPicker items={items} systemFilter={system} onPick={addFromItem} />
-          </Field>
+          </Field></div>
           <div className="sm:pt-7">
-            <Button type="button" variant="secondary" onClick={addFree} className="max-sm:w-full"><Plus className="icon-sm" aria-hidden /> Add free text line</Button>
+            <Button type="button" variant="secondary" onClick={addFree} className="max-sm:w-full" data-help="boq-add-free-line"><Plus className="icon-sm" aria-hidden /> Add free text line</Button>
           </div>
         </div>
       </FormSection>
 
       <FormFooter cancelHref={cancelHref} note={`${lines.length} line${lines.length === 1 ? "" : "s"}`}>
-        <SubmitButton pendingText="Saving…">Save template</SubmitButton>
+        <SubmitButton pendingText="Saving…" data-help="boq-save">Save template</SubmitButton>
       </FormFooter>
     </form>
   );

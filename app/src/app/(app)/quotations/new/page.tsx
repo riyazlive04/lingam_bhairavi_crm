@@ -115,7 +115,7 @@ export default async function NewQuotationPage({ searchParams }: { searchParams:
         <>
           <Flash err={sp.err} ok={sp.ok} />
           <Callout tone="info" icon={FileSpreadsheet} title="Have the consultant's Excel?"
-            action={<LinkButton href="/boq-import" variant="secondary" size="sm">Import BOQ instead</LinkButton>}>
+            action={<LinkButton href="/boq-import" variant="secondary" size="sm" data-help="quote-import-instead">Import BOQ instead</LinkButton>}>
             Upload it and each row is matched to your items with the latest price.
           </Callout>
         </>
@@ -124,12 +124,12 @@ export default async function NewQuotationPage({ searchParams }: { searchParams:
       <form action={startQuotation} className="space-y-4">
         <FormSection title="Customer" description="Pick an existing customer, or add a new one here.">
           <Field label="Existing customer" className="sm:col-span-2" hint="Or leave this empty and add a new customer below">
-            <Select name="customerId" defaultValue={customerId ?? ""}>
+            <Select name="customerId" defaultValue={customerId ?? ""} data-help="quote-customer-select">
               <option value="">Select a customer</option>
               {custs.map((c) => <option key={c.id} value={c.id}>{c.name}{c.city ? `, ${c.city}` : ""}</option>)}
             </Select>
           </Field>
-          <details className="group rounded-xl border border-line sm:col-span-2">
+          <details className="group rounded-xl border border-line sm:col-span-2" data-help="quote-new-customer">
             <summary className="flex cursor-pointer select-none items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-medium text-brand-700 hover:bg-muted dark:text-brand-300">
               <UserPlus className="icon-sm" aria-hidden /> Add a new customer instead
             </summary>
@@ -152,13 +152,13 @@ export default async function NewQuotationPage({ searchParams }: { searchParams:
 
         <FormSection title="Project and BOQ" description="Every line of the template appears in the next step. Lines left at zero are not saved.">
           <Field label="Project name">
-            <Input name="projectName" maxLength={200} defaultValue={sp.projectName} placeholder="For example: hydrant and sprinkler for new warehouse" />
+            <Input name="projectName" maxLength={200} defaultValue={sp.projectName} data-help="quote-project-name" placeholder="For example: hydrant and sprinkler for new warehouse" />
           </Field>
           <Field label="Site location">
-            <Input name="siteLocation" maxLength={200} defaultValue={sp.site} placeholder="For example: SIPCOT Phase II, Hosur" />
+            <Input name="siteLocation" maxLength={200} defaultValue={sp.site} data-help="quote-site-location" placeholder="For example: SIPCOT Phase II, Hosur" />
           </Field>
           <Field label="Standard BOQ template" className="sm:col-span-2">
-            <Select name="templateId" defaultValue={templateId ?? ""}>
+            <Select name="templateId" defaultValue={templateId ?? ""} data-help="quote-template-select">
               <option value="">Blank quotation (add items yourself)</option>
               {[...bySystem.entries()].map(([sys, list]) => (
                 <optgroup key={sys} label={SYSTEMS[sys as SystemKey] ?? sys}>
@@ -168,15 +168,15 @@ export default async function NewQuotationPage({ searchParams }: { searchParams:
             </Select>
           </Field>
           <Field label="Markup % over latest cost" hint={`Default ${pricing.defaultMarkupPct}% from pricing settings`} required>
-            <Input name="markupPct" type="number" inputMode="decimal" min={0} max={500} step="0.5" defaultValue={markup} required className="text-right" />
+            <Input name="markupPct" data-help="quote-markup-start" type="number" inputMode="decimal" min={0} max={500} step="0.5" defaultValue={markup} required className="text-right" />
           </Field>
           <Field label="Validity (days)" required>
-            <Input name="validityDays" type="number" inputMode="numeric" min={1} max={365} step={1} defaultValue={validity} required className="text-right" />
+            <Input name="validityDays" data-help="quote-validity" type="number" inputMode="numeric" min={1} max={365} step={1} defaultValue={validity} required className="text-right" />
           </Field>
         </FormSection>
 
         <FormFooter cancelHref="/quotations">
-          <SubmitButton pendingText="Loading BOQ…">Next: enter quantities <ChevronRight className="icon-sm" aria-hidden /></SubmitButton>
+          <SubmitButton pendingText="Loading BOQ…" data-help="quote-next-step">Next: enter quantities <ChevronRight className="icon-sm" aria-hidden /></SubmitButton>
         </FormFooter>
       </form>
     </FormPage>

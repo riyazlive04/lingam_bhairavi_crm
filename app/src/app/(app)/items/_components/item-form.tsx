@@ -18,10 +18,10 @@ export function ItemForm({ action, item, groups, makes, cancelHref }: {
     <form action={action} className="space-y-4">
       <FormSection title="What the item is" description="Code, name and where it sits in the price master.">
           <Field label="Item code" required hint="Unique, e.g. HS-PGI-150">
-            <Input name="code" required maxLength={40} defaultValue={item?.code} autoCapitalize="characters" />
+            <Input name="code" data-help="item-code" required maxLength={40} defaultValue={item?.code} autoCapitalize="characters" />
           </Field>
           <Field label="Name" required>
-            <Input name="name" required maxLength={200} defaultValue={item?.name} />
+            <Input name="name" data-help="item-name" required maxLength={200} defaultValue={item?.name} />
           </Field>
           <Field label="System" required>
             <Select name="system" required defaultValue={item?.system ?? "hydrant_sprinkler"}>
@@ -29,14 +29,14 @@ export function ItemForm({ action, item, groups, makes, cancelHref }: {
             </Select>
           </Field>
           <Field label="Group" required hint="Price master row, e.g. Pipe GI, Butterfly Valve">
-            <Input name="groupName" required maxLength={120} list="item-groups" defaultValue={item?.groupName} />
+            <Input name="groupName" data-help="item-group" required maxLength={120} list="item-groups" defaultValue={item?.groupName} />
             <datalist id="item-groups">{groups.map((g) => <option key={g} value={g} />)}</datalist>
           </Field>
           <Field label="Size" hint="Use NB for pipe sizes (150NB) so they appear in the size matrix">
-            <Input name="size" maxLength={40} defaultValue={item?.size ?? ""} />
+            <Input name="size" data-help="item-size" maxLength={40} defaultValue={item?.size ?? ""} />
           </Field>
           <Field label="Make or brand">
-            <Input name="make" maxLength={80} list="item-makes" defaultValue={item?.make ?? ""} />
+            <Input name="make" data-help="item-make" maxLength={80} list="item-makes" defaultValue={item?.make ?? ""} />
             <datalist id="item-makes">{makes.map((m) => <option key={m} value={m} />)}</datalist>
           </Field>
           <Field label="UOM" required>
@@ -52,23 +52,23 @@ export function ItemForm({ action, item, groups, makes, cancelHref }: {
       </FormSection>
       <FormSection title="Pricing and stock" description="Tax, markup and when to reorder.">
           <Field label="GST %" required>
-            <Input name="gstRate" type="number" step="0.01" min={0} max={28} required defaultValue={item?.gstRate ?? 18} />
+            <Input name="gstRate" data-help="item-gst" type="number" step="0.01" min={0} max={28} required defaultValue={item?.gstRate ?? 18} />
           </Field>
           <Field label="List price (₹)" hint={item ? "Use Update list price on the item page so the change is kept in the history" : "Used until the first purchase invoice is posted"}>
-            <Input name="listPrice" type="number" step="0.01" min={0} defaultValue={item?.listPrice ?? ""} disabled={!!item} />
+            <Input name="listPrice" data-help="item-list-price" type="number" step="0.01" min={0} defaultValue={item?.listPrice ?? ""} disabled={!!item} />
           </Field>
           <Field label="Default markup %" required>
-            <Input name="markupPct" type="number" step="0.01" min={0} max={500} required defaultValue={item?.markupPct ?? 40} />
+            <Input name="markupPct" data-help="item-markup" type="number" step="0.01" min={0} max={500} required defaultValue={item?.markupPct ?? 40} />
           </Field>
           <Field label="Erection rate (₹/unit)">
             <Input name="erectionRate" type="number" step="0.01" min={0} defaultValue={item?.erectionRate ?? 0} />
           </Field>
           <Field label="Reorder level">
-            <Input name="reorderLevel" type="number" step="0.01" min={0} defaultValue={item?.reorderLevel ?? 0} />
+            <Input name="reorderLevel" data-help="item-reorder" type="number" step="0.01" min={0} defaultValue={item?.reorderLevel ?? 0} />
           </Field>
           <div className="flex flex-col justify-end gap-2">
             <label className="flex items-center gap-2 text-sm text-ink">
-              <input type="checkbox" name="volatilePrice" defaultChecked={item?.volatilePrice ?? false} className="icon-sm accent-brand-600" />
+              <input type="checkbox" name="volatilePrice" data-help="item-volatile" defaultChecked={item?.volatilePrice ?? false} className="icon-sm accent-brand-600" />
               Volatile price (pipes): flag as stale after 7 days
             </label>
             {item && (
@@ -80,7 +80,7 @@ export function ItemForm({ action, item, groups, makes, cancelHref }: {
           </div>
       </FormSection>
       <FormFooter cancelHref={cancelHref}>
-        <SubmitButton pendingText="Saving…">{item ? "Save changes" : "Save item"}</SubmitButton>
+        <SubmitButton data-help="item-save" pendingText="Saving…">{item ? "Save changes" : "Save item"}</SubmitButton>
       </FormFooter>
     </form>
   );

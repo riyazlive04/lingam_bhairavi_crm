@@ -31,7 +31,7 @@ export default async function NewMeetingNotePage({ searchParams }: { searchParam
         <NoteFields v={{ title: "", meetingDate: todayIST(), attendees: "", summary: "", decisions: "", openQuestions: "", transcript: "", actionItems: [] }} />
         {prev && (
           <FormSection title="Carry forward" columns={1}>
-            <label className="flex items-start gap-3">
+            <label data-help="meeting-carry-forward" className="flex items-start gap-3">
               <input type="checkbox" name="carryForward" defaultChecked={openPrev.length > 0} disabled={!openPrev.length} className="mt-0.5 h-5 w-5 shrink-0 accent-brand-600" />
               <span className="text-sm text-ink">
                 <span className="font-medium">Carry forward open action items</span>
@@ -45,7 +45,7 @@ export default async function NewMeetingNotePage({ searchParams }: { searchParam
           </FormSection>
         )}
         <FormFooter cancelHref="/meeting-notes">
-          <SubmitButton pendingText="Saving…">Save meeting note</SubmitButton>
+          <SubmitButton data-help="meeting-save" pendingText="Saving…">Save meeting note</SubmitButton>
         </FormFooter>
       </form>
     </FormPage>

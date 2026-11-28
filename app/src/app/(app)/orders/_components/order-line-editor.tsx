@@ -95,7 +95,7 @@ export function OrderLineEditor({ items, initial, defaultExpected }: { items: Pi
         </tfoot>
       </LineItemsTable>
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <Button type="button" variant="secondary" onClick={() => setLines((ls) => [...ls, blank(defaultExpected)])}>
+        <Button type="button" variant="secondary" onClick={() => setLines((ls) => [...ls, blank(defaultExpected)])} data-help="order-add-line">
           <Plus className="icon-sm" aria-hidden /> Add line
         </Button>
         <p className="text-caption text-ink-faint">Lines with zero quantity or no description are not saved.</p>

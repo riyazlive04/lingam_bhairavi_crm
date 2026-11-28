@@ -75,10 +75,10 @@ export default async function ContractPage({ params, searchParams }: { params: P
   const tab = activeTab(sp.tab, tabIds);
   const base = `/amc/${c.id}`;
   const tabItems: TabItem[] = [
-    { id: "visits", label: "Visits", count: planned, alert: lateVisits.length > 0 },
-    { id: "calls", label: "Service calls", count: calls.length },
-    ...(acc.money ? [{ id: "billing", label: "Billing" }] : []),
-    ...(showManage ? [{ id: "manage", label: "Renew and assign" }] : []),
+    { id: "visits", label: <span data-help="amc-tab-visits">Visits</span>, count: planned, alert: lateVisits.length > 0 },
+    { id: "calls", label: <span data-help="amc-tab-calls">Service calls</span>, count: calls.length },
+    ...(acc.money ? [{ id: "billing", label: <span data-help="amc-tab-billing">Billing</span> }] : []),
+    ...(showManage ? [{ id: "manage", label: <span data-help="amc-tab-manage">Renew and assign</span> }] : []),
   ];
 
   // ------------------------------------------------------------------ tables
@@ -111,7 +111,7 @@ export default async function ContractPage({ params, searchParams }: { params: P
     {
       key: "actions", header: <span className="sr-only">Actions</span>, label: "Actions", card: "actions", align: "right",
       cell: ({ v }) => (
-        <div className="relative z-[1] flex flex-wrap justify-end gap-2 max-sm:justify-start">
+        <div data-help={v.id === nextVisit?.v.id ? "amc-row-record" : undefined} className="relative z-[1] flex flex-wrap justify-end gap-2 max-sm:justify-start">
           {canRecord && (v.status === "scheduled" || v.status === "missed") && (
             <LinkButton size="sm" href={`/amc/${c.id}/visits/${v.id}`}><ClipboardCheck className="icon-sm" aria-hidden /> Record visit</LinkButton>
           )}
@@ -144,16 +144,16 @@ export default async function ContractPage({ params, searchParams }: { params: P
 
   // ------------------------------------------------------------------ actions
   const primary = canRecord && nextVisit
-    ? <LinkButton href={`/amc/${c.id}/visits/${nextVisit.v.id}`}><ClipboardCheck className="icon-sm" aria-hidden /> Record visit</LinkButton>
+    ? <LinkButton href={`/amc/${c.id}/visits/${nextVisit.v.id}`} data-help="amc-record-visit"><ClipboardCheck className="icon-sm" aria-hidden /> Record visit</LinkButton>
     : canRecord
-      ? <LinkButton href={callHref}><Wrench className="icon-sm" aria-hidden /> Log a call</LinkButton>
+      ? <LinkButton href={callHref} data-help="amc-log-call"><Wrench className="icon-sm" aria-hidden /> Log a call</LinkButton>
       : null;
   const secondary = (
     <>
-      <LinkButton variant="secondary" href={`/amc/${c.id}/print`}><Printer className="icon-sm" aria-hidden /> Print contract</LinkButton>
-      {canRecord && nextVisit && <LinkButton variant="secondary" href={callHref}><Wrench className="icon-sm" aria-hidden /> Log a call</LinkButton>}
+      <LinkButton variant="secondary" href={`/amc/${c.id}/print`} data-help="amc-print-contract"><Printer className="icon-sm" aria-hidden /> Print contract</LinkButton>
+      {canRecord && nextVisit && <LinkButton variant="secondary" href={callHref} data-help="amc-log-call"><Wrench className="icon-sm" aria-hidden /> Log a call</LinkButton>}
       {acc.money && acc.billing && live && Number(c.value) > 0 && (
-        <LinkButton variant="secondary" href={invoiceHref}><Receipt className="icon-sm" aria-hidden /> Create invoice</LinkButton>
+        <LinkButton variant="secondary" href={invoiceHref} data-help="amc-create-invoice"><Receipt className="icon-sm" aria-hidden /> Create invoice</LinkButton>
       )}
     </>
   );
@@ -221,7 +221,7 @@ export default async function ContractPage({ params, searchParams }: { params: P
       }
       tabs={<Tabs label="Contract sections" basePath={base} params={{ tab: sp.tab }} active={tab} items={tabItems} />}
       aside={
-        <SectionCard title="Contract details" icon={FileText}>
+        <div data-help="amc-contract-details"><SectionCard title="Contract details" icon={FileText}>
           <KeyValueGrid columns={1} items={[
             { label: "Customer", value: <>{row.customerName}{row.customerPhone && <> · <a href={`tel:${row.customerPhone}`} className="text-brand-700 hover:underline dark:text-brand-300">{row.customerPhone}</a></>}</> },
             { label: "Project", value: c.projectId ? <Link href={`/projects/${c.projectId}`} className="text-brand-700 hover:underline dark:text-brand-300">{row.projectCode} · {row.projectName}</Link> : null },
@@ -237,31 +237,31 @@ export default async function ContractPage({ params, searchParams }: { params: P
             ...(c.scope ? [{ label: "Scope of work", value: <span className="whitespace-pre-line font-normal">{c.scope}</span> }] : []),
             ...(c.notes ? [{ label: "Notes", value: <span className="whitespace-pre-line font-normal">{c.notes}</span> }] : []),
           ]} />
-        </SectionCard>
+        </SectionCard></div>
       }
     >
       {tab === "visits" && (
-        <SectionCard title="Visit schedule" count={planned} icon={CalendarClock} flush={visits.length > 0}
+        <div data-help="amc-visit-schedule"><SectionCard title="Visit schedule" count={planned} icon={CalendarClock} flush={visits.length > 0}
           description={`${done} of ${planned} done`}
           empty={visits.length === 0 && "No preventive visits on this contract because visits per year is 0. Breakdown calls can still be logged."}>
           <ResponsiveTable flush rows={visits} columns={visitCols} rowKey={({ v }) => v.id} caption="Visit schedule"
             rowClassName={({ v }) => v.status === "cancelled" && "opacity-60"} />
-        </SectionCard>
+        </SectionCard></div>
       )}
 
       {tab === "calls" && (
-        <SectionCard title="Service calls" count={calls.length} icon={Wrench} flush={calls.length > 0}
+        <div data-help="amc-calls"><SectionCard title="Service calls" count={calls.length} icon={Wrench} flush={calls.length > 0}
           actions={canRecord && <LinkButton size="sm" variant="secondary" href={callHref}>Log a call</LinkButton>}
           empty={calls.length === 0 && "No breakdown calls on this contract yet."}>
           <ResponsiveTable flush rows={calls} columns={callCols} rowKey={(s) => s.id} caption="Service calls" />
-        </SectionCard>
+        </SectionCard></div>
       )}
 
       {tab === "billing" && acc.money && (
         <SectionCard title="Billing" icon={Receipt}
           actions={acc.billing && live && Number(c.value) > 0 && <LinkButton size="sm" href={invoiceHref}>Create invoice</LinkButton>}
           empty={Number(c.value) <= 0 && "No contract value set, so there is nothing to bill."}>
-          <div className="grid gap-3 sm:grid-cols-3">
+          <div data-help="amc-billing-due" className="grid gap-3 sm:grid-cols-3">
             <Metric label="Due this period" value={current ? money(current.amount) : "-"}
               hint={current ? `Period ${current.index} of ${periods.length}: ${fmtDate(current.from)} to ${fmtDate(current.to)}` : "Contract term is over"} />
             <Metric label={`Per ${c.billingFrequency === "one_time" ? "contract" : "period"}`} value={money(periods[0]?.amount ?? 0)} hint={`${freqLabel}, excl. GST`} />
@@ -277,13 +277,13 @@ export default async function ContractPage({ params, searchParams }: { params: P
             <form action={renewContract} className="space-y-4">
               <input type="hidden" name="id" value={c.id} />
               <div className="grid gap-4 sm:grid-cols-2">
-                <Field label="New start"><Input type="date" name="startDate" defaultValue={renew.startDate} /></Field>
+                <Field label="New start"><Input data-help="amc-renew-start" type="date" name="startDate" defaultValue={renew.startDate} /></Field>
                 <Field label="New end"><Input type="date" name="endDate" defaultValue={renew.endDate} /></Field>
-                <Field label="New value (₹, excl. GST)" hint="Leave as is to keep the same value."><Input type="number" name="value" min={0} step="0.01" inputMode="decimal" className="text-right" defaultValue={Number(c.value) || ""} /></Field>
+                <Field label="New value (₹, excl. GST)" hint="Leave as is to keep the same value."><Input data-help="amc-renew-value" type="number" name="value" min={0} step="0.01" inputMode="decimal" className="text-right" defaultValue={Number(c.value) || ""} /></Field>
                 <Field label="Visits per year"><Input type="number" name="visitsPerYear" min={0} max={52} inputMode="numeric" className="text-right" defaultValue={c.visitsPerYear} /></Field>
               </div>
               <div className="flex justify-end">
-                <SubmitButton pendingText="Renewing…" className="max-sm:w-full">Renew contract</SubmitButton>
+                <SubmitButton data-help="amc-renew" pendingText="Renewing…" className="max-sm:w-full">Renew contract</SubmitButton>
               </div>
             </form>
           </SectionCard>
@@ -291,12 +291,12 @@ export default async function ContractPage({ params, searchParams }: { params: P
             <form action={assignContractEngineer} className="flex flex-col gap-3 sm:flex-row sm:items-end">
               <input type="hidden" name="id" value={c.id} />
               <Field label="Assigned engineer" className="flex-1">
-                <Select name="engineerId" defaultValue={c.engineerId ?? ""}>
+                <Select data-help="amc-engineer-select" name="engineerId" defaultValue={c.engineerId ?? ""}>
                   <option value="">Unassigned</option>
                   {engineerList.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
                 </Select>
               </Field>
-              <SubmitButton variant="secondary">Save engineer</SubmitButton>
+              <SubmitButton data-help="amc-engineer-save" variant="secondary">Save engineer</SubmitButton>
             </form>
           </SectionCard>
         </>

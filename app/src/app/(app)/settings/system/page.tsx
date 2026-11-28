@@ -39,7 +39,7 @@ export default async function SystemPage({ searchParams }: { searchParams: Promi
     <>
       <div className="space-y-4">
         <Flash ok={sp.ok} err={sp.err} />
-        <SectionCard title="Configuration" icon={Settings2} description="Secrets live in the hosting environment variables and are never shown here.">
+        <div data-help="system-config"><SectionCard title="Configuration" icon={Settings2} description="Secrets live in the hosting environment variables and are never shown here.">
           <KeyValueGrid
             items={[
               {
@@ -59,8 +59,8 @@ export default async function SystemPage({ searchParams }: { searchParams: Promi
               },
             ]}
           />
-        </SectionCard>
-        <SectionCard title="Data" icon={Database} description="Record counts in this database.">
+        </SectionCard></div>
+        <div data-help="system-data"><SectionCard title="Data" icon={Database} description="Record counts in this database.">
           <MetricStrip className="lg:grid-cols-3">
             <Metric label="Users" value={nUsers} />
             <Metric label="Customers" value={nCustomers} />
@@ -69,7 +69,7 @@ export default async function SystemPage({ searchParams }: { searchParams: Promi
             <Metric label="Projects" value={nProjects} />
             <Metric label="Emails in outbox" value={nEmails} />
           </MetricStrip>
-        </SectionCard>
+        </SectionCard></div>
       </div>
     </>
   );

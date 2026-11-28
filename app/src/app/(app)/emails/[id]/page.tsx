@@ -37,7 +37,7 @@ export default async function EmailPage({ params, searchParams }: { params: Prom
   const canRetry = canWrite(user.role, "emails") && smtpConfigured() && (m.status === "failed" || m.status === "logged");
 
   const related = linkOk && link
-    ? <Link href={link} className="text-brand-700 hover:underline dark:text-brand-300">{m.entityType?.replace("_", " ")} #{m.entityId}</Link>
+    ? <Link href={link} data-help="email-related" className="text-brand-700 hover:underline dark:text-brand-300">{m.entityType?.replace("_", " ")} #{m.entityId}</Link>
     : m.entityType ? `${m.entityType.replace("_", " ")} #${m.entityId ?? ""}` : null;
 
   return (
@@ -56,7 +56,7 @@ export default async function EmailPage({ params, searchParams }: { params: Prom
       primaryAction={canRetry && (
         <form action={retryEmails}>
           <input type="hidden" name="id" value={m.id} />
-          <SubmitButton pendingText="Sending…">
+          <SubmitButton data-help="email-retry" pendingText="Sending…">
             {m.status === "failed" ? <><RotateCcw className="icon-sm" aria-hidden /> Retry send</> : <><Send className="icon-sm" aria-hidden /> Send now</>}
           </SubmitButton>
         </form>
@@ -68,7 +68,7 @@ export default async function EmailPage({ params, searchParams }: { params: Prom
         </>
       }
       aside={
-        <SectionCard title="Details">
+        <div data-help="email-details"><SectionCard title="Details">
           <KeyValueGrid columns={1} items={[
             { label: "To", value: <span className="break-all">{m.to}</span> },
             { label: "Cc", value: m.cc },
@@ -77,10 +77,10 @@ export default async function EmailPage({ params, searchParams }: { params: Prom
             { label: "Sent", value: m.sentAt ? fmtDateTime(m.sentAt) : m.status === "logged" ? "Not sent (demo mode)" : null },
             { label: "Related", value: related },
           ]} />
-        </SectionCard>
+        </SectionCard></div>
       }
     >
-      <SectionCard title="Message preview" icon={Mail} description="Shown the way the recipient's mail app shows it." flush>
+      <div data-help="email-preview"><SectionCard title="Message preview" icon={Mail} description="Shown the way the recipient's mail app shows it." flush>
         {/*
           The body is HTML written for mail clients, which assume a white page. It is shown on a light
           "paper" (color-scheme light) set inside a muted frame, so in dark mode it reads as a document
@@ -91,7 +91,7 @@ export default async function EmailPage({ params, searchParams }: { params: Prom
           <iframe title={`E-mail body: ${m.subject}`} sandbox="" srcDoc={m.body} referrerPolicy="no-referrer"
             className="h-[70vh] w-full rounded-lg border border-line bg-white [color-scheme:light]" />
         </div>
-      </SectionCard>
+      </SectionCard></div>
     </DetailPage>
   );
 }

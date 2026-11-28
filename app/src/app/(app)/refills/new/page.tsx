@@ -34,8 +34,8 @@ export default async function NewAssetsPage({ searchParams }: { searchParams: Pr
     <FormPage title="Add extinguishers" subtitle="The next refill is due on the last refill (or install) date plus the interval."
       back={{ href: "/refills", label: "Refill tracker" }}
       notices={<><Flash err={sp.err} /><Tabs label="How to add" active={single ? "single" : "bulk"} items={[
-        { id: "bulk", label: "Several at one site", href: href() },
-        { id: "single", label: "One with a serial number", href: href("single") },
+        { id: "bulk", label: <span data-help="refills-tab-bulk">Several at one site</span>, href: href() },
+        { id: "single", label: <span data-help="refills-tab-single">One with a serial number</span>, href: href("single") },
       ]} /></>}>
       {single
         ? <AssetForm customers={customerList} values={{ customerId: pre, qty: 1, refillIntervalMonths: 12 }} today={today} cancelHref="/refills" />

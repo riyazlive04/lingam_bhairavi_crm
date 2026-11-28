@@ -138,26 +138,26 @@ export default async function AmcPage({ searchParams }: { searchParams: Promise<
     <ListPage
       title="AMC contracts"
       subtitle="Annual maintenance contracts, their preventive visits and renewals. Breakdown calls live under Service calls."
-      secondaryActions={<LinkButton variant="secondary" href="/service-calls"><Wrench className="icon-sm" aria-hidden /> Service calls</LinkButton>}
-      primaryAction={acc.manage && <LinkButton href="/amc/new"><Plus className="icon-sm" aria-hidden /> New contract</LinkButton>}
+      secondaryActions={<LinkButton variant="secondary" href="/service-calls" data-help="amc-service-calls"><Wrench className="icon-sm" aria-hidden /> Service calls</LinkButton>}
+      primaryAction={acc.manage && <LinkButton href="/amc/new" data-help="amc-new"><Plus className="icon-sm" aria-hidden /> New contract</LinkButton>}
       notices={<Flash ok={sp.ok} err={sp.err} />}
       stats={
-        <MetricStrip>
+        <div data-help="amc-metrics"><MetricStrip>
           <Metric label="Active contracts" value={summary.activeContracts} icon={FileSignature}
             hint={summary.expiredNotRenewed ? `${summary.expiredNotRenewed} lapsed, not renewed` : "All current"} href="/amc?status=active" />
           {acc.money
             ? <Metric label="Annual AMC value" value={moneyShort(summary.annualValue)} icon={IndianRupee} hint="Excl. GST, active contracts" />
             : <Metric label="Open service calls" value={summary.openCalls} icon={Wrench} hint={summary.breachedCalls ? `${summary.breachedCalls} past SLA` : "None past SLA"}
                 tone={summary.breachedCalls ? "bad" : "default"} href="/service-calls" />}
-          <Metric label="Visits due this week" value={summary.visitsDueThisWeek} icon={CalendarClock}
-            hint={summary.visitsOverdue ? `${summary.visitsOverdue} overdue` : "None overdue"} tone={summary.visitsOverdue ? "warn" : "default"} />
-          <Metric label="Renewals due in 30 days" value={summary.renewalsDue30} icon={RefreshCw} tone={summary.renewalsDue30 ? "warn" : "default"} href="/amc?expiring=30" />
-        </MetricStrip>
+          <div data-help="amc-metric-visits-due"><Metric label="Visits due this week" value={summary.visitsDueThisWeek} icon={CalendarClock}
+            hint={summary.visitsOverdue ? `${summary.visitsOverdue} overdue` : "None overdue"} tone={summary.visitsOverdue ? "warn" : "default"} /></div>
+          <div data-help="amc-metric-renewals"><Metric label="Renewals due in 30 days" value={summary.renewalsDue30} icon={RefreshCw} tone={summary.renewalsDue30 ? "warn" : "default"} href="/amc?expiring=30" /></div>
+        </MetricStrip></div>
       }
       filters={
         <>
-          <FilterPills label="Filter by status" items={pills} />
-          <ListFilters q={sp.q} placeholder="Contract no, customer, site" activeCount={activeFilters}
+          <div data-help="amc-status-filter"><FilterPills label="Filter by status" items={pills} /></div>
+          <div data-help="amc-search"><ListFilters q={sp.q} placeholder="Contract no, customer, site" activeCount={activeFilters}
             clearHref={qs({ q: undefined, customerId: undefined, engineerId: undefined, expiring: undefined, mine: undefined })}
             hidden={{ status: status === "live" ? undefined : status }}>
             <Select name="customerId" defaultValue={sp.customerId ?? ""} aria-label="Customer">
@@ -168,15 +168,15 @@ export default async function AmcPage({ searchParams }: { searchParams: Promise<
               <option value="">All engineers</option>
               {engineerList.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
             </Select>
-            <label className="inline-flex min-h-9.5 items-center gap-2 text-sm text-ink">
+            <label data-help="amc-expiring" className="inline-flex min-h-9.5 items-center gap-2 text-sm text-ink">
               <input type="checkbox" name="expiring" value="30" defaultChecked={sp.expiring === "30"} className="icon-sm accent-brand-600" /> Ending in 30 days
             </label>
             {user.role === "engineer" && (
-              <label className="inline-flex min-h-9.5 items-center gap-2 text-sm text-ink">
+              <label data-help="amc-mine" className="inline-flex min-h-9.5 items-center gap-2 text-sm text-ink">
                 <input type="checkbox" name="mine" value="1" defaultChecked={sp.mine === "1"} className="icon-sm accent-brand-600" /> My contracts
               </label>
             )}
-          </ListFilters>
+          </ListFilters></div>
         </>
       }
       isEmpty={rows.length === 0}
@@ -188,7 +188,7 @@ export default async function AmcPage({ searchParams }: { searchParams: Promise<
       }
       resultSummary={rows.length >= 500 ? "Showing the first 500 contracts. Use the filters to narrow things down." : `${rows.length} contract${rows.length === 1 ? "" : "s"}`}
     >
-      <ResponsiveTable rows={rows} columns={columns} rowKey={(r) => r.id} caption="AMC contracts" />
+      <div data-help="amc-table"><ResponsiveTable rows={rows} columns={columns} rowKey={(r) => r.id} caption="AMC contracts" /></div>
     </ListPage>
   );
 }
