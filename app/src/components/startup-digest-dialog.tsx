@@ -70,7 +70,7 @@ export function StartupDigestDialog({ userName, sections, refreshed }: { userNam
         aria-describedby="digest-desc"
         className="ui-pop relative flex max-h-[92dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-3xl border border-line bg-surface shadow-lg sm:rounded-3xl"
       >
-        <header className="relative overflow-hidden bg-gradient-to-br from-brand-600 via-brand-700 to-brand-900 px-5 pb-5 pt-5 text-white sm:px-6">
+        <header className="relative shrink-0 overflow-hidden bg-gradient-to-br from-brand-600 via-brand-700 to-brand-900 px-5 pb-5 pt-5 text-white sm:px-6">
           <div className="pointer-events-none absolute -right-10 -top-16 h-48 w-48 rounded-full bg-accent-400/25 blur-2xl" aria-hidden />
           <div className="relative flex items-start justify-between gap-3">
             <div className="min-w-0">
@@ -90,7 +90,7 @@ export function StartupDigestDialog({ userName, sections, refreshed }: { userNam
           </div>
         </header>
 
-        <div className="flex-1 space-y-4 overflow-y-auto bg-bg/60 px-4 py-4 sm:px-6">
+        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain bg-bg/60 px-4 py-4 sm:px-6">
           {nonEmpty.length === 0 && (
             <div className="flex flex-col items-center gap-2 py-10 text-center">
               <span className="grid h-12 w-12 place-items-center rounded-2xl bg-success-soft text-success"><CheckCircle2 className="h-6 w-6" aria-hidden /></span>
@@ -131,7 +131,7 @@ export function StartupDigestDialog({ userName, sections, refreshed }: { userNam
           })}
         </div>
 
-        <footer className="flex flex-col-reverse gap-2 border-t border-line bg-surface px-5 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:flex-row sm:items-center sm:justify-between sm:px-6">
+        <footer className="flex shrink-0 flex-col-reverse gap-2 border-t border-line bg-surface px-5 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:flex-row sm:items-center sm:justify-between sm:px-6">
           <span className="text-caption text-ink-soft">Prepared by your rule-based automation agents</span>
           <button type="button" onClick={dismiss} data-help="digest-start" className={buttonClass("primary", "lg", "max-sm:w-full")}>
             Start my day <ArrowRight className="icon-sm" aria-hidden />
