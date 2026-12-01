@@ -2,6 +2,207 @@
 import type { HelpCapture } from "./types";
 
 export const HELP_CAPTURES: Record<string, HelpCapture> = {
+  "advisor-coming-up": {
+    "topicId": "advisor-coming-up",
+    "width": 1280,
+    "height": 800,
+    "frames": [
+      {
+        "src": "/help/advisor-coming-up/0.webp",
+        "box": {
+          "x": 422,
+          "y": 204,
+          "w": 70,
+          "h": 20
+        }
+      },
+      {
+        "src": "/help/advisor-coming-up/1.webp",
+        "box": {
+          "x": 280,
+          "y": 0,
+          "w": 976,
+          "h": 800
+        }
+      },
+      {
+        "src": "/help/advisor-coming-up/2.webp",
+        "box": {
+          "x": 701,
+          "y": 391,
+          "w": 416,
+          "h": 18
+        }
+      }
+    ]
+  },
+  "advisor-item-compare": {
+    "topicId": "advisor-item-compare",
+    "width": 1280,
+    "height": 800,
+    "frames": [
+      {
+        "src": "/help/advisor-item-compare/0.webp",
+        "box": {
+          "x": 280,
+          "y": 335,
+          "w": 608,
+          "h": 171
+        }
+      },
+      {
+        "src": "/help/advisor-item-compare/1.webp",
+        "box": {
+          "x": 280,
+          "y": 376,
+          "w": 608,
+          "h": 400
+        }
+      },
+      {
+        "src": "/help/advisor-item-compare/2.webp",
+        "box": {
+          "x": 904,
+          "y": 144,
+          "w": 352,
+          "h": 241
+        }
+      },
+      {
+        "src": "/help/advisor-item-compare/3.webp",
+        "box": {
+          "x": 994,
+          "y": 145,
+          "w": 262,
+          "h": 32
+        }
+      }
+    ]
+  },
+  "advisor-next-months": {
+    "topicId": "advisor-next-months",
+    "width": 1280,
+    "height": 800,
+    "frames": [
+      {
+        "src": "/help/advisor-next-months/0.webp",
+        "box": {
+          "x": 550,
+          "y": 204,
+          "w": 94,
+          "h": 20
+        }
+      },
+      {
+        "src": "/help/advisor-next-months/1.webp",
+        "box": {
+          "x": 280,
+          "y": 0,
+          "w": 976,
+          "h": 800
+        }
+      },
+      {
+        "src": "/help/advisor-next-months/2.webp",
+        "box": {
+          "x": 608,
+          "y": 390,
+          "w": 48,
+          "h": 19
+        }
+      }
+    ]
+  },
+  "advisor-raise-po": {
+    "topicId": "advisor-raise-po",
+    "width": 1280,
+    "height": 800,
+    "frames": [
+      {
+        "src": "/help/advisor-raise-po/0.webp",
+        "box": {
+          "x": 895,
+          "y": 369,
+          "w": 360,
+          "h": 61
+        }
+      },
+      {
+        "src": "/help/advisor-raise-po/0.webp",
+        "box": {
+          "x": 895,
+          "y": 369,
+          "w": 360,
+          "h": 61
+        }
+      },
+      {
+        "src": "/help/advisor-raise-po/1.webp",
+        "box": {
+          "x": 993,
+          "y": 384,
+          "w": 262,
+          "h": 32
+        }
+      },
+      {
+        "src": "/help/advisor-raise-po/2.webp",
+        "box": null
+      }
+    ]
+  },
+  "advisor-short-now": {
+    "topicId": "advisor-short-now",
+    "width": 1280,
+    "height": 800,
+    "frames": [
+      {
+        "src": "/help/advisor-short-now/0.webp",
+        "box": {
+          "x": 280,
+          "y": 251,
+          "w": 235,
+          "h": 130
+        }
+      },
+      {
+        "src": "/help/advisor-short-now/0.webp",
+        "box": {
+          "x": 292,
+          "y": 204,
+          "w": 66,
+          "h": 20
+        }
+      },
+      {
+        "src": "/help/advisor-short-now/1.webp",
+        "box": {
+          "x": 280,
+          "y": 150,
+          "w": 976,
+          "h": 627
+        }
+      },
+      {
+        "src": "/help/advisor-short-now/2.webp",
+        "box": {
+          "x": 793,
+          "y": 391,
+          "w": 419,
+          "h": 18
+        }
+      },
+      {
+        "src": "/help/advisor-short-now/3.webp",
+        "box": {
+          "x": 895,
+          "y": 369,
+          "w": 360,
+          "h": 61
+        }
+      }
+    ]
+  },
   "agents-run-now": {
     "topicId": "agents-run-now",
     "width": 1280,
@@ -4230,6 +4431,389 @@ export const HELP_CAPTURES: Record<string, HelpCapture> = {
       }
     ]
   },
+  "leads-calls-today": {
+    "topicId": "leads-calls-today",
+    "width": 1280,
+    "height": 800,
+    "frames": [
+      {
+        "src": "/help/leads-calls-today/0.webp",
+        "box": {
+          "x": 527,
+          "y": 231,
+          "w": 235,
+          "h": 112
+        }
+      },
+      {
+        "src": "/help/leads-calls-today/1.webp",
+        "box": {
+          "x": 280,
+          "y": 438,
+          "w": 976,
+          "h": 339
+        }
+      },
+      {
+        "src": "/help/leads-calls-today/2.webp",
+        "box": {
+          "x": 293,
+          "y": 487,
+          "w": 108,
+          "h": 19
+        }
+      }
+    ]
+  },
+  "leads-capture-branch": {
+    "topicId": "leads-capture-branch",
+    "width": 1280,
+    "height": 800,
+    "frames": [
+      {
+        "src": "/help/leads-capture-branch/0.webp",
+        "box": {
+          "x": 301,
+          "y": 381,
+          "w": 307,
+          "h": 38
+        }
+      },
+      {
+        "src": "/help/leads-capture-branch/1.webp",
+        "box": {
+          "x": 301,
+          "y": 329,
+          "w": 307,
+          "h": 38
+        }
+      },
+      {
+        "src": "/help/leads-capture-branch/2.webp",
+        "box": {
+          "x": 624,
+          "y": 329,
+          "w": 307,
+          "h": 38
+        }
+      },
+      {
+        "src": "/help/leads-capture-branch/3.webp",
+        "box": {
+          "x": 624,
+          "y": 623,
+          "w": 307,
+          "h": 38
+        }
+      },
+      {
+        "src": "/help/leads-capture-branch/3.webp",
+        "box": {
+          "x": 835,
+          "y": 719,
+          "w": 100,
+          "h": 44
+        }
+      }
+    ]
+  },
+  "leads-capture-walk-in": {
+    "topicId": "leads-capture-walk-in",
+    "width": 1280,
+    "height": 800,
+    "frames": [
+      {
+        "src": "/help/leads-capture-walk-in/0.webp",
+        "box": {
+          "x": 1143,
+          "y": 121,
+          "w": 113,
+          "h": 38
+        }
+      },
+      {
+        "src": "/help/leads-capture-walk-in/1.webp",
+        "box": {
+          "x": 301,
+          "y": 329,
+          "w": 307,
+          "h": 38
+        }
+      },
+      {
+        "src": "/help/leads-capture-walk-in/2.webp",
+        "box": {
+          "x": 624,
+          "y": 329,
+          "w": 307,
+          "h": 38
+        }
+      },
+      {
+        "src": "/help/leads-capture-walk-in/3.webp",
+        "box": {
+          "x": 301,
+          "y": 381,
+          "w": 307,
+          "h": 38
+        }
+      },
+      {
+        "src": "/help/leads-capture-walk-in/4.webp",
+        "box": {
+          "x": 301,
+          "y": 350,
+          "w": 630,
+          "h": 100
+        }
+      },
+      {
+        "src": "/help/leads-capture-walk-in/5.webp",
+        "box": {
+          "x": 301,
+          "y": 352,
+          "w": 630,
+          "h": 96
+        }
+      },
+      {
+        "src": "/help/leads-capture-walk-in/6.webp",
+        "box": {
+          "x": 835,
+          "y": 727,
+          "w": 100,
+          "h": 44
+        }
+      }
+    ]
+  },
+  "leads-create-quotation": {
+    "topicId": "leads-create-quotation",
+    "width": 1280,
+    "height": 800,
+    "frames": [
+      {
+        "src": "/help/leads-create-quotation/0.webp",
+        "box": {
+          "x": 280,
+          "y": 107,
+          "w": 608,
+          "h": 587
+        }
+      },
+      {
+        "src": "/help/leads-create-quotation/1.webp",
+        "box": {
+          "x": 1049,
+          "y": 154,
+          "w": 161,
+          "h": 38
+        }
+      },
+      {
+        "src": "/help/leads-create-quotation/2.webp",
+        "box": {
+          "x": 301,
+          "y": 381,
+          "w": 854,
+          "h": 38
+        }
+      },
+      {
+        "src": "/help/leads-create-quotation/3.webp",
+        "box": {
+          "x": 301,
+          "y": 527,
+          "w": 854,
+          "h": 38
+        }
+      },
+      {
+        "src": "/help/leads-create-quotation/3.webp",
+        "box": null
+      }
+    ]
+  },
+  "leads-find": {
+    "topicId": "leads-find",
+    "width": 1280,
+    "height": 800,
+    "frames": [
+      {
+        "src": "/help/leads-find/0.webp",
+        "box": {
+          "x": 280,
+          "y": 231,
+          "w": 976,
+          "h": 112
+        }
+      },
+      {
+        "src": "/help/leads-find/0.webp",
+        "box": {
+          "x": 280,
+          "y": 359,
+          "w": 976,
+          "h": 36
+        }
+      },
+      {
+        "src": "/help/leads-find/1.webp",
+        "box": {
+          "x": 289,
+          "y": 381,
+          "w": 288,
+          "h": 38
+        }
+      },
+      {
+        "src": "/help/leads-find/2.webp",
+        "box": {
+          "x": 360,
+          "y": 175,
+          "w": 75,
+          "h": 40
+        }
+      },
+      {
+        "src": "/help/leads-find/3.webp",
+        "box": {
+          "x": 280,
+          "y": 0,
+          "w": 976,
+          "h": 800
+        }
+      },
+      {
+        "src": "/help/leads-find/4.webp",
+        "box": {
+          "x": 280,
+          "y": 293,
+          "w": 976,
+          "h": 484
+        }
+      }
+    ]
+  },
+  "leads-follow-journey": {
+    "topicId": "leads-follow-journey",
+    "width": 1280,
+    "height": 800,
+    "frames": [
+      {
+        "src": "/help/leads-follow-journey/0.webp",
+        "box": {
+          "x": 280,
+          "y": 148,
+          "w": 608,
+          "h": 505
+        }
+      },
+      {
+        "src": "/help/leads-follow-journey/1.webp",
+        "box": {
+          "x": 904,
+          "y": 515,
+          "w": 352,
+          "h": 261
+        }
+      },
+      {
+        "src": "/help/leads-follow-journey/2.webp",
+        "box": {
+          "x": 904,
+          "y": 81,
+          "w": 352,
+          "h": 639
+        }
+      }
+    ]
+  },
+  "leads-log-call": {
+    "topicId": "leads-log-call",
+    "width": 1280,
+    "height": 800,
+    "frames": [
+      {
+        "src": "/help/leads-log-call/0.webp",
+        "box": {
+          "x": 707,
+          "y": 154,
+          "w": 116,
+          "h": 38
+        }
+      },
+      {
+        "src": "/help/leads-log-call/1.webp",
+        "box": {
+          "x": 301,
+          "y": 381,
+          "w": 275,
+          "h": 38
+        }
+      },
+      {
+        "src": "/help/leads-log-call/2.webp",
+        "box": {
+          "x": 301,
+          "y": 381,
+          "w": 275,
+          "h": 38
+        }
+      },
+      {
+        "src": "/help/leads-log-call/3.webp",
+        "box": {
+          "x": 301,
+          "y": 352,
+          "w": 566,
+          "h": 96
+        }
+      },
+      {
+        "src": "/help/leads-log-call/4.webp",
+        "box": {
+          "x": 592,
+          "y": 381,
+          "w": 275,
+          "h": 38
+        }
+      },
+      {
+        "src": "/help/leads-log-call/5.webp",
+        "box": {
+          "x": 748,
+          "y": 460,
+          "w": 119,
+          "h": 44
+        }
+      }
+    ]
+  },
+  "leads-mark-lost": {
+    "topicId": "leads-mark-lost",
+    "width": 1280,
+    "height": 800,
+    "frames": [
+      {
+        "src": "/help/leads-mark-lost/0.webp",
+        "box": {
+          "x": 301,
+          "y": 709,
+          "w": 566,
+          "h": 46
+        }
+      },
+      {
+        "src": "/help/leads-mark-lost/0.webp",
+        "box": null
+      },
+      {
+        "src": "/help/leads-mark-lost/0.webp",
+        "box": null
+      }
+    ]
+  },
   "meetings-action-items": {
     "topicId": "meetings-action-items",
     "width": 1280,
@@ -6930,6 +7514,58 @@ export const HELP_CAPTURES: Record<string, HelpCapture> = {
       }
     ]
   },
+  "quotations-estimate-negotiate": {
+    "topicId": "quotations-estimate-negotiate",
+    "width": 1280,
+    "height": 800,
+    "frames": [
+      {
+        "src": "/help/quotations-estimate-negotiate/0.webp",
+        "box": {
+          "x": 447,
+          "y": 284,
+          "w": 54,
+          "h": 20
+        }
+      },
+      {
+        "src": "/help/quotations-estimate-negotiate/1.webp",
+        "box": {
+          "x": 594,
+          "y": 267,
+          "w": 273,
+          "h": 266
+        }
+      },
+      {
+        "src": "/help/quotations-estimate-negotiate/2.webp",
+        "box": {
+          "x": 301,
+          "y": 353,
+          "w": 566,
+          "h": 94
+        }
+      },
+      {
+        "src": "/help/quotations-estimate-negotiate/3.webp",
+        "box": {
+          "x": 301,
+          "y": 346,
+          "w": 566,
+          "h": 108
+        }
+      },
+      {
+        "src": "/help/quotations-estimate-negotiate/4.webp",
+        "box": {
+          "x": 318,
+          "y": 465,
+          "w": 224,
+          "h": 38
+        }
+      }
+    ]
+  },
   "quotations-find": {
     "topicId": "quotations-find",
     "width": 1280,
@@ -7247,6 +7883,52 @@ export const HELP_CAPTURES: Record<string, HelpCapture> = {
       }
     ]
   },
+  "quotations-recheck-prices": {
+    "topicId": "quotations-recheck-prices",
+    "width": 1280,
+    "height": 800,
+    "frames": [
+      {
+        "src": "/help/quotations-recheck-prices/0.webp",
+        "box": {
+          "x": 447,
+          "y": 284,
+          "w": 54,
+          "h": 20
+        }
+      },
+      {
+        "src": "/help/quotations-recheck-prices/1.webp",
+        "box": {
+          "x": 682,
+          "y": 622,
+          "w": 185,
+          "h": 32
+        }
+      },
+      {
+        "src": "/help/quotations-recheck-prices/2.webp",
+        "box": {
+          "x": 280,
+          "y": 609,
+          "w": 608,
+          "h": 167
+        }
+      },
+      {
+        "src": "/help/quotations-recheck-prices/3.webp",
+        "box": null
+      },
+      {
+        "src": "/help/quotations-recheck-prices/4.webp",
+        "box": null
+      },
+      {
+        "src": "/help/quotations-recheck-prices/5.webp",
+        "box": null
+      }
+    ]
+  },
   "quotations-request-approval": {
     "topicId": "quotations-request-approval",
     "width": 1280,
@@ -7366,6 +8048,110 @@ export const HELP_CAPTURES: Record<string, HelpCapture> = {
           "w": 228,
           "h": 38
         }
+      }
+    ]
+  },
+  "refill-reminders-change-days": {
+    "topicId": "refill-reminders-change-days",
+    "width": 1280,
+    "height": 800,
+    "frames": [
+      {
+        "src": "/help/refill-reminders-change-days/0.webp",
+        "box": {
+          "x": 1106,
+          "y": 153,
+          "w": 150,
+          "h": 38
+        }
+      },
+      {
+        "src": "/help/refill-reminders-change-days/1.webp",
+        "box": null
+      },
+      {
+        "src": "/help/refill-reminders-change-days/2.webp",
+        "box": null
+      },
+      {
+        "src": "/help/refill-reminders-change-days/3.webp",
+        "box": null
+      },
+      {
+        "src": "/help/refill-reminders-change-days/4.webp",
+        "box": null
+      }
+    ]
+  },
+  "refill-reminders-customer": {
+    "topicId": "refill-reminders-customer",
+    "width": 1280,
+    "height": 800,
+    "frames": [
+      {
+        "src": "/help/refill-reminders-customer/0.webp",
+        "box": {
+          "x": 585,
+          "y": 381,
+          "w": 344,
+          "h": 38
+        }
+      },
+      {
+        "src": "/help/refill-reminders-customer/1.webp",
+        "box": {
+          "x": 280,
+          "y": 175,
+          "w": 976,
+          "h": 546
+        }
+      },
+      {
+        "src": "/help/refill-reminders-customer/2.webp",
+        "box": {
+          "x": 996,
+          "y": 97,
+          "w": 154,
+          "h": 38
+        }
+      }
+    ]
+  },
+  "refill-reminders-history": {
+    "topicId": "refill-reminders-history",
+    "width": 1280,
+    "height": 800,
+    "frames": [
+      {
+        "src": "/help/refill-reminders-history/0.webp",
+        "box": {
+          "x": 280,
+          "y": 0,
+          "w": 976,
+          "h": 800
+        }
+      },
+      {
+        "src": "/help/refill-reminders-history/1.webp",
+        "box": {
+          "x": 280,
+          "y": 339,
+          "w": 976,
+          "h": 36
+        }
+      },
+      {
+        "src": "/help/refill-reminders-history/2.webp",
+        "box": {
+          "x": 289,
+          "y": 381,
+          "w": 306,
+          "h": 38
+        }
+      },
+      {
+        "src": "/help/refill-reminders-history/2.webp",
+        "box": null
       }
     ]
   },
@@ -8968,6 +9754,99 @@ export const HELP_CAPTURES: Record<string, HelpCapture> = {
       }
     ]
   },
+  "security-read-results": {
+    "topicId": "security-read-results",
+    "width": 1280,
+    "height": 800,
+    "frames": [
+      {
+        "src": "/help/security-read-results/0.webp",
+        "box": {
+          "x": 280,
+          "y": 287,
+          "w": 976,
+          "h": 112
+        }
+      },
+      {
+        "src": "/help/security-read-results/1.webp",
+        "box": {
+          "x": 280,
+          "y": 122,
+          "w": 976,
+          "h": 653
+        }
+      },
+      {
+        "src": "/help/security-read-results/2.webp",
+        "box": {
+          "x": 280,
+          "y": 526,
+          "w": 976,
+          "h": 251
+        }
+      }
+    ]
+  },
+  "security-run-now": {
+    "topicId": "security-run-now",
+    "width": 1280,
+    "height": 800,
+    "frames": [
+      {
+        "src": "/help/security-run-now/0.webp",
+        "box": {
+          "x": 1106,
+          "y": 141,
+          "w": 150,
+          "h": 38
+        }
+      },
+      {
+        "src": "/help/security-run-now/1.webp",
+        "box": {
+          "x": 280,
+          "y": 122,
+          "w": 976,
+          "h": 653
+        }
+      }
+    ]
+  },
+  "security-set-recipients": {
+    "topicId": "security-set-recipients",
+    "width": 1280,
+    "height": 800,
+    "frames": [
+      {
+        "src": "/help/security-set-recipients/0.webp",
+        "box": {
+          "x": 280,
+          "y": 300,
+          "w": 976,
+          "h": 297
+        }
+      },
+      {
+        "src": "/help/security-set-recipients/1.webp",
+        "box": {
+          "x": 301,
+          "y": 352,
+          "w": 934,
+          "h": 96
+        }
+      },
+      {
+        "src": "/help/security-set-recipients/2.webp",
+        "box": {
+          "x": 301,
+          "y": 457,
+          "w": 114,
+          "h": 32
+        }
+      }
+    ]
+  },
   "settings-add-user": {
     "topicId": "settings-add-user",
     "width": 1280,
@@ -9427,6 +10306,305 @@ export const HELP_CAPTURES: Record<string, HelpCapture> = {
       }
     ]
   },
+  "site-surveys-approve": {
+    "topicId": "site-surveys-approve",
+    "width": 1280,
+    "height": 800,
+    "frames": [
+      {
+        "src": "/help/site-surveys-approve/0.webp",
+        "box": {
+          "x": 280,
+          "y": 365,
+          "w": 608,
+          "h": 167
+        }
+      },
+      {
+        "src": "/help/site-surveys-approve/1.webp",
+        "box": {
+          "x": 280,
+          "y": 411,
+          "w": 608,
+          "h": 365
+        }
+      },
+      {
+        "src": "/help/site-surveys-approve/1.webp",
+        "box": {
+          "x": 301,
+          "y": 499,
+          "w": 566,
+          "h": 42
+        }
+      },
+      {
+        "src": "/help/site-surveys-approve/2.webp",
+        "box": {
+          "x": 301,
+          "y": 583,
+          "w": 566,
+          "h": 96
+        }
+      },
+      {
+        "src": "/help/site-surveys-approve/3.webp",
+        "box": {
+          "x": 508,
+          "y": 717,
+          "w": 166,
+          "h": 38
+        }
+      }
+    ]
+  },
+  "site-surveys-fill": {
+    "topicId": "site-surveys-fill",
+    "width": 1280,
+    "height": 800,
+    "frames": [
+      {
+        "src": "/help/site-surveys-fill/0.webp",
+        "box": {
+          "x": 301,
+          "y": 381,
+          "w": 854,
+          "h": 38
+        }
+      },
+      {
+        "src": "/help/site-surveys-fill/1.webp",
+        "box": {
+          "x": 301,
+          "y": 491,
+          "w": 854,
+          "h": 38
+        }
+      },
+      {
+        "src": "/help/site-surveys-fill/2.webp",
+        "box": {
+          "x": 1075,
+          "y": 725,
+          "w": 84,
+          "h": 38
+        }
+      },
+      {
+        "src": "/help/site-surveys-fill/3.webp",
+        "box": {
+          "x": 276,
+          "y": 215,
+          "w": 904,
+          "h": 40
+        }
+      },
+      {
+        "src": "/help/site-surveys-fill/3.webp",
+        "box": {
+          "x": 276,
+          "y": 215,
+          "w": 904,
+          "h": 40
+        }
+      },
+      {
+        "src": "/help/site-surveys-fill/3.webp",
+        "box": {
+          "x": 276,
+          "y": 215,
+          "w": 904,
+          "h": 40
+        }
+      }
+    ]
+  },
+  "site-surveys-find": {
+    "topicId": "site-surveys-find",
+    "width": 1280,
+    "height": 800,
+    "frames": [
+      {
+        "src": "/help/site-surveys-find/0.webp",
+        "box": {
+          "x": 280,
+          "y": 311,
+          "w": 976,
+          "h": 36
+        }
+      },
+      {
+        "src": "/help/site-surveys-find/1.webp",
+        "box": {
+          "x": 280,
+          "y": 473,
+          "w": 976,
+          "h": 219
+        }
+      },
+      {
+        "src": "/help/site-surveys-find/1.webp",
+        "box": {
+          "x": 293,
+          "y": 522,
+          "w": 139,
+          "h": 19
+        }
+      }
+    ]
+  },
+  "site-surveys-quote": {
+    "topicId": "site-surveys-quote",
+    "width": 1280,
+    "height": 800,
+    "frames": [
+      {
+        "src": "/help/site-surveys-quote/0.webp",
+        "box": {
+          "x": 301,
+          "y": 196,
+          "w": 566,
+          "h": 409
+        }
+      },
+      {
+        "src": "/help/site-surveys-quote/1.webp",
+        "box": {
+          "x": 1060,
+          "y": 142,
+          "w": 196,
+          "h": 38
+        }
+      },
+      {
+        "src": "/help/site-surveys-quote/1.webp",
+        "box": null
+      },
+      {
+        "src": "/help/site-surveys-quote/1.webp",
+        "box": {
+          "x": 905,
+          "y": 142,
+          "w": 147,
+          "h": 38
+        }
+      }
+    ]
+  },
+  "site-surveys-read": {
+    "topicId": "site-surveys-read",
+    "width": 1280,
+    "height": 800,
+    "frames": [
+      {
+        "src": "/help/site-surveys-read/0.webp",
+        "box": {
+          "x": 301,
+          "y": 187,
+          "w": 566,
+          "h": 427
+        }
+      },
+      {
+        "src": "/help/site-surveys-read/1.webp",
+        "box": {
+          "x": 764,
+          "y": 348,
+          "w": 103,
+          "h": 25
+        }
+      },
+      {
+        "src": "/help/site-surveys-read/2.webp",
+        "box": {
+          "x": 301,
+          "y": 391,
+          "w": 566,
+          "h": 18
+        }
+      },
+      {
+        "src": "/help/site-surveys-read/3.webp",
+        "box": {
+          "x": 301,
+          "y": 306,
+          "w": 566,
+          "h": 188
+        }
+      },
+      {
+        "src": "/help/site-surveys-read/4.webp",
+        "box": {
+          "x": 280,
+          "y": 515,
+          "w": 608,
+          "h": 167
+        }
+      }
+    ]
+  },
+  "site-surveys-rules": {
+    "topicId": "site-surveys-rules",
+    "width": 1280,
+    "height": 800,
+    "frames": [
+      {
+        "src": "/help/site-surveys-rules/0.webp",
+        "box": {
+          "x": 280,
+          "y": 0,
+          "w": 976,
+          "h": 800
+        }
+      },
+      {
+        "src": "/help/site-surveys-rules/1.webp",
+        "box": {
+          "x": 1208,
+          "y": 384,
+          "w": 47,
+          "h": 32
+        }
+      },
+      {
+        "src": "/help/site-surveys-rules/2.webp",
+        "box": null
+      },
+      {
+        "src": "/help/site-surveys-rules/2.webp",
+        "box": null
+      },
+      {
+        "src": "/help/site-surveys-rules/2.webp",
+        "box": null
+      }
+    ]
+  },
+  "site-surveys-send": {
+    "topicId": "site-surveys-send",
+    "width": 1280,
+    "height": 800,
+    "frames": [
+      {
+        "src": "/help/site-surveys-send/0.webp",
+        "box": {
+          "x": 856,
+          "y": 142,
+          "w": 135,
+          "h": 38
+        }
+      },
+      {
+        "src": "/help/site-surveys-send/0.webp",
+        "box": {
+          "x": 999,
+          "y": 142,
+          "w": 211,
+          "h": 38
+        }
+      }
+    ]
+  },
   "stock-adjust": {
     "topicId": "stock-adjust",
     "width": 1280,
@@ -9733,6 +10911,164 @@ export const HELP_CAPTURES: Record<string, HelpCapture> = {
       {
         "src": "/help/stock-return/0.webp",
         "box": null
+      }
+    ]
+  },
+  "tally-connect": {
+    "topicId": "tally-connect",
+    "width": 1280,
+    "height": 800,
+    "frames": [
+      {
+        "src": "/help/tally-connect/0.webp",
+        "box": {
+          "x": 280,
+          "y": 16,
+          "w": 976,
+          "h": 784
+        }
+      },
+      {
+        "src": "/help/tally-connect/1.webp",
+        "box": {
+          "x": 301,
+          "y": 381,
+          "w": 459,
+          "h": 38
+        }
+      },
+      {
+        "src": "/help/tally-connect/2.webp",
+        "box": {
+          "x": 776,
+          "y": 381,
+          "w": 459,
+          "h": 38
+        }
+      },
+      {
+        "src": "/help/tally-connect/3.webp",
+        "box": {
+          "x": 301,
+          "y": 381,
+          "w": 459,
+          "h": 38
+        }
+      },
+      {
+        "src": "/help/tally-connect/4.webp",
+        "box": {
+          "x": 1102,
+          "y": 733,
+          "w": 137,
+          "h": 38
+        }
+      },
+      {
+        "src": "/help/tally-connect/5.webp",
+        "box": {
+          "x": 301,
+          "y": 384,
+          "w": 138,
+          "h": 32
+        }
+      }
+    ]
+  },
+  "tally-fix-error": {
+    "topicId": "tally-fix-error",
+    "width": 1280,
+    "height": 800,
+    "frames": [
+      {
+        "src": "/help/tally-fix-error/0.webp",
+        "box": {
+          "x": 280,
+          "y": 282,
+          "w": 976,
+          "h": 333
+        }
+      },
+      {
+        "src": "/help/tally-fix-error/1.webp",
+        "box": {
+          "x": 281,
+          "y": 364,
+          "w": 974,
+          "h": 73
+        }
+      },
+      {
+        "src": "/help/tally-fix-error/1.webp",
+        "box": null
+      },
+      {
+        "src": "/help/tally-fix-error/2.webp",
+        "box": {
+          "x": 1142,
+          "y": 121,
+          "w": 114,
+          "h": 38
+        }
+      }
+    ]
+  },
+  "tally-reconcile": {
+    "topicId": "tally-reconcile",
+    "width": 1280,
+    "height": 800,
+    "frames": [
+      {
+        "src": "/help/tally-reconcile/0.webp",
+        "box": {
+          "x": 280,
+          "y": 342,
+          "w": 976,
+          "h": 116
+        }
+      },
+      {
+        "src": "/help/tally-reconcile/1.webp",
+        "box": {
+          "x": 280,
+          "y": 276,
+          "w": 976,
+          "h": 501
+        }
+      }
+    ]
+  },
+  "tally-sync-now": {
+    "topicId": "tally-sync-now",
+    "width": 1280,
+    "height": 800,
+    "frames": [
+      {
+        "src": "/help/tally-sync-now/0.webp",
+        "box": {
+          "x": 280,
+          "y": 298,
+          "w": 976,
+          "h": 300
+        }
+      },
+      {
+        "src": "/help/tally-sync-now/1.webp",
+        "box": {
+          "x": 1142,
+          "y": 121,
+          "w": 114,
+          "h": 38
+        }
+      },
+      {
+        "src": "/help/tally-sync-now/2.webp",
+        "box": {
+          "x": 280,
+          "y": 342,
+          "w": 976,
+          "h": 116
+        }
       }
     ]
   },

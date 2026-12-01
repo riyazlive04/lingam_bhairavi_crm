@@ -42,7 +42,8 @@ export { BarChart, niceStep, type BarChartProps, type ChartSeries, type ChartCol
 export { Prose } from "./prose";
 // client components
 export { ConfirmButton, type ConfirmButtonProps } from "./confirm-button";
-export { ActionMenu, MenuLink, MenuSeparator, type ActionMenuProps } from "./action-menu";
+export { ActionMenu, type ActionMenuProps } from "./action-menu";
+export { MenuLink, MenuSeparator } from "./action-menu-items";
 export { DensityToggle } from "./density-toggle";
 export { PrintButton } from "./print-button";
 export { RouteTabs, activeRouteIndex, type RouteTabItem } from "./route-tabs";

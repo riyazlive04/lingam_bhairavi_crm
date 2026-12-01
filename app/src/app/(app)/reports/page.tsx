@@ -11,6 +11,7 @@ import {
   customerProfitability, financialYearOptions, itemMargins, monthLabel, monthlyPnl, orderProfitability, projectProfitability,
   type CustomerProfit, type ItemMargin, type OrderPnl, type PnlReport, type ProjectProfit,
 } from "@/lib/reports";
+import { quotedVsActual, type QuotedVsActualRow } from "@/lib/estimate-data";
 import { EmptyState, Flash, Select, buttonClass, cx } from "@/components/ui";
 import {
   BarChart, Callout, ListEmpty, ListFilters, ListPage, Metric, MetricStrip, ProgressBar, ResponsiveTable, SectionCard, StatusPill, Tabs, statusLabel,
@@ -55,6 +56,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   else if (p.tab === "orders") view = ordersView(await orderProfitability(db, { from: p.range?.from, to: p.range?.to, q: p.q, kind: p.kind, sort: p.sort }), p, today, canRead(user.role, "orders"));
   else if (p.tab === "projects") view = projectsView(await projectProfitability(db, { status: p.status }), p);
   else if (p.tab === "customers") view = customersView(await customerProfitability(db, { q: p.q }), p, canRead(user.role, "customers"));
+  else if (p.tab === "quoted") view = quotedView(await quotedVsActual(db, { q: p.q }), p, canRead(user.role, "quotations"));
   else view = itemsView(await itemMargins(db, { q: p.q, system: p.system, today, onlyFlagged: p.flagged }), p);
 
   return (
@@ -377,6 +379,64 @@ function itemsView(rows: ItemMargin[], p: ReportParams): TabView {
         <div data-help="reports-items-table"><ResponsiveTable tall rows={rows} columns={cols} rowKey={(r) => r.itemId} caption="Item margins"
           rowClassName={(r) => r.sellingBelowCost && "bg-danger-soft"} /></div>
         <Footnote>Averages are weighted by quantity from the price history of posted purchase bills and issued invoices. Latest cost is the last purchase rate, or the list price when the item has never been bought.</Footnote>
+      </>
+    ),
+  };
+}
+
+// ------------------------------------------------------------------------------------------------ f) quoted margin vs actual margin
+function quotedView(rows: QuotedVsActualRow[], p: ReportParams, canQuotes: boolean): TabView {
+  const booked = rows.filter((r) => r.gapPts != null);
+  const behind = booked.filter((r) => (r.gapPts ?? 0) < 0).length;
+  const est = booked.reduce((a, r) => ({ quoted: a.quoted + r.estimate.quoted, profit: a.profit + r.estimate.profit }), { quoted: 0, profit: 0 });
+  const act = booked.reduce((a, r) => ({ value: a.value + (r.actual?.value ?? 0), profit: a.profit + (r.actual?.profit ?? 0) }), { value: 0, profit: 0 });
+  const estPct = est.quoted ? (est.profit / est.quoted) * 100 : 0;
+  const actPct = act.value ? (act.profit / act.value) * 100 : 0;
+  const cols: Column<QuotedVsActualRow>[] = [
+    { key: "job", header: "Won quotation", card: "title",
+      cell: (r) => (
+        <>
+          {canQuotes ? <Link href={`/quotations/${r.quotationId}?tab=estimate`} className={linkCls}>{r.number}</Link> : <span className="font-medium">{r.number}</span>}
+          <div className="max-w-72 truncate text-caption font-normal text-ink-soft">{r.customerName}{r.projectName ? ` · ${r.projectName}` : ""}</div>
+        </>
+      ) },
+    { key: "via", header: "Actual from", priority: 3,
+      cell: (r) => r.actual
+        ? <><StatusPill status={r.actual.status} /><div className="mt-0.5 text-caption text-ink-soft">{r.actual.kind === "project" ? "Project" : "Sales order"}{r.actual.final ? "" : ", so far"}</div></>
+        : <span className="text-caption text-ink-faint">No order or project yet</span> },
+    { key: "quoted", header: "Quoted value", align: "right", nowrap: true, cell: (r) => money0(r.estimate.quoted) },
+    { key: "est", header: "Estimated margin", align: "right", nowrap: true,
+      cell: (r) => <><span className={marginTone(r.estimate.marginPct)}>{pct(r.estimate.marginPct)}</span><div className="text-caption font-normal text-ink-soft">{money0(r.estimate.profit)}</div></> },
+    { key: "act", header: "Actual margin", align: "right", nowrap: true,
+      cell: (r) => r.actual?.hasActual
+        ? <><span className={marginTone(r.actual.marginPct)}>{pct(r.actual.marginPct)}</span><div className="text-caption font-normal text-ink-soft">{money0(r.actual.profit)}</div></>
+        : <span className="text-caption text-ink-faint">Nothing booked yet</span> },
+    { key: "gap", header: <span data-help="reports-quoted-gap">Gap</span>, label: "Gap", align: "right", card: "amount", nowrap: true,
+      cell: (r) => r.gapPts == null ? <span className="text-ink-faint">-</span>
+        : <span className={cx("font-semibold", r.gapPts < 0 ? "text-danger" : "text-success")}>{r.gapPts > 0 ? "+" : ""}{r.gapPts.toFixed(1)} pts</span> },
+  ];
+  return {
+    stats: (
+      <MetricStrip>
+        <Metric label="Won jobs" value={qty(rows.length)} hint={`${booked.length} with costs or billing booked`} />
+        <Metric label="Estimated margin" value={pct(estPct)} hint="What the quotations promised" />
+        <Metric label="Actual margin" value={booked.length ? pct(actPct) : "-"} hint="What those jobs made so far" tone={booked.length && actPct < estPct ? "warn" : "default"} />
+        <Metric label="Jobs below estimate" value={qty(behind)} tone={behind ? "bad" : "good"} hint="Actual margin under the quoted margin" />
+      </MetricStrip>
+    ),
+    filters: <ListFilters q={p.q} placeholder="Quotation, customer or project" hidden={{ tab: "quoted" }} clearHref={clearHref("quoted")} activeCount={p.q ? 1 : 0} />,
+    isEmpty: rows.length === 0,
+    empty: <ListEmpty filtered={!!p.q} noun="won quotations" clearHref={clearHref("quoted")}>Won quotations appear here with their estimated and actual margin.</ListEmpty>,
+    summary: `${rows.length} won quotation${rows.length === 1 ? "" : "s"}, worst gap first`,
+    content: (
+      <>
+        <div data-help="reports-quoted-table"><ResponsiveTable tall rows={rows} columns={cols} rowKey={(r) => r.quotationId} caption="Quoted margin vs actual margin"
+          rowClassName={(r) => (r.gapPts != null && r.gapPts <= -5 ? "bg-danger-soft" : undefined)} /></div>
+        <Footnote>
+          Estimated margin is from the quotation: materials at the quoted cost, labour and overheads from the pricing settings, against the quoted value before GST.
+          Actual margin is from the project (contract value less materials issued and approved expenses) or, without a project, from the sales orders (billed less cost of goods delivered).
+          Gap is actual minus estimated, in percentage points. Jobs still running show the result so far.
+        </Footnote>
       </>
     ),
   };

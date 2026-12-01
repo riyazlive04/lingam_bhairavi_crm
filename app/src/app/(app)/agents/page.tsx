@@ -10,7 +10,7 @@ import { fmtDateTime, qty, todayIST } from "@/lib/format";
 import { loadAgentRules } from "@/lib/agents";
 import { istDayStart, monthStart } from "@/lib/agents/rules";
 import { SubmitButton } from "@/components/submit-button";
-import { Field, Flash, Input, PageHeader } from "@/components/ui";
+import { Field, Flash, Input, PageHeader, Select } from "@/components/ui";
 import { Callout, KeyValueGrid, Metric, MetricStrip, ResponsiveTable, SectionCard, StatusPill, SummaryRows, type Column } from "@/components/patterns";
 import { runAgentAction, runAllAgentsAction, saveAgentParamsAction, toggleAgentAction } from "./actions";
 
@@ -115,6 +115,17 @@ export default async function AgentsPage({ searchParams }: { searchParams: Promi
                   <div className="grid gap-3 sm:grid-cols-2">
                     {paramKeys.map((k) => {
                       const m = agent.paramMeta[k];
+                      // a 0 or 1 setting is an on/off switch: show Yes / No instead of a number
+                      if ((m.min ?? 0) === 0 && m.max === 1) {
+                        return (
+                          <Field key={k} label={m.label} hint={m.hint}>
+                            <Select name={`p_${k}`} defaultValue={String(params[k] ? 1 : 0)}>
+                              <option value="1">Yes</option>
+                              <option value="0">No</option>
+                            </Select>
+                          </Field>
+                        );
+                      }
                       return (
                         <Field key={k} label={m.label} hint={m.hint}>
                           <Input name={`p_${k}`} type="number" inputMode="numeric" required min={m.min ?? 0} max={m.max} step={m.step ?? 1} defaultValue={params[k]} className="text-right" />
@@ -125,7 +136,10 @@ export default async function AgentsPage({ searchParams }: { searchParams: Promi
                   <SubmitButton data-help={h("agents-save-params")} size="sm" variant="secondary">Save settings</SubmitButton>
                 </form>
               ) : (
-                <SummaryRows className="mt-4" rows={paramKeys.map((k) => [agent.paramMeta[k].label, params[k]])} />
+                <SummaryRows className="mt-4" rows={paramKeys.map((k) => {
+                  const m = agent.paramMeta[k];
+                  return [m.label, (m.min ?? 0) === 0 && m.max === 1 ? (params[k] ? "Yes" : "No") : params[k]];
+                })} />
               ))}
 
               {admin && (

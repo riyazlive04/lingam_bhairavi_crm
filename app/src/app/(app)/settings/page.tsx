@@ -69,6 +69,12 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
                 {APPROVAL_MODES.map((m) => <option key={m} value={m}>{APPROVAL_MODE_LABEL[m]}{m === "below_margin" ? " (recommended)" : ""}</option>)}
               </Select>
             </Field>
+            <Field label="Our labour cost (% of erection charged)" hint="Used in the quotation estimate. 60 means our labour costs us 60% of the erection we charge the client.">
+              <Input data-help="settings-labour-cost" type="number" name="labourCostPctOfErection" min={0} max={200} step="0.1" required inputMode="decimal" className="text-right" defaultValue={p.labourCostPctOfErection} />
+            </Field>
+            <Field label="Transport and overheads (% of quoted value)" hint="Used in the quotation estimate for transport, site overheads and finance cost.">
+              <Input data-help="settings-overheads" type="number" name="overheadPct" min={0} max={50} step="0.1" required inputMode="decimal" className="text-right" defaultValue={p.overheadPct} />
+            </Field>
           </FormSection>
           <FormFooter>
             <SubmitButton data-help="settings-pricing-save" pendingText="Saving…">Save pricing</SubmitButton>

@@ -7,6 +7,7 @@ import { todayIST } from "@/lib/format";
 import {
   customerProfitability, itemMargins, monthLabel, monthlyPnl, orderProfitability, projectProfitability,
 } from "@/lib/reports";
+import { quotedVsActual } from "@/lib/estimate-data";
 import { REPORT_TABS, parseReportParams, periodLabel, type ReportSP } from "../_lib/params";
 
 export const runtime = "nodejs";
@@ -94,6 +95,16 @@ export async function GET(req: Request) {
       { header: "Revenue", fmt: "inr", width: 16 }, { header: "Cost", fmt: "inr", width: 16 }, { header: "Gross profit", fmt: "inr", width: 16 },
       { header: "Margin %", fmt: "pct" }, { header: "Outstanding (incl. GST)", fmt: "inr", width: 20 }, { header: "Projects" },
     ], rows.map((r) => [r.name, r.invoiced, r.creditNotes, r.revenue, r.cost, r.grossProfit, r.revenue ? r.marginPct : null, r.outstanding, r.projectCount]));
+  } else if (p.tab === "quoted") {
+    const rows = await quotedVsActual(db, { q: p.q });
+    sheet("Quoted vs actual", "Quoted margin vs actual margin, won jobs, worst first", [
+      { header: "Quotation", width: 24 }, { header: "Customer", width: 32 }, { header: "Project", width: 34 }, { header: "Quoted value", fmt: "inr", width: 16 },
+      { header: "Estimated cost", fmt: "inr", width: 16 }, { header: "Estimated margin %", fmt: "pct", width: 18 }, { header: "Actual from", width: 14 },
+      { header: "Status", width: 12 }, { header: "Actual value", fmt: "inr", width: 16 }, { header: "Actual cost", fmt: "inr", width: 16 },
+      { header: "Actual margin %", fmt: "pct", width: 16 }, { header: "Gap (points)", width: 12 },
+    ], rows.map((r) => [r.number, r.customerName, r.projectName, r.estimate.quoted, r.estimate.totalCost, r.estimate.marginPct,
+      r.actual ? (r.actual.kind === "project" ? "Project" : "Sales order") : "", r.actual?.status ?? "", r.actual?.value ?? null, r.actual?.cost ?? null,
+      r.actual?.hasActual ? r.actual.marginPct : null, r.gapPts]));
   } else {
     const rows = await itemMargins(db, { q: p.q, system: p.system, today, onlyFlagged: p.flagged });
     sheet("Item margins", "Item margins: buying rate vs selling rate", [

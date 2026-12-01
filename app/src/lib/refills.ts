@@ -1,11 +1,11 @@
 /**
  * Extinguisher refill tracker helpers (business rule 8). Maintainer: Sirah Digital.
- * Internal reminders only; customers are never notified automatically.
+ * Customer reminder emails are sent by the Refill & HPT Reminder Agent (src/lib/agents/operations.ts) on the days set by the admin.
  */
 import "server-only";
-import { and, asc, eq, lte } from "drizzle-orm";
+import { and, asc, desc, eq, lte, sql, type SQL } from "drizzle-orm";
 import type { DB } from "@/db";
-import { customers, extinguisherAssets } from "@/db/schema";
+import { customers, emailOutbox, extinguisherAssets, refillReminders } from "@/db/schema";
 import { addDays, addMonths, daysBetween, todayIST } from "./format";
 
 export const REFILL_INTERVALS = [12, 36] as const;
@@ -82,3 +82,48 @@ export async function refillsDue(db: DB, withinDays: number): Promise<RefillDueR
 
 /** Internal WhatsApp/phone reminder text (client-safe implementation lives with the refills module). */
 export { reminderText } from "@/app/(app)/refills/_lib/reminder";
+
+export type ReminderHistoryRow = {
+  id: number;
+  customerId: number;
+  customerName: string;
+  kind: "refill" | "hpt";
+  dueDate: string;
+  stage: number;
+  units: number;
+  sentAt: Date;
+  emailTo: string | null;
+  /** queued | sent | failed | logged, or null when no email was sent */
+  emailStatus: string | null;
+};
+
+/** Customer reminder emails recorded by the Refill & HPT Reminder Agent, newest first. */
+export async function reminderHistory(
+  db: DB,
+  opts: { customerId?: number; kind?: "refill" | "hpt"; limit?: number; offset?: number } = {},
+): Promise<{ rows: ReminderHistoryRow[]; total: number }> {
+  const conds: SQL[] = [];
+  if (opts.customerId) conds.push(eq(refillReminders.customerId, opts.customerId));
+  if (opts.kind) conds.push(eq(refillReminders.kind, opts.kind));
+  const where = conds.length ? and(...conds) : undefined;
+  const [rows, [cnt]] = await Promise.all([
+    db
+      .select({
+        id: refillReminders.id, customerId: refillReminders.customerId, customerName: customers.name, kind: refillReminders.kind,
+        dueDate: refillReminders.dueDate, stage: refillReminders.stage, units: refillReminders.units, sentAt: refillReminders.createdAt,
+        emailTo: emailOutbox.to, emailStatus: emailOutbox.status,
+      })
+      .from(refillReminders)
+      .innerJoin(customers, eq(customers.id, refillReminders.customerId))
+      .leftJoin(emailOutbox, eq(emailOutbox.id, refillReminders.emailOutboxId))
+      .where(where)
+      .orderBy(desc(refillReminders.createdAt), desc(refillReminders.id))
+      .limit(opts.limit ?? 50)
+      .offset(opts.offset ?? 0),
+    db.select({ n: sql<number>`count(*)`.mapWith(Number) }).from(refillReminders).where(where),
+  ]);
+  return {
+    rows: rows.map((r) => ({ ...r, kind: r.kind === "hpt" ? "hpt" : "refill", units: Number(r.units) })),
+    total: cnt?.n ?? 0,
+  };
+}

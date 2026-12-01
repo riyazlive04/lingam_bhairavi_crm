@@ -13,7 +13,8 @@ import clsx from "clsx";
 import { ROLES, type Role } from "@/lib/constants";
 import { mobileTabsFor, navFor, navMatch, quickCreateFor } from "./nav";
 import { CommandPalette } from "./command-palette";
-import { ActionMenu, MenuLink } from "./patterns/action-menu";
+import { ActionMenu } from "./patterns/action-menu";
+import { MenuLink } from "./patterns/action-menu-items";
 import { HelpProvider } from "./help/help-provider";
 import { HelpButton } from "./help/help-button";
 

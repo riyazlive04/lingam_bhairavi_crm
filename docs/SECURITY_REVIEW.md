@@ -201,7 +201,7 @@ The password reset flash message does not echo the new password.
    - Delete inactive leads (customers with no quotation, order or invoice) after 3 years, or when they ask.
 2. **Erasure requests:** handle them by hand through an admin, with an anonymisation SQL procedure (to be written before go-live). Invoices must not be deleted; anonymise the contact person instead.
 3. **Breach procedure:** name a contact at the client and at Sirah Digital. Notify the Data Protection Board and the affected people as the DPDP Rules require. Neon point-in-time restore (PITR) and the audit log support investigation.
-4. **Processor agreement:** a clause between the client (Data Fiduciary) and Sirah Digital (processor) covering access, sub-processors (Vercel, Neon, Microsoft) and data location. The deployment region is `bom1`; the Neon region should also be India or Singapore.
+4. **Processor agreement:** a clause between the client (Data Fiduciary) and Sirah Digital (processor) covering access, sub-processors (Vercel, Neon, Microsoft) and data location. The demo runs in `iad1` next to its Neon database (us-east-1). For live data, move both to Singapore (or the Hostinger VPS in India) to keep data closer to home.
 5. **Meeting transcripts:** these are recorded and sent to Sarvam AI for transcription. Participants should be told and agree.
 
 This is a practical summary, not legal advice.

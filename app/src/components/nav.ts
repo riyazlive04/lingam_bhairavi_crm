@@ -7,6 +7,7 @@ import {
   LayoutDashboard, FileText, PhoneCall, ListChecks, Truck, FolderKanban, Receipt, ShoppingCart, Package,
   Building2, Users, Warehouse, FireExtinguisher, Wallet, Bot, Mail, NotebookPen, Settings, Bell, LifeBuoy, Undo2,
   ClipboardList, Wrench, LineChart, FileSpreadsheet, HandCoins, Headset, Menu,
+  Inbox, Ruler, Lightbulb, RefreshCw, ShieldCheck,
   type LucideIcon,
 } from "lucide-react";
 import { canRead, canWrite, type Module } from "@/lib/rbac";
@@ -22,6 +23,8 @@ export const NAV: NavGroup[] = [
     { href: "/", label: "Home", icon: LayoutDashboard, module: "dashboard", keywords: "dashboard summary kpi today" },
   ] },
   { id: "sell", group: "Sell", items: [
+    { href: "/leads", label: "Leads", icon: Inbox, module: "leads", keywords: "enquiry inquiry walk-in prospect pipeline" },
+    { href: "/site-surveys", label: "Site survey & NBC", icon: Ruler, module: "surveys", keywords: "nbc national building code recommendation occupancy form 3" },
     { href: "/quotations", label: "Quotations", icon: FileText, module: "quotations", keywords: "quote estimate offer approval" },
     { href: "/boq-import", label: "Import BOQ", icon: FileSpreadsheet, module: "quotations", keywords: "excel consultant upload boq" },
     { href: "/follow-ups", label: "Follow-ups", icon: PhoneCall, module: "followups", keywords: "call reminder" },
@@ -33,6 +36,7 @@ export const NAV: NavGroup[] = [
     { href: "/returns", label: "Returns", icon: Undo2, module: "returns", keywords: "credit note debit note sales return" },
   ] },
   { id: "buy", group: "Buy", items: [
+    { href: "/purchase-advisor", label: "What to buy", icon: Lightbulb, module: "advisor", keywords: "shortfall shortage advisor vendor suggestion reorder" },
     { href: "/purchase-orders", label: "Purchase orders", icon: ClipboardList, module: "purchaseOrders", keywords: "vendor po indent" },
     { href: "/purchases", label: "Purchase invoices", icon: ShoppingCart, module: "purchases", keywords: "bills supplier" },
     { href: "/vendors", label: "Vendors", icon: Building2, module: "vendors", keywords: "suppliers" },
@@ -43,6 +47,7 @@ export const NAV: NavGroup[] = [
     { href: "/billing", label: "Billing & outstanding", icon: Wallet, module: "billing", keywords: "invoice receivables payables payments" },
     { href: "/billing/advances", label: "Advances", icon: HandCoins, module: "billing", keywords: "advance receipt deposit" },
     { href: "/reports", label: "Reports & profit", icon: LineChart, module: "reports", keywords: "p&l profit loss margin monthly" },
+    { href: "/integrations/tally", label: "Tally sync", icon: RefreshCw, module: "integrations", keywords: "tally accounts sync ledger voucher" },
     { href: "/emails", label: "Email outbox", icon: Mail, module: "emails", keywords: "mail" },
   ] },
   { id: "projects", group: "Projects & site", items: [
@@ -60,6 +65,7 @@ export const NAV: NavGroup[] = [
   ] },
   { id: "admin", group: "Admin", items: [
     { href: "/meeting-notes", label: "Meeting notes", icon: NotebookPen, module: "meetings", keywords: "minutes" },
+    { href: "/security", label: "Security checks", icon: ShieldCheck, module: "security", keywords: "security audit login vulnerability" },
     { href: "/settings", label: "Settings & users", icon: Settings, module: "settings", keywords: "configuration users" },
     { href: "/help", label: "Help", icon: LifeBuoy, module: null, keywords: "manual how to guide support" },
   ] },
@@ -86,6 +92,8 @@ export function navMatch(path: string): { group: string; item: NavItem } | null 
 /** Shown only when the user can WRITE the module. Also listed in the command palette. */
 export type QuickCreate = { href: string; label: string; icon: LucideIcon; module: Module; keywords?: string };
 export const QUICK_CREATE: QuickCreate[] = [
+  { href: "/leads/new", label: "New lead", icon: Inbox, module: "leads", keywords: "enquiry walk-in" },
+  { href: "/site-surveys/new", label: "New site survey", icon: Ruler, module: "surveys", keywords: "nbc recommendation" },
   { href: "/quotations/new", label: "New quotation", icon: FileText, module: "quotations", keywords: "quote create" },
   { href: "/boq-import", label: "Import BOQ", icon: FileSpreadsheet, module: "quotations", keywords: "excel upload" },
   { href: "/billing/payments", label: "Record payment", icon: Wallet, module: "billing", keywords: "receipt collect pay" },
@@ -100,8 +108,8 @@ export const quickCreateFor = (role: Role) => QUICK_CREATE.filter((q) => canWrit
 /** Preferred phone destinations per role (first 4 the role can read are shown, then "More"). */
 const MOBILE_PREF: Record<Role, string[]> = {
   admin: ["/", "/quotations", "/orders", "/billing"],
-  sales: ["/", "/quotations", "/follow-ups", "/orders"],
-  purchase: ["/", "/purchase-orders", "/purchases", "/stock"],
+  sales: ["/", "/leads", "/quotations", "/follow-ups"],
+  purchase: ["/", "/purchase-advisor", "/purchase-orders", "/purchases"],
   accounts: ["/", "/billing", "/expenses", "/reports"],
   engineer: ["/", "/projects", "/expenses", "/service-calls"],
   store: ["/", "/orders", "/stock", "/returns"],

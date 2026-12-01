@@ -22,6 +22,8 @@ export const metadata = { title: "New quotation" };
 type SP = {
   step?: string; customerId?: string; templateId?: string; markup?: string; validity?: string;
   projectName?: string; site?: string; err?: string; ok?: string; source?: string; assetIds?: string;
+  /** Leads (v3): set by "Create quotation" on a lead; carried to step 2 and read by saveQuotation to link the new quotation. */
+  leadId?: string;
 };
 
 const posInt = (v: string | undefined) => {
@@ -64,7 +66,7 @@ export default async function NewQuotationPage({ searchParams }: { searchParams:
     const lines = [...refillLines, ...tmplLines];
     const today = todayIST();
     const back = `/quotations/new?${new URLSearchParams(Object.entries(sp).filter(([k, v]) => k !== "err" && k !== "ok" && typeof v === "string") as [string, string][]).toString()}`;
-    const step1 = `/quotations/new?${new URLSearchParams({ customerId: String(cust.id), ...(templateId ? { templateId: String(templateId) } : {}) }).toString()}`;
+    const step1 = `/quotations/new?${new URLSearchParams({ customerId: String(cust.id), ...(templateId ? { templateId: String(templateId) } : {}), ...(posInt(sp.leadId) ? { leadId: String(posInt(sp.leadId)) } : {}) }).toString()}`;
     return (
       <FormPage
         width="wide"
@@ -122,6 +124,8 @@ export default async function NewQuotationPage({ searchParams }: { searchParams:
       }
     >
       <form action={startQuotation} className="space-y-4">
+        {/* Leads (v3): optional link back to the lead this quotation is for. */}
+        {posInt(sp.leadId) && <input type="hidden" name="leadId" value={posInt(sp.leadId)!} />}
         <FormSection title="Customer" description="Pick an existing customer, or add a new one here.">
           <Field label="Existing customer" className="sm:col-span-2" hint="Or leave this empty and add a new customer below">
             <Select name="customerId" defaultValue={customerId ?? ""} data-help="quote-customer-select">

@@ -22,6 +22,12 @@ vi.mock("@/content/help/screens/buy-money", () => ({
   ] satisfies HelpScreen[],
 }));
 vi.mock("@/content/help/screens/projects-service-admin", () => ({ projectsServiceAdminScreens: [] }));
+vi.mock("@/content/help/screens/v3-reminders-security", () => ({ remindersSecurityHelpScreens: [] }));
+vi.mock("@/content/help/screens/v3-advisor", () => ({ advisorHelpScreens: [] }));
+vi.mock("@/content/help/screens/v3-estimate", () => ({ estimateHelpScreens: [] }));
+vi.mock("@/content/help/screens/v3-leads", () => ({ leadsHelpScreens: [] }));
+vi.mock("@/content/help/screens/v3-tally", () => ({ tallyHelpScreens: [] }));
+vi.mock("@/content/help/screens/v3-nbc", () => ({ nbcHelpScreens: [] }));
 
 const { helpForPath, HELP_SCREENS } = await import("@/content/help");
 const L = await import("@/components/help/logic");

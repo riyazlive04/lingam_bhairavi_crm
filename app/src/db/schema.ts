@@ -782,3 +782,183 @@ export const meetingNoteRevisions = pgTable("meeting_note_revisions", {
   updatedBy: integer("updated_by"),
   createdAt: ts(),
 });
+
+// ================================================================ v3 (meeting 30 Nov 2026)
+// ---------------------------------------------------------------- leads (enquiry to closure)
+export const leads = pgTable("leads", {
+  id: serial("id").primaryKey(),
+  number: varchar("number", { length: 40 }).notNull(),
+  /** person or company that enquired */
+  name: varchar("name", { length: 200 }).notNull(),
+  company: varchar("company", { length: 200 }),
+  phone: varchar("phone", { length: 30 }),
+  email: varchar("email", { length: 160 }),
+  city: varchar("city", { length: 80 }),
+  /** walk_in | phone | google | website | referral | existing_client | branch | cold_call | other */
+  source: varchar("source", { length: 20 }).notNull(),
+  /** e.g. "Chennai" when the enquiry came through a branch */
+  branch: varchar("branch", { length: 60 }),
+  /** product | service | project */
+  interest: varchar("interest", { length: 12 }).default("product").notNull(),
+  requirement: text("requirement"),
+  estValue: doublePrecision("est_value").default(0).notNull(),
+  /** new | contacted | quoted | negotiation | won | lost */
+  status: varchar("status", { length: 12 }).default("new").notNull(),
+  ownerId: integer("owner_id"),
+  nextFollowUpDate: date("next_follow_up_date"),
+  customerId: integer("customer_id"),
+  quotationId: integer("quotation_id"),
+  projectId: integer("project_id"),
+  siteSurveyId: integer("site_survey_id"),
+  lostReason: text("lost_reason"),
+  createdBy: integer("created_by"),
+  createdAt: ts(),
+  closedAt: timestamp("closed_at", { withTimezone: true }),
+}, (t) => [uniqueIndex("leads_number_uq").on(t.number), index("leads_status_idx").on(t.status, t.nextFollowUpDate)]);
+
+export const leadActivities = pgTable("lead_activities", {
+  id: serial("id").primaryKey(),
+  leadId: integer("lead_id").notNull(),
+  date: date("date").notNull(),
+  /** call | email | whatsapp | visit | meeting | note | status */
+  mode: varchar("mode", { length: 20 }).notNull(),
+  notes: text("notes"),
+  nextDate: date("next_date"),
+  userId: integer("user_id"),
+  createdAt: ts(),
+}, (t) => [index("lead_act_idx").on(t.leadId)]);
+
+// ---------------------------------------------------------------- refill reminder ladder (one row per reminder sent)
+export const refillReminders = pgTable("refill_reminders", {
+  id: serial("id").primaryKey(),
+  customerId: integer("customer_id").notNull(),
+  /** refill | hpt */
+  kind: varchar("kind", { length: 8 }).notNull(),
+  dueDate: date("due_date").notNull(),
+  /** days before due this reminder was for (e.g. 45, 30, 15, 2); 0 = due today; -1 = expired notice */
+  stage: integer("stage").notNull(),
+  units: integer("units").default(0).notNull(),
+  emailOutboxId: integer("email_outbox_id"),
+  createdAt: ts(),
+}, (t) => [uniqueIndex("refill_rem_uq").on(t.customerId, t.kind, t.dueDate, t.stage)]);
+
+// ---------------------------------------------------------------- quotation estimate & price re-checks
+export const quotationPriceChecks = pgTable("quotation_price_checks", {
+  id: serial("id").primaryKey(),
+  quotationId: integer("quotation_id").notNull(),
+  userId: integer("user_id"),
+  costBefore: doublePrecision("cost_before").notNull(),
+  costAfter: doublePrecision("cost_after").notNull(),
+  marginPctBefore: doublePrecision("margin_pct_before").notNull(),
+  marginPctAfter: doublePrecision("margin_pct_after").notNull(),
+  /** per-line changes: { lineId, itemId, description, oldRate, newRate, oldDate, newDate, qty }[] */
+  details: jsonb("details").notNull(),
+  /** true when the new costs were written back to the quotation lines */
+  applied: boolean("applied").default(false).notNull(),
+  createdAt: ts(),
+}, (t) => [index("qpc_q_idx").on(t.quotationId)]);
+
+// ---------------------------------------------------------------- security check runs
+export const securityChecks = pgTable("security_checks", {
+  id: serial("id").primaryKey(),
+  ranAt: timestamp("ran_at", { withTimezone: true }).defaultNow().notNull(),
+  /** ok | warning | critical */
+  status: varchar("status", { length: 10 }).notNull(),
+  /** { key, severity, title, detail }[] */
+  findings: jsonb("findings").notNull(),
+  emailed: boolean("emailed").default(false).notNull(),
+});
+
+// ---------------------------------------------------------------- NBC 2016 fire-system recommender
+/** One row of NBC Part 4 Table 7 (minimum fire-protection requirements), editable by admin. */
+export const nbcRules = pgTable("nbc_rules", {
+  id: serial("id").primaryKey(),
+  edition: varchar("edition", { length: 20 }).default("NBC 2016").notNull(),
+  /** A | B | C | D | E | F | G | H | J */
+  groupCode: varchar("group_code", { length: 2 }).notNull(),
+  /** e.g. "A-1", "A-3/A-4" */
+  subdivision: varchar("subdivision", { length: 20 }).notNull(),
+  occupancy: varchar("occupancy", { length: 160 }).notNull(),
+  condition: varchar("condition", { length: 200 }).notNull(),
+  /** height band in metres: minHeight < h <= maxHeight (null = open); minInclusive for "15 m and above" */
+  minHeightM: doublePrecision("min_height_m"),
+  minInclusive: boolean("min_inclusive").default(false).notNull(),
+  maxHeightM: doublePrecision("max_height_m"),
+  maxInclusive: boolean("max_inclusive").default(true).notNull(),
+  minRooms: integer("min_rooms"),
+  maxRooms: integer("max_rooms"),
+  minAreaSqm: doublePrecision("min_area_sqm"),
+  maxAreaSqm: doublePrecision("max_area_sqm"),
+  /** { extinguisher, hoseReel, wetRiser, downComer, yardHydrant, sprinkler, manualAlarm, autoDetection: "R"|"NR",
+   *    ugTankL, terraceTankL, pumpUgLpm, pumpTerraceLpm: number|null, notes: Record<string,string> } */
+  requirements: jsonb("requirements").notNull(),
+  sourceRef: varchar("source_ref", { length: 120 }),
+  sortOrder: integer("sort_order").default(0).notNull(),
+  active: boolean("active").default(true).notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+}, (t) => [index("nbc_group_idx").on(t.groupCode, t.sortOrder)]);
+
+/** Site survey questionnaire filled by sales at the building; produces an NBC recommendation and a draft BOQ. */
+export const siteSurveys = pgTable("site_surveys", {
+  id: serial("id").primaryKey(),
+  number: varchar("number", { length: 40 }).notNull(),
+  customerId: integer("customer_id"),
+  leadId: integer("lead_id"),
+  quotationId: integer("quotation_id"),
+  projectName: varchar("project_name", { length: 200 }).notNull(),
+  siteAddress: text("site_address"),
+  groupCode: varchar("group_code", { length: 2 }),
+  subdivision: varchar("subdivision", { length: 20 }),
+  heightM: doublePrecision("height_m"),
+  floorsAbove: integer("floors_above"),
+  basements: integer("basements").default(0).notNull(),
+  plotAreaSqm: doublePrecision("plot_area_sqm"),
+  builtUpAreaSqm: doublePrecision("built_up_area_sqm"),
+  rooms: integer("rooms"),
+  /** { front, rear, left, right } in metres */
+  setbacks: jsonb("setbacks").$type<{ front?: number; rear?: number; left?: number; right?: number }>(),
+  /** LT | HT */
+  supply: varchar("supply", { length: 4 }),
+  /** extra Form 3 style answers */
+  answers: jsonb("answers").$type<Record<string, string | number | boolean>>().default({}).notNull(),
+  /** computed recommendation snapshot */
+  result: jsonb("result"),
+  matchedRuleId: integer("matched_rule_id"),
+  /** draft | recommended | approved | quoted */
+  status: varchar("status", { length: 12 }).default("draft").notNull(),
+  reviewNote: text("review_note"),
+  approvedBy: integer("approved_by"),
+  approvedAt: timestamp("approved_at", { withTimezone: true }),
+  createdBy: integer("created_by"),
+  createdAt: ts(),
+}, (t) => [uniqueIndex("site_surveys_number_uq").on(t.number)]);
+
+// ---------------------------------------------------------------- Tally integration
+/** Which CRM record maps to which Tally master / voucher. */
+export const tallyLinks = pgTable("tally_links", {
+  id: serial("id").primaryKey(),
+  /** customer | vendor | item | sales_invoice | purchase_invoice | payment | sales_return | purchase_return */
+  entityType: varchar("entity_type", { length: 30 }).notNull(),
+  entityId: integer("entity_id").notNull(),
+  tallyName: varchar("tally_name", { length: 250 }),
+  tallyGuid: varchar("tally_guid", { length: 120 }),
+  tallyVoucherNo: varchar("tally_voucher_no", { length: 60 }),
+  /** hash of the last pushed payload, to skip unchanged records */
+  hash: varchar("hash", { length: 64 }),
+  lastSyncedAt: timestamp("last_synced_at", { withTimezone: true }).defaultNow().notNull(),
+}, (t) => [uniqueIndex("tally_links_uq").on(t.entityType, t.entityId)]);
+
+export const tallySyncRuns = pgTable("tally_sync_runs", {
+  id: serial("id").primaryKey(),
+  /** cron | manual */
+  trigger: varchar("trigger", { length: 10 }).notNull(),
+  startedAt: timestamp("started_at", { withTimezone: true }).defaultNow().notNull(),
+  finishedAt: timestamp("finished_at", { withTimezone: true }),
+  /** ok | partial | error */
+  status: varchar("status", { length: 10 }).default("ok").notNull(),
+  /** { pushed: {...}, pulled: {...}, skipped, errors } */
+  counts: jsonb("counts").default({}).notNull(),
+  /** { entityType, entityId, message }[] */
+  errors: jsonb("errors").default([]).notNull(),
+  summary: text("summary"),
+});

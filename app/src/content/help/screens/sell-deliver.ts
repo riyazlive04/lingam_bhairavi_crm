@@ -226,6 +226,46 @@ export const sellDeliverScreens: HelpScreen[] = [
           { target: "fu-submit", text: "Click Log follow-up.", action: { kind: "click" }, path: `${SENT_QUOTE}?tab=follow-ups` },
         ],
       },
+      // v3 (client review 30 Nov 2026, topic 11): estimate, negotiation room and price re-check
+      {
+        id: "quotations-estimate-negotiate",
+        title: "See the estimate and how far you can negotiate",
+        summary: "See what the job will cost you, your margin, and the lowest price you can accept.",
+        roles: ["admin", "sales"],
+        captureAs: "sales",
+        capturePath: SENT_QUOTE,
+        steps: [
+          { target: "quote-tab-estimate", text: "Open the Estimate tab.", action: { kind: "click" } },
+          { target: "quote-estimate-breakdown", text: "Materials, labour and overheads add up to the total cost.", action: { kind: "look" }, path: `${SENT_QUOTE}?tab=estimate` },
+          { target: "quote-margin-meter", text: "The meter shows your margin now against your minimum.", action: { kind: "look" }, path: `${SENT_QUOTE}?tab=estimate` },
+          { target: "quote-negotiation-limits", text: "Read the lowest price you can accept and the most discount you can give.", action: { kind: "look" }, path: `${SENT_QUOTE}?tab=estimate` },
+          { target: "quote-what-if-input", text: "Type the discount the client asks for to see the new margin.", action: { kind: "type", text: "10" }, path: `${SENT_QUOTE}?tab=estimate` },
+        ],
+        tips: [
+          "Nothing you type in the what-if is saved.",
+          "Labour cost and overheads are set by the admin in Settings, Pricing defaults.",
+        ],
+      },
+      {
+        id: "quotations-recheck-prices",
+        title: "Re-check today's prices",
+        summary: "When the customer comes back weeks later, compare the quote's costs with today's purchase prices.",
+        roles: ["admin", "sales"],
+        captureAs: "sales",
+        capturePath: SENT_QUOTE,
+        steps: [
+          { target: "quote-tab-estimate", text: "Open the Estimate tab.", action: { kind: "click" } },
+          { target: "quote-recheck-prices", text: "Click Re-check today's prices.", action: { kind: "click" }, path: `${SENT_QUOTE}?tab=estimate` },
+          { target: "quote-price-check", text: "Read which items moved and what it does to your margin.", action: { kind: "look" }, path: `${SENT_QUOTE}?tab=estimate` },
+          { target: "quote-price-check-lines", text: "The biggest mover is highlighted. Pipe is usually the one.", action: { kind: "look" }, path: `${SENT_QUOTE}?tab=estimate` },
+          { target: "quote-apply-prices", text: "Click Update quote costs to today's prices to keep the new costs.", action: { kind: "click" }, path: `${SENT_QUOTE}?tab=estimate` },
+          { target: "quote-price-check-history", text: "Every check is kept with the date, who checked and the margin.", action: { kind: "look" }, path: `${SENT_QUOTE}?tab=estimate` },
+        ],
+        tips: [
+          "Selling prices never change. Only the costs on the quotation are updated.",
+          "If the margin drops under your minimum, the quotation needs approval again before it is sent.",
+        ],
+      },
     ],
   },
   {

@@ -18,6 +18,7 @@ import {
   AGENT_RULES, COMPANY_SETTINGS, DEMO_CUSTOMERS, DEMO_VENDORS, KICKOFF_NOTE, PRICING_SETTINGS,
 } from "./seed-data/demo";
 import { seedV2Demo } from "./seed-v2";
+import { seedV3Demo, seedV3Reference } from "./seed-v3";
 
 // ------------------------------------------------------------------ helpers
 function mulberry32(seed: number) {
@@ -863,5 +864,13 @@ export async function seed(db: DB): Promise<void> {
   await db.insert(s.settings).values([
     { key: "migrations.v2_backfill_done", value: true },
     { key: "migrations.v2_demo_seeded", value: true },
+  ]).onConflictDoNothing();
+
+  // ---------------------------------------------------------------- version 3 (NBC rules always; demo leads, surveys, advisor, Tally...)
+  await seedV3Reference(db);
+  await seedV3Demo(db);
+  await db.insert(s.settings).values([
+    { key: "migrations.v3_reference_done", value: true },
+    { key: "migrations.v3_demo_seeded", value: true },
   ]).onConflictDoNothing();
 }

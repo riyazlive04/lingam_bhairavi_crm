@@ -51,6 +51,14 @@ If you need a shared helper that doesn't exist yet, create it inside **your** mo
 19. **AMC.** Number `nextNumber(db, "amc")`; on create, schedule `visitsPerYear` visits evenly between start and end dates. Service calls number `nextNumber(db, "service_call")`, `dueBy` = raisedAt + contract.responseHours (or 48 h without a contract). Renewal creates a new contract with `renewalOf` and sets the old one to `renewed`.
 20. New stock movement types: `sales_return` (+), `purchase_return` (−).
 
+### Version 3 rules (meeting 30 Nov 2026)
+21. **Delivery reduces stock.** Recording a delivery on an order with no project writes `stock_movements(type 'sale_out', -qty, rate = delivery costRate, refType 'delivery')` and marks that order's reserved allocations for the item as consumed. Project orders are not deducted again (their material is issued to the project, rule 4).
+22. **Shortfall.** Hard demand = open order lines qty - deliveredQty. Supply = on hand + unreceived qty on open vendor POs. Stock reserved for, or POs bought for, a specific order line go to that order first, then the oldest order wins. Quotes not yet ordered are shown as soft demand only (`src/lib/advisor-core.ts`).
+23. **Estimate.** Materials = sum qty x costRate; labour = erection charged x `pricing.labourCostPctOfErection`; overheads = quoted x `pricing.overheadPct`; lowest acceptable price = (materials + labour) / (1 - overhead% - min margin%) (`src/lib/estimate.ts`).
+24. **Refill reminders.** One email per customer + kind + due date + stage, recorded in `refill_reminders` before the email is queued; only the latest applicable stage is sent; expired notice is stage -1.
+25. **NBC recommendations** come only from rows in `nbc_rules`. Anything the table does not decide goes to "Owner review". Never hard-code code requirements.
+26. **Tally** sync is idempotent through `tally_links` (hash for pushes, Tally GUID for pulled receipts). See docs/TALLY_INTEGRATION.md.
+
 ## Commands
 - Type-check: `npx tsc --noEmit -p .` (ignore errors in files you don't own, since other developers may be working on them at the same time).
 - Lint: `npx eslint <your files>`.

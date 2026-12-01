@@ -1,0 +1,240 @@
+/** Site survey: the NBC recommendation, the owner's approval and the draft quotation. Maintainer: Sirah Digital. */
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { eq, inArray } from "drizzle-orm";
+import { CheckCheck, ClipboardList, Droplets, FilePlus2, FileText, Pencil, Printer, RefreshCw, RotateCcw, Send, ShieldQuestion } from "lucide-react";
+import { getDb } from "@/db";
+import { customers, leads, quotations, siteSurveys, users } from "@/db/schema";
+import { requireUser } from "@/lib/auth";
+import { canRead, canWrite } from "@/lib/rbac";
+import { fmtDate } from "@/lib/format";
+import { istDate } from "@/lib/quotations";
+import {
+  NBC_SYSTEMS, SURVEY_STATUS_LABEL, SURVEY_STATUS_SEMANTIC, defaultDecision, groupLabel, parseRecommendation, parseSurveyStatus, recommend, sameRecommendation, subdivisionLabel,
+} from "@/lib/nbc";
+import { Field, Flash, LinkButton, Select, Textarea } from "@/components/ui";
+import { Callout, ConfirmButton, DetailPage, KeyValueGrid, MenuLink, MetaChip, SectionCard, StatusPill } from "@/components/patterns";
+import { SubmitButton } from "@/components/submit-button";
+import { approveSurvey, createQuotationFromSurvey, recalculateSurvey, reopenSurvey, sendForApproval } from "../actions";
+import { FigureList, SystemChecklist } from "../_components/rec-view";
+import { getNbcSettings, loadRules } from "../_lib/data";
+
+export const metadata = { title: "Site survey" };
+
+const m = (v: number | null | undefined, unit: string) => (v != null ? `${v.toLocaleString("en-IN")} ${unit}` : null);
+
+export default async function SurveyPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ ok?: string; err?: string }> }) {
+  const user = await requireUser("surveys");
+  const { id } = await params;
+  const sid = Number(id);
+  if (!Number.isInteger(sid) || sid <= 0) notFound();
+  const db = await getDb();
+  const sp = await searchParams;
+  const [s] = await db.select().from(siteSurveys).where(eq(siteSurveys.id, sid));
+  if (!s) notFound();
+  const userIds = [s.createdBy, s.approvedBy].filter((x): x is number => x != null);
+  const [[cust], [lead], [quote], people] = await Promise.all([
+    s.customerId ? db.select({ id: customers.id, name: customers.name, city: customers.city }).from(customers).where(eq(customers.id, s.customerId)) : Promise.resolve([]),
+    s.leadId ? db.select({ id: leads.id, number: leads.number, name: leads.name, company: leads.company }).from(leads).where(eq(leads.id, s.leadId)) : Promise.resolve([]),
+    s.quotationId ? db.select({ id: quotations.id, number: quotations.number, status: quotations.status }).from(quotations).where(eq(quotations.id, s.quotationId)) : Promise.resolve([]),
+    userIds.length ? db.select({ id: users.id, name: users.name }).from(users).where(inArray(users.id, userIds)) : Promise.resolve([]),
+  ]);
+  const nameOf = (uid: number | null) => people.find((p) => p.id === uid)?.name ?? null;
+
+  const status = parseSurveyStatus(s.status);
+  const open = status === "draft" || status === "recommended";
+  const writable = canWrite(user.role, "surveys");
+  const isAdmin = user.role === "admin";
+  const quoteWrite = canWrite(user.role, "quotations");
+  const stored = parseRecommendation(s.result);
+  const facts = {
+    groupCode: s.groupCode, subdivision: s.subdivision, heightM: s.heightM, floorsAbove: s.floorsAbove, basements: s.basements,
+    plotAreaSqm: s.plotAreaSqm, builtUpAreaSqm: s.builtUpAreaSqm, rooms: s.rooms, setbacks: s.setbacks, supply: s.supply,
+  };
+  // An open survey whose saved result differs from today's rule table gets a hint to recalculate.
+  let stale = false;
+  let rec = stored;
+  if (open) {
+    const [rules, cfg] = await Promise.all([loadRules(db, { activeOnly: true }), getNbcSettings(db)]);
+    const now = recommend(facts, rules, { setbackCheckM: cfg.setbackCheckM });
+    if (!rec) rec = now;
+    else stale = !sameRecommendation(rec, now);
+  }
+  if (!rec) notFound();
+  const final = rec.final;
+  const review = rec.confidence === "review";
+  const reviewChecks = rec.checks.filter((c) => c.level === "review");
+  const infoChecks = rec.checks.filter((c) => c.level === "info");
+  const undecided = rec.systems.some((x) => x.status === "not_decided");
+  const defaults = defaultDecision(rec);
+  const a = s.answers ?? {};
+  const sb = s.setbacks ?? {};
+  const sbText = (["front", "rear", "left", "right"] as const).filter((k) => sb[k] != null).map((k) => `${k} ${sb[k]} m`).join(", ");
+
+  const primary = status === "draft" && writable && !isAdmin ? (
+    <form action={sendForApproval}>
+      <input type="hidden" name="id" value={s.id} />
+      <SubmitButton pendingText="Sending…" data-help="survey-send-approval"><Send className="icon-sm" aria-hidden /> Send for owner approval</SubmitButton>
+    </form>
+  ) : status === "approved" && writable && quoteWrite ? (
+    <form action={createQuotationFromSurvey}>
+      <input type="hidden" name="id" value={s.id} />
+      <SubmitButton pendingText="Creating…" data-help="survey-create-quote"><FilePlus2 className="icon-sm" aria-hidden /> Create draft quotation</SubmitButton>
+    </form>
+  ) : status === "quoted" && quote && canRead(user.role, "quotations") ? (
+    <LinkButton href={`/quotations/${quote.id}`} data-help="survey-open-quote"><FileText className="icon-sm" aria-hidden /> Open quotation {quote.number}</LinkButton>
+  ) : undefined;
+  const secondary = (
+    <>
+      {open && writable && <LinkButton href={`/site-surveys/${s.id}/edit`} variant="secondary" data-help="survey-edit"><Pencil className="icon-sm" aria-hidden /> Edit answers</LinkButton>}
+      {(status === "approved" || status === "quoted") && <LinkButton href={`/site-surveys/${s.id}/print`} variant="secondary" data-help="survey-print"><Printer className="icon-sm" aria-hidden /> Print for client</LinkButton>}
+    </>
+  );
+  const hasMore = writable && (open || (status === "approved" && isAdmin));
+  const more = hasMore && (
+    <>
+      {open && (
+        <form action={recalculateSurvey}>
+          <input type="hidden" name="id" value={s.id} />
+          <SubmitButton variant="ghost" pendingText="Checking…"><RefreshCw className="icon-sm" aria-hidden /> Check again with current rules</SubmitButton>
+        </form>
+      )}
+      {status === "approved" && isAdmin && (
+        <form action={reopenSurvey}>
+          <input type="hidden" name="id" value={s.id} />
+          <ConfirmButton variant="ghost" stacked confirm="Reopen this survey? Your approval is removed and it can be edited again." confirmLabel="Yes, reopen" pendingText="Reopening…">
+            <RotateCcw className="icon-sm" aria-hidden /> Reopen
+          </ConfirmButton>
+        </form>
+      )}
+      <MenuLink href="/site-surveys/rules" icon={ClipboardList}>NBC rule table</MenuLink>
+    </>
+  );
+
+  return (
+    <DetailPage
+      back={{ href: "/site-surveys", label: "Site surveys" }}
+      eyebrow="Site survey"
+      title={s.number}
+      status={<StatusPill semantic={SURVEY_STATUS_SEMANTIC[status]} label={SURVEY_STATUS_LABEL[status]} />}
+      meta={
+        <>
+          <MetaChip label="Customer">{cust?.name ?? (lead ? lead.company || lead.name : "Not chosen")}</MetaChip>
+          <MetaChip label="Project">{s.projectName}</MetaChip>
+          <MetaChip label="Occupancy">{s.subdivision ?? groupLabel(s.groupCode)}</MetaChip>
+          {s.heightM != null && <MetaChip label="Height">{s.heightM} m</MetaChip>}
+        </>
+      }
+      primaryAction={primary}
+      secondaryActions={secondary}
+      moreActions={more || undefined}
+      notices={
+        <>
+          <Flash ok={sp.ok} err={sp.err} />
+          {stale && (
+            <Callout tone="info" title="The rule table changed after this survey was saved"
+              action={writable && (
+                <form action={recalculateSurvey}><input type="hidden" name="id" value={s.id} /><SubmitButton size="sm" variant="secondary" pendingText="Checking…">Check again</SubmitButton></form>
+              )}>
+              Check again to apply the current rules.
+            </Callout>
+          )}
+          {status === "recommended" && !isAdmin && <Callout tone="warning" title="Waiting for the owner">The owner will confirm the systems or change them. You can still edit the answers.</Callout>}
+          {status === "approved" && !quoteWrite && <Callout tone="success" title="Approved by the owner">Ask the sales team to create the quotation from this survey.</Callout>}
+        </>
+      }
+      aside={
+        <>
+          <SectionCard title="Survey answers" icon={ClipboardList} dataHelp="survey-answers">
+            <KeyValueGrid columns={1} items={[
+              { label: "Occupancy", value: <>{groupLabel(s.groupCode)}<br />{subdivisionLabel(s.subdivision)}</> },
+              { label: "Building height", value: m(s.heightM, "m") },
+              { label: "Floors above ground", value: s.floorsAbove },
+              { label: "Basements", value: s.basements },
+              { label: "Rooms for lodging", value: s.rooms },
+              { label: "Plot area", value: m(s.plotAreaSqm, "m²") },
+              { label: "Built-up area", value: s.builtUpAreaSqm != null ? <>{m(s.builtUpAreaSqm, "m²")}{typeof a.areaAsTold === "string" && a.areaAsTold ? <span className="text-ink-soft"> (told as {a.areaAsTold})</span> : null}</> : null },
+              { label: "Setbacks", value: sbText || null },
+              { label: "Approach road", value: a.approachRoadM != null && a.approachRoadM !== "" ? `${a.approachRoadM} m` : null },
+              { label: "Power supply", value: s.supply },
+              { label: "Site address", value: s.siteAddress },
+              { label: "Notes", value: typeof a.notes === "string" ? <span className="whitespace-pre-line">{a.notes}</span> : null },
+            ]} />
+          </SectionCard>
+          <SectionCard title="Record">
+            <KeyValueGrid columns={1} items={[
+              { label: "Surveyed by", value: nameOf(s.createdBy) ? `${nameOf(s.createdBy)}, ${fmtDate(istDate(s.createdAt))}` : fmtDate(istDate(s.createdAt)) },
+              { label: "Lead", value: lead ? (canRead(user.role, "leads") ? <Link className="text-brand-700 hover:underline dark:text-brand-300" href={`/leads/${lead.id}`}>{lead.number}</Link> : lead.number) : null },
+              { label: "Approved by", value: s.approvedBy ? `${nameOf(s.approvedBy) ?? "Owner"}${s.approvedAt ? `, ${fmtDate(istDate(s.approvedAt))}` : ""}` : null },
+              { label: "Owner's note", value: s.reviewNote ? <span className="whitespace-pre-line">{s.reviewNote}</span> : null },
+              { label: "Quotation", value: quote ? (canRead(user.role, "quotations") ? <Link className="text-brand-700 hover:underline dark:text-brand-300" href={`/quotations/${quote.id}`}>{quote.number}</Link> : quote.number) : null },
+            ]} />
+          </SectionCard>
+        </>
+      }
+    >
+      <div data-help="survey-result">
+        <SectionCard
+          title={final ? "Fire protection systems (approved)" : "Fire protection systems required"}
+          description={rec.rule ? `${rec.rule.occupancy}, ${rec.rule.condition.toLowerCase()}` : "No row of the NBC table applies. The owner decides each system."}
+          actions={<span data-help="survey-confidence">{review ? <StatusPill semantic="warning" label="Owner review" /> : <StatusPill semantic="success" label="Clear" />}</span>}
+        >
+          <SystemChecklist systems={rec.systems} final={final?.systems} changed={final?.changed} />
+          <p className="mt-3 text-caption text-ink-soft" data-help="survey-source">
+            Source: {rec.rule?.sourceRef ?? "none"}{rec.rule ? ` · ${rec.rule.bands}` : ""}{rec.occupancyNotes.length ? ` · Occupancy heading refers to NBC Note ${rec.occupancyNotes.join(", ")}` : ""}
+          </p>
+        </SectionCard>
+      </div>
+
+      <SectionCard title="Water storage and pumps" icon={Droplets}>
+        <FigureList figures={rec.figures} />
+      </SectionCard>
+
+      <SectionCard title="Checks for the owner" icon={ShieldQuestion} dataHelp="survey-checks"
+        empty={rec.checks.length === 0 && "Nothing to check. The NBC table gives a clear answer for this building."}>
+        {reviewChecks.length > 0 && (
+          <ul className="space-y-2">
+            {reviewChecks.map((c) => <li key={c.text} className="flex gap-2 text-sm text-ink"><span aria-hidden className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-warning" />{c.text}</li>)}
+          </ul>
+        )}
+        {infoChecks.length > 0 && (
+          <ul className="mt-3 space-y-1.5">
+            {infoChecks.map((c) => <li key={c.text} className="flex gap-2 text-sm text-ink-soft"><span aria-hidden className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-ink-faint" />{c.text}</li>)}
+          </ul>
+        )}
+      </SectionCard>
+
+      {open && isAdmin && (
+        <SectionCard title="Owner decision" icon={CheckCheck} dataHelp="survey-owner-decision"
+          description="Approve the list as it is, or change any system and add a note.">
+          <form action={approveSurvey} className="space-y-4">
+            <input type="hidden" name="id" value={s.id} />
+            <details className="group rounded-xl border border-line" open={undecided} data-help="survey-change">
+              <summary className="cursor-pointer select-none rounded-xl px-4 py-2.5 text-sm font-medium text-brand-700 hover:bg-muted dark:text-brand-300">
+                Change systems {undecided && <span className="text-warning">(some are not decided)</span>}
+              </summary>
+              <div className="grid gap-3 border-t border-line p-4 sm:grid-cols-2">
+                {NBC_SYSTEMS.map((x) => (
+                  <Field key={x.key} label={x.label}>
+                    <Select name={`sys_${x.key}`} defaultValue={defaults[x.key] ?? ""}>
+                      {!defaults[x.key] && <option value="">Decide</option>}
+                      <option value="R">Required</option>
+                      <option value="NR">Not required</option>
+                    </Select>
+                  </Field>
+                ))}
+              </div>
+            </details>
+            <Field label="Note" hint="Needed when you change a system. The sales team sees it.">
+              <Textarea name="note" rows={2} maxLength={2000} className="min-h-16" data-help="survey-approve-note" />
+            </Field>
+            <div className="flex flex-wrap gap-2 max-sm:[&>*]:flex-1">
+              {!undecided && <SubmitButton name="mode" value="as_is" pendingText="Approving…" data-help="survey-approve">Approve as recommended</SubmitButton>}
+              <SubmitButton name="mode" value="change" variant={undecided ? "primary" : "secondary"} pendingText="Approving…" data-help="survey-change-approve">Change and approve</SubmitButton>
+            </div>
+          </form>
+        </SectionCard>
+      )}
+    </DetailPage>
+  );
+}

@@ -20,8 +20,14 @@ export type CompanyForm = {
   quoteTerms: string;
 };
 
-export type PricingForm = { defaultMarkupPct: number; minMarginPct: number; gstPct: number; quoteValidityDays: number; approvalMode: ApprovalMode };
-export const PRICING_DEFAULTS: PricingForm = { defaultMarkupPct: 40, minMarginPct: 15, gstPct: 18, quoteValidityDays: 30, approvalMode: "below_margin" };
+export type PricingForm = {
+  defaultMarkupPct: number; minMarginPct: number; gstPct: number; quoteValidityDays: number; approvalMode: ApprovalMode;
+  /** quotation estimate (topic 11): our labour cost as % of erection charged, overheads as % of quoted value */
+  labourCostPctOfErection: number; overheadPct: number;
+};
+export const PRICING_DEFAULTS: PricingForm = {
+  defaultMarkupPct: 40, minMarginPct: 15, gstPct: 18, quoteValidityDays: 30, approvalMode: "below_margin", labourCostPctOfErection: 60, overheadPct: 3,
+};
 
 const s = (v: unknown) => (typeof v === "string" ? v : Array.isArray(v) ? v.map(String).join("\n") : "");
 const n = (v: unknown, d: number) => (typeof v === "number" && Number.isFinite(v) ? v : Number.isFinite(Number(v)) && v !== "" && v != null ? Number(v) : d);
@@ -53,6 +59,8 @@ export function toPricingForm(o: Record<string, unknown>): PricingForm {
     gstPct: n(o.gstPct, PRICING_DEFAULTS.gstPct),
     quoteValidityDays: n(o.quoteValidityDays, PRICING_DEFAULTS.quoteValidityDays),
     approvalMode: parseApprovalMode(o.approvalMode),
+    labourCostPctOfErection: n(o.labourCostPctOfErection, PRICING_DEFAULTS.labourCostPctOfErection),
+    overheadPct: n(o.overheadPct, PRICING_DEFAULTS.overheadPct),
   };
 }
 

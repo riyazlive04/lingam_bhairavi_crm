@@ -1,17 +1,18 @@
 import Link from "next/link";
 import { and, asc, eq, gt, gte, ilike, lt, lte, or, sql, type SQL } from "drizzle-orm";
-import { AlarmClock, CalendarCheck, CalendarClock, CalendarRange, Plus } from "lucide-react";
+import { AlarmClock, CalendarCheck, CalendarClock, CalendarRange, MailCheck, Plus } from "lucide-react";
 import { getDb } from "@/db";
 import { customers, extinguisherAssets } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
 import { canWrite } from "@/lib/rbac";
 import { addDays, daysBetween, fmtDate, todayIST } from "@/lib/format";
-import { BUCKET_LABELS, refillBucket, type RefillBucket } from "@/lib/refills";
+import { BUCKET_LABELS, refillBucket, reminderHistory, type RefillBucket } from "@/lib/refills";
 import { Flash, LinkButton, Select, cx } from "@/components/ui";
 import {
   FilterPills, ListEmpty, ListFilters, ListPage, Metric, MetricStrip, ResponsiveTable, SectionCard, type Column,
 } from "@/components/patterns";
 import { AssetTable, type AssetRow } from "./_components/asset-table";
+import { ReminderHistoryTable } from "./_components/reminder-history";
 import { recordRefill } from "./actions";
 
 export const metadata = { title: "Refill tracker" };
@@ -59,7 +60,7 @@ export default async function RefillsPage({ searchParams }: { searchParams: Prom
   const listConds = bucket ? [...base, bucketCond[bucket]] : base;
 
   const unitsSql = sql<number>`coalesce(sum(${extinguisherAssets.qty}),0)`.mapWith(Number);
-  const [counts, rows, customerList, typeList, makeList, summary] = await Promise.all([
+  const [counts, rows, customerList, typeList, makeList, summary, reminders] = await Promise.all([
     db
       .select({
         overdue: sql<number>`coalesce(sum(case when ${extinguisherAssets.nextDueDate} < ${today} then ${extinguisherAssets.qty} else 0 end),0)`.mapWith(Number),
@@ -99,6 +100,8 @@ export default async function RefillsPage({ searchParams }: { searchParams: Prom
       .where(and(...base))
       .groupBy(customers.id, customers.name, customers.phone)
       .orderBy(sql`min(${extinguisherAssets.nextDueDate})`),
+    // reminder emails already sent to the selected customer
+    customerId ? reminderHistory(db, { customerId, limit: 10 }) : Promise.resolve(null),
   ]);
   const c = counts[0] ?? { overdue: 0, due10: 0, due30: 0, later: 0 };
 
@@ -136,8 +139,9 @@ export default async function RefillsPage({ searchParams }: { searchParams: Prom
   return (
     <ListPage
       title="Extinguisher refill tracker"
-      subtitle="Internal reminders only. Customers are not notified automatically. Refills due within 10 days also appear on the dashboard."
+      subtitle="Customers get reminder emails before each refill or pressure test is due, on the days the admin sets. Refills due within 10 days also appear on the dashboard."
       primaryAction={writable && <LinkButton href="/refills/new" data-help="refills-add"><Plus className="icon-sm" aria-hidden /> Add assets</LinkButton>}
+      secondaryActions={<LinkButton variant="secondary" href="/refills/reminders" data-help="refills-reminder-history"><MailCheck className="icon-sm" aria-hidden /> Reminders sent</LinkButton>}
       notices={<Flash ok={sp.ok} err={sp.err} />}
       stats={
         <div data-help="refills-buckets"><MetricStrip>
@@ -186,6 +190,15 @@ export default async function RefillsPage({ searchParams }: { searchParams: Prom
       <div className="space-y-4">
         <AssetTable rows={assetRows} canWrite={writable} today={today} recordAction={recordRefill} back={keep({})} />
         {rows.length >= 1000 && <p className="text-caption text-ink-soft">Showing the first 1,000 assets. Use the filters to narrow things down.</p>}
+
+        {reminders && (
+          <SectionCard dataHelp="refills-customer-reminders" title="Reminders sent to this customer" icon={MailCheck} count={reminders.total} flush={reminders.rows.length > 0}
+            description="Emails sent before the due date, and the overdue notice if the date passed."
+            actions={reminders.total > reminders.rows.length ? <Link href={`/refills/reminders?customerId=${customerId}`} className="text-sm font-medium text-brand-700 hover:underline dark:text-brand-300">See all</Link> : undefined}
+            empty={reminders.rows.length === 0 && "No reminders sent yet. The first one goes out on the first reminder day set by the admin."}>
+            <ReminderHistoryTable rows={reminders.rows} showCustomer={false} caption="Reminders sent to this customer" />
+          </SectionCard>
+        )}
 
         {summary.length > 0 && (
           <div data-help="refills-by-customer"><SectionCard title="By customer" count={summary.length} flush description="Tap a customer to see only their extinguishers.">

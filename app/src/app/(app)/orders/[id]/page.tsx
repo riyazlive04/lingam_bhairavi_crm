@@ -20,6 +20,7 @@ import { changeOrderStatus, recordDelivery, updateOrderLine } from "../actions";
 import { CreateVendorPoButton } from "../../purchase-orders/_components/create-po-button";
 import { LinkedPosCard } from "../../purchase-orders/_components/linked-pos-card";
 import { OrderPnlCard } from "../../reports/_components/order-pnl-card";
+import { ShortfallCallout } from "../../purchase-advisor/_components/shortfall-callout";
 
 /**
  * REFERENCE DETAIL PAGE (design system v2). Module teams copy this structure:
@@ -324,6 +325,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
         </>
       }
     >
+      <ShortfallCallout orderId={o.id} role={user.role} />
       {tab === "lines" && (
         <>
           <div data-help="order-lines"><SectionCard title="Order lines" count={lines.length} flush>

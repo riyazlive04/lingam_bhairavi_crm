@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb, type DB } from "@/db";
-import { customers, deliveries, deliveryLines, items, projects, salesInvoices, salesOrderLines, salesOrders } from "@/db/schema";
+import { customers, deliveries, deliveryLines, items, projects, salesInvoices, salesOrderLines, salesOrders, stockAllocations, stockMovements } from "@/db/schema";
 import { requireWrite } from "@/lib/auth";
 import { audit } from "@/lib/audit";
 import { round2, todayIST } from "@/lib/format";
@@ -158,7 +158,7 @@ export async function recordDelivery(form: FormData) {
     if (!qtys.length) throw new UserError("Enter the delivered quantity for at least one line");
     const db = await getDb();
     const res = await db.transaction(async (tx) => {
-      const [o] = await tx.select({ status: salesOrders.status, number: salesOrders.number }).from(salesOrders).where(eq(salesOrders.id, h.orderId));
+      const [o] = await tx.select({ status: salesOrders.status, number: salesOrders.number, projectId: salesOrders.projectId }).from(salesOrders).where(eq(salesOrders.id, h.orderId));
       if (!o) throw new UserError("Order not found");
       if (!(OPEN_ORDER_STATUSES as readonly string[]).includes(o.status)) throw new UserError(`Order is ${o.status}; deliveries cannot be recorded`);
       const lines = await tx.select().from(salesOrderLines)
@@ -185,6 +185,34 @@ export async function recordDelivery(form: FormData) {
         const itemId = byId.get(q.lineId)!.itemId;
         return { deliveryId: dl.id, orderLineId: q.lineId, qty: q.qty, costRate: itemId ? costOf.get(itemId) ?? 0 : 0 };
       }));
+      // Supply-only orders ship from stock: write a sale_out movement so stock on hand drops, and mark this
+      // order's reservations for those items as consumed. Project orders are already issued to the project
+      // (rule 4 / issue_project), so they are not deducted a second time here.
+      if (!o.projectId) {
+        const out = qtys.flatMap((q) => {
+          const itemId = byId.get(q.lineId)!.itemId;
+          return itemId ? [{ itemId, qty: -q.qty, type: "sale_out", rate: costOf.get(itemId) ?? 0, refType: "delivery", refId: dl.id, date: h.date, createdBy: user.id }] : [];
+        });
+        if (out.length) {
+          await tx.insert(stockMovements).values(out);
+          for (const m of out) {
+            let left = -m.qty;
+            const allocs = await tx.select().from(stockAllocations)
+              .where(and(eq(stockAllocations.orderId, h.orderId), eq(stockAllocations.itemId, m.itemId), eq(stockAllocations.status, "reserved")))
+              .orderBy(stockAllocations.id);
+            for (const a of allocs) {
+              if (left <= 1e-6) break;
+              if (Number(a.qty) <= left + 1e-6) {
+                await tx.update(stockAllocations).set({ status: "consumed" }).where(eq(stockAllocations.id, a.id));
+                left -= Number(a.qty);
+              } else {
+                await tx.update(stockAllocations).set({ qty: round2(Number(a.qty) - left) }).where(eq(stockAllocations.id, a.id));
+                left = 0;
+              }
+            }
+          }
+        }
+      }
       for (const q of qtys) {
         const l = byId.get(q.lineId)!;
         const delivered = round2(Number(l.deliveredQty) + q.qty);
@@ -227,7 +255,10 @@ export async function changeOrderStatus(form: FormData) {
           .where(and(eq(salesInvoices.orderId, d.orderId), sql`${salesInvoices.status} <> 'cancelled'`));
         if (inv > 0) throw new UserError("This order has invoices. Cancel them first");
         await tx.update(salesOrders).set({ status: "cancelled" }).where(eq(salesOrders.id, d.orderId));
-        return { from: o.status, to: "cancelled" };
+        // a cancelled order frees the stock reserved for it (client review 30 Nov 2026)
+        const released = await tx.update(stockAllocations).set({ status: "released" })
+          .where(and(eq(stockAllocations.orderId, d.orderId), eq(stockAllocations.status, "reserved"))).returning({ id: stockAllocations.id });
+        return { from: o.status, to: "cancelled", reservationsReleased: released.length };
       }
       if (d.op === "close") {
         if (o.status === "closed" || o.status === "cancelled") throw new UserError(`Order is already ${o.status}`);

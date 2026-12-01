@@ -24,7 +24,20 @@ export async function GET(req: NextRequest) {
   try {
     const db = await getDb();
     const result = await runAgents(db, { trigger: "cron" });
-    return NextResponse.json({ ok: result.totals.errors === 0, ...result });
+    // Daily Tally sync (v3). Isolated so it can never change the agent result above.
+    let tally: { status: string; summary: string } | null = null;
+    try {
+      const { loadTallyConfig } = await import("@/lib/tally/config");
+      if ((await loadTallyConfig(db)).enabled) {
+        const { runTallySync } = await import("@/lib/tally/sync");
+        const t = await runTallySync(db, { trigger: "cron", budgetMs: 30_000 });
+        tally = { status: t.status, summary: t.summary };
+      }
+    } catch (e) {
+      console.error("[cron/agents] tally sync failed", e);
+      tally = { status: "error", summary: "Tally sync failed" };
+    }
+    return NextResponse.json({ ok: result.totals.errors === 0, ...result, tally });
   } catch (err) {
     console.error("[cron/agents] failed", err);
     return NextResponse.json({ ok: false, error: "Agent run failed" }, { status: 500 });

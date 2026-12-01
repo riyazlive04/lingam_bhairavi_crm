@@ -68,6 +68,8 @@ const PricingInput = z.object({
   gstPct: z.coerce.number().min(0).max(100),
   quoteValidityDays: z.coerce.number().int().min(1).max(365),
   approvalMode: z.enum(APPROVAL_MODES as [ApprovalMode, ...ApprovalMode[]], "Choose when quotations need approval").default("below_margin"),
+  labourCostPctOfErection: z.coerce.number().min(0, "Labour cost cannot be negative").max(200, "Labour cost must be 200% or less").default(60),
+  overheadPct: z.coerce.number().min(0, "Overheads cannot be negative").max(50, "Overheads must be 50% or less").default(3),
 });
 
 export async function savePricing(form: FormData) {

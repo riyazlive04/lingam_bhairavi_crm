@@ -7,6 +7,7 @@ export const REPORT_TABS = {
   projects: "Project profit",
   customers: "Customer profit",
   items: "Item margins",
+  quoted: "Quoted vs actual",
 } as const;
 export type ReportTab = keyof typeof REPORT_TABS;
 

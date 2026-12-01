@@ -64,7 +64,8 @@ Click **Mark lost** and give a reason (price, competitor, project dropped or oth
 |---|---|
 | Follow-up | A follow-up is due or overdue, or a quotation was sent 3 days ago and no follow-up has been logged |
 | Quote Validity | A quotation's validity ends within 3 days, or it has expired |
-| Refill & HPT Reminder | Customer extinguishers due for refill or pressure test within 10 days (internal only: the customer is not notified) |
+| Refill & HPT Reminder | Customer extinguishers due for refill or pressure test within 10 days. The customer also gets automatic reminder emails (by default 45, 30, 15 and 2 days before, then an expired notice). The owner sets the days on the Automation agents page |
+| Lead follow-up | Leads with a follow-up due, new leads not contacted within 24 hours, and quoted leads with no activity for 7 days |
 | AMC & Service | AMC contracts ending within 30 days (send a renewal quotation), and service calls past their response deadline that have no engineer assigned |
 | Pending Delivery | Lines on customer orders you entered that are overdue, have no delivery date, or are due in the next 3 days |
 | Data Hygiene | Won quotations with no customer order after 3 days, and quotes with no next follow-up date and no contact for 7 days |

@@ -8,7 +8,8 @@ import Link from "next/link";
 import { Children, Fragment, isValidElement, type ReactElement, type ReactNode } from "react";
 import { ArrowLeft } from "lucide-react";
 import { cx } from "../ui";
-import { ActionMenu, MenuSeparator } from "./action-menu";
+import { ActionMenu } from "./action-menu";
+import { MenuSeparator } from "./action-menu-items";
 
 export type DetailPageProps = {
   back?: { href: string; label: string };

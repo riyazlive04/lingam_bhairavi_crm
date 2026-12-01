@@ -20,6 +20,7 @@ import {
   suggestRates, type ApprovalStatus, type CostSource, type PricingSettings,
 } from "@/lib/pricing";
 import { getCompanySettings, isEditableStatus, revisionNumber } from "@/lib/quotations";
+import { linkQuotationToLead } from "@/lib/leads"; // Leads (v3): link a new quotation to its lead
 import { itemPricing, recalcQuotation, refreshLinePrices } from "./_lib/data";
 import { quotationEmailHtml } from "./_lib/email-html";
 
@@ -141,6 +142,9 @@ export async function startQuotation(form: FormData) {
     if (typeof p.templateId === "number") qs.set("templateId", String(p.templateId));
     if (p.projectName) qs.set("projectName", p.projectName);
     if (p.siteLocation) qs.set("site", p.siteLocation);
+    // Leads (v3): carry the optional lead link (hidden leadId on step 1) through to step 2.
+    const leadId = Number(form.get("leadId"));
+    if (Number.isInteger(leadId) && leadId > 0) qs.set("leadId", String(leadId));
     target = `/quotations/new?${qs.toString()}`;
   } catch (e) {
     target = `/quotations/new?err=${encodeURIComponent(errMsg(e))}`;
@@ -284,6 +288,15 @@ export async function saveQuotation(form: FormData) {
         return q.id;
       });
       await audit(db, user.id, "create", "quotation", qid, { number, lines: rows.length, grandTotal: t.grand });
+      // Leads (v3): link the new quotation to the lead it came from. Step 2 has leadId in its hidden "back" URL
+      // (built from the page query), so no change to the shared quote editor is needed. Sets leads.quotationId
+      // and moves a new or contacted lead to quoted. Never fails the save.
+      const leadRaw = form.get("leadId") ?? new URLSearchParams(String(form.get("back") ?? "").split("?")[1] ?? "").get("leadId");
+      const leadId = Number(leadRaw);
+      if (Number.isInteger(leadId) && leadId > 0 && (await linkQuotationToLead(db, leadId, qid, user.id))) {
+        revalidatePath("/leads");
+        revalidatePath(`/leads/${leadId}`);
+      }
     }
     if (!id && needs) approvalNote = ". This quotation needs approval before it can be sent";
     revalidateQuote(qid);

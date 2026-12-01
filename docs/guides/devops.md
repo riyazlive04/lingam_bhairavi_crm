@@ -69,7 +69,7 @@ Things to know:
 }
 ```
 
-- `30 2 * * *` UTC is **08:00 IST** every day. The region is `bom1` (Mumbai).
+- `30 2 * * *` UTC is **08:00 IST** every day. The region is `iad1` (US East), next to the database.
 - One run covers all 12 agents, including the version 2 AMC & Service agent and the approvals check inside Data Hygiene.
 - On the Vercel Hobby plan, cron jobs are limited (daily at most, and not exact to the minute). Daily is all we need, but confirm the current plan limits before go-live.
 - The endpoint rejects any request without the correct `CRON_SECRET`.

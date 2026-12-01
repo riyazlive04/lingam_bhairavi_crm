@@ -3,12 +3,16 @@ import "server-only";
 import { and, eq, inArray, notInArray, or, sql } from "drizzle-orm";
 import {
   boqTemplateLines, boqTemplates, customers, extinguisherAssets, items, quotationLines, quotations,
-  salesOrderLines, salesOrders, stockAllocations, stockMovements,
+  refillReminders, salesOrderLines, salesOrders, stockAllocations, stockMovements,
 } from "@/db/schema";
+import { queueEmail } from "@/lib/email";
 import { addDays, daysBetween, fmtDate, qty } from "@/lib/format";
 import { netDeliveredQty, pendingQtyOf } from "@/lib/orders";
 import { defineAgent, numericParams } from "./define";
 import { describeDue, groupBy, listPreview, plural, shortHash, truncate } from "./rules";
+import {
+  EXPIRED_EMAIL_MAX_DAYS, EXPIRED_STAGE, KIND_LABEL, ladderFromParams, refillReminderEmail, stageLabel, stageToSend, type ReminderKind,
+} from "./refill-ladder";
 import type { AlertDraft, Severity } from "./types";
 
 // ---------------------------------------------------------------- pending_delivery
@@ -89,26 +93,38 @@ export const pendingDeliveryAgent = defineAgent({
 });
 
 // ---------------------------------------------------------------- refill_due
+const dayHint = "Days before the due date. Set 0 to turn this reminder off.";
 const refillMeta = {
-  leadDays: { label: "Alert this many days before refill / HPT is due", min: 0, max: 90, unit: "days" },
+  reminder1Days: { label: "1st reminder to the customer (days before due)", hint: dayHint, min: 0, max: 365, unit: "days" },
+  reminder2Days: { label: "2nd reminder (days before due)", hint: dayHint, min: 0, max: 365, unit: "days" },
+  reminder3Days: { label: "3rd reminder (days before due)", hint: dayHint, min: 0, max: 365, unit: "days" },
+  reminder4Days: { label: "4th reminder (days before due)", hint: dayHint, min: 0, max: 365, unit: "days" },
+  reminder5Days: { label: "5th reminder (days before due)", hint: dayHint, min: 0, max: 365, unit: "days" },
+  emailCustomer: { label: "Email the customer automatically", hint: "Only customers with an email address and automatic reminders turned on.", min: 0, max: 1 },
+  expiredAlertOwner: { label: "Tell the owner when a refill expires", hint: "Raises an urgent alert for the admin once the due date passes without a refill.", min: 0, max: 1 },
+  leadDays: { label: "Show a to-do alert for sales (days before due)", hint: "Sales sees an alert this many days ahead so they can call the customer.", min: 0, max: 90, unit: "days" },
 };
 
 export const refillDueAgent = defineAgent({
   key: "refill_due",
   name: "Refill & HPT Reminder Agent",
-  description: "Scans every active extinguisher at every customer site. Groups those due for refilling (or hydraulic pressure test) by customer and due date so sales can call once and book the visit.",
+  description: "Emails each customer before their extinguisher refill or pressure test (HPT) is due, on the days you set below (for example 45, 30, 15 and 2 days before). " +
+    "If the due date passes without a refill, the customer gets one overdue notice and the owner gets an urgent alert. Sales also gets a to-do alert to call and book the visit.",
   ownerRole: "sales",
-  defaultParams: { leadDays: 10 },
+  defaultParams: { reminder1Days: 45, reminder2Days: 30, reminder3Days: 15, reminder4Days: 2, reminder5Days: 0, emailCustomer: 1, expiredAlertOwner: 1, leadDays: 10 },
   paramSchema: numericParams(refillMeta),
   paramMeta: refillMeta,
   minutesSavedPerAlert: 15,
-  async run({ db, today, params }) {
-    const horizon = addDays(today, params.leadDays);
+  minutesSavedPerEmail: 10,
+  async run({ db, today, params, company }) {
+    const ladder = ladderFromParams(params);
+    const horizon = addDays(today, Math.max(params.leadDays, ladder[0] ?? 0));
     const rows = await db
       .select({
         id: extinguisherAssets.id, customerId: extinguisherAssets.customerId, extType: extinguisherAssets.extType,
         location: extinguisherAssets.location, qty: extinguisherAssets.qty, nextDueDate: extinguisherAssets.nextDueDate,
-        hptDueDate: extinguisherAssets.hptDueDate, customer: customers.name, phone: customers.phone,
+        hptDueDate: extinguisherAssets.hptDueDate, customer: customers.name, phone: customers.phone, email: customers.email,
+        contactPerson: customers.contactPerson, autoReminders: customers.autoReminders,
       })
       .from(extinguisherAssets)
       .innerJoin(customers, eq(customers.id, extinguisherAssets.customerId))
@@ -117,30 +133,96 @@ export const refillDueAgent = defineAgent({
         or(sql`${extinguisherAssets.nextDueDate} <= ${horizon}`, sql`${extinguisherAssets.hptDueDate} <= ${horizon}`),
       ));
 
+    // reminders already recorded for the customers in scope (unique per customer + kind + due date + stage)
+    const customerIds = [...new Set(rows.map((r) => r.customerId))];
+    const sentBy = new Map<string, Set<number>>();
+    for (let i = 0; i < customerIds.length; i += 500) {
+      const part = customerIds.slice(i, i + 500);
+      const prev = await db
+        .select({ customerId: refillReminders.customerId, kind: refillReminders.kind, dueDate: refillReminders.dueDate, stage: refillReminders.stage })
+        .from(refillReminders)
+        .where(inArray(refillReminders.customerId, part));
+      for (const r of prev) {
+        const k = `${r.customerId}|${r.kind}|${r.dueDate}`;
+        const set = sentBy.get(k) ?? new Set<number>();
+        set.add(r.stage);
+        sentBy.set(k, set);
+      }
+    }
+
     const out: AlertDraft[] = [];
-    const emit = (kind: "refill" | "hpt", list: typeof rows, due: string) => {
+    const notes: string[] = [];
+    let emails = 0, actions = 0;
+
+    const handle = async (kind: ReminderKind, list: typeof rows, due: string) => {
       const first = list[0];
       const units = list.reduce((s, r) => s + Number(r.qty || 1), 0);
-      const late = daysBetween(due, today);
-      const label = kind === "refill" ? "Refill" : "HPT (pressure test)";
-      out.push({
-        dedupeKey: `${kind === "refill" ? "rf" : "hpt"}:${first.customerId}:${due}`,
-        severity: late > 0 ? "critical" : late >= -3 ? "warning" : "info",
-        title: `${label} ${describeDue(due, today)} · ${first.customer}: ${plural(units, "extinguisher")}`,
-        message: `${listPreview(list.map((r) => `${r.qty > 1 ? r.qty + "× " : ""}${r.extType}${r.location ? " @ " + r.location : ""}`), 6)}. ` +
-          `Due ${fmtDate(due)}.${first.phone ? ` Call ${first.phone} to schedule the visit.` : ""}`,
-        entityType: "customer",
-        entityId: first.customerId,
-        link: `/refills?customer=${first.customerId}`,
-        assignedRole: "sales",
-        dueDate: due,
-      });
+      const daysLeft = daysBetween(today, due);
+      const late = -daysLeft;
+      const label = KIND_LABEL[kind];
+      const preview = listPreview(list.map((r) => `${r.qty > 1 ? r.qty + "× " : ""}${r.extType}${r.location ? " @ " + r.location : ""}`), 6);
+
+      // ---- internal to-do for sales (same as before: from leadDays before due, one alert per group)
+      if (daysLeft <= params.leadDays) {
+        out.push({
+          dedupeKey: `${kind === "refill" ? "rf" : "hpt"}:${first.customerId}:${due}`,
+          severity: late > 0 ? "critical" : late >= -3 ? "warning" : "info",
+          title: `${kind === "refill" ? "Refill" : "HPT (pressure test)"} ${describeDue(due, today)} · ${first.customer}: ${plural(units, "extinguisher")}`,
+          message: `${preview}. Due ${fmtDate(due)}.${first.phone ? ` Call ${first.phone} to schedule the visit.` : ""}`,
+          entityType: "customer",
+          entityId: first.customerId,
+          link: `/refills?customer=${first.customerId}`,
+          assignedRole: "sales",
+          dueDate: due,
+        });
+      }
+
+      // ---- owner alert once the due date has passed (stays open until the refill is recorded)
+      if (late > 0 && params.expiredAlertOwner === 1) {
+        out.push({
+          dedupeKey: `rfx:${kind}:${first.customerId}:${due}`,
+          severity: "critical",
+          title: `Expired: ${label.toLowerCase()} for ${first.customer} was due ${fmtDate(due)} (${plural(units, "extinguisher")})`,
+          message: `${preview}. Still not ${kind === "refill" ? "refilled" : "tested"} ${plural(late, "day")} after the due date. Check with sales why the visit is not booked.`,
+          entityType: "customer",
+          entityId: first.customerId,
+          link: `/refills?customer=${first.customerId}`,
+          assignedRole: "admin",
+          dueDate: due,
+        });
+      }
+
+      // ---- customer reminder ladder: at most one stage per group per run
+      const stage = stageToSend(ladder, daysLeft, sentBy.get(`${first.customerId}|${kind}|${due}`) ?? []);
+      if (stage == null) return;
+      // claim the stage first: the unique index makes a second (or parallel) run a no-op
+      const [claimed] = await db
+        .insert(refillReminders)
+        .values({ customerId: first.customerId, kind, dueDate: due, stage, units })
+        .onConflictDoNothing()
+        .returning({ id: refillReminders.id });
+      if (!claimed) return;
+      actions++;
+      const email = first.email?.trim();
+      const tooOld = stage === EXPIRED_STAGE && late > EXPIRED_EMAIL_MAX_DAYS;
+      if (params.emailCustomer === 1 && first.autoReminders && email && !tooOld) {
+        const tpl = refillReminderEmail({
+          customerName: first.customer, contactPerson: first.contactPerson, kind, dueDate: due, daysLeft, stage, company,
+          units: list.map((r) => ({ extType: r.extType, qty: Number(r.qty || 1), location: r.location })),
+        });
+        const outboxId = await queueEmail(db, { to: email, subject: tpl.subject, html: tpl.html, agent: "refill_due", entityType: "customer", entityId: first.customerId });
+        await db.update(refillReminders).set({ emailOutboxId: outboxId }).where(eq(refillReminders.id, claimed.id));
+        emails++;
+        notes.push(`${stageLabel(stage)}: ${label.toLowerCase()} email to ${first.customer}`);
+      }
     };
+
     const refill = rows.filter((r) => r.nextDueDate <= horizon);
-    for (const list of groupBy(refill, (r) => `${r.customerId}|${r.nextDueDate}`).values()) emit("refill", list, list[0].nextDueDate);
+    for (const list of groupBy(refill, (r) => `${r.customerId}|${r.nextDueDate}`).values()) await handle("refill", list, list[0].nextDueDate);
     const hpt = rows.filter((r) => r.hptDueDate && r.hptDueDate <= horizon);
-    for (const list of groupBy(hpt, (r) => `${r.customerId}|${r.hptDueDate}`).values()) emit("hpt", list, list[0].hptDueDate as string);
-    return { alerts: out };
+    for (const list of groupBy(hpt, (r) => `${r.customerId}|${r.hptDueDate}`).values()) await handle("hpt", list, list[0].hptDueDate as string);
+    if (notes.length > 5) notes.splice(5, notes.length - 5, `and ${notes.length - 5} more`);
+    return { alerts: out, emails, actions, notes };
   },
 });
 

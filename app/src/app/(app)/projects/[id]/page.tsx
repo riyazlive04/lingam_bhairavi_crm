@@ -20,6 +20,7 @@ import { HistoryFeed, HistoryFilters, applyHistoryFilter, historyFilter, type Hi
 import { BuyVsSellTable } from "../_components/buy-vs-sell";
 import { projectBuyVsSell } from "@/lib/reports";
 import { LinkedPosCard } from "../../purchase-orders/_components/linked-pos-card";
+import { EstimateVsActualCard } from "../../quotations/_components/estimate-vs-actual";
 import { addProjectNote, setProjectStatus } from "../actions";
 
 export const metadata = { title: "Project" };
@@ -276,6 +277,8 @@ export default async function ProjectSheetPage({ params, searchParams }: { param
               </p>
             )}
           </SectionCard></div>
+
+          {acc.full && p.quotationId != null && <EstimateVsActualCard quotationId={p.quotationId} showQuoteLink={canQuotes} />}
 
           <div className="grid gap-4 xl:grid-cols-2">
             <div data-help="project-cost-breakdown"><SectionCard title="Cost breakdown">

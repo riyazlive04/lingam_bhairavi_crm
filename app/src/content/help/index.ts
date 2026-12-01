@@ -3,8 +3,16 @@ import type { HelpScreen } from "./types";
 import { sellDeliverScreens } from "./screens/sell-deliver";
 import { buyMoneyScreens } from "./screens/buy-money";
 import { projectsServiceAdminScreens } from "./screens/projects-service-admin";
+import { remindersSecurityHelpScreens } from "./screens/v3-reminders-security";
+import { advisorHelpScreens } from "./screens/v3-advisor";
+import { estimateHelpScreens } from "./screens/v3-estimate";
+import { leadsHelpScreens } from "./screens/v3-leads";
+import { tallyHelpScreens } from "./screens/v3-tally";
+import { nbcHelpScreens } from "./screens/v3-nbc";
 
-export const HELP_SCREENS: HelpScreen[] = [...sellDeliverScreens, ...buyMoneyScreens, ...projectsServiceAdminScreens];
+export const HELP_SCREENS: HelpScreen[] = [...sellDeliverScreens, ...buyMoneyScreens, ...projectsServiceAdminScreens,
+  ...remindersSecurityHelpScreens, ...advisorHelpScreens, ...estimateHelpScreens, ...leadsHelpScreens, ...tallyHelpScreens, ...nbcHelpScreens,
+];
 
 /** "/quotations/[id]" matches "/quotations/12"; most specific (most static segments) wins. */
 export function helpForPath(pathname: string): HelpScreen | null {

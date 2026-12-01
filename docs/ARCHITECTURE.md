@@ -20,7 +20,7 @@
 - Email: `nodemailer` → **Office 365 SMTP** (`smtp.office365.com:587` STARTTLS) through an outbox table. In demo mode, emails are logged instead of sent.
 - Scheduling: **Vercel Cron**, daily at 08:00 IST (`30 2 * * *` UTC in `app/vercel.json`) → `/api/cron/agents` (Bearer `CRON_SECRET`). The agents also refresh at login if the last run is more than 6 hours old.
 - UI: one design system (tokens, page patterns and components in `src/components/patterns`, navigation model in `src/components/nav.ts`). See [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md).
-- Hosting: Vercel project `lbe-fire-crm` in region `bom1` (Mumbai), with Neon Postgres through the Vercel Marketplace.
+- Hosting: Vercel project `lbe-fire-crm` in region `iad1` (US East), next to the Neon Postgres database (us-east-1) so each query stays local. Moving both to Singapore, or to the Hostinger VPS, is the go-live option for Indian data residency.
 
 ## 3. Logical view
 ```
@@ -29,7 +29,7 @@ Browser (desktop / phone)
    ▼
 Vercel Edge Middleware ── JWT verify + RBAC route gate + security headers
    ▼
-Next.js server (Node runtime, bom1)
+Next.js server (Node runtime, iad1)
    ├─ Server Components (pages)  ── read via Drizzle
    ├─ Server Actions (mutations) ── zod validate → requireWrite → transaction → audit_log
    ├─ Route handlers: /api/auth/*, /api/cron/agents, /…/export (xlsx)

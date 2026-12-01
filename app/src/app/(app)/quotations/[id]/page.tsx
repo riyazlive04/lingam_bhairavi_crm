@@ -28,6 +28,9 @@ import { ApprovalPanel, type ApprovalHistoryEntry } from "../_components/approva
 import { CostMeta } from "../_components/cost-meta";
 import { FollowUpForm, LostForm } from "../_components/forms";
 import { QuoteLinesTable } from "../_components/lines-table";
+import { EstimateSection } from "../_components/estimate-section";
+import { EstimateSummaryCard } from "../_components/estimate-summary";
+import { ShortfallCallout } from "../../purchase-advisor/_components/shortfall-callout";
 
 export const metadata = { title: "Quotation" };
 
@@ -105,11 +108,12 @@ export default async function QuotationDetailPage({ params, searchParams }: { pa
   const showApproval = isEditableStatus(q.status) && (reasons.length > 0 || q.approvalStatus !== "not_required");
 
   // ------------------------------------------------------------------ tabs and the inline action forms (?action=)
-  const tab = activeTab(sp.tab, ["lines", "follow-ups", "details"] as const);
+  const tab = activeTab(sp.tab, showCost ? (["lines", "estimate", "follow-ups", "details"] as const) : (["lines", "follow-ups", "details"] as const));
   const tabParams = { tab: sp.tab };
   const relatedCount = orders.length + projs.length + family.length;
   const tabItems: TabItem[] = [
     { id: "lines", label: <span data-help="quote-tab-lines">Bill of quantities</span>, count: totals.lineCount },
+    ...(showCost ? [{ id: "estimate", label: <span data-help="quote-tab-estimate">Estimate</span> }] : []),
     { id: "follow-ups", label: <span data-help="quote-tab-follow-ups">Follow-ups</span>, count: fups.length, alert: !!overdue },
     { id: "details", label: <span data-help="quote-tab-details">Details</span>, count: relatedCount || undefined },
   ];
@@ -336,10 +340,12 @@ export default async function QuotationDetailPage({ params, searchParams }: { pa
               )}
             </SectionCard></div>
           )}
+          {showCost && tab !== "estimate" && <EstimateSummaryCard quotationId={id} lines={lines} discountPct={q.discountPct} minMarginPct={pricing.minMarginPct} />}
         </>
       }
     >
       {actionCard}
+      <ShortfallCallout quotationId={q.id} role={user.role} />
 
       {tab === "lines" && (
         lines.length === 0 ? (
@@ -424,6 +430,10 @@ export default async function QuotationDetailPage({ params, searchParams }: { pa
             ]} />
           </SectionCard></div>
         </>
+      )}
+
+      {tab === "estimate" && showCost && (
+        <EstimateSection quotationId={id} status={q.status} discountPct={q.discountPct} lines={lines} minMarginPct={pricing.minMarginPct} writable={writable} />
       )}
     </DetailPage>
   );

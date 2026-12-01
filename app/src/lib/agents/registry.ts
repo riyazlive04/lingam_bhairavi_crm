@@ -4,6 +4,9 @@ import { lowStockAgent, pendingDeliveryAgent, refillDueAgent, stalePriceAgent } 
 import { payablesAgent, receivablesAgent } from "./finance";
 import { dataHygieneAgent, projectBudgetAgent } from "./hygiene";
 import { amcServiceAgent } from "./service";
+import { leadFollowupAgent } from "./leads";
+import { securityCheckAgent } from "./security";
+import { stockShortfallAgent } from "./advisor";
 import type { Agent } from "./types";
 
 /** Execution order matters: quote_expiry first so follow-up alerts for just-expired quotes are cleared in the same run. */
@@ -20,6 +23,9 @@ export const AGENTS: Agent[] = [
   lowStockAgent,
   projectBudgetAgent,
   dataHygieneAgent,
+  leadFollowupAgent,
+  securityCheckAgent,
+  stockShortfallAgent,
 ];
 
 export const AGENT_MAP = new Map(AGENTS.map((a) => [a.key, a]));

@@ -4,6 +4,7 @@ import { requireUser } from "@/lib/auth";
 import { canRead, canWrite } from "@/lib/rbac";
 import { addDays, qty, todayIST } from "@/lib/format";
 import { getPoTerms, soPrefill } from "@/lib/purchase-orders";
+import { parsePrefillLines } from "@/lib/advisor-core";
 import { Flash, LinkButton } from "@/components/ui";
 import { Callout, FormPage } from "@/components/patterns";
 import { PurchaseOrderForm, type POFLine } from "../_components/po-form";
@@ -12,7 +13,7 @@ import { savePurchaseOrder } from "../actions";
 
 export const metadata = { title: "New purchase order" };
 
-export default async function NewPurchaseOrderPage({ searchParams }: { searchParams: Promise<{ salesOrderId?: string; vendor?: string; project?: string; err?: string }> }) {
+export default async function NewPurchaseOrderPage({ searchParams }: { searchParams: Promise<{ salesOrderId?: string; vendor?: string; project?: string; lines?: string; err?: string }> }) {
   const user = await requireUser("purchaseOrders");
   if (!canWrite(user.role, "purchaseOrders")) redirect("/forbidden");
   const sp = await searchParams;
@@ -29,7 +30,12 @@ export default async function NewPurchaseOrderPage({ searchParams }: { searchPar
     getPoTerms(db),
   ]);
   const vendor = data.vendors.find((v) => v.active && String(v.id) === sp.vendor);
-  const lines: POFLine[] = (pre?.lines ?? []).map((l, i) => ({
+  // ?lines=itemId:qty,... from the purchase advisor (What to buy); rate 0 = the form fills this vendor's last rate
+  const advised: POFLine[] = pre ? [] : parsePrefillLines(sp.lines).flatMap((l, i) => {
+    const it = data.items.find((x) => x.id === l.itemId);
+    return it ? [{ key: `adv${it.id}-${i}`, itemId: it.id, description: "", qty: l.qty, rate: 0, gstRate: it.gstRate, salesOrderLineId: null, soInfo: "Suggested by What to buy" }] : [];
+  });
+  const lines: POFLine[] = advised.length ? advised : (pre?.lines ?? []).map((l, i) => ({
     key: `so${l.salesOrderLineId}-${i}`, itemId: l.itemId, description: "", qty: l.toOrder, rate: 0, gstRate: l.gstRate,
     salesOrderLineId: l.salesOrderLineId,
     soInfo: `${qty(l.soQty)} ordered by customer, ${qty(l.deliveredQty)} delivered${l.alreadyOrdered ? `, ${qty(l.alreadyOrdered)} already on other POs` : ""}`,

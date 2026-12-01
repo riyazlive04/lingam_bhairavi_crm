@@ -1,0 +1,176 @@
+# Tally integration
+
+**Prepared by:** Sirah Digital · **Status:** version 3 build, verified against the built-in demo Tally only · **Date:** 1 December 2026 · **Related:** [ARCHITECTURE.md](ARCHITECTURE.md), [meetings/2026-11-30-client-review.md](meetings/2026-11-30-client-review.md) (topic 8)
+
+## 1. Why
+
+Linga Bhairavi Enterprise keeps its books in Tally on a cloud host. CSV export and import did not work for them: staff forgot to run it, the two systems drifted apart and the alerts in the CRM became wrong. This integration talks to Tally directly, every morning and whenever someone presses **Sync now**, so nobody types a document twice.
+
+## 2. How it works
+
+Tally (TallyPrime and Tally ERP 9) has a built-in HTTP server, port 9000 by default. Programs POST an XML "envelope" to it:
+
+- **Import Data** with a `TALLYMESSAGE` creates or alters masters (ledgers, stock items) and vouchers.
+- **Export** with a small inline collection definition reads vouchers, ledger balances and the company list.
+
+The CRM builds this XML itself (`app/src/lib/tally/xml.ts`, no extra packages) and reads Tally's replies with a small tolerant parser. The sync engine is `app/src/lib/tally/sync.ts`. The page is **Money > Tally sync** (`/integrations/tally`), open to admin and accounts.
+
+### One sync run
+
+1. **Masters first:** customers (as Sundry Debtors ledgers), vendors (as Sundry Creditors ledgers) and, if turned on, stock items.
+2. **Vouchers:** sales invoices, posted purchase bills, posted credit notes, posted debit notes, receipts (including advances) and payments to vendors, dated on or after the start date in the settings.
+3. **Skip unchanged:** each record's XML is hashed and stored in `tally_links`. If nothing changed since the last push, the record is skipped. If it changed, it is sent again as an alteration of the same voucher or ledger.
+4. **Pull receipts:** receipts entered directly in Tally in the last 45 days are read back. When the CRM invoice number is in the bill-wise reference or the narration, the CRM records a payment and updates the invoice's paid amount and status (business rule 6). Each Tally receipt is remembered by its GUID, so pulling twice never pays an invoice twice.
+5. **Balances:** the closing balance of every Sundry Debtors ledger is read for the reconciliation table.
+6. **Run log:** a `tally_sync_runs` row with counts, every failed record and its reason, and a one-line summary. One bad record never stops the run.
+
+Daily sync runs at 8:00 AM IST, right after the automation agents, inside the same scheduled job. It only runs when sync is turned on, and a Tally failure never affects the agents.
+
+## 3. What syncs, and which way
+
+| Record | Direction | When | Tally object |
+|---|---|---|---|
+| Customer | CRM to Tally | Active customers and any customer on a synced document | Ledger under Sundry Debtors, bill-wise on |
+| Vendor | CRM to Tally | Active vendors and any vendor on a synced document | Ledger under Sundry Creditors, bill-wise on |
+| Item | CRM to Tally | Only when "Stock items" is ticked (off by default) | Stock item with unit, HSN and GST rate |
+| Sales invoice | CRM to Tally | Issued, part paid or paid | Sales voucher |
+| Purchase invoice | CRM to Tally | Posted | Purchase voucher |
+| Customer return | CRM to Tally | Posted | Credit Note voucher |
+| Vendor return | CRM to Tally | Posted | Debit Note voucher |
+| Payment received, advance | CRM to Tally | Recorded | Receipt voucher |
+| Payment to vendor | CRM to Tally | Recorded | Payment voucher |
+| Receipt entered in Tally | Tally to CRM | Matched to an open CRM invoice | CRM payment (direction in) |
+| Debtor balances | Tally to CRM | Every run | Shown in the reconciliation table only |
+
+Not synced in this version: cancelled documents (cancel them in Tally by hand), applying an advance or a credit note to an invoice (do the bill-wise adjustment in Tally), expenses, stock movements, and payments to vendors entered in Tally.
+
+## 4. Field mapping
+
+### Customer and vendor ledgers
+
+| CRM field | Tally field | Notes |
+|---|---|---|
+| Name | `NAME` | A vendor whose name is also a customer gets " (Supplier)" added, because Tally ledger names must be unique |
+| (fixed) | `PARENT` | Sundry Debtors or Sundry Creditors |
+| (fixed) | `ISBILLWISEON` | Yes |
+| Address, city | `ADDRESS.LIST` | Up to 5 lines |
+| State | `LEDSTATENAME` | The state in the GSTIN wins; blank means Tamil Nadu |
+| GSTIN | `PARTYGSTIN`, `GSTREGISTRATIONTYPE` | Regular with a GSTIN, Unregistered without |
+| Contact person, phone, email | `LEDGERCONTACT`, `LEDGERPHONE`, `EMAIL` | |
+| Payment terms days | `BILLCREDITPERIOD` | For example "30 Days" |
+
+TallyPrime 3 and later keep GST and address details in dated lists (`LEDGSTREGDETAILS.LIST`, `LEDMAILINGDETAILS.LIST`). Both forms are sent; older releases ignore the newer tags.
+
+### Vouchers
+
+| CRM field | Tally field | Notes |
+|---|---|---|
+| Document number | `VOUCHERNUMBER` | Purchases use the supplier's bill number |
+| Date | `DATE`, `EFFECTIVEDATE` | YYYYMMDD |
+| Customer or vendor | `PARTYLEDGERNAME`, party ledger entry | |
+| Total | Party ledger entry `AMOUNT` | Debit is negative with `ISDEEMEDPOSITIVE` Yes; credit is positive with No |
+| Subtotal (taxable value) | Sales or purchase ledger entry | Or one inventory entry per item in item invoice mode |
+| Tax amount | CGST and SGST (half each) or IGST ledger entries | IGST when the place of supply is not Tamil Nadu |
+| Total minus subtotal minus tax | Round off ledger entry | Only when not zero |
+| Invoice number | `BILLALLOCATIONS.LIST` on the party | New Ref for invoices and bills; Agst Ref for receipts, payments and notes linked to an invoice; Advance for advances |
+| Lines | `NARRATION` (accounting invoice) or `ALLINVENTORYENTRIES.LIST` (item invoice) | |
+| GSTIN, place of supply | `PARTYGSTIN`, `PLACEOFSUPPLY`, `STATENAME` | |
+| Payment mode | Cash ledger for cash, bank ledger for bank, UPI and cheque | |
+| CRM record id | `REMOTEID` (for example `LBE-CRM-sales_invoice-12`) | So a re-push alters the same voucher |
+
+Every voucher is checked to add up to exactly zero before it is sent.
+
+| Voucher | Party | Other side |
+|---|---|---|
+| Sales | Debit total | Credit sales, output GST, round off |
+| Purchase | Credit total | Debit purchase, input GST, round off |
+| Credit Note | Credit total | Debit sales, output GST |
+| Debit Note | Debit total | Credit purchase, input GST |
+| Receipt | Credit amount | Debit cash or bank |
+| Payment | Debit amount | Credit cash or bank |
+
+### Receipts pulled from Tally
+
+| Tally field | CRM field |
+|---|---|
+| `GUID` | `tally_links.tally_guid` (entity "payment") |
+| `VOUCHERNUMBER` | Payment reference "Tally 123" and `tally_links.tally_voucher_no` |
+| `DATE` | Payment date |
+| Party entry amount, or bill-wise line amount | Payment amount, never more than the invoice outstanding |
+| `BILLALLOCATIONS.LIST` name, else `NARRATION` / `REFERENCE` | Which CRM invoice is paid |
+| `NARRATION` | Payment notes |
+
+The party in Tally must be the invoice's customer. Receipts that cannot be matched are listed in the run as notes, for the accounts team to record by hand.
+
+## 5. Ledger setup in Tally
+
+Before the first live sync, these ledgers must exist in Tally with the names typed in **Settings > Ledger names**:
+
+- Sales and Purchase ledgers (with GST applicability set, if Tally is to compute GST returns from them)
+- Output CGST, Output SGST, Output IGST (Duties and Taxes, type of duty GST, tax type Central, State, Integrated)
+- Input CGST, Input SGST, Input IGST
+- Round off (Indirect Expenses or Indirect Incomes)
+- Cash and the bank account used for receipts and payments
+
+Sundry Debtors and Sundry Creditors must have "Maintain balances bill-by-bill" on. Voucher type names can be changed in Settings if the client renamed them. For item invoices, every unit of measure (Nos, Mtr, Set and so on) must exist in Tally.
+
+## 6. How to connect
+
+The same steps are on the page under **How to connect**, written for the client's IT person.
+
+1. In TallyPrime: F1 Help > Settings > Connectivity, set "TallyPrime acts as" to Both (or Server) and the port to 9000. In ERP 9: F12 Configure > Advanced Configuration. Restart Tally and keep the company open.
+2. Make port 9000 reachable from the CRM, safely (section 7).
+3. In the CRM: Settings tab, choose Live, enter the address and the company name exactly as Tally shows it, set the start date, and save.
+4. Press **Test connection** on the Overview tab. It lists the open companies.
+5. Press **Sync now** and read the run history.
+
+## 7. Security
+
+- Tally's HTTP server has no login of its own. Port 9000 must never be open to the whole internet.
+- Recommended: a reverse proxy (nginx or Caddy) in front of Tally with HTTPS and either a user name and password or a shared secret header. Both are supported in Settings.
+- Alternative: a firewall rule that only allows the CRM server's outgoing addresses.
+- Secrets are stored sealed (AES-256-GCM, key derived from `AUTH_SECRET`). The page only shows dots and the last 2 characters. If `AUTH_SECRET` changes, the page asks for the secret again. Secrets are never written to the audit log.
+- The address may not point at this server itself or at cloud metadata addresses.
+- Only admin and accounts can see the page; every save, test and sync is in the audit log.
+- Demo mode uses a simulated Tally inside the CRM. The sync calls it directly in memory. It is also reachable at `/api/integrations/tally-sim`, but only for a signed-in session, only while the settings are in demo mode, and only with a server-side token derived from `AUTH_SECRET` that is never sent to browsers.
+
+## 8. Demo mode
+
+The demo database ships with sync turned on in demo mode, typical ledger names and three past runs (one with a "Missing GSTIN" error on a purchase bill and an unmatched receipt note). The simulated Tally:
+
+- checks every master and voucher the way Tally would (names present, valid dates and GSTINs, `ISDEEMEDPOSITIVE` matching the sign, bill-wise lines adding up, every voucher balancing to zero) and answers in Tally's reply format, with `LINEERROR` for anything wrong
+- returns 2 sample receipts for the oldest open invoices (one matched by bill reference, one by narration), with fixed GUIDs, so syncing again changes nothing
+- returns debtor balances equal to the CRM figures except one customer (₹1,180 apart) and one Tally-only ledger, so the reconciliation table shows a difference
+
+Verified in automated tests (`app/tests/tally.test.ts`, 42 tests): escaping, dates, amounts, GST split, sign conventions, zero balance on 600 random vouchers in both invoice modes, reply parsing, receipt matching, settings validation, and a full run against the simulator on a seeded database (107 records sent, 2 receipts applied, a second run sends nothing and applies nothing).
+
+## 9. Limitations and what must be confirmed on their real Tally
+
+Everything above is tested against the simulator only. These points follow Tally's documented XML format but must be checked on the client's Tally, edition and release before go-live:
+
+1. **Envelope format.** Import uses the classic `Import Data` envelope; export uses `TALLYREQUEST Export, TYPE Collection` with an inline TDL collection. Both work on TallyPrime and recent ERP 9 releases; older ERP 9 releases may need a change.
+2. **Re-push behaviour.** First push uses `ACTION="Create"`; changes use `ACTION="Alter"` with `REMOTEID` and `TAGNAME="Voucher Number"`. If Tally says a ledger or voucher already exists, the engine retries as Alter. Confirm Tally alters rather than duplicates.
+3. **GST ledgers.** One ledger per tax type is assumed. If they keep a ledger per rate (Output CGST 9%, 6%, 2.5%), the builder must split tax by rate.
+4. **GST on vouchers.** We send party GSTIN and place of supply, not the per-item GST details Tally uses for GSTR-1 in item invoices. Check GSTR-1 in Tally after a test sync.
+5. **Bill-wise details.** New Ref on invoices, Agst Ref on receipts, payments and notes, Advance on advances. Confirm this matches how their accounts team adjusts bills.
+6. **Voucher numbering.** If their voucher types number automatically, Tally may ignore the CRM number. Set them to Manual or "Automatic (Manual Override)".
+7. **Existing ledgers.** If their customer ledgers have different names from the CRM, the first sync creates new ledgers. A name mapping screen is not built yet; for now the names should be aligned first.
+8. **Character set.** Requests are UTF-8. ERP 9 may need UTF-16 for non-English text.
+9. **Receipt filter.** `$$IsReceipt:$VoucherTypeName` picks all receipt-type vouchers, including renamed ones. Confirm on their release.
+10. **Cancelled or edited documents.** A cancelled CRM invoice is not cancelled in Tally automatically. An edited document is altered on the next sync.
+11. **Timing.** Records are sent one at a time so each error is tied to its record. A run stops pushing after about 30 seconds (daily) or 45 seconds (by hand) and continues next time. The first sync of a full year may need a few runs.
+12. **Auto-push on issue** (sending a document the moment it is issued) is out of scope for now; documents go at the next daily sync or Sync now.
+
+## 10. What we need from LBE
+
+- Tally edition and release (TallyPrime 4, 5, or ERP 9), and the cloud host.
+- The address and port we can reach, and how it will be protected (proxy with password, secret header, or IP allow list).
+- The company name exactly as Tally shows it, and the financial year to start from.
+- Ledger names for sales, purchase, CGST, SGST, IGST (output and input), round off, cash and bank, and whether they use one ledger per GST rate.
+- Whether they keep stock in Tally (item invoices) or only accounts.
+- Voucher type names and numbering method.
+- A copy of their Tally company (or a test company) to run the first sync against before touching the live books.
+
+---
+
+Prepared by Sirah Digital · https://sirahdigital.in/

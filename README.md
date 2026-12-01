@@ -128,7 +128,7 @@ Full document: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · Code conventions 
 - **Postgres on Neon** (Vercel Marketplace) through **Drizzle ORM**, with embedded **PGlite** for the local and offline demo. Migrations are embedded and applied automatically, and the first boot seeds the database.
 - **Version 2 upgrade path:** migration `0001` is additive only (new tables and columns with defaults). On a database that already has data, a one-time upgrade fills the new fields, guarded by the settings keys `migrations.v2_backfill_done` and `migrations.v2_demo_seeded`; if it fails, it is logged and the app still starts (ADR-007).
 - Auth: bcrypt and an httpOnly JWT cookie. Role checks run in middleware, on every page and in every action, and the session is checked against the database on each request
-- Email: outbox table → Office 365 SMTP · Excel: exceljs · Cron: Vercel Cron (Mumbai region `bom1`, `app/vercel.json`)
+- Email: outbox table → Office 365 SMTP · Excel: exceljs · Cron: Vercel Cron (region `iad1`, next to the database, `app/vercel.json`)
 - Rule engine: `app/src/lib/agents/` (12 agents, plain and predictable SQL and TypeScript)
 - UI: one design system with shared page patterns (list, detail, form, board, report, A4 document) and a single navigation model in `app/src/components/nav.ts` (ADR-009)
 

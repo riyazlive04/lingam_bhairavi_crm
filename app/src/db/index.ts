@@ -91,6 +91,23 @@ async function upgradeExisting(db: DB) {
   } catch (e) {
     console.error("[db] version 2 upgrade step failed (boot continues):", e);
   }
+  try {
+    const { eq } = await import("drizzle-orm");
+    const flag = async (key: string) => (await db.select().from(schema.settings).where(eq(schema.settings.key, key)).limit(1))[0]?.value === true;
+    const mark = (key: string) => db.insert(schema.settings).values({ key, value: true })
+      .onConflictDoUpdate({ target: schema.settings.key, set: { value: true } });
+    const { seedV3Reference, seedV3Demo } = await import("./seed-v3");
+    if (!(await flag("migrations.v3_reference_done"))) {
+      await seedV3Reference(db);
+      await mark("migrations.v3_reference_done");
+    }
+    if (process.env.SEED_V2_DEMO === "1" && !(await flag("migrations.v3_demo_seeded"))) {
+      await seedV3Demo(db);
+      await mark("migrations.v3_demo_seeded");
+    }
+  } catch (e) {
+    console.error("[db] version 3 upgrade step failed (boot continues):", e);
+  }
 }
 
 async function init(): Promise<DB> {
