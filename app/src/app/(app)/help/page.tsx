@@ -5,11 +5,12 @@
  * Query: ?role=<role> picks the role (tabs and guide), ?topic=<id> opens that video, ?guide=<slug>.
  * Open to every signed-in user (not mapped in ROUTE_MODULES, so the middleware only checks the login).
  */
-import { ArrowLeft, ArrowRight, BookOpen, CircleHelp, ExternalLink, Keyboard, LifeBuoy } from "lucide-react";
+import { ArrowLeft, ArrowRight, BookOpen, CircleHelp, Download, ExternalLink, Keyboard, LifeBuoy, Printer, Video } from "lucide-react";
 import { requireUser } from "@/lib/auth";
 import { ROLES, type Role } from "@/lib/constants";
 import { renderMarkdown } from "@/lib/markdown";
 import { GUIDES } from "@/content/guides.generated";
+import { TRAINING_VIDEOS } from "@/content/help/videos.generated";
 import { EmptyState, PageHeader, buttonClass } from "@/components/ui";
 import { Callout, Prose, SectionCard, StatusPill, SummaryRows, Tabs, type TabItem } from "@/components/patterns";
 import { HelpHub } from "@/components/help/help-hub";
@@ -56,6 +57,32 @@ export default async function HelpPage({ searchParams }: { searchParams: Promise
 
       <HelpHub userRole={user.role} initialRole={pickedRole} initialTopic={sp.topic} />
 
+      {TRAINING_VIDEOS.length > 0 && (
+        <section id="videos" className="mt-10 scroll-mt-24 space-y-4" aria-labelledby="videos-title">
+          <div>
+            <h2 id="videos-title" className="font-display text-xl font-bold text-ink">Training videos</h2>
+            <p className="mt-1 text-sm text-ink-soft">One video per role with the main daily tasks, captions on screen. Download it to watch offline or to send to a new joiner.</p>
+          </div>
+          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+            {[...TRAINING_VIDEOS].sort((a, b) => Number(b.role === user.role) - Number(a.role === user.role)).map((v) => (
+              <SectionCard key={v.role} icon={Video} title={v.title} dataHelp={`video-${v.role}`}
+                description={`${Math.ceil(v.seconds / 60)} min · ${v.tasks.length} tasks`}
+                actions={v.role === user.role ? <StatusPill semantic="success" label="Your role" /> : undefined}>
+                <video controls preload="none" poster={v.poster} src={v.src} className="aspect-[1280/976] w-full rounded-lg bg-black"
+                  aria-label={`Training video for ${v.title}`} />
+                <details className="mt-3 text-sm">
+                  <summary className="cursor-pointer text-brand-700 dark:text-brand-300">What it covers</summary>
+                  <ol className="mt-2 list-decimal space-y-1 pl-5 text-ink-soft">{v.tasks.map((t) => <li key={t}>{t}</li>)}</ol>
+                </details>
+                <a href={v.src} download={`LBE CRM training - ${v.title}.mp4`} className={buttonClass("secondary", "sm", "mt-3")}>
+                  <Download className="icon-sm" aria-hidden /> Download ({(v.bytes / 1048576).toFixed(1)} MB)
+                </a>
+              </SectionCard>
+            ))}
+          </div>
+        </section>
+      )}
+
       <div id="guide" className="mt-10 scroll-mt-24 grid gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="min-w-0 space-y-4">
           <div>
@@ -69,7 +96,14 @@ export default async function HelpPage({ searchParams }: { searchParams: Promise
               icon={BookOpen}
               title={`${current.title} guide`}
               description={current.role ? `For the ${ROLES[current.role]} role` : undefined}
-              actions={current.role === user.role ? <StatusPill semantic="success" label="Your role" /> : undefined}
+              actions={
+                <>
+                  {current.role === user.role && <StatusPill semantic="success" label="Your role" />}
+                  <a href={`/help/sop/${current.slug}`} className={buttonClass("secondary", "sm")} data-help="guide-sop">
+                    <Printer className="icon-sm" aria-hidden /> Print or save PDF
+                  </a>
+                </>
+              }
             >
               <Prose as="article" html={html} className="max-w-3xl" />
             </SectionCard>

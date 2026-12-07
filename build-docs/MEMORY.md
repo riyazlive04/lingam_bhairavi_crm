@@ -15,6 +15,7 @@
 | 2026-12-07 | Training videos in English, stored in the app | User |
 | 2026-12-07 | Keep agents rule-based; explain to the client why (no AI) | User. Budget and predictability |
 | 2026-12-07 | No TN rows seeded; real TN Fire Act table is a client input | Engine never invents a requirement |
+| 2026-12-07 | Training videos = MP4 per role built from existing help captures + printable SOP pages; no live screen recording | User. In-app walkthroughs already existed; MP4s are for sharing/offline |
 
 ## Constraints and conventions
 - Pushing `main` deploys to production Vercel. Work happens on a feature branch.

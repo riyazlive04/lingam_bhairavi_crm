@@ -142,9 +142,9 @@ export const nbcHelpScreens: HelpScreen[] = [
         steps: [
           { target: "rule-table", text: "Rows are grouped by occupancy, with R or NR for each system.", action: { kind: "look" } },
           { target: "rule-edit", text: "Click Edit on a row to change a cell, a figure or a note number.", action: { kind: "click" } },
-          { target: "rule-add", text: "Click Add rule to type a new row from the printed table.", action: { kind: "click" } },
-          { target: "rule-template-map", text: "Pick the standard BOQ for each system, used for draft quotations.", action: { kind: "look" } },
-          { target: "rule-template-save", text: "Click Save quotation settings.", action: { kind: "click" } },
+          { target: "rule-add", text: "Click Add rule to type a new row from the printed table.", action: { kind: "look" }, path: "/site-surveys/rules" },
+          { target: "rule-template-map", text: "Pick the standard BOQ for each system, used for draft quotations.", action: { kind: "look" }, path: "/site-surveys/rules" },
+          { target: "rule-template-save", text: "Click Save quotation settings.", action: { kind: "click" }, path: "/site-surveys/rules" },
         ],
         tips: [
           "Open surveys pick up a change when someone clicks Check again on the survey.",

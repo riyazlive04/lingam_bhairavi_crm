@@ -39,5 +39,5 @@ See [MEMORY.md](MEMORY.md). Key constraints:
 ## Open questions (need answers before or while building)
 - **Q1 AI vs rules.** Sudha asked for "intelligent agents" (30 Nov), and on 2 Dec we said "AI will recommend". Proposal: keep NBC/TN rule-based (it's a safety code: every answer must trace to a rule) and say so to the client. Decide with the user.
 - **Q2 Combining NBC + TN.** Proposal: the stricter rule wins (a system is required if either rule requires it; take the larger tank or pump figure), with both sources shown. Rajagopal to confirm.
-- **Q3 Video language and hosting.** English captions or Tamil? Videos in the repo (~25 MB) or on unlisted YouTube?
+- **Q3 Video language and hosting.** English captions or Tamil? Videos in the repo (~25 MB) or on unlisted YouTube? **Decided 2026-12-07:** English, in the app (repo, 18 MB). Q1 decided: keep rules. Q2 decided: show both, owner picks.
 - **Q4 Production hosting.** Vercel + Neon (current) or a VPS (what we told Sudha). This affects attachment storage size limits.

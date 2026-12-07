@@ -10376,8 +10376,17 @@ export const HELP_CAPTURES: Record<string, HelpCapture> = {
         "src": "/help/site-surveys-fill/1.webp",
         "box": {
           "x": 301,
-          "y": 491,
+          "y": 381,
           "w": 854,
+          "h": 38
+        }
+      },
+      {
+        "src": "/help/site-surveys-fill/2.webp",
+        "box": {
+          "x": 301,
+          "y": 591,
+          "w": 419,
           "h": 38
         }
       },
@@ -10536,9 +10545,18 @@ export const HELP_CAPTURES: Record<string, HelpCapture> = {
         "src": "/help/site-surveys-read/4.webp",
         "box": {
           "x": 280,
-          "y": 515,
+          "y": 390,
           "w": 608,
           "h": 167
+        }
+      },
+      {
+        "src": "/help/site-surveys-read/4.webp",
+        "box": {
+          "x": 280,
+          "y": 573,
+          "w": 608,
+          "h": 203
         }
       }
     ]
@@ -10568,15 +10586,30 @@ export const HELP_CAPTURES: Record<string, HelpCapture> = {
       },
       {
         "src": "/help/site-surveys-rules/2.webp",
-        "box": null
+        "box": {
+          "x": 1037,
+          "y": 143,
+          "w": 109,
+          "h": 38
+        }
       },
       {
-        "src": "/help/site-surveys-rules/2.webp",
-        "box": null
+        "src": "/help/site-surveys-rules/3.webp",
+        "box": {
+          "x": 280,
+          "y": 157,
+          "w": 976,
+          "h": 619
+        }
       },
       {
-        "src": "/help/site-surveys-rules/2.webp",
-        "box": null
+        "src": "/help/site-surveys-rules/4.webp",
+        "box": {
+          "x": 1036,
+          "y": 704,
+          "w": 182,
+          "h": 38
+        }
       }
     ]
   },

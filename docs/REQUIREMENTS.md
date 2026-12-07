@@ -130,6 +130,7 @@ Priority: **M**ust, **S**hould, **C**ould, **W**on't (this phase). Status: `Prop
 | REQ-067 | Site survey questionnaire and NBC 2016 recommendation of required fire systems, owner approval, draft quotation from it | Rajagopalan, 2026-11-30 [40:25] | M | Sales, Owner | Built (v3) for Residential (Group A); other groups when the remaining table pages and notes are shared |
 | REQ-068 | State fire rules (TN Fire Act / GOs) shown next to NBC for sites in that state; owner picks where they differ. Other states: NBC only | Rajagopalan, 2026-12-02 [11:11] | M | Sales, Owner | Built (v4); TN rule rows to be entered once LBE shares the TN table |
 | REQ-069 | Building drawings and site photos attached to a site survey for the owner's review (PDF/JPEG/PNG/WebP, 4 MB each, 15 per survey; photos shrunk on the phone) | Rajagopalan, 2026-11-30 [41:40] | M | Sales, Engineer, Owner | Built (v4) |
+| REQ-070 | Training material for non-technical staff and new joiners: one captioned video per role (downloadable, shareable) and a printable SOP per role | Jagan, 2026-12-02 [27:48]; Rajagopalan [28:26] | M | All | Built (v4) |
 
 ---
 

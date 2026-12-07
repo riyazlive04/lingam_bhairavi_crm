@@ -14,6 +14,8 @@ for (const screen of HELP_SCREENS) {
     seen.add(t.id);
     topics.push({
       id: t.id,
+      title: t.title,
+      summary: t.summary,
       route: screen.route,
       captureAs: t.captureAs,
       capturePath: t.capturePath,
