@@ -47,6 +47,9 @@ describe("soLineToOrder", () => {
     expect(soLineToOrder({ qty: 10, deliveredQty: 0, deliveryStatus: "ordered" }, 10)).toBe(0);
     expect(soLineToOrder({ qty: 10, deliveredQty: 3, deliveryStatus: "ordered" }, 5)).toBe(5);
     expect(soLineToOrder({ qty: 10, deliveredQty: 8, deliveryStatus: "partial" }, 5)).toBe(2);
+    // customer returned 2 of 10 delivered (replacement pending): buy 2 again, with or without the original PO
+    expect(soLineToOrder({ qty: 10, deliveredQty: 10, returnedQty: 2, deliveryStatus: "partial" })).toBe(2);
+    expect(soLineToOrder({ qty: 10, deliveredQty: 10, returnedQty: 2, deliveryStatus: "partial" }, 10)).toBe(2);
   });
 });
 

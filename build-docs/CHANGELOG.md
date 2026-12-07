@@ -17,3 +17,4 @@
 | 2026-12-07 | returns-gst (REQ-049, BR-17) | Credit / debit note GST could be lowered (0 % on an 18 % line saved 6,000 instead of 7,080). GST now always comes from the original line on the server; the editor shows it read-only | see git log |
 | 2026-12-07 | quote-approval (REQ-045/047) | A quantified line with no supply or erection price now needs owner approval (Below margin mode). Before, an imported BOQ row left at 0.00 went into a sent quote with no approval | see git log |
 | 2026-12-07 | stale-price (REQ-046) | A list price on a fast-moving item (never bought) now shows "Stale, not checked" on quote lines and in BOQ import, and counts in the quote's stale callout (`isLineCostStale`, one rule for all three screens) | see git log |
+| 2026-12-07 | po-prefill (REQ-048) | "Create vendor PO" from a customer order now re-buys goods the customer returned (replacement pending); before it said "nothing left to buy" | see git log |

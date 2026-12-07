@@ -83,11 +83,12 @@ export function computePoTotals(lines: readonly { qty: number; rate: number; gst
 /**
  * Quantity of a customer SO line that still needs buying. Cancelled / delivered lines need nothing.
  * Rule 16 prefill is qty − deliveredQty; quantity already on live POs for the line is also covered, so we take
- * the larger of delivered and already-ordered (goods on a PO are usually what gets delivered).
+ * the larger of delivered and already-ordered (goods on a PO are usually what gets delivered). Goods the customer
+ * returned (replacement pending) no longer cover the line, so they are bought again.
  */
-export function soLineToOrder(l: { qty: number; deliveredQty: number; deliveryStatus: string }, alreadyOrdered = 0): number {
+export function soLineToOrder(l: { qty: number; deliveredQty: number; returnedQty?: number; deliveryStatus: string }, alreadyOrdered = 0): number {
   if (l.deliveryStatus === "cancelled" || l.deliveryStatus === "delivered") return 0;
-  const covered = Math.max(Number(l.deliveredQty) || 0, Number(alreadyOrdered) || 0);
+  const covered = Math.max(Number(l.deliveredQty) || 0, Number(alreadyOrdered) || 0) - (Number(l.returnedQty) || 0);
   return round2(Math.max(0, Number(l.qty) - covered));
 }
 
