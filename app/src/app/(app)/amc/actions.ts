@@ -1,7 +1,7 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { and, eq, inArray, isNull, or } from "drizzle-orm";
+import { and, eq, isNull, ne, or } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db";
 import { amcContracts, amcVisits } from "@/db/schema";
@@ -71,7 +71,10 @@ const RenewInput = z.object({
   visitsPerYear: z.preprocess((v) => (v === "" || v == null ? undefined : v), z.coerce.number().int().min(0).max(52).optional()),
 });
 
-/** Renew: new contract from this one with dates moved on a year (rule 19), old one becomes "renewed". */
+/**
+ * Renew: new contract from this one with dates moved on a year (rule 19). A lapsed contract becomes "renewed" now;
+ * one renewed early keeps running (visits, calls, billing) until its end date, when the service agent marks it renewed.
+ */
 export async function renewContract(form: FormData) {
   const user = await requireWrite("amc");
   const db = await getDb();
@@ -88,11 +91,15 @@ export async function renewContract(form: FormData) {
     const endDate = d.endDate ?? (d.startDate ? defaultEndDate(d.startDate) : dates.endDate);
     if (endDate < startDate) throw new UserError("End date must be on or after the start date");
     const value = round2(d.value ?? Number(old.value));
+    const lapsed = old.endDate < todayIST();
     const created = await db.transaction(async (tx) => {
-      // conditional update: a double click or a second user cannot renew the same contract twice
-      const flipped = await tx.update(amcContracts).set({ status: "renewed" })
-        .where(and(eq(amcContracts.id, old.id), inArray(amcContracts.status, ["active", "expired"]))).returning({ id: amcContracts.id });
-      if (!flipped.length) throw new UserError("This contract was already renewed or cancelled");
+      // row lock: a double click or a second user cannot renew the same contract twice
+      const [cur] = await tx.select({ status: amcContracts.status }).from(amcContracts).where(eq(amcContracts.id, old.id)).for("update");
+      if (!cur || (cur.status !== "active" && cur.status !== "expired")) throw new UserError("This contract was already renewed or cancelled");
+      const [dup] = await tx.select({ number: amcContracts.number }).from(amcContracts)
+        .where(and(eq(amcContracts.renewalOf, old.id), ne(amcContracts.status, "cancelled"))).limit(1);
+      if (dup) throw new UserError(`This contract is already renewed as ${dup.number}`);
+      if (lapsed) await tx.update(amcContracts).set({ status: "renewed" }).where(eq(amcContracts.id, old.id));
       return insertContract(tx, {
         customerId: old.customerId, projectId: old.projectId, siteAddress: old.siteAddress, systems: old.systems ?? [], scope: old.scope,
         startDate, endDate, value, billingFrequency: old.billingFrequency, visitsPerYear: d.visitsPerYear ?? old.visitsPerYear,
@@ -100,7 +107,7 @@ export async function renewContract(form: FormData) {
       }, user.id);
     });
     await audit(db, user.id, "create", "amc_contract", created.id, { renewalOf: old.id, number: created.number, value, oldValue: old.value });
-    await audit(db, user.id, "update", "amc_contract", old.id, { status: [old.status, "renewed"], renewedAs: created.id });
+    await audit(db, user.id, "update", "amc_contract", old.id, { status: lapsed ? [old.status, "renewed"] : old.status, renewedAs: created.id });
     target = flashUrl(`/amc/${created.id}`, "ok", `Renewed as ${created.number}`);
   } catch (e) {
     target = flashUrl(`/amc/${id}`, "err", errMsg(e));

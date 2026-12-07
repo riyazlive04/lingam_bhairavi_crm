@@ -27,8 +27,10 @@ export const amcServiceAgent = defineAgent({
     const out: AlertDraft[] = [];
     const now = new Date();
 
-    // Contracts whose end date has passed are expired (conditional update: a no-op on the second run).
-    const expired = await db.update(amcContracts).set({ status: "expired" })
+    // Contracts whose end date has passed are expired, or renewed when a renewal was made early
+    // (conditional update: a no-op on the second run).
+    const expired = await db.update(amcContracts)
+      .set({ status: sql`case when exists (select 1 from amc_contracts r where r.renewal_of = ${amcContracts.id} and r.status <> 'cancelled') then 'renewed' else 'expired' end` })
       .where(and(eq(amcContracts.status, "active"), lt(amcContracts.endDate, today)))
       .returning({ id: amcContracts.id });
 
@@ -130,7 +132,7 @@ export const amcServiceAgent = defineAgent({
     return {
       alerts: out,
       actions: expired.length,
-      notes: expired.length ? [`${plural(expired.length, "contract")} marked expired`] : [],
+      notes: expired.length ? [`${plural(expired.length, "contract")} ended (expired or renewed)`] : [],
     };
   },
 });

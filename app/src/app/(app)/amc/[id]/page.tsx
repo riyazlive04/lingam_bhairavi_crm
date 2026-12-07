@@ -273,7 +273,7 @@ export default async function ContractPage({ params, searchParams }: { params: P
 
       {tab === "manage" && showManage && (
         <>
-          <SectionCard title="Renew contract" icon={RefreshCw} description="Creates a new contract with the same systems, scope and terms. This one is marked renewed.">
+          {renewedAs.length === 0 && <SectionCard title="Renew contract" icon={RefreshCw} description="Creates a new contract with the same systems, scope and terms. If this one is still running it carries on until its end date.">
             <form action={renewContract} className="space-y-4">
               <input type="hidden" name="id" value={c.id} />
               <div className="grid gap-4 sm:grid-cols-2">
@@ -286,7 +286,7 @@ export default async function ContractPage({ params, searchParams }: { params: P
                 <SubmitButton data-help="amc-renew" pendingText="Renewing…" className="max-sm:w-full">Renew contract</SubmitButton>
               </div>
             </form>
-          </SectionCard>
+          </SectionCard>}
           <SectionCard title="Engineer" icon={UserCog} description="Upcoming visits move to the new engineer.">
             <form action={assignContractEngineer} className="flex flex-col gap-3 sm:flex-row sm:items-end">
               <input type="hidden" name="id" value={c.id} />
