@@ -44,6 +44,11 @@ describe("approval needed (rule 11)", () => {
   it("ignores zero-qty lines and lines without a cost", () => {
     expect(needsApproval([{ qty: 0, supplyRate: 1, costRate: 100 }, { qty: 5, supplyRate: 10, costRate: 0 }], opts)).toBe(false);
   });
+  it("a quantified line with no supply or erection price needs approval (unmatched BOQ row at 0)", () => {
+    expect(approvalReasons([...healthy, { qty: 120, supplyRate: 0, erectionRate: 0, costRate: 0 }], opts)).toEqual(["1 line has no price (0.00)"]);
+    expect(needsApproval([{ qty: 2, supplyRate: 0, erectionRate: 500, costRate: 0 }], opts)).toBe(false); // erection-only line is priced
+    expect(needsApproval([{ qty: 0, supplyRate: 0, costRate: 0 }], opts)).toBe(false);
+  });
   it("a big discount can push the whole quote under the minimum", () => {
     expect(needsApproval(healthy, { ...opts, discountPct: 20 })).toBe(true);
   });

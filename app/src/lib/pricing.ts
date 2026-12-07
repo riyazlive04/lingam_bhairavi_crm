@@ -201,8 +201,9 @@ export type ApprovalLine = { qty: number; supplyRate: number; erectionRate?: num
 /**
  * Why a quotation needs approval (empty array = it does not).
  * - mode "all": always.
- * - mode "below_margin": any quantified line below cost or under the minimum margin (rule 11), or the whole
- *   quote's material margin after discount under the minimum (a big discount can push a healthy quote under).
+ * - mode "below_margin": any quantified line below cost or under the minimum margin (rule 11), any quantified line
+ *   with no price at all (an unmatched BOQ row left at 0), or the whole quote's material margin after discount
+ *   under the minimum (a big discount can push a healthy quote under).
  * - mode "off": never.
  */
 export function approvalReasons(lines: readonly ApprovalLine[], opts: { mode: ApprovalMode; minMarginPct: number; discountPct?: number; gstPct?: number }): string[] {
@@ -211,7 +212,9 @@ export function approvalReasons(lines: readonly ApprovalLine[], opts: { mode: Ap
   const active = lines.filter((l) => Number(l.qty) > 0);
   const below = active.filter((l) => linePriceWarning(l, opts.minMarginPct) === "below_cost").length;
   const low = active.filter((l) => linePriceWarning(l, opts.minMarginPct) === "low_margin").length;
+  const unpriced = active.filter((l) => !(Number(l.supplyRate) > 0) && !(Number(l.erectionRate ?? 0) > 0)).length;
   const out: string[] = [];
+  if (unpriced) out.push(`${unpriced} line${unpriced === 1 ? " has" : "s have"} no price (0.00)`);
   if (below) out.push(`${below} line${below === 1 ? " is" : "s are"} priced below cost`);
   if (low) out.push(`${low} line${low === 1 ? " is" : "s are"} under the ${opts.minMarginPct}% minimum margin`);
   if (!out.length) {

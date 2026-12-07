@@ -15,3 +15,4 @@
 | 2026-12-07 | reports | `marginOf` gave +11,346 % on a month of only credit notes (negative sales); now 0 when sales are nil or negative | see git log |
 | 2026-12-07 | receivables-net (REQ-053) | Dashboard Receivables tile shows net due (as the receivables page), not gross. Dunning emails deduct open credit notes and unapplied advances and are skipped when credits cover the overdue amount | see git log |
 | 2026-12-07 | returns-gst (REQ-049, BR-17) | Credit / debit note GST could be lowered (0 % on an 18 % line saved 6,000 instead of 7,080). GST now always comes from the original line on the server; the editor shows it read-only | see git log |
+| 2026-12-07 | quote-approval (REQ-045/047) | A quantified line with no supply or erection price now needs owner approval (Below margin mode). Before, an imported BOQ row left at 0.00 went into a sent quote with no approval | see git log |
