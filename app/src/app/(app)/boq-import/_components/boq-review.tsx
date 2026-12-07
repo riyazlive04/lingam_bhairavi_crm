@@ -15,7 +15,7 @@ import {
   boqTotals, splitMakes, statusForScore, summariseRows, supplyFromCost, type MatchStatus, type RowMatch,
 } from "@/lib/boq-import";
 import { fmtDate, money, round2 } from "@/lib/format";
-import { costAgeDays, isCostStale } from "@/lib/pricing";
+import { costAgeDays, isLineCostStale } from "@/lib/pricing";
 import { createFromBoq } from "../actions";
 import type { AnalyseResult, CreatePayload, CreateState, ImportCatalogItem, ReviewRowData } from "../_lib/types";
 import { ItemSearch } from "./pickers";
@@ -435,7 +435,7 @@ function costText(it: ImportCatalogItem, today: string) {
     parts.push(it.costDate ? fmtDate(it.costDate) : "date not recorded");
     if (it.costVendorName) parts.push(it.costVendorName);
   } else parts.push("List price, not yet purchased");
-  const stale = it.costSource === "purchase" && isCostStale(it.costDate, it.volatile, today);
+  const stale = isLineCostStale(it.costSource, it.costDate, it.volatile, today);
   return { text: parts.join(" · "), stale, age: stale ? costAgeDays(it.costDate, today) : null };
 }
 
@@ -530,7 +530,7 @@ const ItemRow = memo(function ItemRow({
               {cost && (
                 <div className="mt-1 text-caption text-ink-soft sm:hidden">
                   Latest cost {cost.text}
-                  {cost.stale && <span className="ml-1 inline-block"><StatusPill semantic="warning" label={`Stale, ${cost.age} days`} noDot /></span>}
+                  {cost.stale && <span className="ml-1 inline-block"><StatusPill semantic="warning" label={cost.age == null ? "Stale, not checked" : `Stale, ${cost.age} days`} noDot /></span>}
                 </div>
               )}
               {quickPicks.length > 0 && (
@@ -566,7 +566,7 @@ const ItemRow = memo(function ItemRow({
           {cost ? (
             <div className="w-44 pt-1.5 text-caption text-ink-soft">
               {cost.text}
-              {cost.stale && <span className="ml-1 inline-block"><StatusPill semantic="warning" label={`Stale, ${cost.age} days`} noDot /></span>}
+              {cost.stale && <span className="ml-1 inline-block"><StatusPill semantic="warning" label={cost.age == null ? "Stale, not checked" : `Stale, ${cost.age} days`} noDot /></span>}
             </div>
           ) : <span className="inline-block pt-1.5 text-caption text-ink-faint">-</span>}
         </td>

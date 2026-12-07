@@ -191,6 +191,14 @@ export function isCostStale(costDate: string | null | undefined, volatile: boole
   return age != null && age > staleDaysFor(volatile);
 }
 
+/**
+ * Stale warning for a quote line: a dated purchase cost past its window, or a list price on a fast-moving item
+ * (pipes, cable), which nobody has checked with a supplier yet.
+ */
+export function isLineCostStale(source: CostSource | null | undefined, costDate: string | null | undefined, volatile: boolean | null | undefined, today: string): boolean {
+  return source === "purchase" ? isCostStale(costDate, volatile, today) : source === "list" && !!volatile;
+}
+
 // ---------------------------------------------------------------- rule 11: approval
 export type ApprovalStatus = "not_required" | "pending" | "approved" | "rejected";
 export const parseApprovalStatus = (v: unknown): ApprovalStatus =>

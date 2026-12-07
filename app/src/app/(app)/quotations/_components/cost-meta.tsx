@@ -6,7 +6,7 @@
 import { cx } from "@/components/ui";
 import { StatusPill } from "@/components/patterns";
 import { fmtDate, money } from "@/lib/format";
-import { costAgeDays, isCostStale, staleDaysFor, type CostSource } from "@/lib/pricing";
+import { costAgeDays, isLineCostStale, staleDaysFor, type CostSource } from "@/lib/pricing";
 
 export type CostMetaProps = {
   cost: number | null;
@@ -38,14 +38,15 @@ export function costMetaText({ cost, costDate, vendorName, source }: Pick<CostMe
 }
 
 export function CostMeta(p: CostMetaProps) {
-  const stale = p.source === "purchase" && isCostStale(p.costDate, p.volatile, p.today);
+  const stale = isLineCostStale(p.source, p.costDate, p.volatile, p.today);
   const age = stale ? costAgeDays(p.costDate, p.today) : null;
   return (
     <span className={cx("inline-flex flex-wrap items-center gap-1.5 text-xs text-ink-faint", p.className)}>
       <span>{costMetaText(p)}</span>
       {stale && (
-        <span title={`Last bought ${age} days ago. Prices older than ${staleDaysFor(p.volatile)} days are treated as stale${p.volatile ? " for this fast-moving item" : ""}.`}>
-          <StatusPill semantic="warning" label={`Stale, ${age} days`} noDot />
+        <span title={age == null ? "Master list price of a fast-moving item, never bought or checked with a supplier. Confirm today's rate."
+          : `Last bought ${age} days ago. Prices older than ${staleDaysFor(p.volatile)} days are treated as stale${p.volatile ? " for this fast-moving item" : ""}.`}>
+          <StatusPill semantic="warning" label={age == null ? "Stale, not checked" : `Stale, ${age} days`} noDot />
         </span>
       )}
     </span>

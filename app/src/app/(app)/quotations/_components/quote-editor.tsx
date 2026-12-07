@@ -12,7 +12,7 @@ import { Callout, ConfirmButton, FormFooter, FormSection, LineItemsTable, MoneyS
 import { SubmitButton } from "@/components/submit-button";
 import { SYSTEMS } from "@/lib/constants";
 import { money, pct, round2 } from "@/lib/format";
-import { approvalReasons, computeQuoteTotals, isCostStale, lineMarginPct, linePriceWarning, type ApprovalMode, type CostSource } from "@/lib/pricing";
+import { approvalReasons, computeQuoteTotals, isLineCostStale, lineMarginPct, linePriceWarning, type ApprovalMode, type CostSource } from "@/lib/pricing";
 import { groupBySection, numberToIndianWords } from "@/lib/quotations";
 import { CostMeta } from "./cost-meta";
 import { ItemPicker } from "./item-picker";
@@ -112,7 +112,7 @@ export function QuoteEditor({
     [lines, approvalMode, minMarginPct, discount, gst],
   );
   const staleCount = useMemo(
-    () => lines.filter((l) => l.qty > 0 && l.costSource === "purchase" && isCostStale(l.costDate, l.volatile, today)).length,
+    () => lines.filter((l) => l.qty > 0 && isLineCostStale(l.costSource, l.costDate, l.volatile, today)).length,
     [lines, today],
   );
   const sections = useMemo(() => [...new Set(lines.map((l) => l.section).filter(Boolean))], [lines]);
@@ -270,8 +270,8 @@ export function QuoteEditor({
         </Callout>
       )}
       {staleCount > 0 && (
-        <Callout tone="warning" title={`${staleCount} ${plural(staleCount, "line has", "lines have")} an old purchase price`}>
-          These are marked &ldquo;Stale&rdquo;. Check with the supplier before sending, or use &ldquo;Use latest price&rdquo; after a new purchase is posted.
+        <Callout tone="warning" title={`${staleCount} ${plural(staleCount, "line has", "lines have")} an old or unchecked price`}>
+          These are marked &ldquo;Stale&rdquo;. Check with the supplier before sending. Type today&apos;s rate on the item page (or post a purchase bill), then use &ldquo;Use latest price&rdquo;.
         </Callout>
       )}
 

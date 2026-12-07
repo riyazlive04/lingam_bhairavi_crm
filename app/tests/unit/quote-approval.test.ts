@@ -75,3 +75,16 @@ describe("approval transitions", () => {
     expect(approvalAfterChange("not_required", true)).toBe("not_required");
   });
 });
+
+describe("isLineCostStale (REQ-046)", async () => {
+  const { isLineCostStale } = await import("@/lib/pricing");
+  it("a list price on a fast-moving item is stale; on a normal item it is not", () => {
+    expect(isLineCostStale("list", null, true, "2026-12-07")).toBe(true);
+    expect(isLineCostStale("list", null, false, "2026-12-07")).toBe(false);
+  });
+  it("purchase costs use the 7 / 90 day windows; manual prices are never stale", () => {
+    expect(isLineCostStale("purchase", "2026-11-29", true, "2026-12-07")).toBe(true);
+    expect(isLineCostStale("purchase", "2026-11-29", false, "2026-12-07")).toBe(false);
+    expect(isLineCostStale("manual", "2025-01-01", true, "2026-12-07")).toBe(false);
+  });
+});
