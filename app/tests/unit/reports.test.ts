@@ -45,6 +45,7 @@ describe("margin maths", () => {
     expect(marginOf(25, 100)).toBe(25);
     expect(marginOf(-10, 40)).toBe(-25);
     expect(marginOf(10, 0)).toBe(0);
+    expect(marginOf(-809900, -7138)).toBe(0); // credit-note-only month: was +11346.3 %
     expect(marginOf(1, 3)).toBe(33.33);
   });
   it("weightedAvg", () => {

@@ -22,10 +22,10 @@ import { addDays, financialYear, round2, todayIST } from "./format";
 // 1. Pure helpers
 // =====================================================================================================
 
-/** Profit as % of revenue, rounded to 2dp. 0 when there is no revenue. */
+/** Profit as % of revenue, rounded to 2dp. 0 when revenue is nil or negative (a month of only credit notes): the % has no meaning there. */
 export function marginOf(profit: number, revenue: number): number {
   const r = Number(revenue) || 0;
-  return r ? round2(((Number(profit) || 0) / r) * 100) : 0;
+  return r > 0 ? round2(((Number(profit) || 0) / r) * 100) : 0;
 }
 
 /** Σ value / Σ qty, or null when nothing was bought or sold. */
