@@ -25,6 +25,8 @@ The fixes are in version 4, which goes live after your final review. Items marke
 3. **Numbers checked by hand.** GST on credit and debit notes, net outstanding, profit per order and the monthly profit and loss were worked out separately and compared with the app.
 4. **Automatic tests.** 462 automatic checks in 37 groups test the rules behind the screens. Every fix got its own check. All 462 pass after the fixes.
 
+Screenshots after each round's table were taken from the app on demo data on 7 December 2026, logged in as the Owner.
+
 "Tested" in the tables below: **Screen** = tried in the app; **Auto** = covered by automatic checks; **Both** = both.
 
 ## 3. Round 1: kickoff meeting, 20 November 2026
@@ -62,6 +64,24 @@ The fixes are in version 4, which goes live after your final review. Items marke
 | REQ‑029 | Bill in LBE's format | Standard GST invoice with print. Your invoice format is not received yet | Screen | Needs LBE input |
 | REQ‑030 | Spare parts | Spares list and refill spares section | Screen | Works |
 
+### Screens from the app: round 1
+
+<!-- shots:
+acceptance-shots/login-popup.jpg = REQ-015, 017: the pop-up at login lists undelivered lines, refills due and follow-ups |
+acceptance-shots/dashboard.jpg = REQ-026: owner's dashboard |
+acceptance-shots/quote-new.jpg = REQ-001, 002, 009, 046: quotation from a standard BOQ; cost, date, supplier, stale warning and this customer's last price per line |
+acceptance-shots/item-history.jpg = REQ-004, 008: price history of an item and who supplied it at what rate |
+acceptance-shots/price-feed.jpg = REQ-005: the daily price feed; the new price applies to new quotations at once |
+acceptance-shots/vendor.jpg = REQ-007: vendor page with category, items and rates |
+acceptance-shots/follow-ups.jpg = REQ-012: follow-up tracker |
+acceptance-shots/quotations.jpg = REQ-013: quotations with their status |
+acceptance-shots/order.jpg = REQ-014, 016: delivery status of each order line |
+acceptance-shots/refills.jpg = REQ-017: refill alerts |
+acceptance-shots/project.jpg = REQ-018, 019: project cost centre: given, spent and still standing |
+acceptance-shots/expense-split.jpg = REQ-020: expense voucher split between projects |
+acceptance-shots/receivables.jpg = REQ-021: customer outstanding with ageing
+-->
+
 ## 4. Round 2: written follow-up, 26 November 2026
 
 | ID | What you asked | What we built and checked | Tested | Result |
@@ -79,6 +99,19 @@ The fixes are in version 4, which goes live after your final review. Items marke
 | REQ‑055 | Profit by order, project, customer and item | Order profit checked: 24,000 − 20,280.08 = 3,719.92. Gap: the same job shows different profit on the order, customer and project screens (same cause as REQ‑054) | Screen | Partly |
 | REQ‑056 | One printable project history | 41 events with filters and print | Screen | Works |
 
+### Screens from the app: round 2
+
+<!-- shots:
+acceptance-shots/boq-import.jpg = REQ-047: import a consultant's BOQ Excel |
+acceptance-shots/purchase-orders.jpg = REQ-048: vendor purchase orders |
+acceptance-shots/returns.jpg = REQ-049: returns with credit and debit notes |
+acceptance-shots/amc.jpg = REQ-050: AMC contracts |
+acceptance-shots/service-calls.jpg = REQ-051: breakdown calls with response deadline |
+acceptance-shots/pnl.jpg = REQ-054: monthly profit and loss |
+acceptance-shots/profit.jpg = REQ-055: profit by order |
+acceptance-shots/history.jpg = REQ-056: one printable project history
+-->
+
 ## 5. Round 3: review meeting, 30 November 2026
 
 | ID | What you asked | What we built and checked | Tested | Result |
@@ -94,12 +127,31 @@ The fixes are in version 4, which goes live after your final review. Items marke
 | REQ‑067 | Site survey and NBC fire-system recommendation, owner approval, draft quotation | Owner approval failed every time. **Fixed:** approval works and the draft quotation follows. Gap: NBC rules are loaded for residential buildings only; industrial, commercial and other types show "owner to decide" | Both | Partly |
 | REQ‑069 | Drawings and site photos on the survey | PDF accepted; 13.6 MB phone photo reduced to 1.3 MB; wrong file types and PDFs over 4 MB refused; Store cannot open them | Screen | Works |
 
+### Screens from the app: round 3
+
+<!-- shots:
+acceptance-shots/estimate.jpg = REQ-061: estimate with cost, margin and maximum discount |
+acceptance-shots/advisor.jpg = REQ-060, 064: purchase advisor: what to buy and from whom |
+acceptance-shots/security.jpg = REQ-063: daily security check |
+acceptance-shots/leads.jpg = REQ-065: lead sources through to payment |
+acceptance-shots/tally.jpg = REQ-066: Tally sync |
+acceptance-shots/survey-recommendation.jpg = REQ-067: site survey with NBC recommendation, waiting for owner approval |
+acceptance-shots/survey-approved.jpg = REQ-067: survey approved as recommended
+-->
+
 ## 6. Round 4: review meeting, 2 December 2026
 
 | ID | What you asked | What we built and checked | Tested | Result |
 | --- | --- | --- | --- | --- |
 | REQ‑068 | Tamil Nadu Fire Act next to NBC; Karnataka NBC only (Jagan) | Side-by-side view works when TN rows exist; Karnataka shows NBC only. **Fixed:** a Tamil Nadu site with no TN rows now says the TN Act still has to be checked by hand. The TN table has to be entered | Both | Needs LBE input |
 | REQ‑070 | Proper training and study material per role | Six role videos with English captions and printable SOPs. Gaps: one video caption does not match its screen; SOPs do not yet cover survey, purchase advisor, estimate and security check; no voice or Tamil | Screen | Partly |
+
+### Screens from the app: round 4
+
+<!-- shots:
+acceptance-shots/survey-rules.jpg = REQ-068: Tamil Nadu Fire Act rules next to NBC |
+acceptance-shots/training.jpg = REQ-070: training videos per role
+-->
 
 ## 7. Added by Sirah Digital to make the above work
 
@@ -115,6 +167,12 @@ The fixes are in version 4, which goes live after your final review. Items marke
 | REQ‑041 to 043 | Change history, meeting notes, customer records | Auto | Works |
 | REQ‑044 | Office 365 email settings | - | Needs LBE input (mailbox) |
 | REQ‑057, 058 | Upgrades without data loss; one design on desktop and phone | Auto | Works |
+
+### Screens from the app: added by Sirah Digital
+
+<!-- shots:
+acceptance-shots/alerts.jpg = REQ-032: automatic morning checks with Done, Snooze and Reopen
+-->
 
 ## 8. What is still open
 

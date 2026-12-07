@@ -38,7 +38,13 @@ if (md.includes("<!-- help:")) {
       (cards.length > 2 ? `<div class="cards">${cards.slice(2).join("")}</div>` : "");
   });
 }
-md = md.replace("<!-- videos -->", () => `<div class="vids">${["admin", "sales", "purchase", "accounts", "engineer", "store"].map((r) =>
+// <!-- shots: dir/a.jpg = caption | dir/b.jpg = caption --> becomes a two-column grid of screenshots, paths relative to the .md file.
+md = md.replace(/<!-- shots:\s+([\s\S]+?)\s*-->/g, (_, list) => `<div class="cards">${list.split("|").map((entry) => {
+  const [file, ...cap] = entry.split("=");
+  const data = fs.readFileSync(path.resolve(path.dirname(src), file.trim())).toString("base64");
+  return `<figure class="card"><div class="shot"><img src="data:image/jpeg;base64,${data}" alt=""></div><figcaption>${esc(cap.join("=").trim())}</figcaption></figure>`;
+}).join("")}</div>`);
+md = md.replace("<!-- videos -->",() => `<div class="vids">${["admin", "sales", "purchase", "accounts", "engineer", "store"].map((r) =>
   `<figure><img src="${img(`help/videos/${r}.jpg`)}" alt=""><figcaption>${{ admin: "Owner / Admin", engineer: "Site Engineer" }[r] ?? r[0].toUpperCase() + r.slice(1)}</figcaption></figure>`).join("")}</div>`);
 const css = `
   @page { size: A4; margin: 16mm 15mm 18mm; }
