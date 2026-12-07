@@ -12,8 +12,34 @@ const browserPath = [process.env.CHROME_PATH, "C:/Program Files/Google/Chrome/Ap
   .find((p) => p && fs.existsSync(p));
 if (!browserPath) { console.error("Chrome or Edge not found. Set CHROME_PATH."); process.exit(1); }
 
-const md = fs.readFileSync(src, "utf8");
+let md = fs.readFileSync(src, "utf8");
 const title = /^#\s+(.+)$/m.exec(md)?.[1] ?? path.basename(src, ".md");
+
+// <!-- help: topic-id --> becomes that help topic's screenshots with numbered step markers; <!-- videos --> the role-video posters.
+const img = (rel) => `data:image/${rel.endsWith(".jpg") ? "jpeg" : "webp"};base64,${fs.readFileSync(path.join("public", rel)).toString("base64")}`;
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
+if (md.includes("<!-- help:")) {
+  const { execSync } = await import("node:child_process");
+  const topics = new Map(JSON.parse(execSync("npx tsx scripts/export-help.ts", { encoding: "utf8", maxBuffer: 64 << 20, shell: true })).topics.map((t) => [t.id, t]));
+  const gen = fs.readFileSync("src/content/help/captures.generated.ts", "utf8");
+  const caps = JSON.parse(gen.slice(gen.indexOf("= {") + 2, gen.lastIndexOf("}") + 1));
+  md = md.replace(/<!-- help: ([\w-]+) -->/g, (_, id) => {
+    const t = topics.get(id), c = caps[id];
+    if (!t || !c || c.frames.length !== t.steps.length) throw new Error(`help topic "${id}" missing or not captured`);
+    const shots = new Map(); // one card per distinct screenshot, holding every step shown on it
+    c.frames.forEach((f, i) => { if (!shots.has(f.src)) shots.set(f.src, []); shots.get(f.src).push({ n: i + 1, box: f.box, text: t.steps[i].text }); });
+    // Captures are cropped to different heights, so place markers in units of the image's width (cqw), never %.
+    const u = (v) => `${((v / c.width) * 100).toFixed(2)}cqw`;
+    const cards = [...shots].map(([s, steps]) => `<figure class="card"><div class="shot"><img src="${img(s.replace(/^\//, ""))}" alt="">${steps.filter((x) => x.box).map(({ n, box: b }) =>
+      `<i style="left:${u(b.x - 4)};top:${u(b.y - 4)};width:${u(b.w + 8)};height:${u(b.h + 8)}"></i><b style="left:${u(b.x - 4)};top:${u(b.y - 4)}">${n}</b>`).join("")}</div>` +
+      `<figcaption>${steps.map((x) => `<p><b>${x.n}</b>${esc(x.text)}</p>`).join("")}</figcaption></figure>`);
+    // the heading and the first row of screenshots stay on one page
+    return `<div class="lead"><h3>${esc(t.title)}</h3><p class="sum">${esc(t.summary)}</p><div class="cards">${cards.slice(0, 2).join("")}</div></div>` +
+      (cards.length > 2 ? `<div class="cards">${cards.slice(2).join("")}</div>` : "");
+  });
+}
+md = md.replace("<!-- videos -->", () => `<div class="vids">${["admin", "sales", "purchase", "accounts", "engineer", "store"].map((r) =>
+  `<figure><img src="${img(`help/videos/${r}.jpg`)}" alt=""><figcaption>${{ admin: "Owner / Admin", engineer: "Site Engineer" }[r] ?? r[0].toUpperCase() + r.slice(1)}</figcaption></figure>`).join("")}</div>`);
 const css = `
   @page { size: A4; margin: 16mm 15mm 18mm; }
   body { font: 10.5pt/1.5 "Segoe UI", Arial, sans-serif; color: #111827; }
@@ -27,6 +53,21 @@ const css = `
   tr { break-inside: avoid; }
   code { font: 9.5pt Consolas, monospace; background: #f3f4f6; padding: 0 2pt; }
   hr { border: 0; border-top: 0.75pt solid #9ca3af; margin: 14pt 0 6pt; }
+  .sum { color: #4b5563; margin-top: 0; }
+  .lead { break-inside: avoid; }
+  .lead .cards { margin-bottom: 4pt; }
+  .cards { display: grid; grid-template-columns: 1fr 1fr; gap: 8pt 10pt; margin: 4pt 0 10pt; }
+  .card, .vids figure { margin: 0; break-inside: avoid; }
+  .shot { position: relative; border: 0.75pt solid #d1d5db; line-height: 0; container-type: inline-size; }
+  .shot img, .vids img { width: 100%; }
+  .shot i { position: absolute; border: 1.5pt solid #dc2626; border-radius: 2pt; }
+  .shot b { position: absolute; transform: translate(-55%, -55%); background: #dc2626; color: #fff; font: 700 7.5pt/13pt Arial; width: 13pt; text-align: center; border-radius: 50%; }
+  figcaption { font-size: 9pt; margin-top: 3pt; }
+  figcaption p { margin: 2pt 0; padding-left: 16pt; text-indent: -16pt; }
+  figcaption p b { display: inline-block; width: 12pt; text-indent: 0; margin-right: 4pt; background: #dc2626; color: #fff; border-radius: 50%; text-align: center; font-size: 7.5pt; line-height: 12pt; }
+  .vids { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8pt; }
+  .vids figcaption { text-align: center; }
+  .page { break-before: page; }
 `;
 const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${title}</title><style>${css}</style></head><body>${marked.parse(md, { gfm: true })}</body></html>`;
 
@@ -35,6 +76,14 @@ const browser = await puppeteer.launch({ executablePath: browserPath, headless: 
 try {
   const page = await browser.newPage();
   await page.setContent(html, { waitUntil: "load" });
+  // Chrome stores WebP in a PDF as lossless pixels (~250 KB a screenshot); JPEG is kept as JPEG.
+  await page.evaluate(() => Promise.all([...document.images].filter((i) => i.src.startsWith("data:image/webp")).map((i) => {
+    const c = document.createElement("canvas");
+    c.width = i.naturalWidth; c.height = i.naturalHeight;
+    c.getContext("2d").drawImage(i, 0, 0);
+    i.src = c.toDataURL("image/jpeg", 0.85);
+    return i.decode();
+  })));
   await page.pdf({
     path: out, format: "A4", printBackground: true, displayHeaderFooter: true,
     headerTemplate: "<span></span>",
