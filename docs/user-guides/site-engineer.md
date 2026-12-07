@@ -74,7 +74,7 @@ Your projects now have a **History** tab that shows everything that happened on 
 ## Quick help
 
 **Can I attach a photo of the bill?**
-Not yet. Photo upload is planned for a later version. For now, enter the bill number and give the paper bill to accounts.
+Yes. After you submit a voucher it opens. Tap **Add a photo of the bill** and take the photo with your phone (up to 5 photos or PDFs). You can add or remove photos until accounts approve the voucher. Keep the paper bill for accounts too.
 
 **My expense was rejected. What do I do?**
 Open it in **Expenses** and read the reason. Fix the details and submit a fresh voucher if needed, or speak to accounts.

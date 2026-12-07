@@ -38,7 +38,7 @@ Open the invoice and click **Record payment**. Enter the amount, date, mode (ban
 Open the bill in **Purchase invoices** and click **Record payment**, or use **Record vendor payment** on the payments tab of **Billing & outstanding**. The payables list updates.
 
 ### Approving expenses
-In **Expenses**, open the submitted vouchers. Check the amount, category, project, bill or receipt number and any split. Click **Approve** (this adds it to the project cost) or **Reject** with a reason.
+In **Expenses**, open the submitted vouchers. Check the amount, category, project, bill or receipt number and any split, and open the **Bill photos** to compare them with the amount. Click **Approve** (this adds it to the project cost) or **Reject** with a reason.
 
 ### Outstanding reports
 - **Customer outstanding:** by customer, with ageing of 0 to 30, 31 to 60, 61 to 90 and over 90 days. You can print a customer statement (ledger) or export it to Excel.

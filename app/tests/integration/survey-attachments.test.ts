@@ -2,8 +2,8 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { eq } from "drizzle-orm";
 import { siteSurveys, users } from "@/db/schema";
 import type { SessionUser } from "@/lib/session";
-import { SURVEY_FILES_PER_SURVEY, SURVEY_FILE_MAX_BYTES, sniffSurveyFile } from "@/lib/survey-files";
-import { addSurveyFile, deleteSurveyFile, listSurveyFiles, readSurveyFile } from "@/app/(app)/site-surveys/_lib/files";
+import { FILE_MAX_BYTES as SURVEY_FILE_MAX_BYTES, sniffFile as sniffSurveyFile } from "@/lib/attachments";
+import { SURVEY_FILES_PER_SURVEY, addSurveyFile, deleteSurveyFile, listSurveyFiles, readSurveyFile } from "@/app/(app)/site-surveys/_lib/files";
 import { freshSeededDb, scalar, type TestDb } from "./helpers";
 
 let t: TestDb;

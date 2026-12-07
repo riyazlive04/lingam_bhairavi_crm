@@ -1,7 +1,7 @@
 import { getDb } from "@/db";
 import { getSession } from "@/lib/auth";
 import { canRead } from "@/lib/rbac";
-import { isImage } from "@/lib/survey-files";
+import { fileResponse } from "@/lib/attachments";
 import { readSurveyFile } from "../../../_lib/files";
 
 export const runtime = "nodejs";
@@ -19,15 +19,5 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   const sid = Number(id), fid = Number(fileId);
   if (!Number.isInteger(sid) || sid <= 0 || !Number.isInteger(fid) || fid <= 0) return notFound();
   const f = await readSurveyFile(await getDb(), sid, fid);
-  if (!f) return notFound();
-  const ascii = f.name.replace(/[^\x20-\x7e]/g, "_").replace(/["\\]/g, "_");
-  return new Response(new Uint8Array(f.data), {
-    headers: {
-      "Content-Type": f.mime,
-      "Content-Length": String(f.data.length),
-      "Content-Disposition": `${isImage(f.mime) ? "inline" : "attachment"}; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(f.name)}`,
-      "Cache-Control": "private, no-store",
-      "X-Content-Type-Options": "nosniff",
-    },
-  });
+  return f ? fileResponse(f) : notFound();
 }

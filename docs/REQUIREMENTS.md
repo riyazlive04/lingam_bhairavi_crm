@@ -97,7 +97,7 @@ Priority: **M**ust, **S**hould, **C**ould, **W**on't (this phase). Status: `Prop
 | REQ-034 | Margin guard: warn when a quote line is below the minimum margin or sells below cost | Sirah (from 11-20 [22:30]) | S | Quotations / Agents | Built (v1.0; owner approval added in v2.0, see REQ-045) |
 | REQ-035 | Quotation validity date and expiry alert; revisions (R1, R2) keep history | Sirah | S | Quotations | Built (v1.0) |
 | REQ-036 | Delivery entries (delivery challan) against sales order lines, with partial quantities allowed | Sirah (from REQ-014) | M | Deliveries | Built (v1.0) |
-| REQ-037 | Expense vouchers with approval (submitted → approved/rejected) and a receipt photo | Sirah (from 11-20 [24:10]) | S | Expenses | Built (v1.0; bill reference only, receipt photo upload not built yet) |
+| REQ-037 | Expense vouchers with approval (submitted → approved/rejected) and a receipt photo | Sirah (from 11-20 [24:10]) | S | Expenses | Built (v1.0); receipt photo added in v4 (up to 5 per voucher) |
 | REQ-038 | Project budget alert when spend goes above X % of budget or contract value | Sirah (from REQ-019) | S | Projects / Agents | Built (v1.0) |
 | REQ-039 | Low stock alert against reorder level | Sirah (Phase 2 with REQ-023) | C | Stock / Agents | Built (v1.0, used once stock is held) |
 | REQ-040 | One-time import of the master price list Excel into the Item & Price Master | Sirah (from D-01) | M | Item Master | Built (v1.0; loaded at first start, 462 demo prices to replace) |

@@ -398,7 +398,8 @@ export const projectsServiceAdminScreens: HelpScreen[] = [
           click("expense-category", "Pick the category, like Petrol or Lodging.", "/expenses/new"),
           click("expense-project-1", "Pick the site this expense is for.", "/expenses/new"),
           type("expense-bill-ref", "B-2231", "Enter the bill or receipt number.", "/expenses/new"),
-          look("expense-submit", "Tap Submit voucher. Keep the paper bill for accounts.", "/expenses/new"),
+          look("expense-submit", "Tap Submit voucher. The voucher opens.", "/expenses/new"),
+          look("expense-photo-add", "Tap Add a photo of the bill and take the photo. Keep the paper bill too.", FIRST_PENDING_EXPENSE),
         ],
       },
       {
@@ -518,6 +519,7 @@ export const projectsServiceAdminScreens: HelpScreen[] = [
         steps: [
           look("expense-details", "Check the amount, bill number and description."),
           look("expense-charged-to", "See which projects this voucher is charged to."),
+          look("expense-photos", "Open the bill photo and check it matches the amount."),
           click("expense-approve", "Tap Approve voucher if everything is right."),
           look("expense-reject", "Tap Reject voucher if the bill is wrong."),
         ],

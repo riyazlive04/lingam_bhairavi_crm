@@ -31,6 +31,7 @@ See [MEMORY.md](MEMORY.md). Key constraints:
 | 1 | State fire rules layer (TN) | [features/state-fire-rules.md](features/state-fire-rules.md) | Code: no. Rule rows: yes (TN Act text) | Rajagopal's main time saver; TN quotes must meet both NBC and the TN Act |
 | 2 | Survey attachments | [features/survey-attachments.md](features/survey-attachments.md) | No | The site engineer's drawing and photos sit with the survey the owner reviews |
 | 3 | Training videos + SOPs | [features/training-videos.md](features/training-videos.md) | No | Jagan's go-live condition: staff with no technical background must actually use it |
+| 5 | Expense bill photo (REQ-037), added 2026-12-07 at the user's request | [features/expense-receipt-photo.md](features/expense-receipt-photo.md) | No | Accounts see the bill when approving |
 | 4 | Tally go-live | [features/tally-go-live.md](features/tally-go-live.md) | Yes (9 details + connection string) | Jagan's top priority; removes double entry |
 
 ## Build order

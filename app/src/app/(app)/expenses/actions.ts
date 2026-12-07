@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { and, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { getDb, type DB } from "@/db";
-import { expenseAllocations, expenses, projects } from "@/db/schema";
+import { expenseAllocations, expenseFiles, expenses, projects } from "@/db/schema";
 import { requireWrite } from "@/lib/auth";
 import { audit } from "@/lib/audit";
 import { EXPENSE_CATEGORIES } from "@/lib/constants";
@@ -12,6 +12,9 @@ import { addDays, round2, todayIST } from "@/lib/format";
 import { canApproveExpenses } from "@/lib/rbac";
 import { nextNumber } from "@/lib/sequence";
 import { UserError, errMsg, flashUrl, zDate, zId, zOptId, zOptText } from "../projects/_lib/forms";
+import { AttachmentError } from "@/lib/attachments";
+import { publicError } from "@/lib/errors";
+import { addExpenseFile, deleteExpenseFile } from "./_lib/files";
 
 const CATEGORY_KEYS = Object.keys(EXPENSE_CATEGORIES) as [keyof typeof EXPENSE_CATEGORIES, ...(keyof typeof EXPENSE_CATEGORIES)[]];
 
@@ -90,8 +93,10 @@ export async function saveExpense(form: FormData) {
         return e;
       });
       await audit(db, user.id, "create", "expense", row.id, { voucherNo: row.voucherNo, amount, category: d.category, allocations: allocs });
-      const again = form.get("next") === "new";
-      target = flashUrl(again ? "/expenses/new" : "/expenses", "ok", `Voucher ${row.voucherNo} saved and awaiting approval`);
+      // a single voucher opens itself, so the bill photo can be added straight away
+      target = form.get("next") === "new"
+        ? flashUrl("/expenses/new", "ok", `Voucher ${row.voucherNo} saved and awaiting approval`)
+        : flashUrl(`/expenses/${row.id}`, "ok", `Voucher ${row.voucherNo} saved. Add a photo of the bill below.`);
     }
   } catch (e) {
     target = flashUrl(back, "err", errMsg(e));
@@ -145,6 +150,7 @@ export async function deleteExpense(form: FormData) {
     if (!allowed) throw new UserError("Only your own vouchers awaiting approval can be deleted");
     await db.transaction(async (tx) => {
       await tx.delete(expenseAllocations).where(eq(expenseAllocations.expenseId, id));
+      await tx.delete(expenseFiles).where(eq(expenseFiles.expenseId, id));
       await tx.delete(expenses).where(eq(expenses.id, id));
     });
     await audit(db, user.id, "delete", "expense", id, { voucherNo: ex.voucherNo, amount: ex.amount });
@@ -155,5 +161,35 @@ export async function deleteExpense(form: FormData) {
   }
   revalidatePath("/expenses");
   revalidatePath("/projects");
+  redirect(target);
+}
+
+// ---------------------------------------------------------------- bill photos
+/** Called from the browser once per file (photos already resized), so each request stays under Vercel's 4.5 MB cap. */
+export async function uploadExpenseFile(form: FormData): Promise<{ error?: string }> {
+  try {
+    const user = await requireWrite("expenses");
+    const id = zId.parse(form.get("id"));
+    const file = form.get("file");
+    if (!(file instanceof File)) throw new AttachmentError("Choose a file to add.");
+    await addExpenseFile(await getDb(), user, id, file.name, new Uint8Array(await file.arrayBuffer()));
+    revalidatePath(`/expenses/${id}`);
+    return {};
+  } catch (e) {
+    return { error: publicError(e, "The file could not be saved. Please try again.", [AttachmentError]) };
+  }
+}
+
+export async function removeExpenseFile(form: FormData) {
+  const user = await requireWrite("expenses");
+  const id = zId.parse(form.get("id"));
+  let target: string;
+  try {
+    await deleteExpenseFile(await getDb(), user, id, zId.parse(form.get("fileId")));
+    target = flashUrl(`/expenses/${id}`, "ok", "Photo removed");
+  } catch (e) {
+    target = flashUrl(`/expenses/${id}`, "err", publicError(e, "Something went wrong. Please try again.", [AttachmentError]));
+  }
+  revalidatePath(`/expenses/${id}`);
   redirect(target);
 }

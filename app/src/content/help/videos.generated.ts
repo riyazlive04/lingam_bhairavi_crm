@@ -82,8 +82,8 @@ export const TRAINING_VIDEOS: TrainingVideo[] = [
     "title": "Site engineer",
     "src": "/help/videos/engineer.mp4",
     "poster": "/help/videos/engineer.jpg",
-    "seconds": 182,
-    "bytes": 2766084,
+    "seconds": 188,
+    "bytes": 2828905,
     "tasks": [
       "Check your site work for the week",
       "See only your own sites",

@@ -3372,22 +3372,31 @@ export const HELP_CAPTURES: Record<string, HelpCapture> = {
         "src": "/help/expenses-review-one/0.webp",
         "box": {
           "x": 280,
-          "y": 251,
+          "y": 223,
           "w": 976,
           "h": 355
         }
       },
       {
-        "src": "/help/expenses-review-one/0.webp",
+        "src": "/help/expenses-review-one/1.webp",
         "box": {
           "x": 280,
-          "y": 622,
+          "y": 480,
           "w": 976,
           "h": 152
         }
       },
       {
-        "src": "/help/expenses-review-one/0.webp",
+        "src": "/help/expenses-review-one/1.webp",
+        "box": {
+          "x": 280,
+          "y": 647,
+          "w": 976,
+          "h": 129
+        }
+      },
+      {
+        "src": "/help/expenses-review-one/2.webp",
         "box": {
           "x": 1093,
           "y": 142,
@@ -3396,7 +3405,7 @@ export const HELP_CAPTURES: Record<string, HelpCapture> = {
         }
       },
       {
-        "src": "/help/expenses-review-one/0.webp",
+        "src": "/help/expenses-review-one/2.webp",
         "box": {
           "x": 936,
           "y": 142,
@@ -3533,6 +3542,15 @@ export const HELP_CAPTURES: Record<string, HelpCapture> = {
           "y": 725,
           "w": 132,
           "h": 38
+        }
+      },
+      {
+        "src": "/help/expenses-submit-voucher/6.webp",
+        "box": {
+          "x": 301,
+          "y": 384,
+          "w": 182,
+          "h": 32
         }
       }
     ]

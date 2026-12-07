@@ -25,7 +25,8 @@ import {
 } from "@/lib/nbc";
 import { itemPricing } from "../quotations/_lib/data";
 import { SETTING_SETBACK, SETTING_TEMPLATES, getNbcSettings, loadRules } from "./_lib/data";
-import { SurveyFileError, addSurveyFile, deleteSurveyFile } from "./_lib/files";
+import { addSurveyFile, deleteSurveyFile } from "./_lib/files";
+import { AttachmentError } from "@/lib/attachments";
 
 // ---------------------------------------------------------------- helpers
 const idSchema = z.coerce.number().int().positive();
@@ -183,13 +184,13 @@ export async function uploadSurveyFile(form: FormData): Promise<{ error?: string
     const user = await requireWrite("surveys");
     const id = idSchema.parse(form.get("id"));
     const file = form.get("file");
-    if (!(file instanceof File)) throw new SurveyFileError("Choose a file to add.");
+    if (!(file instanceof File)) throw new AttachmentError("Choose a file to add.");
     const db = await getDb();
     await addSurveyFile(db, user.id, id, file.name, new Uint8Array(await file.arrayBuffer()));
     revalidatePath(`/site-surveys/${id}`);
     return {};
   } catch (e) {
-    return { error: publicError(e, "The file could not be saved. Please try again.", [SurveyFileError]) };
+    return { error: publicError(e, "The file could not be saved. Please try again.", [AttachmentError]) };
   }
 }
 
@@ -204,7 +205,7 @@ export async function removeSurveyFile(form: FormData) {
     revalidatePath(`/site-surveys/${id}`);
     target = withMsg(`/site-surveys/${id}`, "ok", "File removed");
   } catch (e) {
-    target = withMsg(`/site-surveys/${id}`, "err", publicError(e, "Something went wrong. Please try again.", [SurveyFileError]));
+    target = withMsg(`/site-surveys/${id}`, "err", publicError(e, "Something went wrong. Please try again.", [AttachmentError]));
   }
   redirect(target);
 }

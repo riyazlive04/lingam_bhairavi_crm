@@ -36,6 +36,13 @@
       "when": 1796626869152,
       "tag": "0004_v4_survey_files",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796634056331,
+      "tag": "0005_v4_expense_files",
+      "breakpoints": true
     }
   ]
 }

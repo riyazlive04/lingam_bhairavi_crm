@@ -32,6 +32,5 @@
 See PLAN.md (Q1–Q4).
 
 ## Known issues
-- REQ-037: expense receipt photo upload not built (bill reference only).
 - README still says Version 2.1.
 - The local checkout sits in a OneDrive-synced folder: `.next` gave `readlink EINVAL` and `.data/pglite` got corrupted. Fix: delete them (both git-ignored). Better: move the repo out of OneDrive or exclude those folders.

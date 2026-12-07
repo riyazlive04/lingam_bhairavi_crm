@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { eq } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
-import { Check, FolderKanban, Pencil, Trash2, X } from "lucide-react";
+import { Camera, Check, FolderKanban, Pencil, Trash2, X } from "lucide-react";
 import { getDb } from "@/db";
 import { expenseAllocations, expenses, projects, users } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
@@ -13,7 +13,10 @@ import { Flash, LinkButton } from "@/components/ui";
 import { ConfirmButton, DetailPage, KeyValueGrid, MetaChip, ResponsiveTable, SectionCard, StatusPill, type Column } from "@/components/patterns";
 import { SubmitButton } from "@/components/submit-button";
 import { VoucherForm } from "../_components/voucher-form";
-import { deleteExpense, reviewExpenses, saveExpense } from "../actions";
+import { deleteExpense, removeExpenseFile, reviewExpenses, saveExpense, uploadExpenseFile } from "../actions";
+import { EXPENSE_FILES_PER_VOUCHER, listExpenseFiles } from "../_lib/files";
+import { FileUpload } from "@/components/file-upload";
+import { AttachmentList } from "@/components/attachment-list";
 import { bookableProjects, categoryLabel } from "../_lib/data";
 
 export default async function ExpenseDetailPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ ok?: string; err?: string }> }) {
@@ -37,11 +40,13 @@ export default async function ExpenseDetailPage({ params, searchParams }: { para
   const own = e.userId === user.id;
   if (!approver && !own) redirect("/forbidden");
 
-  const allocs = await db
-    .select({ id: expenseAllocations.id, projectId: expenseAllocations.projectId, amount: expenseAllocations.amount, code: projects.code, name: projects.name })
-    .from(expenseAllocations)
-    .innerJoin(projects, eq(projects.id, expenseAllocations.projectId))
-    .where(eq(expenseAllocations.expenseId, e.id));
+  const [allocs, files] = await Promise.all([
+    db.select({ id: expenseAllocations.id, projectId: expenseAllocations.projectId, amount: expenseAllocations.amount, code: projects.code, name: projects.name })
+      .from(expenseAllocations)
+      .innerJoin(projects, eq(projects.id, expenseAllocations.projectId))
+      .where(eq(expenseAllocations.expenseId, e.id)),
+    listExpenseFiles(db, e.id),
+  ]);
 
   const canEdit = e.status === "pending" && (own || user.role === "admin");
   const canReview = approver && e.status === "pending" && (user.role === "admin" || !own);
@@ -126,6 +131,15 @@ export default async function ExpenseDetailPage({ params, searchParams }: { para
         empty={allocs.length === 0 && "Office overhead. This voucher is not charged to any project."}>
         <ResponsiveTable flush rows={allocs} columns={allocCols} rowKey={(a) => a.id} caption="Project allocations" />
       </SectionCard></div>
+
+      <SectionCard id="bill-photos" title="Bill photos" icon={Camera} count={files.length} dataHelp="expense-photos"
+        description="A photo of the bill or receipt, for accounts to check. PDF, JPEG, PNG or WebP, up to 4 MB each.">
+        {canEdit && (files.length < EXPENSE_FILES_PER_VOUCHER
+          ? <div className="mb-4"><FileUpload id={e.id} action={uploadExpenseFile} label="Add a photo of the bill" dataHelp="expense-photo-add" /></div>
+          : <p className="mb-4 text-caption text-ink-soft">This voucher holds the most files allowed ({EXPENSE_FILES_PER_VOUCHER}). Remove one to add another.</p>)}
+        <AttachmentList files={files} baseHref={`/expenses/${e.id}/files`} ownerId={e.id} remove={canEdit ? removeExpenseFile : undefined}
+          empty={canEdit ? "No photo yet. Take a photo of the bill with your phone." : "No bill photo was added."} />
+      </SectionCard>
 
       {canEdit && (
         <section id="edit-voucher" className="scroll-mt-36 space-y-4">

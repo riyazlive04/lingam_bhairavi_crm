@@ -473,6 +473,18 @@ export const expenses = pgTable("expenses", {
   createdAt: ts(),
 });
 
+/** Bill or receipt photos on an expense voucher (v4). Bytes stay in Postgres; list queries must not select `data`. */
+export const expenseFiles = pgTable("expense_files", {
+  id: serial("id").primaryKey(),
+  expenseId: integer("expense_id").notNull(),
+  name: varchar("name", { length: 160 }).notNull(),
+  mime: varchar("mime", { length: 40 }).notNull(),
+  size: integer("size").notNull(),
+  data: bytea("data").notNull(),
+  uploadedBy: integer("uploaded_by"),
+  createdAt: ts(),
+}, (t) => [index("expense_files_expense_idx").on(t.expenseId)]);
+
 /** An expense may be split across several projects (e.g. one trip covering 2 sites). */
 export const expenseAllocations = pgTable("expense_allocations", {
   id: serial("id").primaryKey(),
