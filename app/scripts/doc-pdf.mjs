@@ -34,7 +34,7 @@ if (md.includes("<!-- help:")) {
       `<i style="left:${u(b.x - 4)};top:${u(b.y - 4)};width:${u(b.w + 8)};height:${u(b.h + 8)}"></i><b style="left:${u(b.x - 4)};top:${u(b.y - 4)}">${n}</b>`).join("")}</div>` +
       `<figcaption>${steps.map((x) => `<p><b>${x.n}</b>${esc(x.text)}</p>`).join("")}</figcaption></figure>`);
     // the heading and the first row of screenshots stay on one page
-    return `<div class="lead"><h3>${esc(t.title)}</h3><p class="sum">${esc(t.summary)}</p><div class="cards">${cards.slice(0, 2).join("")}</div></div>` +
+    return `<div class="lead"><h4>${esc(t.title)}</h4><p class="sum">${esc(t.summary)}</p><div class="cards">${cards.slice(0, 2).join("")}</div></div>` +
       (cards.length > 2 ? `<div class="cards">${cards.slice(2).join("")}</div>` : "");
   });
 }
@@ -54,6 +54,10 @@ const css = `
   code { font: 9.5pt Consolas, monospace; background: #f3f4f6; padding: 0 2pt; }
   hr { border: 0; border-top: 0.75pt solid #9ca3af; margin: 14pt 0 6pt; }
   .sum { color: #4b5563; margin-top: 0; }
+  h4 { font-size: 10.5pt; margin: 10pt 0 2pt; break-after: avoid; }
+  blockquote { margin: 4pt 0 8pt; padding: 6pt 10pt; background: #fef2f2; border-left: 3pt solid #dc2626; break-inside: avoid; }
+  blockquote p, blockquote li { margin: 2pt 0; }
+  blockquote ul { margin: 2pt 0; padding-left: 14pt; }
   .lead { break-inside: avoid; }
   .lead .cards { margin-bottom: 4pt; }
   .cards { display: grid; grid-template-columns: 1fr 1fr; gap: 8pt 10pt; margin: 4pt 0 10pt; }

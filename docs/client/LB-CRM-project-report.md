@@ -161,6 +161,14 @@ Each task below shows the real screens. A red number on a screen matches the ste
 
 ### 5.1 Site survey and fire-system recommendation
 
+> **What you asked for**
+> - **REQ‑067 · Rajagopalan, 30 Nov:** the sales team visits a site and answers set questions: occupancy group, area, floors, height, basement, setbacks, LT or HT supply. The system recommends what NBC 2016 and the Tamil Nadu Fire Act require, so the owner only has to say yes or no. Today this takes the owner's time and 10 to 15 days per quotation.
+> - **REQ‑068 · Rajagopalan, 2 Dec:** show the Tamil Nadu Fire Act rules together with NBC. Karnataka and other states use NBC only.
+> - **REQ‑069 · Rajagopalan, 30 Nov:** keep the building drawing and site photos with the survey.
+> - **2 Dec:** the team answers and sends the survey; the owner reviews it, changes anything needed, and approves.
+>
+> **What it does now:** a five-step survey on phone or desktop, a recommendation that names the NBC (and TN) row behind each system, owner approval with changes and a note, and a draft quotation in one click.
+
 <!-- help: site-surveys-fill -->
 
 <!-- help: site-surveys-read -->
@@ -175,11 +183,24 @@ Each task below shows the real screens. A red number on a screen matches the ste
 
 ### 5.2 Daily start and leads
 
+> **What you asked for**
+> - **REQ‑015 · Kickoff, 20 Nov:** a pop-up at login listing what is pending, so undelivered PO lines are not forgotten.
+> - **REQ‑065 · Sudha, 30 Nov:** capture every enquiry (walk-in, phone, Google, existing client, Chennai branch, cold call) and follow it through quotation, negotiation, approval, project, delivery and payment to closure.
+> - **2 Dec:** the website form need not be linked; enquiries are entered by hand.
+>
+> **What it does now:** a morning summary for each person, and a lead saved in under a minute with its follow-up set for the next day.
+
 <!-- help: home-morning-summary -->
 
 <!-- help: leads-capture-walk-in -->
 
 ### 5.3 Quotation, estimate and margin
+
+> **What you asked for**
+> - **REQ‑001, 002, 005 · Kickoff, 20 Nov:** quotations from a standard BOQ for each system, only lines with a quantity, and the latest purchase price picked up automatically. Staff were checking every supplier price by hand.
+> - **REQ‑061 · Rajagopalan, 30 Nov:** with every quotation, a project estimate showing total cost and margin before negotiating. When the customer decides a month later, recheck today's prices; a 2 to 4% change in pipe price decides the discount.
+>
+> **What it does now:** a quotation starts from a template, priced on the latest buying rate. Its Estimate tab shows cost, margin, the lowest price you can accept and the effect of any discount.
 
 <!-- help: boq-quote-from-template -->
 
@@ -187,9 +208,20 @@ Each task below shows the real screens. A red number on a screen matches the ste
 
 ### 5.4 Customer orders
 
+> **What you asked for**
+> - **REQ‑014, 015, 016 · Kickoff, 20 Nov:** track every line of a customer PO until it is delivered, with reminders for pending and in-transit lines. Undelivered lines were being forgotten.
+>
+> **What it does now:** a won quotation becomes an order in one step, and each line carries its own delivery status and expected date.
+
 <!-- help: orders-new-from-quote -->
 
 ### 5.5 Purchase advisor: what will run short and who to buy from
+
+> **What you asked for**
+> - **REQ‑060 · Rajagopalan, 30 Nov:** "I have 3 NRVs, 3 orders need 4." Warn when the second or third order makes an item short, so purchase is raised in time. No reorder levels: the aim is to keep little stock.
+> - **REQ‑064 · Sudha, 30 Nov:** suggest how much to buy and which vendor to call, from past price, cost and on-time delivery, instead of asking each time. Suggestions only; a person decides.
+>
+> **What it does now:** a "What to buy" screen lists items that open orders will run short of, oldest order first, names the best vendor with the reason, and opens a PO already filled in.
 
 <!-- help: advisor-short-now -->
 
@@ -197,9 +229,22 @@ Each task below shows the real screens. A red number on a screen matches the ste
 
 ### 5.6 Refill reminders
 
+> **What you asked for**
+> - **REQ‑017 · Kickoff, 20 Nov:** track extinguisher refill dates and remind before they are due.
+> - **REQ‑059 · Rajagopalan, 30 Nov:** remind several times before the due date (for example 45, 30, 15 and 2 days), then flag it as expired. Email the customer automatically. The admin changes the days without calling us.
+>
+> **What it does now:** the reminder days are a setting on the Automation screen, and customers are emailed on each of those days.
+
 <!-- help: refill-reminders-change-days -->
 
 ### 5.7 Payments and site expenses
+
+> **What you asked for**
+> - **REQ‑021, 022 · Kickoff, 20 Nov:** customer and vendor outstanding, and automatic reminder emails to customers from Office 365.
+> - **REQ‑018 · Kickoff, 20 Nov:** site expenses such as petrol and lodging collected into the project's cost.
+> - **REQ‑037 · added by Sirah Digital:** a photo of the bill on each voucher, so accounts can check it before approving.
+>
+> **What it does now:** a reminder is one click, with every past reminder listed. Site staff enter a voucher on the phone with a photo of the bill, and accounts approve it into the project cost.
 
 <!-- help: billing-send-reminder -->
 
@@ -211,11 +256,23 @@ Each task below shows the real screens. A red number on a screen matches the ste
 
 ### 5.8 Security check and Tally
 
+> **What you asked for**
+> - **REQ‑063 · Sudha, 30 Nov:** tell us if anything is exposed. A daily security check emailed to LBE and Sirah Digital.
+> - **REQ‑066 · Sudha, 30 Nov:** live Tally sync instead of CSV export and import, which was being missed so the data drifted. **2 Dec, Jagan:** Tally is the first priority.
+>
+> **What it does now:** a Security screen with each morning's result and what to do, and a Tally screen that sends new records and brings back receipts. Tally runs against a test copy until LBE's Tally details arrive.
+
 <!-- help: security-read-results -->
 
 <!-- help: tally-sync-now -->
 
 ### 5.9 Training videos and SOPs
+
+> **What you asked for**
+> - **REQ‑070 · Jagan, 2 Dec:** real training that staff use, not two days on paper. Most staff have no technical background, and accounts know only Tally.
+> - **Rajagopalan, 2 Dec:** study material that new joiners can learn from without help.
+>
+> **What it does now:** step-by-step help on every screen, one video per role, and a printable SOP per role.
 
 Every screen has a Help button that walks through its tasks step by step, about 280 tasks in all. The Help page also has one short video per role, and each role's guide prints or saves as a PDF to use as an SOP for new joiners.
 
