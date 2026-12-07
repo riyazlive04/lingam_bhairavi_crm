@@ -11,7 +11,7 @@ import { netDeliveredQty, pendingQtyOf } from "@/lib/orders";
 import { defineAgent, numericParams } from "./define";
 import { describeDue, groupBy, listPreview, plural, shortHash, truncate } from "./rules";
 import {
-  EXPIRED_EMAIL_MAX_DAYS, EXPIRED_STAGE, KIND_LABEL, ladderFromParams, refillReminderEmail, stageLabel, stageToSend, type ReminderKind,
+  EXPIRED_EMAIL_MAX_DAYS, KIND_LABEL, ladderFromParams, refillDigestEmail, stageLabel, stageToSend, type ReminderGroup, type ReminderKind,
 } from "./refill-ladder";
 import type { AlertDraft, Severity } from "./types";
 
@@ -100,6 +100,7 @@ const refillMeta = {
   reminder3Days: { label: "3rd reminder (days before due)", hint: dayHint, min: 0, max: 365, unit: "days" },
   reminder4Days: { label: "4th reminder (days before due)", hint: dayHint, min: 0, max: 365, unit: "days" },
   reminder5Days: { label: "5th reminder (days before due)", hint: dayHint, min: 0, max: 365, unit: "days" },
+  overdueNotices: { label: "Overdue notices to the customer", hint: "After the due date passes, sent a week apart. 1 = a single notice.", min: 1, max: 8 },
   emailCustomer: { label: "Email the customer automatically", hint: "Only customers with an email address and automatic reminders turned on.", min: 0, max: 1 },
   expiredAlertOwner: { label: "Tell the owner when a refill expires", hint: "Raises an urgent alert for the admin once the due date passes without a refill.", min: 0, max: 1 },
   leadDays: { label: "Show a to-do alert for sales (days before due)", hint: "Sales sees an alert this many days ahead so they can call the customer.", min: 0, max: 90, unit: "days" },
@@ -109,9 +110,9 @@ export const refillDueAgent = defineAgent({
   key: "refill_due",
   name: "Refill & HPT Reminder Agent",
   description: "Emails each customer before their extinguisher refill or pressure test (HPT) is due, on the days you set below (for example 45, 30, 15 and 2 days before). " +
-    "If the due date passes without a refill, the customer gets one overdue notice and the owner gets an urgent alert. Sales also gets a to-do alert to call and book the visit.",
+    "Each customer gets at most one email per day, listing everything due. If the due date passes without a refill, the customer gets overdue notices a week apart (as many as you set) and the owner gets an urgent alert. Sales also gets a to-do alert to call and book the visit.",
   ownerRole: "sales",
-  defaultParams: { reminder1Days: 45, reminder2Days: 30, reminder3Days: 15, reminder4Days: 2, reminder5Days: 0, emailCustomer: 1, expiredAlertOwner: 1, leadDays: 10 },
+  defaultParams: { reminder1Days: 45, reminder2Days: 30, reminder3Days: 15, reminder4Days: 2, reminder5Days: 0, overdueNotices: 3, emailCustomer: 1, expiredAlertOwner: 1, leadDays: 10 },
   paramSchema: numericParams(refillMeta),
   paramMeta: refillMeta,
   minutesSavedPerAlert: 15,
@@ -153,6 +154,8 @@ export const refillDueAgent = defineAgent({
     const out: AlertDraft[] = [];
     const notes: string[] = [];
     let emails = 0, actions = 0;
+    // reminders to email, collected per customer and sent as one email after all groups are claimed
+    const toEmail = new Map<number, { first: (typeof rows)[number]; groups: ReminderGroup[]; ids: number[] }>();
 
     const handle = async (kind: ReminderKind, list: typeof rows, due: string) => {
       const first = list[0];
@@ -193,7 +196,7 @@ export const refillDueAgent = defineAgent({
       }
 
       // ---- customer reminder ladder: at most one stage per group per run
-      const stage = stageToSend(ladder, daysLeft, sentBy.get(`${first.customerId}|${kind}|${due}`) ?? []);
+      const stage = stageToSend(ladder, daysLeft, sentBy.get(`${first.customerId}|${kind}|${due}`) ?? [], params.overdueNotices);
       if (stage == null) return;
       // claim the stage first: the unique index makes a second (or parallel) run a no-op
       const [claimed] = await db
@@ -204,16 +207,13 @@ export const refillDueAgent = defineAgent({
       if (!claimed) return;
       actions++;
       const email = first.email?.trim();
-      const tooOld = stage === EXPIRED_STAGE && late > EXPIRED_EMAIL_MAX_DAYS;
+      const tooOld = stage < 0 && late > EXPIRED_EMAIL_MAX_DAYS;
       if (params.emailCustomer === 1 && first.autoReminders && email && !tooOld) {
-        const tpl = refillReminderEmail({
-          customerName: first.customer, contactPerson: first.contactPerson, kind, dueDate: due, daysLeft, stage, company,
-          units: list.map((r) => ({ extType: r.extType, qty: Number(r.qty || 1), location: r.location })),
-        });
-        const outboxId = await queueEmail(db, { to: email, subject: tpl.subject, html: tpl.html, agent: "refill_due", entityType: "customer", entityId: first.customerId });
-        await db.update(refillReminders).set({ emailOutboxId: outboxId }).where(eq(refillReminders.id, claimed.id));
-        emails++;
-        notes.push(`${stageLabel(stage)}: ${label.toLowerCase()} email to ${first.customer}`);
+        const e = toEmail.get(first.customerId) ?? { first, groups: [], ids: [] };
+        e.groups.push({ kind, dueDate: due, daysLeft, stage, units: list.map((r) => ({ extType: r.extType, qty: Number(r.qty || 1), location: r.location })) });
+        e.ids.push(claimed.id);
+        toEmail.set(first.customerId, e);
+        notes.push(`${stageLabel(stage)}: ${label.toLowerCase()} for ${first.customer}`);
       }
     };
 
@@ -221,6 +221,12 @@ export const refillDueAgent = defineAgent({
     for (const list of groupBy(refill, (r) => `${r.customerId}|${r.nextDueDate}`).values()) await handle("refill", list, list[0].nextDueDate);
     const hpt = rows.filter((r) => r.hptDueDate && r.hptDueDate <= horizon);
     for (const list of groupBy(hpt, (r) => `${r.customerId}|${r.hptDueDate}`).values()) await handle("hpt", list, list[0].hptDueDate as string);
+    for (const { first, groups, ids } of toEmail.values()) {
+      const tpl = refillDigestEmail({ customerName: first.customer, contactPerson: first.contactPerson, company, groups });
+      const outboxId = await queueEmail(db, { to: first.email!.trim(), subject: tpl.subject, html: tpl.html, agent: "refill_due", entityType: "customer", entityId: first.customerId });
+      await db.update(refillReminders).set({ emailOutboxId: outboxId }).where(inArray(refillReminders.id, ids));
+      emails++;
+    }
     if (notes.length > 5) notes.splice(5, notes.length - 5, `and ${notes.length - 5} more`);
     return { alerts: out, emails, actions, notes };
   },

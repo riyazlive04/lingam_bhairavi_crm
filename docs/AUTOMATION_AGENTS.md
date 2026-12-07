@@ -58,7 +58,7 @@ All thresholds are **defaults** and can be changed. The live values are shown, a
 | Purpose | Reach customers in good time for extinguisher refills and hydraulic pressure tests (REQ-017, PP-7) |
 | Rule logic | For every active extinguisher, groups the units due for refill (or HPT) by customer and due date, so sales can call once. Alert from **10** days before the due date; warning within 3 days; critical once overdue |
 | Thresholds | Lead (`leadDays`) = **10** days (from the meeting, 11-20 [20:00]) |
-| Output | In-app alert only. **No customer notification** (decision D-04) |
+| Output | Sales to-do alert, owner alert once overdue, and customer emails on the reminder ladder (45/30/15/2 days, set on /agents). **One email per customer per run** listing every due unit; overdue notices a week apart (`overdueNotices`, default 3). D-04 (internal only, 20 Nov) was replaced on 30 Nov by REQ-059 |
 | Owner role | sales |
 
 ### 3.4 AMC & Service Agent (`amc_service`), new in version 2

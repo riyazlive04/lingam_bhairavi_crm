@@ -5,7 +5,7 @@
 import Link from "next/link";
 import { fmtDate, fmtDateTime } from "@/lib/format";
 import type { ReminderHistoryRow } from "@/lib/refills";
-import { EXPIRED_STAGE, KIND_LABEL, stageLabel } from "@/lib/agents/refill-ladder";
+import { KIND_LABEL, stageLabel } from "@/lib/agents/refill-ladder";
 import { ResponsiveTable, StatusPill, type Column, type StatusSemantic } from "@/components/patterns";
 
 const EMAIL_PILL: Record<string, { semantic: StatusSemantic; label: string }> = {
@@ -26,7 +26,7 @@ export function ReminderHistoryTable({ rows, showCustomer = true, flush = true, 
       ) } satisfies Column<ReminderHistoryRow>]
       : []),
     { key: "stage", header: "Reminder", card: showCustomer ? undefined : "title", nowrap: true,
-      cell: (r) => <StatusPill semantic={r.stage === EXPIRED_STAGE ? "danger" : "info"} label={stageLabel(r.stage)} noDot /> },
+      cell: (r) => <StatusPill semantic={r.stage < 0 ? "danger" : "info"} label={stageLabel(r.stage)} noDot /> },
     { key: "kind", header: "For", nowrap: true, cell: (r) => KIND_LABEL[r.kind] },
     { key: "due", header: "Due date", nowrap: true, cell: (r) => fmtDate(r.dueDate) },
     { key: "units", header: "Units", align: "right", cell: (r) => r.units },

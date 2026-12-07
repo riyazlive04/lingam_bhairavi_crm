@@ -38,6 +38,11 @@ describe("refill_due agent", () => {
     const perGroup = new Map<string, number>();
     for (const r of added) perGroup.set(`${r.customerId}|${r.kind}|${r.dueDate}`, (perGroup.get(`${r.customerId}|${r.kind}|${r.dueDate}`) ?? 0) + 1);
     for (const n of perGroup.values()) expect(n).toBe(1);
+    // REQ-059: one email per customer per run, however many due dates they have
+    const mailsPerCustomer = new Map<number, Set<number>>();
+    for (const r of added) if (r.emailOutboxId != null) mailsPerCustomer.set(r.customerId, (mailsPerCustomer.get(r.customerId) ?? new Set()).add(r.emailOutboxId));
+    for (const m of mailsPerCustomer.values()) expect(m.size).toBe(1);
+    expect([...perGroup.keys()].length).toBeGreaterThan(mailsPerCustomer.size); // the seed has customers with several due dates
     // every emailed reminder points at an outbox row of this agent
     const ids = added.map((r) => r.emailOutboxId).filter((x): x is number => x != null);
     if (ids.length) {

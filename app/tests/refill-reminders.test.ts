@@ -1,7 +1,7 @@
 /** Refill reminder ladder: which stage is due, labels and the customer email. Maintainer: Sirah Digital. */
 import { describe, expect, it } from "vitest";
 import {
-  EXPIRED_STAGE, describeDaysLeft, ladderFromParams, refillReminderEmail, stageLabel, stageToSend,
+  EXPIRED_STAGE, describeDaysLeft, ladderFromParams, refillDigestEmail, refillReminderEmail, stageLabel, stageToSend,
 } from "@/lib/agents/refill-ladder";
 
 const ladder = ladderFromParams({ reminder1Days: 45, reminder2Days: 30, reminder3Days: 15, reminder4Days: 2, reminder5Days: 0 });
@@ -95,5 +95,41 @@ describe("labels and email", () => {
       const e = refillReminderEmail({ customerName: "A", kind: "refill", dueDate: "2027-01-15", daysLeft: stage === EXPIRED_STAGE ? -2 : stage, stage, units, company });
       expect(e.subject + e.html + e.text).not.toMatch(/[–—]/);
     }
+  });
+});
+
+describe("overdue notices repeat a week apart (REQ-059, promised 2 Dec)", () => {
+  const ladder = [45, 30, 15, 2];
+  it("notice n goes in week n after the due date, up to the count set", () => {
+    expect(stageToSend(ladder, -1, [], 3)).toBe(-1);
+    expect(stageToSend(ladder, -7, [-1], 3)).toBeNull();
+    expect(stageToSend(ladder, -8, [-1], 3)).toBe(-2);
+    expect(stageToSend(ladder, -15, [-1, -2], 3)).toBe(-3);
+    expect(stageToSend(ladder, -40, [-1, -2, -3], 3)).toBeNull();
+  });
+  it("a customer picked up late gets only the latest notice; count 1 is the old single notice", () => {
+    expect(stageToSend(ladder, -20, [], 3)).toBe(-3);
+    expect(stageToSend(ladder, -20, [-3], 3)).toBeNull();
+    expect(stageToSend(ladder, -20, [], 1)).toBe(EXPIRED_STAGE);
+    expect(stageToSend(ladder, -20, [EXPIRED_STAGE], 1)).toBeNull();
+  });
+  it("labels later notices", () => {
+    expect(stageLabel(-2)).toBe("Overdue notice 2");
+  });
+});
+
+describe("refillDigestEmail: one email per customer (REQ-059)", () => {
+  const company = { name: "LBE", phone: "1" };
+  const g = (dueDate: string, daysLeft: number, kind: "refill" | "hpt" = "refill") => ({ kind, dueDate, daysLeft, stage: daysLeft < 0 ? -1 : 2, units: [{ extType: "ABC 6 kg", qty: 2, location: "Gate" }] });
+  it("a single group is the usual reminder", () => {
+    const one = g("2026-12-09", 2);
+    expect(refillDigestEmail({ customerName: "Acme", company, groups: [one] })).toEqual(refillReminderEmail({ customerName: "Acme", company, ...one }));
+  });
+  it("several due dates go in one table, sorted by date, overdue in the subject", () => {
+    const e = refillDigestEmail({ customerName: "Acme", company, groups: [g("2026-12-15", 8), g("2026-12-01", -6), g("2026-12-09", 2, "hpt")] });
+    expect(e.subject).toBe("Overdue: 6 fire extinguishers due for refill or pressure test | LBE");
+    expect(e.html.indexOf("01 Dec 2026")).toBeLessThan(e.html.indexOf("09 Dec 2026"));
+    expect(e.html.indexOf("09 Dec 2026")).toBeLessThan(e.html.indexOf("15 Dec 2026"));
+    expect(e.text.split(String.fromCharCode(10)).filter((l) => l.startsWith("- "))).toHaveLength(3);
   });
 });

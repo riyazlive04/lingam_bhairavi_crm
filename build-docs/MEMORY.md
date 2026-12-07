@@ -6,6 +6,8 @@
 | 2026-11-20 | Agents are rule-based, with no AI credits | Client asked for a budget-friendly build |
 | 2026-11-30 | No reorder levels; warn on shortfall across open orders instead (REQ-060) | Rajagopal: the goal is not to hold stock |
 | 2026-11-30 | Tally live sync is outside the original price | Sudha / Jagan; on 2 Dec Jagan said he'll pay for it |
+| 2026-11-30 | Refill reminders go to customers by email (REQ-059); kickoff D-04 "internal only" is superseded | Rajagopalan, 30 Nov [00:00-01:40] |
+| 2026-12-07 | Refill: one email per customer per run; overdue notices repeat weekly, default 3 (admin can set 1-8) | 2 Dec promise "keep sending"; reviewer saw 8 emails to one customer in one run |
 | 2026-12-02 | Website lead webhook dropped; staff enter leads by hand | Jagan: they host the site themselves; no one maintains its code |
 | 2026-12-02 | Tally sync is priority 1; NBC/TN is secondary and grows over time | Jagan |
 | 2026-12-07 | GitHub repo `riyazlive04/lingam_bhairavi_crm` is the codebase; the local `lb-crm/` folder is not | User |
