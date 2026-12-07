@@ -11,12 +11,12 @@ import { Button, Field, Input, Select, Textarea, cx, inputClass } from "@/compon
 import { Callout, ConfirmButton, FormFooter, FormSection, LineItemsTable, MoneySummary, StatusPill, SummaryRows, li } from "@/components/patterns";
 import { SubmitButton } from "@/components/submit-button";
 import { SYSTEMS } from "@/lib/constants";
-import { money, pct, round2 } from "@/lib/format";
+import { fmtDate, money, pct, round2 } from "@/lib/format";
 import { approvalReasons, computeQuoteTotals, isLineCostStale, lineMarginPct, linePriceWarning, type ApprovalMode, type CostSource } from "@/lib/pricing";
 import { groupBySection, numberToIndianWords } from "@/lib/quotations";
 import { CostMeta } from "./cost-meta";
 import { ItemPicker } from "./item-picker";
-import type { CatalogItem } from "../_lib/data";
+import type { CatalogItem, CustomerPrice } from "../_lib/data";
 
 export type GridLine = {
   key: string;
@@ -73,7 +73,7 @@ const priceFor = (cost: number, markup: number) => round2(cost * (1 + markup / 1
 const plural = (k: number, one: string, many: string) => (k === 1 ? one : many);
 
 export function QuoteEditor({
-  action, header, initialLines, catalog, showCost, minMarginPct, back, canChangeMarkup, today, approvalMode = "below_margin", cancelHref,
+  action, header, initialLines, catalog, showCost, minMarginPct, back, canChangeMarkup, today, approvalMode = "below_margin", cancelHref, customerPrices = {},
 }: {
   action: (f: FormData) => Promise<void>;
   header: QuoteHeader;
@@ -88,6 +88,8 @@ export function QuoteEditor({
   approvalMode?: ApprovalMode;
   /** where Cancel in the sticky footer goes */
   cancelHref?: string;
+  /** this customer's last quoted / sold rate per item id (REQ-009) */
+  customerPrices?: Record<number, CustomerPrice>;
 }) {
   const [lines, setLines] = useState<GridLine[]>(initialLines);
   const [markup, setMarkup] = useState(header.markupPct);
@@ -177,6 +179,7 @@ export function QuoteEditor({
   /** Small facts under a description: item code, cost source, last sale, warnings, "Use latest price". */
   const lineMeta = (l: GridLine, warn: ReturnType<typeof linePriceWarning>) => {
     const c = l.itemId != null ? catalogById.get(l.itemId) : undefined;
+    const cp = l.itemId != null ? customerPrices[l.itemId] : undefined;
     return (
       <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-caption text-ink-faint">
         {c ? (
@@ -186,7 +189,9 @@ export function QuoteEditor({
           <CostMeta cost={showCost ? l.costRate : null} costDate={l.costDate} vendorName={l.costVendorName}
             source={l.costSource} volatile={l.volatile} today={today} />
         )}
-        {c?.lastSaleRate != null && <span>Last quoted or sold at {money(c.lastSaleRate)}</span>}
+        {cp?.quoted && <span className="text-ink-soft">This customer: quoted {money(cp.quoted.rate)} on {fmtDate(cp.quoted.date)} ({cp.quoted.number})</span>}
+        {cp?.sold && <span className="text-ink-soft">{cp.quoted ? "sold" : "This customer: sold"} {money(cp.sold.rate)} on {fmtDate(cp.sold.date)}</span>}
+        {!cp && c?.lastSaleRate != null && <span>Last sold to any customer at {money(c.lastSaleRate)}</span>}
         {c && l.manual && (
           <button type="button" className="font-medium text-brand-700 hover:underline dark:text-brand-300" onClick={() => resetLinePrice(l)}>Use latest price</button>
         )}

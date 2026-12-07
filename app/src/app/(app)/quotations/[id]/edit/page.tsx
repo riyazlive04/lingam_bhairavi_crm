@@ -11,7 +11,7 @@ import { Flash } from "@/components/ui";
 import { Callout, FormPage, StatusPill } from "@/components/patterns";
 import { saveQuotation } from "../../actions";
 import { QuoteEditor } from "../../_components/quote-editor";
-import { loadCatalog } from "../../_lib/data";
+import { customerLastPrices, loadCatalog } from "../../_lib/data";
 import { quotationGridLines } from "../../_lib/grid";
 
 export const metadata = { title: "Edit quotation" };
@@ -28,12 +28,13 @@ export default async function EditQuotationPage({ params, searchParams }: { para
   if (!q) notFound();
   if (!isEditableStatus(q.status)) redirect(`/quotations/${id}?err=${encodeURIComponent(`A ${q.status} quotation can't be edited. Use Revise instead`)}`);
   const showCost = canSeeCost(user.role);
-  const [[cust], tmplRows, pricing, catalog, lines] = await Promise.all([
+  const [[cust], tmplRows, pricing, catalog, lines, customerPrices] = await Promise.all([
     db.select({ name: customers.name, city: customers.city }).from(customers).where(eq(customers.id, q.customerId)),
     q.templateId ? db.select({ name: boqTemplates.name }).from(boqTemplates).where(eq(boqTemplates.id, q.templateId)) : Promise.resolve([]),
     getPricingSettings(db),
     loadCatalog(db, { withCost: showCost, markupPct: q.markupPct }),
     quotationGridLines(db, q, showCost),
+    customerLastPrices(db, q.customerId, q.id),
   ]);
 
   return (
@@ -73,6 +74,7 @@ export default async function EditQuotationPage({ params, searchParams }: { para
         canChangeMarkup={showCost}
         today={todayIST()}
         approvalMode={pricing.approvalMode}
+        customerPrices={customerPrices}
         cancelHref={`/quotations/${id}`}
       />
     </FormPage>

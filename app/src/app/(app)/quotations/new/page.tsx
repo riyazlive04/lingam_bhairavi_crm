@@ -14,7 +14,7 @@ import { Callout, FormFooter, FormPage, FormSection } from "@/components/pattern
 import { SubmitButton } from "@/components/submit-button";
 import { startQuotation, saveQuotation } from "../actions";
 import { QuoteEditor } from "../_components/quote-editor";
-import { loadCatalog } from "../_lib/data";
+import { customerLastPrices, loadCatalog } from "../_lib/data";
 import { refillGridLines, templateGridLines } from "../_lib/grid";
 
 export const metadata = { title: "New quotation" };
@@ -57,11 +57,12 @@ export default async function NewQuotationPage({ searchParams }: { searchParams:
     if (!cust) redirect(`/quotations/new?err=${encodeURIComponent("Customer not found")}`);
     const [tmpl] = templateId ? await db.select().from(boqTemplates).where(eq(boqTemplates.id, templateId)) : [];
     const showCost = canSeeCost(user.role);
-    const [catalog, tmplLines, refillLines, company] = await Promise.all([
+    const [catalog, tmplLines, refillLines, company, customerPrices] = await Promise.all([
       loadCatalog(db, { withCost: showCost, markupPct: markup }),
       tmpl ? templateGridLines(db, tmpl.id, markup, showCost) : Promise.resolve([]),
       refillGridLines(db, cust.id, refillAssetIds, markup, showCost),
       getCompanySettings(db),
+      customerLastPrices(db, cust.id),
     ]);
     const lines = [...refillLines, ...tmplLines];
     const today = todayIST();
@@ -94,6 +95,7 @@ export default async function NewQuotationPage({ searchParams }: { searchParams:
           today={today}
           approvalMode={pricing.approvalMode}
           cancelHref={step1}
+          customerPrices={customerPrices}
         />
       </FormPage>
     );

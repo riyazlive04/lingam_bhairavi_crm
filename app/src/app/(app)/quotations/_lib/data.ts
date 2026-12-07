@@ -1,8 +1,8 @@
 /** Server-side data helpers for quotations / BOQ templates / follow-ups. Maintainer: Sirah Digital. */
 import "server-only";
-import { asc, eq, inArray } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, isNotNull, ne } from "drizzle-orm";
 import type { DB } from "@/db";
-import { items, quotationLines, quotations, vendors } from "@/db/schema";
+import { items, priceHistory, quotationLines, quotations, vendors } from "@/db/schema";
 import { computeQuoteTotals, costSnapshot, suggestRates, type CostSource } from "@/lib/pricing";
 import type { PickerItem } from "../_components/item-picker";
 
@@ -46,6 +46,28 @@ export async function loadCatalog(db: DB, opts: { withCost: boolean; markupPct: 
       volatile: r.volatilePrice,
     };
   });
+}
+
+export type CustomerPrice = { quoted?: { rate: number; date: string; number: string }; sold?: { rate: number; date: string } };
+
+/**
+ * REQ-009: this customer's last quoted supply rate (quotes that went out, not drafts, not the one being edited)
+ * and last sold rate (posted sales invoices) per item, for the quotation lines.
+ */
+export async function customerLastPrices(db: DB, customerId: number, exceptQuoteId?: number): Promise<Record<number, CustomerPrice>> {
+  const [quoted, sold] = await Promise.all([
+    db.select({ itemId: quotationLines.itemId, rate: quotationLines.supplyRate, date: quotations.quoteDate, number: quotations.number })
+      .from(quotationLines).innerJoin(quotations, eq(quotations.id, quotationLines.quotationId))
+      .where(and(eq(quotations.customerId, customerId), ne(quotations.status, "draft"), exceptQuoteId ? ne(quotations.id, exceptQuoteId) : undefined,
+        isNotNull(quotationLines.itemId), gt(quotationLines.supplyRate, 0)))
+      .orderBy(desc(quotations.quoteDate), desc(quotationLines.id)),
+    db.select({ itemId: priceHistory.itemId, rate: priceHistory.rate, date: priceHistory.date }).from(priceHistory)
+      .where(and(eq(priceHistory.customerId, customerId), eq(priceHistory.kind, "sale"))).orderBy(desc(priceHistory.date), desc(priceHistory.id)),
+  ]);
+  const out: Record<number, CustomerPrice> = {};
+  for (const p of quoted) (out[p.itemId!] ??= {}).quoted ??= { rate: Number(p.rate), date: p.date, number: p.number };
+  for (const p of sold) (out[p.itemId] ??= {}).sold ??= { rate: Number(p.rate), date: p.date };
+  return out;
 }
 
 /** Vendor id → name for cost-source labels. */
