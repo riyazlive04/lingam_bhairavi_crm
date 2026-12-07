@@ -34,3 +34,4 @@ See PLAN.md (Q1–Q4).
 ## Known issues
 - README still says Version 2.1.
 - The local checkout sits in a OneDrive-synced folder: `.next` gave `readlink EINVAL` and `.data/pglite` got corrupted. Fix: delete them (both git-ignored). Better: move the repo out of OneDrive or exclude those folders.
+- Help screenshots: 484 frames outside the 20 report topics are still cropped short (capture bug fixed 2026-12-07). Fix: full recapture on a fresh DB, then `node scripts/make-videos.mjs` so the role videos use the corrected frames.

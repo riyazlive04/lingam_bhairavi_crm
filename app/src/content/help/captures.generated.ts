@@ -3863,7 +3863,7 @@ export const HELP_CAPTURES: Record<string, HelpCapture> = {
         "src": "/help/home-morning-summary/0.webp",
         "box": {
           "x": 329,
-          "y": 47,
+          "y": 109,
           "w": 574,
           "h": 40
         }
@@ -3872,7 +3872,7 @@ export const HELP_CAPTURES: Record<string, HelpCapture> = {
         "src": "/help/home-morning-summary/0.webp",
         "box": {
           "x": 329,
-          "y": 118,
+          "y": 185,
           "w": 622,
           "h": 404
         }
@@ -3881,7 +3881,7 @@ export const HELP_CAPTURES: Record<string, HelpCapture> = {
         "src": "/help/home-morning-summary/0.webp",
         "box": {
           "x": 330,
-          "y": 168,
+          "y": 235,
           "w": 620,
           "h": 58
         }

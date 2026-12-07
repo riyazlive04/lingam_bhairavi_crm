@@ -298,7 +298,10 @@ async function captureTopic(browser, t, report) {
         for (let attempt = 0; ; attempt++) {
           try {
             if (attempt < 3) {
-              await page.screenshot({ path: file, type: "webp", quality: 72, clip: { x: 0, y: 0, width: W, height: H }, captureBeyondViewport: false });
+              // clip is in page coordinates: start it at the scroll offset, or a scrolled page loses its top `scrollY` pixels
+              // while the box (measured in viewport coordinates) still assumes a full W x H frame.
+              const [sx, sy] = scroll.split(",").map(Number);
+              await page.screenshot({ path: file, type: "webp", quality: 72, clip: { x: sx, y: sy, width: W, height: H }, captureBeyondViewport: false });
             } else {
               await page.screenshot({ path: file, type: "webp", quality: 72 });
             }
