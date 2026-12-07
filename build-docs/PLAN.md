@@ -1,6 +1,6 @@
 # PLAN — Version 4: pending items from the 2 Dec 2026 meeting
 
-Status: **Draft, awaiting approval** (2026-12-07)
+Status: **Approved 2026-12-07.** Features 1–3 built; feature 4 step 1 (requirements PDF) built, steps 2–5 wait for LBE's Tally details. Not pushed yet.
 
 ## Goal and scope
 Close the development items still open after the three client meetings (20 Nov, 30 Nov, 2 Dec), so LBE's team can start using the CRM.
