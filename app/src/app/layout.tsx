@@ -7,9 +7,9 @@ const sans = Inter({ subsets: ["latin"], variable: "--font-sans-app", display: "
 const display = Plus_Jakarta_Sans({ subsets: ["latin"], variable: "--font-display-app", weight: ["600", "700", "800"], display: "swap" });
 
 export const metadata: Metadata = {
-  title: { default: "LBE Fire Safety CRM", template: "%s · LBE CRM" },
+  title: { default: "Linga Bhairavi CRM", template: "%s · Linga Bhairavi CRM" },
   description: "Quotations, orders, purchases, projects, refills and daily automation for Linga Bhairavi Enterprise, Hosur.",
-  applicationName: "LBE Fire Safety CRM",
+  applicationName: "Linga Bhairavi CRM",
   generator: "Sirah Digital",
   authors: [{ name: "Sirah Digital", url: "https://sirahdigital.in/" }],
   creator: "Sirah Digital",
