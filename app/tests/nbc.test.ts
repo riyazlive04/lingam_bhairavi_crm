@@ -284,8 +284,11 @@ describe("state-fire-rules", () => {
   it("AC3: a Karnataka survey ignores Tamil Nadu rows", () => {
     expect(recommend(apt(22, { state: "Karnataka" }), WITH_TN)).toEqual(recommend(apt(22), RULES));
   });
-  it("AC4: with no TN rows loaded, a TN survey gives exactly today's NBC result", () => {
-    expect(recommend(tn(22), RULES)).toEqual(recommend(apt(22), RULES));
+  it("AC4: with no TN rows loaded, a TN survey gives today's NBC result plus an info check", () => {
+    const plain = recommend(apt(22), RULES), rec = recommend(tn(22), RULES);
+    expect({ ...rec, checks: rec.checks.slice(0, -1) }).toEqual(plain);
+    expect(rec.checks.at(-1)).toEqual({ level: "info", text: "No TN Fire Act rules loaded yet. NBC only: check the TN Fire Act by hand." });
+    expect(rec.confidence).toBe(plain.confidence);
   });
   it("AC4: TN rows for another group only: NBC result plus an info note", () => {
     const rec = recommend({ groupCode: "A", subdivision: "A-4", heightM: 22, state: "Tamil Nadu" }, [...RULES, { ...TN_ROW, groupCode: "G", subdivision: "G-1" }]);
@@ -293,7 +296,7 @@ describe("state-fire-rules", () => {
     expect(rec.checks.at(-1)).toEqual({ level: "info", text: "No TN Fire Act rules loaded for Group A (Residential). NBC only." });
   });
   it("AC4: an inactive TN row is ignored", () => {
-    expect(recommend(tn(22), [...RULES, { ...TN_ROW, active: false }])).toEqual(recommend(apt(22), RULES));
+    expect(recommend(tn(22), [...RULES, { ...TN_ROW, active: false }])).toEqual(recommend(tn(22), RULES)); // same as no TN rows at all
   });
   it("NBC undecided but TN decides: the TN answer is the default", () => {
     // a lodge 16 m tall has no NBC row (see "15 m and taller" above); give TN a row for it

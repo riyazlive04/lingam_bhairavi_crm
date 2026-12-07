@@ -376,7 +376,12 @@ export function figureText(f: Pick<RecFigure, "status" | "value" | "unit" | "pri
 export function recommend(f: SurveyFacts, rules: readonly NbcRuleLike[], opts: RecommendOptions = {}): Recommendation {
   const base = recommendLayer(f, rules.filter((r) => !r.state), opts);
   const own = f.state && f.groupCode ? rules.filter((r) => r.active && r.state === f.state) : [];
-  if (!own.length) return base;
+  // Tamil Nadu has its own Fire Act (other states use NBC only): say so when its rows are not loaded yet (AC4).
+  if (!own.length) {
+    return f.state === HOME_STATE && f.groupCode
+      ? { ...base, checks: [...base.checks, { level: "info", text: "No TN Fire Act rules loaded yet. NBC only: check the TN Fire Act by hand." }] }
+      : base;
+  }
   const label = own[0].edition?.trim() || f.state!;
   if (!own.some((r) => r.groupCode === f.groupCode)) {
     return { ...base, checks: [...base.checks, { level: "info", text: `No ${label} rules loaded for ${groupLabel(f.groupCode)}. NBC only.` }] };

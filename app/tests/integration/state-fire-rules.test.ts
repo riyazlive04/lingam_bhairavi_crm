@@ -45,8 +45,10 @@ describe("state-fire-rules AC7: upgrade from version 3", () => {
       expect(rules[0].edition).toBe("NBC 2016");
       expect(survey.state).toBeNull();
       // read the way the app reads it: no state means the home state; no TN rows yet, so the result is unchanged
+      // apart from the AC4 note that the TN Fire Act was not checked
       const now = recommend({ ...facts, state: survey.state ?? HOME_STATE }, rules);
-      expect(now).toEqual(v3Result);
+      expect({ ...now, checks: now.checks.slice(0, -1) }).toEqual(v3Result);
+      expect(now.checks.at(-1)?.text).toMatch(/^No TN Fire Act rules loaded yet/);
       expect(parseRecommendation(survey.result)).toEqual(v3Result);
     } finally {
       await client.close();
