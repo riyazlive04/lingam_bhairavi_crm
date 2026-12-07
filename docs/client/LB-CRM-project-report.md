@@ -6,11 +6,11 @@ Prepared by Sirah Digital for Linga Bhairavi Enterprise, Hosur · 7 December 202
 
 The Linga Bhairavi CRM is one web app that runs the business from the first enquiry to the yearly maintenance contract. It works in any browser, on a desktop in the office or on a phone at site, with nothing to install.
 
-- **Version 3 is live** since 1 December 2026. It covers everything asked for in the meetings on 20 and 30 November.
+- **Version 3 is live** since 1 December 2026. It covers everything LBE asked for from 20 to 30 November.
 - **Version 4 is ready** and goes live after a final review. It adds what was asked on 2 December: Tamil Nadu fire rules beside NBC, drawings and photos on site surveys, training videos and printable SOPs, bill photos on expense vouchers, and the Tally connection checklist.
 - **What is left needs information from LBE:** mainly the Tally details, the remaining fire-rule tables and the invoice format (section 6).
 
-This report records what was asked in each meeting and what was delivered (sections 2 to 4). It then shows how to use the main features, step by step, with real screens from the app (section 5).
+This report lists every requirement LBE asked us to build and where each one stands (section 3). It then shows how to use the main features, step by step, with real screens from the app (section 5).
 
 ## 2. What the CRM covers
 
@@ -27,44 +27,122 @@ Fifteen automatic checks run every morning and raise alerts for the right person
 
 There are six roles: Owner/Admin, Sales, Purchase, Accounts, Site Engineer and Store. Each person sees only the screens their work needs.
 
-## 3. What was asked, and what was delivered
+## 3. Requirements LBE asked us to build
 
-### Meeting 1: kickoff, 20 November 2026
+LBE asked for 54 requirements across four rounds: the kickoff meeting, a written follow-up and two review meetings. Sirah Digital added 16 more to make them work (listed at the end of this section). All 70 are recorded in the project's requirements register with the meeting time where each was asked.
 
-| What LBE asked for | Delivered |
-| --- | --- |
-| Quotations from a standard BOQ for each system, showing only lines with a quantity | Yes: BOQ templates, and import of a customer's Excel BOQ |
-| Latest purchase price picked up automatically, with price history; buying and selling prices kept apart | Yes: price history per vendor; stale-price alerts |
-| Follow-up and conversion tracking for quotations | Yes: follow-up dates, reminders, won/lost tracking |
-| Every line of a customer PO tracked until delivered, with a reminder for pending items | Yes: line-by-line delivery and a morning summary |
-| Extinguisher refill reminders | Yes: made configurable after meeting 2 |
-| Project cost centres: spend against contract value | Yes: project budgets, costs and profit |
-| Customer and vendor outstanding with reminder emails (Office 365) | Yes: ageing and reminder emails. Waiting for the Office 365 mailbox details |
-| Sales to dealers and distributors (future distributorship) | Planned for a later phase, as agreed |
+**Where things stand:** 69 of 70 are built. One, sales to dealers and distributors, is planned for a later phase as agreed. A few items are built but wait for something from LBE before they can be used in full (section 6).
 
-### Meeting 2: review, 30 November 2026
+Status words used below:
 
-| What LBE asked for | Delivered |
-| --- | --- |
-| Refill reminders several times before the due date (for example 45, 30, 15 and 2 days), emailed to the customer, days changeable by admin | Yes (section 5.6) |
-| Warn when a second or third order makes an item short, without reorder levels | Yes: purchase advisor (section 5.5) |
-| Purchase advisor: what to buy and which vendor, from past price and delivery | Yes (section 5.5) |
-| Estimate and margin before negotiating; recheck today's prices later | Yes (section 5.3) |
-| Lead capture from first enquiry to closed project | Yes (section 5.2) |
-| Live Tally sync instead of CSV | Built and tested; going live once the Tally details arrive (section 6) |
-| NBC 2016 fire-system recommendation from set site questions | Yes, for residential buildings; other building types as tables are entered (section 4) |
-| Daily security check emailed to LBE and Sirah Digital | Yes (section 5.8) |
-| A faster app | Done |
+- **Live:** in the app now.
+- **Ready (v4):** built and tested; goes live with version 4 after the final review.
+- **Waiting on LBE:** built; needs information from LBE to be used in full.
 
-### Meeting 3: review, 2 December 2026
+### Round 1: kickoff meeting, 20 November 2026
 
-| What LBE asked for | Delivered |
-| --- | --- |
-| Tally sync is the top priority | Connection checklist sent. Waiting for the 9 Tally details and the connection setting from LBE's Tally partner |
-| Tamil Nadu Fire Act rules next to NBC; NBC only for other states such as Karnataka | Yes: both shown, owner picks where they differ. TN rule rows to be entered |
-| Team answers the survey, sends it, owner reviews, changes if needed and approves | Yes (section 5.1) |
-| Training that staff really use: study material and video for staff and new joiners | Yes: one video and one printable SOP per role (section 5.9). Two-day on-site training to be scheduled |
-| Website enquiry form linked to the CRM | Not needed: enquiries entered by hand, as agreed |
+The problems raised: quotations were slow because every supplier price was checked by hand, follow-ups were not tracked, undelivered PO lines were forgotten, project spend was not visible, and an earlier system failed because staff did not enter data.
+
+| ID | What LBE asked for | Status |
+| --- | --- | --- |
+| REQ‑001 | A standard BOQ template for each system (hydrant, sprinkler, fire alarm, PA / voice evacuation, extinguishers) | Live (5.3) |
+| REQ‑002 | Enter a quantity per line; lines with no quantity are left out, and no line is skipped by mistake | Live |
+| REQ‑003 | Item list with sizes (NB 300 to 25, ½" to 1", M8 to M12, channel sizes, kg), brand, unit, category and system | Live |
+| REQ‑004 | Purchase price history for each item and vendor, over months and years | Live |
+| REQ‑005 | The latest purchase rate is picked up automatically when an item is added to a quotation | Live |
+| REQ‑006 | Purchase bills update the item and vendor records and the price history | Live |
+| REQ‑007 | Vendor list: supplier, category, items supplied, last rates | Live |
+| REQ‑008 | Several suppliers per item, with who supplied at what rate | Live |
+| REQ‑009 | Last quoted and last sold rate per item, overall and per customer, shown while quoting | Live |
+| REQ‑010 | Buying and selling prices kept separate, with a default markup of about 40 to 50% | Live |
+| REQ‑011 | Quotation in LBE's format: supply and erection rate and amount per line; Excel export and PDF | Live |
+| REQ‑012 | Follow-up date, contact, notes and next follow-up on every quotation | Live |
+| REQ‑013 | Quotation status: draft, sent, follow-up, won, lost (with reason), expired | Live |
+| REQ‑014 | Customer PO with delivery status per line (pending, in transit, partial, delivered) and expected date | Live (5.4) |
+| REQ‑015 | A pop-up at login listing undelivered PO lines | Live (5.2) |
+| REQ‑016 | Reminders for lines in transit or to be delivered later | Live |
+| REQ‑017 | Extinguisher refill tracking (1-year or 3-year), with reminders before the due date | Live; extended in round 3 (REQ‑059) |
+| REQ‑018 | Project cost centre collecting material, purchases and expense vouchers (petrol, lodging) | Live |
+| REQ‑019 | Contract value against spend for each project, showing margin and what is still to come | Live |
+| REQ‑020 | Split a shared expense across projects, for example 50/50 | Live |
+| REQ‑021 | Customer and vendor outstanding, with ageing | Live |
+| REQ‑022 | Automatic payment reminder emails to customers from Office 365 | Live; emails go out once the Office 365 mailbox is connected |
+| REQ‑023 | Stock held against each order, ready for the distributorship | Live |
+| REQ‑024 | Sales to dealers and distributors | Planned for a later phase, as agreed |
+| REQ‑025 | Every required entry has an owner, and missing entries show up | Live |
+| REQ‑026 | Owner dashboard: pipeline, pending deliveries, receivables, payables, refills due, project margins | Live |
+| REQ‑027 | Budget-friendly to build and to run | Live: no AI or per-use charges |
+| REQ‑028 | Prices specific to each make or brand | Live |
+| REQ‑029 | Sales invoice in LBE's billing format, with payments recorded | Live; waiting on LBE for the invoice format |
+| REQ‑030 | Spare parts and refill spares can be quoted and sold | Live |
+
+### Round 2: written follow-up, 26 November 2026
+
+After seeing the first version, LBE asked for more control over pricing and for the rest of the business: purchase orders, returns, AMC, service and profit.
+
+| ID | What LBE asked for | Status |
+| --- | --- | --- |
+| REQ‑045 | Owner approval of quotations before they are sent: off, only when below minimum margin, or all quotations | Live |
+| REQ‑046 | Every quotation line shows its cost, the price date and supplier, and a warning when the price is too old | Live |
+| REQ‑047 | Import a consultant's BOQ Excel file and match each line to the item list automatically | Live |
+| REQ‑048 | Vendor purchase orders from a customer PO or by hand, printed, and received against the bill | Live |
+| REQ‑049 | Customer returns with a GST credit note; returns to vendor with a debit note | Live |
+| REQ‑050 | AMC contracts: systems, period, value, billing, scheduled visits, visit reports with checklists, renewal | Live |
+| REQ‑051 | Breakdown calls with priority, engineer and response deadline; alert when missed; chargeable calls invoiced | Live |
+| REQ‑052 | Advance payments, with a receipt, applied later to invoices | Live |
+| REQ‑053 | Net outstanding after credit notes and advances | Live |
+| REQ‑054 | Monthly profit and loss, with Excel export | Live |
+| REQ‑055 | Profit by order, project, customer and item, buying cost against selling price | Live |
+| REQ‑056 | One printable history of everything that happened on a project | Live |
+
+### Round 3: review meeting, 30 November 2026 (Rajagopalan, Sudha)
+
+The problems raised: stock running short when several orders need the same item, not knowing the margin before negotiating, about 10 to 15 days spent working out fire-code requirements per quotation, double entry between the CRM and Tally, and staff not using an earlier system.
+
+| ID | What LBE asked for | Asked by | Status |
+| --- | --- | --- | --- |
+| REQ‑059 | Refill and HPT reminders emailed to the customer several times before the due date (for example 45, 30, 15 and 2 days), then an expired notice; days set by admin without calling us | Rajagopalan | Live (5.6) |
+| REQ‑060 | Warn when open orders need more of an item than stock plus incoming POs, say which order goes short, raise the PO in one click; no reorder levels | Rajagopalan | Live (5.5) |
+| REQ‑061 | Estimate on every quotation: cost, margin, lowest acceptable price, maximum discount; recheck today's prices before agreeing a discount | Rajagopalan | Live (5.3) |
+| REQ‑062 | A faster app | Rajagopalan | Live |
+| REQ‑063 | Daily security check emailed to LBE and Sirah Digital, plus a weekly all clear | Sudha | Live (5.8) |
+| REQ‑064 | Purchase advisor: what to buy and which vendor, from price, on-time delivery and history, with the reason; advice only, a person decides | Sudha | Live (5.5) |
+| REQ‑065 | Leads from walk-in, phone, Google, referral, existing client, branch and cold call, through quotation and project to payment | Sudha | Live (5.2) |
+| REQ‑066 | Live Tally sync instead of CSV export and import | Sudha | Built and tested; waiting on LBE's Tally details |
+| REQ‑067 | Site survey questions and NBC 2016 recommendation of the fire systems required, approved by the owner, then a draft quotation | Rajagopalan | Live for residential buildings (5.1); other types as tables are entered |
+| REQ‑069 | Building drawings and site photos attached to the survey for the owner to review | Rajagopalan | Ready (v4) |
+
+### Round 4: review meeting, 2 December 2026 (Jagan, Rajagopalan)
+
+| ID | What LBE asked for | Asked by | Status |
+| --- | --- | --- | --- |
+| REQ‑068 | Tamil Nadu Fire Act rules next to NBC for Tamil Nadu sites; NBC only for other states such as Karnataka | Rajagopalan | Ready (v4); TN rows to be entered |
+| REQ‑070 | Training that staff really use: a video and printable study material per role, for current staff and new joiners | Jagan, Rajagopalan | Ready (v4) (5.9) |
+
+Decisions in the same meeting:
+
+- Tally sync is the first priority.
+- The fire-code tool can grow over time.
+- The website enquiry form will not be linked; enquiries are entered by hand.
+- Owner review and approval of each survey was confirmed as the way it should work (5.1).
+
+### Added by Sirah Digital to make the above work
+
+| ID | What was added | Status |
+| --- | --- | --- |
+| REQ‑031 | Six roles, each seeing only its own screens | Live |
+| REQ‑032 | Fifteen automatic checks run every morning and on demand, with no AI cost | Live |
+| REQ‑033, 034 | Warnings for prices too old to quote and for lines below minimum margin or below cost | Live |
+| REQ‑035 | Quotation validity date, expiry alert and revisions (R1, R2) | Live |
+| REQ‑036 | Delivery challans against order lines, partial quantities allowed | Live |
+| REQ‑037 | Expense vouchers with approval, and a photo of the bill | Live; bill photo Ready (v4) (5.7) |
+| REQ‑038, 039 | Project budget alert; low stock alert where reorder levels are used | Live |
+| REQ‑040 | One-time import of LBE's price list | Live; 462 sample prices to replace with real ones |
+| REQ‑041 | Record of who created or changed every entry, and when | Live |
+| REQ‑042 | Meeting notes with action items | Live |
+| REQ‑043 | Customer records: GSTIN, addresses, contacts, credit days, email for reminders | Live |
+| REQ‑044 | Office 365 email settings | Waiting on LBE for the mailbox |
+| REQ‑057, 058 | Upgrades without losing data; one consistent design on desktop and phone | Live |
 
 ## 4. How the fire-system recommendation works
 
