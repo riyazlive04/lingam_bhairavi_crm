@@ -10,6 +10,7 @@ import { requireUser } from "@/lib/auth";
 import { canWrite } from "@/lib/rbac";
 import { fmtDateTime } from "@/lib/format";
 import { loadCompany } from "@/lib/agents";
+import { smtpConfigured } from "@/lib/email";
 import { loadSecurityRecipients } from "@/lib/agents/security";
 import { problems, type FindingSeverity, type SecurityFinding } from "@/lib/agents/security-rules";
 import { SubmitButton } from "@/components/submit-button";
@@ -42,6 +43,8 @@ export default async function SecurityPage({ searchParams }: { searchParams: Pro
     loadCompany(db),
   ]);
   const recipients = await loadSecurityRecipients(db, company);
+  // With SMTP off the report is only written to the email log, so never claim it was sent.
+  const sentWord = smtpConfigured() ? "Sent" : "Logged only";
   const latest = history[0];
   const findings = latest ? asFindings(latest.findings) : [];
   const bad = problems(findings);
@@ -56,7 +59,7 @@ export default async function SecurityPage({ searchParams }: { searchParams: Pro
       return <StatusPill semantic={SEVERITY[s].semantic} label={STATUS_TEXT[s]} />;
     } },
     { key: "problems", header: "Needs attention", align: "right", cell: (r) => problems(asFindings(r.findings)).length },
-    { key: "emailed", header: "Email", nowrap: true, cell: (r) => (r.emailed ? "Sent" : "-") },
+    { key: "emailed", header: "Email", nowrap: true, cell: (r) => (r.emailed ? sentWord : "-") },
     { key: "what", header: "Summary", priority: 3, className: "max-w-md whitespace-normal text-caption text-ink-soft",
       cell: (r) => problems(asFindings(r.findings)).map((f) => f.title).join("; ") || "Nothing wrong found" },
   ];
@@ -94,8 +97,8 @@ export default async function SecurityPage({ searchParams }: { searchParams: Pro
           <Metric label="Last result" value={STATUS_TEXT[status ?? "ok"]} icon={status === "critical" ? ShieldX : status === "warning" ? ShieldAlert : ShieldCheck}
             tone={status === "critical" ? "bad" : status === "warning" ? "warn" : "good"} hint={`Checked ${fmtDateTime(latest.ranAt)}`} />
           <Metric label="Needs attention" value={bad.length} tone={bad.length ? "warn" : "good"} hint={`Out of ${findings.length} checks`} />
-          <Metric label="Report email" value={latest.emailed ? "Sent" : "Not sent"} icon={Mail}
-            hint={latest.emailed ? "For this result" : "Sent when something is wrong, and once a week"} />
+          <Metric label="Report email" value={latest.emailed ? sentWord : "Not sent"} icon={Mail}
+            hint={latest.emailed && !smtpConfigured() ? "Email is not set up yet, so nothing left the system" : latest.emailed ? "For this result" : "Sent when something is wrong, and once a week"} />
         </MetricStrip></div>
       )}
       density={false}

@@ -20,3 +20,4 @@
 | 2026-12-07 | po-prefill (REQ-048) | "Create vendor PO" from a customer order now re-buys goods the customer returned (replacement pending); before it said "nothing left to buy" | see git log |
 | 2026-12-07 | purchase-advisor (REQ-064) | Reason text "Only vendor with a price on the last price" → "Only vendor with a price on record"; "Cheapest on the last price" → "Cheapest by last price" | see git log |
 | 2026-12-07 | state-fire-rules (REQ-068, AC4) | A Tamil Nadu survey with no TN rows loaded now shows the info check "No TN Fire Act rules loaded yet. NBC only: check the TN Fire Act by hand." (other states stay NBC only, AC3). The old test pinned the opposite of AC4 and was corrected | see git log |
+| 2026-12-07 | security-check (REQ-063) | Security page said the report email was "Sent" while SMTP is off and it was only logged; now "Logged only" with a hint until email is set up | see git log |
