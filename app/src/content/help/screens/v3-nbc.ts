@@ -43,6 +43,7 @@ export const nbcHelpScreens: HelpScreen[] = [
         steps: [
           { target: "survey-customer", text: "Pick the customer, or add a new one.", action: { kind: "click" } },
           { target: "survey-project", text: "Type the project name.", action: { kind: "type", text: "Skyline Residency, Tower C" } },
+          { target: "survey-state", text: "Pick the state the building is in. Tamil Nadu adds the state fire rules next to NBC.", action: { kind: "look" } },
           { target: "survey-next", text: "Click Next and pick what the building is used for, then the kind of building.", action: { kind: "click" } },
           { target: "survey-steps", text: "In Building, enter the height from the ground to the terrace floor. Switch to feet or sq ft if the client gives those.", action: { kind: "look" } },
           { target: "survey-steps", text: "In Access and power, enter the setbacks on each side and LT or HT supply.", action: { kind: "look" } },
@@ -75,7 +76,10 @@ export const nbcHelpScreens: HelpScreen[] = [
           { target: "survey-water", text: "Water tank and pump figures come from the same row.", action: { kind: "look" } },
           { target: "survey-checks", text: "Checks for the owner list what the table could not decide.", action: { kind: "look" } },
         ],
-        tips: ["The system only applies rows of the rule table. It never guesses a requirement."],
+        tips: [
+          "The system only applies rows of the rule table. It never guesses a requirement.",
+          "When state rules are loaded for the building's state, a second section shows them next to NBC. Where the two differ, the owner picks.",
+        ],
       },
       {
         id: "site-surveys-send",
@@ -140,7 +144,10 @@ export const nbcHelpScreens: HelpScreen[] = [
           { target: "rule-template-map", text: "Pick the standard BOQ for each system, used for draft quotations.", action: { kind: "look" } },
           { target: "rule-template-save", text: "Click Save quotation settings.", action: { kind: "click" } },
         ],
-        tips: ["Open surveys pick up a change when someone clicks Check again on the survey."],
+        tips: [
+          "Open surveys pick up a change when someone clicks Check again on the survey.",
+          "To add a state rule, set Applies in to the state and Source name to the act, for example TN Fire Act.",
+        ],
       },
     ],
   },

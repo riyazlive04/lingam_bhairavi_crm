@@ -5,7 +5,7 @@ import { getDb } from "@/db";
 import { customers, leads, siteSurveys } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
 import { canWrite } from "@/lib/rbac";
-import { parseSurveyStatus } from "@/lib/nbc";
+import { HOME_STATE, parseSurveyStatus } from "@/lib/nbc";
 import { Flash } from "@/components/ui";
 import { FormPage } from "@/components/patterns";
 import { saveSurvey } from "../../actions";
@@ -46,7 +46,7 @@ export default async function EditSurveyPage({ params, searchParams }: { params:
       <SurveyForm
         action={saveSurvey}
         initial={{
-          id: s.id, customerId: s.customerId, leadId: s.leadId, projectName: s.projectName, siteAddress: s.siteAddress ?? "",
+          id: s.id, customerId: s.customerId, leadId: s.leadId, projectName: s.projectName, siteAddress: s.siteAddress ?? "", state: s.state ?? HOME_STATE,
           groupCode: s.groupCode ?? "", subdivision: s.subdivision ?? "", heightM: s.heightM, floorsAbove: s.floorsAbove, basements: s.basements,
           plotAreaSqm: s.plotAreaSqm, builtUpAreaSqm: s.builtUpAreaSqm, rooms: s.rooms, setbacks: s.setbacks ?? {},
           approachRoadM: n("approachRoadM"), supply: s.supply ?? "", notes: str("notes"), areaAsTold: str("areaAsTold"),

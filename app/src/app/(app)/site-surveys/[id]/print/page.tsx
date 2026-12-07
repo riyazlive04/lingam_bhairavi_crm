@@ -41,6 +41,8 @@ export default async function SurveyPrintPage({ params }: { params: Promise<{ id
   if (s.builtUpAreaSqm != null) facts.push(["Built-up area", `${s.builtUpAreaSqm.toLocaleString("en-IN")} m²`]);
   if (s.rooms != null) facts.push(["Rooms", s.rooms]);
   const figures = rec.figures.filter((f) => f.status !== "not_required");
+  const layer = rec.state;
+  const stateFigures = layer?.rec.figures.filter((f) => f.status === "value" || f.status === "see_note") ?? [];
 
   return (
     <DocumentSheet
@@ -88,9 +90,21 @@ export default async function SurveyPrintPage({ params }: { params: Promise<{ id
         </DocTable>
       )}
 
+      {stateFigures.length > 0 && (
+        <DocTable>
+          <thead><tr><th>Water storage and pumps</th><th className="num">As per {layer!.label}</th></tr></thead>
+          <tbody>
+            {stateFigures.map((f) => (
+              <tr key={f.key}><td className="whitespace-normal">{f.label}</td><td className="num">{figureText(f, layer!.label)}</td></tr>
+            ))}
+          </tbody>
+        </DocTable>
+      )}
+
       <DocNotes title="Basis">
-        <p>Based on NBC 2016 Part 4 Table 7 and the information provided at the site survey. Final design subject to the fire department&apos;s approval.</p>
+        <p>Based on NBC 2016 Part 4 Table 7{layer ? `, the ${layer.label} (${layer.name})` : ""} and the information provided at the site survey. Final design subject to the fire department&apos;s approval.</p>
         {rec.rule?.sourceRef && <p>Reference: {rec.rule.sourceRef} ({rec.rule.occupancy}, {rec.rule.condition.toLowerCase()}).</p>}
+        {layer?.rec.rule?.sourceRef && <p>Reference: {layer.rec.rule.sourceRef} ({layer.rec.rule.occupancy}, {layer.rec.rule.condition.toLowerCase()}).</p>}
       </DocNotes>
 
       <DocSignature company={company.name} />

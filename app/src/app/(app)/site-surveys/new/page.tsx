@@ -5,6 +5,7 @@ import { getDb } from "@/db";
 import { customers, leads } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
 import { canWrite } from "@/lib/rbac";
+import { HOME_STATE } from "@/lib/nbc";
 import { Flash } from "@/components/ui";
 import { FormPage } from "@/components/patterns";
 import { saveSurvey } from "../actions";
@@ -31,7 +32,7 @@ export default async function NewSurveyPage({ searchParams }: { searchParams: Pr
   const initial: SurveyFormValues = {
     id: null, customerId, leadId: lead?.id ?? null,
     projectName: lead ? (lead.company || lead.name) + (lead.requirement ? `: ${lead.requirement.slice(0, 120)}` : "") : "",
-    siteAddress: lead?.city ?? "", groupCode: "", subdivision: "", heightM: null, floorsAbove: null, basements: 0,
+    siteAddress: lead?.city ?? "", state: HOME_STATE, groupCode: "", subdivision: "", heightM: null, floorsAbove: null, basements: 0,
     plotAreaSqm: null, builtUpAreaSqm: null, rooms: null, setbacks: {}, approachRoadM: null, supply: "", notes: "", areaAsTold: "",
   };
   return (

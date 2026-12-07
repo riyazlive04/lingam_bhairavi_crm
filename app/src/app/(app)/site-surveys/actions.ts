@@ -19,8 +19,8 @@ import { getCompanySettings } from "@/lib/quotations";
 import { canWrite } from "@/lib/rbac";
 import { nextNumber } from "@/lib/sequence";
 import {
-  NBC_FIGURE_KEYS, NBC_GROUPS, NBC_SYSTEM_KEYS, TEMPLATE_KEYS, TEMPLATE_KEY_LABEL, figureText, finalDecision, groupByCode, noteNumbers, notesText,
-  parseRecommendation, parseSurveyStatus, quotationPlan, recommend, type Cell, type NbcSystemKey, type Requirements, type SurveyFacts,
+  HOME_STATE, INDIAN_STATES, NBC_FIGURE_KEYS, NBC_GROUPS, NBC_SYSTEM_KEYS, TEMPLATE_KEYS, TEMPLATE_KEY_LABEL, figureText, finalDecision, fullyDecided,
+  groupByCode, noteNumbers, notesText, parseRecommendation, parseSurveyStatus, quotationPlan, recommend, type Cell, type NbcSystemKey, type Requirements, type SurveyFacts,
   type TemplateKey,
 } from "@/lib/nbc";
 import { itemPricing } from "../quotations/_lib/data";
@@ -58,7 +58,7 @@ async function loadSurvey(db: DB, id: number) {
 function factsOf(s: typeof siteSurveys.$inferSelect): SurveyFacts {
   return {
     groupCode: s.groupCode, subdivision: s.subdivision, heightM: s.heightM, floorsAbove: s.floorsAbove, basements: s.basements,
-    plotAreaSqm: s.plotAreaSqm, builtUpAreaSqm: s.builtUpAreaSqm, rooms: s.rooms, setbacks: s.setbacks, supply: s.supply,
+    plotAreaSqm: s.plotAreaSqm, builtUpAreaSqm: s.builtUpAreaSqm, rooms: s.rooms, setbacks: s.setbacks, supply: s.supply, state: s.state ?? HOME_STATE,
   };
 }
 async function computeFor(db: DB, facts: SurveyFacts) {
@@ -78,6 +78,7 @@ const surveySchema = z.object({
   leadId: optId,
   projectName: z.string({ message: "Enter the project name" }).trim().min(1, "Enter the project name").max(200),
   siteAddress: optText(2000),
+  state: z.enum(INDIAN_STATES, { message: "Pick the state of the site" }).default(HOME_STATE),
   groupCode: z.enum(GROUP_CODES, { message: "Pick the occupancy group" }),
   subdivision: optText(20),
   heightM: optNum(1000, "Height"),
@@ -132,7 +133,7 @@ export async function saveSurvey(form: FormData) {
     if (p.setbackRight != null) setbacks.right = p.setbackRight;
     const facts: SurveyFacts = {
       groupCode: p.groupCode, subdivision, heightM: p.heightM, floorsAbove: p.floorsAbove, basements: p.basements ?? 0,
-      plotAreaSqm: p.plotAreaSqm, builtUpAreaSqm: p.builtUpAreaSqm, rooms: p.rooms, setbacks, supply: p.supply,
+      plotAreaSqm: p.plotAreaSqm, builtUpAreaSqm: p.builtUpAreaSqm, rooms: p.rooms, setbacks, supply: p.supply, state: p.state,
     };
     const answers: Record<string, string | number> = {};
     if (p.approachRoadM != null) answers.approachRoadM = p.approachRoadM;
@@ -140,7 +141,7 @@ export async function saveSurvey(form: FormData) {
     if (p.areaAsTold) answers.areaAsTold = p.areaAsTold;
     const result = await computeFor(db, facts);
     const values = {
-      customerId, leadId: p.leadId, projectName: p.projectName, siteAddress: p.siteAddress,
+      customerId, leadId: p.leadId, projectName: p.projectName, siteAddress: p.siteAddress, state: p.state,
       groupCode: p.groupCode, subdivision, heightM: p.heightM, floorsAbove: p.floorsAbove, basements: p.basements ?? 0,
       plotAreaSqm: p.plotAreaSqm, builtUpAreaSqm: p.builtUpAreaSqm, rooms: p.rooms, setbacks, supply: p.supply, answers,
       result, matchedRuleId: result.ruleIds[0] ?? null,
@@ -212,8 +213,8 @@ export async function approveSurvey(form: FormData) {
         const v = form.get(`sys_${k}`);
         if (v === "R" || v === "NR") overrides[k] = v;
       }
-    } else if (rec.systems.some((x) => x.status === "not_decided")) {
-      throw new Error("Some systems are not decided by the NBC table. Use Change and approve to decide them");
+    } else if (!fullyDecided(rec)) {
+      throw new Error("Some systems are not decided by the rule table, or NBC and the state rules differ. Use Change and approve to decide them");
     }
     const final = finalDecision(rec, overrides);
     if (final.changed.length && !p.note) throw new Error("Add a short note on what you changed and why");
@@ -367,9 +368,12 @@ export async function createQuotationFromSurvey(form: FormData) {
     });
 
     const water = rec.figures.filter((f) => (f.key === "ugTankL" || f.key === "terraceTankL") && f.status !== "not_required");
+    // state figures are not merged into NBC's (owner's choice); they go in the notes so the quote is sized against both
+    const stateFigs = rec.state?.rec.figures.filter((f) => f.status === "value" || f.status === "see_note") ?? [];
     const notes = [
       `Prepared from site survey ${s.number}${rec.rule?.sourceRef ? ` (${rec.rule.sourceRef})` : ""}.`,
       water.length ? `Water storage as per NBC 2016: ${water.map((f) => `${f.label.toLowerCase()} ${figureText(f)}`).join("; ")}.` : "",
+      stateFigs.length ? `As per ${rec.state!.label}: ${stateFigs.map((f) => `${f.label.toLowerCase()} ${figureText(f, rec.state!.label)}`).join("; ")}.` : "",
       "Final design subject to the fire department's approval.",
     ].filter(Boolean).join("\n");
     const t = computeQuoteTotals(rows, 0, pricing.gstPct);
@@ -425,6 +429,9 @@ const ruleSchema = z.object({
   sourceRef: optText(120),
   sortOrder: z.coerce.number().int().min(0).max(100000).catch(0),
   occupancyNote: notesField,
+  /** "" = national NBC row */
+  state: z.union([z.literal(""), z.enum(INDIAN_STATES, { message: "Pick a state from the list" })]).nullish().transform((v) => v || null),
+  edition: z.string().trim().max(20, "Source name is too long (20 characters)").nullish().transform((v) => v || null),
 });
 
 export async function saveRule(form: FormData) {
@@ -436,6 +443,8 @@ export async function saveRule(form: FormData) {
     if (p.minHeightM != null && p.maxHeightM != null && p.minHeightM >= p.maxHeightM) throw new Error("The lower height must be below the upper height");
     if (p.minRooms != null && p.maxRooms != null && p.minRooms >= p.maxRooms) throw new Error("\"More than\" rooms must be below \"up to\" rooms");
     if (p.minAreaSqm != null && p.maxAreaSqm != null && p.minAreaSqm >= p.maxAreaSqm) throw new Error("\"More than\" area must be below \"up to\" area");
+    const edition = p.edition ?? (p.state ? null : "NBC 2016");
+    if (p.state && (!edition || /^nbc\b/i.test(edition))) throw new Error("Name the source of a state rule, for example TN Fire Act");
     const notes: Record<string, string> = {};
     const printed: Record<string, string> = {};
     if (p.occupancyNote) notes.occupancy = p.occupancyNote;
@@ -457,7 +466,7 @@ export async function saveRule(form: FormData) {
       groupCode: p.groupCode, subdivision, occupancy: p.occupancy, condition: p.condition,
       minHeightM: p.minHeightM, minInclusive: p.minHeightM != null && p.minInclusive, maxHeightM: p.maxHeightM, maxInclusive: p.maxHeightM == null || p.maxInclusive,
       minRooms: p.minRooms, maxRooms: p.maxRooms, minAreaSqm: p.minAreaSqm, maxAreaSqm: p.maxAreaSqm,
-      requirements: req, sourceRef: p.sourceRef, sortOrder: p.sortOrder, updatedAt: new Date(),
+      requirements: req, sourceRef: p.sourceRef, sortOrder: p.sortOrder, state: p.state, edition: edition!, updatedAt: new Date(),
     };
     const db = await getDb();
     let id: number;
@@ -466,11 +475,11 @@ export async function saveRule(form: FormData) {
       if (!r) throw new Error("Rule not found");
       await db.update(nbcRules).set(values).where(eq(nbcRules.id, p.id));
       id = p.id;
-      await audit(db, user.id, "update", "nbc_rule", id, { subdivision, condition: p.condition, requirements: req });
+      await audit(db, user.id, "update", "nbc_rule", id, { subdivision, condition: p.condition, state: p.state, edition, requirements: req });
     } else {
-      const [r] = await db.insert(nbcRules).values({ ...values, edition: "NBC 2016", active: true }).returning({ id: nbcRules.id });
+      const [r] = await db.insert(nbcRules).values({ ...values, active: true }).returning({ id: nbcRules.id });
       id = r.id;
-      await audit(db, user.id, "create", "nbc_rule", id, { subdivision, condition: p.condition });
+      await audit(db, user.id, "create", "nbc_rule", id, { subdivision, condition: p.condition, state: p.state, edition });
     }
     revalidatePath("/site-surveys/rules");
     target = withMsg("/site-surveys/rules", "ok", `Rule saved: ${subdivision}, ${p.condition} (row ${id})`);

@@ -23,28 +23,34 @@ export function effectiveStatus(s: RecSystem, final?: Partial<Record<NbcSystemKe
   return s.status === "required_note" ? "required_note" : "required";
 }
 
-export function SystemChecklist({ systems, final, changed = [], compact = false }: {
+export function SystemChecklist({ systems, final, changed = [], compact = false, source = "NBC", differs = [] }: {
   systems: RecSystem[]; final?: Partial<Record<NbcSystemKey, Cell>>; changed?: NbcSystemKey[]; compact?: boolean;
+  /** rule source named in the notes, e.g. "TN Fire Act" */
+  source?: string;
+  /** systems the other rule source answers differently */
+  differs?: NbcSystemKey[];
 }) {
   return (
     <ul className="divide-y divide-line" data-help="survey-systems">
       {systems.map((s) => {
         const st = effectiveStatus(s, final);
         const Icon = st === "not_required" ? CircleMinus : st === "not_decided" ? CircleHelp : CircleCheck;
-        const sub = st === "required_note" ? systemStatusLabel(st, s.notes)
-          : st === "not_decided" ? "No NBC rule applied. Owner to decide."
+        const sub = st === "required_note" ? systemStatusLabel(st, s.notes, source)
+          : st === "not_decided" ? `No ${source} rule applied. Owner to decide.`
           : null;
         const wasChanged = changed.includes(s.key);
+        const differ = differs.includes(s.key);
         return (
           <li key={s.key} className={cx("flex items-center gap-3", compact ? "py-2" : "py-3")}>
             <Icon className={cx("icon-md shrink-0", st === "not_required" ? "text-ink-faint" : st === "required" ? "text-success" : "text-warning")} aria-hidden />
             <div className="min-w-0 flex-1">
               <div className={cx("font-medium", st === "not_required" ? "text-ink-soft" : "text-ink")}>{s.label}</div>
-              {(sub || wasChanged || (s.columnNote && st !== "not_required" && !compact)) && (
+              {(sub || wasChanged || differ || (s.columnNote && st !== "not_required" && !compact)) && (
                 <div className="text-caption text-ink-soft">
                   {sub}
                   {wasChanged && <span className="text-warning">{sub ? " · " : ""}Changed by the owner</span>}
-                  {s.columnNote && st !== "not_required" && !compact && <span>{sub || wasChanged ? " · " : ""}Column note: NBC Note {s.columnNote}</span>}
+                  {differ && <span className="text-warning">{sub || wasChanged ? " · " : ""}Differs between NBC and state rules</span>}
+                  {s.columnNote && st !== "not_required" && !compact && <span>{sub || wasChanged || differ ? " · " : ""}Column note: {source} Note {s.columnNote}</span>}
                 </div>
               )}
             </div>
@@ -56,13 +62,13 @@ export function SystemChecklist({ systems, final, changed = [], compact = false 
   );
 }
 
-export function FigureList({ figures }: { figures: RecFigure[] }) {
+export function FigureList({ figures, source = "NBC" }: { figures: RecFigure[]; source?: string }) {
   return (
     <dl className="grid gap-3 sm:grid-cols-2" data-help="survey-water">
       {figures.map((f) => (
         <div key={f.key} className="rounded-xl border border-line p-3">
           <dt className="text-caption text-ink-soft">{f.label}</dt>
-          <dd className={cx("mt-0.5 text-base font-semibold tabular-nums", f.status === "not_required" ? "text-ink-soft" : "text-ink")}>{figureText(f)}</dd>
+          <dd className={cx("mt-0.5 text-base font-semibold tabular-nums", f.status === "not_required" ? "text-ink-soft" : "text-ink")}>{figureText(f, source)}</dd>
           {f.printed && f.status === "value" && <dd className="text-caption text-ink-faint">As printed: {f.printed}</dd>}
         </div>
       ))}

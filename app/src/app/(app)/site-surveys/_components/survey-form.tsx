@@ -10,7 +10,7 @@ import { Check, ChevronLeft, ChevronRight, UserPlus } from "lucide-react";
 import { Field, Input, Select, Textarea, cx, buttonClass } from "@/components/ui";
 import { Callout, FormFooter, FormSection, StatusPill } from "@/components/patterns";
 import { SubmitButton } from "@/components/submit-button";
-import { NBC_GROUPS, groupByCode, parseQuantity, recommend, toMetric, type NbcRuleLike, type SurveyFacts } from "@/lib/nbc";
+import { INDIAN_STATES, NBC_GROUPS, groupByCode, parseQuantity, recommend, toMetric, type NbcRuleLike, type SurveyFacts } from "@/lib/nbc";
 import { SystemChecklist } from "./rec-view";
 
 export type SurveyFormValues = {
@@ -19,6 +19,7 @@ export type SurveyFormValues = {
   leadId: number | null;
   projectName: string;
   siteAddress: string;
+  state: string;
   groupCode: string;
   subdivision: string;
   heightM: number | null;
@@ -109,7 +110,7 @@ export function SurveyForm({ action, initial, customers, lead, rules, setbackChe
 
   const facts: SurveyFacts = {
     groupCode: v.groupCode || null, subdivision: v.subdivision || null, heightM: v.heightM, floorsAbove: v.floorsAbove, basements: v.basements,
-    plotAreaSqm: v.plotAreaSqm, builtUpAreaSqm: v.builtUpAreaSqm, rooms: v.rooms, setbacks: v.setbacks, supply: v.supply || null,
+    plotAreaSqm: v.plotAreaSqm, builtUpAreaSqm: v.builtUpAreaSqm, rooms: v.rooms, setbacks: v.setbacks, supply: v.supply || null, state: v.state,
   };
   const preview = useMemo(() => (last ? recommend(facts, rules, { setbackCheckM }) : null),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -191,6 +192,11 @@ export function SurveyForm({ action, initial, customers, lead, rules, setbackChe
           </Field>
           <Field label="Site address" className="sm:col-span-2">
             <Textarea name="siteAddress" rows={2} maxLength={2000} value={v.siteAddress} onChange={(e) => set("siteAddress", e.target.value)} className="min-h-16" />
+          </Field>
+          <Field label="State" hint="The state's own fire rules (for example the TN Fire Act) are checked next to NBC">
+            <Select name="state" value={v.state} onChange={(e) => set("state", e.target.value)} data-help="survey-state">
+              {INDIAN_STATES.map((s) => <option key={s} value={s}>{s}</option>)}
+            </Select>
           </Field>
         </FormSection>
       </div>
@@ -284,7 +290,8 @@ export function SurveyForm({ action, initial, customers, lead, rules, setbackChe
               <StatusPill semantic={preview.confidence === "clear" ? "success" : "warning"} label={preview.confidence === "clear" ? "Clear" : "Owner review"} />
             </div>
             <p className="mt-1 text-caption text-ink-soft">
-              {preview.rule ? <>Row: {preview.rule.occupancy}, {preview.rule.condition.toLowerCase()}.</> : "No row of the NBC table applies yet."} Save to see the full result.
+              {preview.rule ? <>Row: {preview.rule.occupancy}, {preview.rule.condition.toLowerCase()}.</> : "No row of the NBC table applies yet."}
+              {preview.state && <> {preview.state.label} is checked too{preview.state.differs.length ? " and differs from NBC; the owner picks" : ""}.</>} Save to see the full result.
             </p>
             <SystemChecklist systems={preview.systems} compact />
             {preview.checks.filter((c) => c.level === "review").length > 0 && (

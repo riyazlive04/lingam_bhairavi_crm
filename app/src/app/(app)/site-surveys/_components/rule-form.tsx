@@ -5,7 +5,7 @@
 import { Field, Input, Select } from "@/components/ui";
 import { FormFooter, FormSection } from "@/components/patterns";
 import { SubmitButton } from "@/components/submit-button";
-import { NBC_FIGURES, NBC_GROUPS, NBC_SYSTEMS, parseRequirements, type NbcRuleLike } from "@/lib/nbc";
+import { INDIAN_STATES, NBC_FIGURES, NBC_GROUPS, NBC_SYSTEMS, parseRequirements, type NbcRuleLike } from "@/lib/nbc";
 import { saveRule } from "../actions";
 
 const numVal = (v: number | null | undefined) => (v == null ? "" : String(v));
@@ -16,6 +16,15 @@ export function RuleForm({ rule }: { rule: NbcRuleLike | null }) {
     <form action={saveRule} className="space-y-4">
       {rule && <input type="hidden" name="id" value={rule.id} />}
       <FormSection title="Which buildings" description="Copy the wording from the printed table.">
+        <Field label="Applies in" hint="All India for NBC rows. Pick a state for its own fire rules, for example Tamil Nadu for the TN Fire Act">
+          <Select name="state" defaultValue={rule?.state ?? ""} data-help="rule-state">
+            <option value="">All India (NBC)</option>
+            {INDIAN_STATES.map((s) => <option key={s} value={s}>{s}</option>)}
+          </Select>
+        </Field>
+        <Field label="Source name" hint="Shown on surveys, for example NBC 2016 or TN Fire Act">
+          <Input name="edition" defaultValue={rule?.edition ?? "NBC 2016"} maxLength={20} />
+        </Field>
         <Field label="Occupancy group" required>
           <Select name="groupCode" defaultValue={rule?.groupCode ?? "A"} required>
             {NBC_GROUPS.map((g) => <option key={g.code} value={g.code}>Group {g.code}, {g.name}</option>)}

@@ -10,7 +10,8 @@ import { canRead, canWrite } from "@/lib/rbac";
 import { fmtDate } from "@/lib/format";
 import { istDate } from "@/lib/quotations";
 import {
-  NBC_SYSTEMS, SURVEY_STATUS_LABEL, SURVEY_STATUS_SEMANTIC, defaultDecision, groupLabel, parseRecommendation, parseSurveyStatus, recommend, sameRecommendation, subdivisionLabel,
+  HOME_STATE, NBC_SYSTEMS, SURVEY_STATUS_LABEL, SURVEY_STATUS_SEMANTIC, defaultDecision, fullyDecided, groupLabel, parseRecommendation, parseSurveyStatus, recommend,
+  sameRecommendation, subdivisionLabel, type NbcSystemKey, type RecSystem,
 } from "@/lib/nbc";
 import { Field, Flash, LinkButton, Select, Textarea } from "@/components/ui";
 import { Callout, ConfirmButton, DetailPage, KeyValueGrid, MenuLink, MetaChip, SectionCard, StatusPill } from "@/components/patterns";
@@ -22,6 +23,7 @@ import { getNbcSettings, loadRules } from "../_lib/data";
 export const metadata = { title: "Site survey" };
 
 const m = (v: number | null | undefined, unit: string) => (v != null ? `${v.toLocaleString("en-IN")} ${unit}` : null);
+const said = (systems: RecSystem[], k: NbcSystemKey) => (systems.find((x) => x.key === k)?.status === "not_required" ? "Not required" : "Required");
 
 export default async function SurveyPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ ok?: string; err?: string }> }) {
   const user = await requireUser("surveys");
@@ -49,7 +51,7 @@ export default async function SurveyPage({ params, searchParams }: { params: Pro
   const stored = parseRecommendation(s.result);
   const facts = {
     groupCode: s.groupCode, subdivision: s.subdivision, heightM: s.heightM, floorsAbove: s.floorsAbove, basements: s.basements,
-    plotAreaSqm: s.plotAreaSqm, builtUpAreaSqm: s.builtUpAreaSqm, rooms: s.rooms, setbacks: s.setbacks, supply: s.supply,
+    plotAreaSqm: s.plotAreaSqm, builtUpAreaSqm: s.builtUpAreaSqm, rooms: s.rooms, setbacks: s.setbacks, supply: s.supply, state: s.state ?? HOME_STATE,
   };
   // An open survey whose saved result differs from today's rule table gets a hint to recalculate.
   let stale = false;
@@ -65,7 +67,8 @@ export default async function SurveyPage({ params, searchParams }: { params: Pro
   const review = rec.confidence === "review";
   const reviewChecks = rec.checks.filter((c) => c.level === "review");
   const infoChecks = rec.checks.filter((c) => c.level === "info");
-  const undecided = rec.systems.some((x) => x.status === "not_decided");
+  const undecided = !fullyDecided(rec);
+  const layer = rec.state;
   const defaults = defaultDecision(rec);
   const a = s.answers ?? {};
   const sb = s.setbacks ?? {};
@@ -158,6 +161,7 @@ export default async function SurveyPage({ params, searchParams }: { params: Pro
               { label: "Approach road", value: a.approachRoadM != null && a.approachRoadM !== "" ? `${a.approachRoadM} m` : null },
               { label: "Power supply", value: s.supply },
               { label: "Site address", value: s.siteAddress },
+              { label: "State", value: s.state ?? HOME_STATE },
               { label: "Notes", value: typeof a.notes === "string" ? <span className="whitespace-pre-line">{a.notes}</span> : null },
             ]} />
           </SectionCard>
@@ -175,11 +179,11 @@ export default async function SurveyPage({ params, searchParams }: { params: Pro
     >
       <div data-help="survey-result">
         <SectionCard
-          title={final ? "Fire protection systems (approved)" : "Fire protection systems required"}
+          title={final ? "Fire protection systems (approved)" : layer ? "Fire protection systems required by NBC" : "Fire protection systems required"}
           description={rec.rule ? `${rec.rule.occupancy}, ${rec.rule.condition.toLowerCase()}` : "No row of the NBC table applies. The owner decides each system."}
           actions={<span data-help="survey-confidence">{review ? <StatusPill semantic="warning" label="Owner review" /> : <StatusPill semantic="success" label="Clear" />}</span>}
         >
-          <SystemChecklist systems={rec.systems} final={final?.systems} changed={final?.changed} />
+          <SystemChecklist systems={rec.systems} final={final?.systems} changed={final?.changed} differs={final ? [] : layer?.differs} />
           <p className="mt-3 text-caption text-ink-soft" data-help="survey-source">
             Source: {rec.rule?.sourceRef ?? "none"}{rec.rule ? ` · ${rec.rule.bands}` : ""}{rec.occupancyNotes.length ? ` · Occupancy heading refers to NBC Note ${rec.occupancyNotes.join(", ")}` : ""}
           </p>
@@ -189,6 +193,17 @@ export default async function SurveyPage({ params, searchParams }: { params: Pro
       <SectionCard title="Water storage and pumps" icon={Droplets}>
         <FigureList figures={rec.figures} />
       </SectionCard>
+
+      {layer && (
+        <SectionCard title={`${layer.label} (${layer.name})`} icon={ClipboardList} dataHelp="survey-state-rules"
+          description={layer.rec.rule ? `${layer.rec.rule.occupancy}, ${layer.rec.rule.condition.toLowerCase()}` : `No row of the ${layer.label} table applies. The owner decides.`}>
+          <SystemChecklist systems={layer.rec.systems} source={layer.label} differs={layer.differs} />
+          <div className="mt-4"><FigureList figures={layer.rec.figures} source={layer.label} /></div>
+          <p className="mt-3 text-caption text-ink-soft">
+            Source: {layer.rec.rule?.sourceRef ?? "none"}{layer.rec.rule ? ` · ${layer.rec.rule.bands}` : ""}. Shown next to NBC, not merged: where they differ, the owner picks.
+          </p>
+        </SectionCard>
+      )}
 
       <SectionCard title="Checks for the owner" icon={ShieldQuestion} dataHelp="survey-checks"
         empty={rec.checks.length === 0 && "Nothing to check. The NBC table gives a clear answer for this building."}>
@@ -215,7 +230,8 @@ export default async function SurveyPage({ params, searchParams }: { params: Pro
               </summary>
               <div className="grid gap-3 border-t border-line p-4 sm:grid-cols-2">
                 {NBC_SYSTEMS.map((x) => (
-                  <Field key={x.key} label={x.label}>
+                  <Field key={x.key} label={x.label}
+                    hint={layer?.differs.includes(x.key) ? `NBC: ${said(rec.systems, x.key)} · ${layer.label}: ${said(layer.rec.systems, x.key)}` : undefined}>
                     <Select name={`sys_${x.key}`} defaultValue={defaults[x.key] ?? ""}>
                       {!defaults[x.key] && <option value="">Decide</option>}
                       <option value="R">Required</option>

@@ -208,7 +208,20 @@ export type NbcRuleLike = {
   sourceRef: string | null;
   sortOrder: number;
   active: boolean;
+  /** null = national NBC row; a state name (e.g. "Tamil Nadu") = that state's own fire rules (TN Fire Act / GOs) */
+  state?: string | null;
 };
+
+// ---------------------------------------------------------------- states (state fire rules sit on top of NBC)
+/** LBE is in Hosur, so a survey with no state is read as Tamil Nadu. */
+export const HOME_STATE = "Tamil Nadu";
+export const INDIAN_STATES = [
+  "Andaman and Nicobar Islands", "Andhra Pradesh", "Arunachal Pradesh", "Assam", "Bihar", "Chandigarh", "Chhattisgarh",
+  "Dadra and Nagar Haveli and Daman and Diu", "Delhi", "Goa", "Gujarat", "Haryana", "Himachal Pradesh", "Jammu and Kashmir",
+  "Jharkhand", "Karnataka", "Kerala", "Ladakh", "Lakshadweep", "Madhya Pradesh", "Maharashtra", "Manipur", "Meghalaya",
+  "Mizoram", "Nagaland", "Odisha", "Puducherry", "Punjab", "Rajasthan", "Sikkim", "Tamil Nadu", "Telangana", "Tripura",
+  "Uttar Pradesh", "Uttarakhand", "West Bengal",
+] as const;
 
 export type Setbacks = { front?: number; rear?: number; left?: number; right?: number };
 
@@ -223,6 +236,8 @@ export type SurveyFacts = {
   rooms?: number | null;
   setbacks?: Setbacks | null;
   supply?: string | null;
+  /** state of the site; its own fire rules (if loaded) are shown next to NBC */
+  state?: string | null;
 };
 
 /** "A-3/A-4" → ["A-3", "A-4"] */
@@ -311,6 +326,17 @@ export type Recommendation = {
   figures: RecFigure[];
   checks: OwnerCheck[];
   confidence: Confidence;
+  /** the state's own rules, shown next to NBC; the owner picks where the two differ */
+  state?: StateLayer;
+};
+
+export type StateLayer = {
+  name: string;
+  /** source label, from the rows' edition, e.g. "TN Fire Act" */
+  label: string;
+  rec: Recommendation;
+  /** systems where NBC and the state rules both decide, but differently */
+  differs: NbcSystemKey[];
 };
 
 export type RecommendOptions = {
@@ -318,22 +344,24 @@ export type RecommendOptions = {
   setbackCheckM?: number | null;
   /** how close to a band edge (metres) counts as "close"; default 0.5 */
   edgeMarginM?: number;
+  /** internal: names the rule source in messages and skips the site-fact checks (already given by the NBC layer) */
+  layerLabel?: string;
 };
 
 const fmtNum = (n: number) => (Number.isInteger(n) ? String(n) : String(Math.round(n * 100) / 100));
 
-export function systemStatusLabel(s: SystemStatus, notes: readonly string[] = []): string {
+export function systemStatusLabel(s: SystemStatus, notes: readonly string[] = [], source = "NBC"): string {
   if (s === "required") return "Required";
-  if (s === "required_note") return `Required (check NBC ${notesText(notes)})`;
+  if (s === "required_note") return `Required (check ${source} ${notesText(notes)})`;
   if (s === "not_required") return "Not required";
   return "Not decided";
 }
-export function figureText(f: Pick<RecFigure, "status" | "value" | "unit" | "printed" | "notes">): string {
+export function figureText(f: Pick<RecFigure, "status" | "value" | "unit" | "printed" | "notes">, source = "NBC"): string {
   if (f.status === "value" && f.value != null) {
     const base = `${f.value.toLocaleString("en-IN")} ${f.unit}`;
-    return f.notes.length ? `${base} (check NBC ${notesText(f.notes)})` : base;
+    return f.notes.length ? `${base} (check ${source} ${notesText(f.notes)})` : base;
   }
-  if (f.status === "see_note") return `See NBC ${notesText(f.notes)}`;
+  if (f.status === "see_note") return `See ${source} ${notesText(f.notes)}`;
   if (f.status === "not_required") return "Not required";
   return "Not decided";
 }
@@ -341,27 +369,51 @@ export function figureText(f: Pick<RecFigure, "status" | "value" | "unit" | "pri
 /**
  * Applies the rule table to the survey. With no single matching rule the systems are "Not decided" and the
  * checks say why. Checks are only generated from facts entered at the site and from the rule table.
+ *
+ * National NBC rows (state null) always apply. When the survey's state has its own rows for the group, they are
+ * applied separately and attached as `state`; the two are never merged: where they differ, the owner picks.
  */
 export function recommend(f: SurveyFacts, rules: readonly NbcRuleLike[], opts: RecommendOptions = {}): Recommendation {
+  const base = recommendLayer(f, rules.filter((r) => !r.state), opts);
+  const own = f.state && f.groupCode ? rules.filter((r) => r.active && r.state === f.state) : [];
+  if (!own.length) return base;
+  const label = own[0].edition?.trim() || f.state!;
+  if (!own.some((r) => r.groupCode === f.groupCode)) {
+    return { ...base, checks: [...base.checks, { level: "info", text: `No ${label} rules loaded for ${groupLabel(f.groupCode)}. NBC only.` }] };
+  }
+  const rec = recommendLayer(f, own, { ...opts, layerLabel: label });
+  const a = defaultDecision(base), b = defaultDecision(rec);
+  const differs = NBC_SYSTEM_KEYS.filter((k) => a[k] && b[k] && a[k] !== b[k]);
+  const checks = [...base.checks];
+  for (const c of rec.checks) if (!checks.some((x) => x.text === c.text)) checks.push(c);
+  if (differs.length) {
+    checks.push({ level: "review", text: `NBC and ${label} differ on ${differs.map((k) => TEMPLATE_KEY_LABEL[k].toLowerCase()).join(", ")}. Owner to pick.` });
+  }
+  const confidence: Confidence = base.confidence === "clear" && rec.confidence === "clear" && !differs.length ? "clear" : "review";
+  return { ...base, checks, confidence, state: { name: f.state!, label, rec, differs } };
+}
+
+function recommendLayer(f: SurveyFacts, rules: readonly NbcRuleLike[], opts: RecommendOptions): Recommendation {
   const m = matchRules(f, rules);
   const checks: OwnerCheck[] = [];
   const review = (text: string) => checks.push({ level: "review", text });
   const info = (text: string) => checks.push({ level: "info", text });
   const h = num(f.heightM);
+  const L = opts.layerLabel ?? "NBC";
 
   // ---- why there is no rule
-  if (!f.groupCode) review("Occupancy group not chosen. Pick the group so the NBC table can be applied.");
-  else if (!m.groupRules.length) review(`No NBC rule loaded for ${groupLabel(f.groupCode)} yet. Owner to decide the systems.`);
+  if (!f.groupCode) review(`Occupancy group not chosen. Pick the group so the ${L} table can be applied.`);
+  else if (!m.groupRules.length) review(`No ${L} rule loaded for ${groupLabel(f.groupCode)} yet. Owner to decide the systems.`);
   else if (!f.subdivision) review(`Sub-division not chosen for ${groupLabel(f.groupCode)}. Pick it so the right row of the table applies.`);
-  else if (!m.candidates.length) review(`No NBC rule loaded for ${subdivisionLabel(f.subdivision)} yet. Owner to decide the systems.`);
+  else if (!m.candidates.length) review(`No ${L} rule loaded for ${subdivisionLabel(f.subdivision)} yet. Owner to decide the systems.`);
   else if (m.missing.length && !m.matched.length) {
     const what = m.missing.map((x) => (x === "height" ? "building height" : x === "rooms" ? "number of rooms" : "built-up area")).join(" and ");
-    review(`Enter the ${what}. The NBC table for ${f.subdivision} depends on it.`);
+    review(`Enter the ${what}. The ${L} table for ${f.subdivision} depends on it.`);
   } else if (!m.matched.length) {
     const facts = [h != null ? `${fmtNum(h)} m height` : "", num(f.rooms) != null ? `${f.rooms} rooms` : ""].filter(Boolean).join(", ");
-    review(`No row in the NBC table for ${f.subdivision}${facts ? ` at ${facts}` : ""}. Owner to decide the systems.`);
+    review(`No row in the ${L} table for ${f.subdivision}${facts ? ` at ${facts}` : ""}. Owner to decide the systems.`);
   } else if (m.matched.length > 1) {
-    review(`More than one NBC row matches (${m.matched.map((r) => r.condition).join("; ")}). Owner to confirm which applies. The first row is shown.`);
+    review(`More than one ${L} row matches (${m.matched.map((r) => r.condition).join("; ")}). Owner to confirm which applies. The first row is shown.`);
   }
 
   const rule = m.matched[0] ?? null;
@@ -387,12 +439,12 @@ export function recommend(f: SurveyFacts, rules: readonly NbcRuleLike[], opts: R
     for (const s of systems) if (s.status !== "not_required") s.notes.forEach((n) => all.add(n));
     for (const x of figures) x.notes.forEach((n) => all.add(n));
     const list = [...all].sort((a, b) => Number(a) - Number(b));
-    if (list.length) review(`This row of the NBC table refers to ${notesText(list)}. Owner to check ${list.length === 1 ? "it" : "them"} for this building.`);
+    if (list.length) review(`This row of the ${L} table refers to ${notesText(list)}. Owner to check ${list.length === 1 ? "it" : "them"} for this building.`);
   }
 
   // ---- facts entered at the site
   if (h == null) {
-    if (!m.missing.includes("height")) info("Building height not entered. Most NBC rules change with height, so measure it at the site.");
+    if (!m.missing.includes("height") && !opts.layerLabel) info("Building height not entered. Most NBC rules change with height, so measure it at the site.");
   } else {
     const edges = new Set<number>();
     for (const r of (m.candidates.length ? m.candidates : m.groupRules)) {
@@ -406,19 +458,7 @@ export function recommend(f: SurveyFacts, rules: readonly NbcRuleLike[], opts: R
     if (exact != null) review(`Height is exactly on a band edge (${fmtNum(exact)} m). Confirm the measurement, since the rule changes here.`);
     else if (near != null) review(`Height ${fmtNum(h)} m is within ${fmtNum(margin)} m of the ${fmtNum(near)} m band edge. Confirm the measurement.`);
   }
-  const basements = num(f.basements) ?? 0;
-  if (basements > 0) review(`Basement present (${basements}). NBC has separate basement requirements that are not loaded yet. Owner to confirm.`);
-  if (f.supply === "HT") review("HT power supply. Confirm the transformer and substation protection with the owner.");
-  if (!f.supply) info("Power supply (LT or HT) not entered.");
-  const sb = f.setbacks ?? {};
-  const sides = (["front", "rear", "left", "right"] as const).map((k) => [k, num(sb[k])] as const).filter((x): x is readonly [typeof x[0], number] => x[1] != null);
-  if (!sides.length) info("Setbacks not entered. Is there room for a fire tender to reach the building? Confirm with the owner.");
-  else {
-    const [side, min] = sides.reduce((a, b) => (b[1] < a[1] ? b : a));
-    const level = num(opts.setbackCheckM ?? null);
-    if (level != null && min < level) review(`Smallest setback is ${fmtNum(min)} m (${side}), below your check level of ${fmtNum(level)} m. Is fire tender access possible? Confirm with the owner.`);
-    else if (level == null) info(`Smallest setback is ${fmtNum(min)} m (${side}). Is fire tender access possible? Confirm with the owner.`);
-  }
+  if (!opts.layerLabel) siteFactChecks(f, opts, review, info);
 
   const confidence: Confidence = m.matched.length === 1 && !checks.some((c) => c.level === "review") ? "clear" : "review";
   return {
@@ -433,6 +473,23 @@ export function recommend(f: SurveyFacts, rules: readonly NbcRuleLike[], opts: R
   };
 }
 
+/** Checks from what was measured at the site; given once per survey, not per rule source. */
+function siteFactChecks(f: SurveyFacts, opts: RecommendOptions, review: (t: string) => void, info: (t: string) => void) {
+  const basements = num(f.basements) ?? 0;
+  if (basements > 0) review(`Basement present (${basements}). NBC has separate basement requirements that are not loaded yet. Owner to confirm.`);
+  if (f.supply === "HT") review("HT power supply. Confirm the transformer and substation protection with the owner.");
+  if (!f.supply) info("Power supply (LT or HT) not entered.");
+  const sb = f.setbacks ?? {};
+  const sides = (["front", "rear", "left", "right"] as const).map((k) => [k, num(sb[k])] as const).filter((x): x is readonly [typeof x[0], number] => x[1] != null);
+  if (!sides.length) info("Setbacks not entered. Is there room for a fire tender to reach the building? Confirm with the owner.");
+  else {
+    const [side, min] = sides.reduce((a, b) => (b[1] < a[1] ? b : a));
+    const level = num(opts.setbackCheckM ?? null);
+    if (level != null && min < level) review(`Smallest setback is ${fmtNum(min)} m (${side}), below your check level of ${fmtNum(level)} m. Is fire tender access possible? Confirm with the owner.`);
+    else if (level == null) info(`Smallest setback is ${fmtNum(min)} m (${side}). Is fire tender access possible? Confirm with the owner.`);
+  }
+}
+
 /** Reads a stored recommendation snapshot (site_surveys.result) safely. */
 export function parseRecommendation(raw: unknown): (Recommendation & { final?: FinalDecision }) | null {
   if (!isObj(raw) || !Array.isArray(raw.systems) || !Array.isArray(raw.figures)) return null;
@@ -443,15 +500,35 @@ export function parseRecommendation(raw: unknown): (Recommendation & { final?: F
 /** What the owner approved: R / NR per system, plus which systems he changed from the recommendation. */
 export type FinalDecision = { systems: Record<NbcSystemKey, Cell>; changed: NbcSystemKey[] };
 
-/** Default decision from the recommendation; null for a system that is not decided. */
-export function defaultDecision(rec: Pick<Recommendation, "systems">): Partial<Record<NbcSystemKey, Cell>> {
-  const d: Partial<Record<NbcSystemKey, Cell>> = {};
-  for (const s of rec.systems) if (s.status !== "not_decided") d[s.key] = s.status === "not_required" ? "NR" : "R";
+/**
+ * Default decision from the recommendation; missing for a system that is not decided. With state rules, a system
+ * one source leaves undecided takes the other's answer, and a system the two answer differently has no default.
+ */
+export function defaultDecision(rec: Pick<Recommendation, "systems" | "state">): Partial<Record<NbcSystemKey, Cell>> {
+  const of = (systems: RecSystem[]) => {
+    const d: Partial<Record<NbcSystemKey, Cell>> = {};
+    for (const s of systems) if (s.status !== "not_decided") d[s.key] = s.status === "not_required" ? "NR" : "R";
+    return d;
+  };
+  const d = of(rec.systems);
+  if (!rec.state) return d;
+  const s = of(rec.state.rec.systems);
+  for (const k of NBC_SYSTEM_KEYS) {
+    if (!s[k]) continue;
+    if (!d[k]) d[k] = s[k];
+    else if (d[k] !== s[k]) delete d[k];
+  }
   return d;
 }
 
+/** True when every system has a default, so the owner can approve without changing anything. */
+export function fullyDecided(rec: Pick<Recommendation, "systems" | "state">): boolean {
+  const d = defaultDecision(rec);
+  return NBC_SYSTEM_KEYS.every((k) => d[k]);
+}
+
 /** Owner's final decision; throws when a system is left undecided. */
-export function finalDecision(rec: Pick<Recommendation, "systems">, overrides: Partial<Record<NbcSystemKey, Cell>> = {}): FinalDecision {
+export function finalDecision(rec: Pick<Recommendation, "systems" | "state">, overrides: Partial<Record<NbcSystemKey, Cell>> = {}): FinalDecision {
   const base = defaultDecision(rec);
   const systems = {} as Record<NbcSystemKey, Cell>;
   const changed: NbcSystemKey[] = [];

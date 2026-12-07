@@ -49,9 +49,12 @@ export default async function NbcRulesPage({ searchParams }: { searchParams: Pro
   ]);
   const rules = showOff ? all : all.filter((r) => r.active);
   const inactive = all.length - all.filter((r) => r.active).length;
-  const groups = [...new Set(rules.map((r) => r.groupCode))];
-  const loaded = [...new Set(all.filter((r) => r.active).map((r) => r.groupCode))]
-    .map((g) => `${groupByCode(g)?.name ?? g} (Group ${g}: ${subRange(all.filter((r) => r.active && r.groupCode === g))})`);
+  // one section per (state, group): national NBC rows first ("" sorts first), then each state's own rules
+  const sections = [...new Set(rules.map((r) => `${r.state ?? ""}|${r.groupCode}`))].sort();
+  const national = all.filter((r) => r.active && !r.state);
+  const loaded = [...new Set(national.map((r) => r.groupCode))]
+    .map((g) => `${groupByCode(g)?.name ?? g} (Group ${g}: ${subRange(national.filter((r) => r.groupCode === g))})`);
+  const stateRows = all.filter((r) => r.active && r.state);
 
   const cellText = (v: string, notes: string | undefined) => {
     const n = noteNumbers(notes);
@@ -115,8 +118,11 @@ export default async function NbcRulesPage({ searchParams }: { searchParams: Pro
       notices={
         <>
           <Flash ok={sp.ok} err={sp.err} />
-          <Callout tone="info" title={`Rows loaded: ${loaded.length ? loaded.join(", ") : "none yet"}.`}>
+          <Callout tone="info" title={`NBC rows loaded: ${loaded.length ? loaded.join(", ") : "none yet"}.`}>
             Send us the remaining pages of Table 7 (A-5 hotels onwards, B to J) and the notes to complete it. Any building without a row goes to &quot;Owner review&quot;.
+            {" "}{stateRows.length
+              ? `State rules loaded: ${[...new Set(stateRows.map((r) => `${r.edition} (${r.state})`))].join(", ")}. They show next to NBC on surveys in that state.`
+              : "No state rules yet. Add TN Fire Act rows with Applies in = Tamil Nadu; they show next to NBC on Tamil Nadu surveys."}
           </Callout>
           {!isAdmin && <Callout tone="warning" title="Read only">Only the owner (admin) can change the rule table.</Callout>}
         </>
@@ -131,16 +137,18 @@ export default async function NbcRulesPage({ searchParams }: { searchParams: Pro
       isEmpty={false}
     >
       <div className="space-y-4" data-help="rule-table">
-        {groups.length === 0 && (
+        {sections.length === 0 && (
           <SectionCard title="No rules yet" empty="No rows of Table 7 are loaded. Add the first row from the printed table." />
         )}
-        {groups.map((g) => {
-          const rows = rules.filter((r) => r.groupCode === g);
+        {sections.map((key) => {
+          const [st, g] = key.split("|");
+          const rows = rules.filter((r) => (r.state ?? "") === st && r.groupCode === g);
           const occs = [...new Set(rows.map((r) => r.occupancy))];
+          const src = st ? `${rows[0].edition ?? st} (${st})` : "";
           return (
-            <SectionCard key={g} title={`Group ${g}, ${groupByCode(g)?.name ?? ""}`} count={rows.length} flush
+            <SectionCard key={key} title={`${src ? `${src} · ` : ""}Group ${g}, ${groupByCode(g)?.name ?? ""}`} count={rows.length} flush
               description={occs.join(" · ")}>
-              <ResponsiveTable flush rows={rows} columns={columns} rowKey={(r) => r.id} caption={`NBC rules for group ${g}`}
+              <ResponsiveTable flush rows={rows} columns={columns} rowKey={(r) => r.id} caption={`${src || "NBC"} rules for group ${g}`}
                 rowClassName={(r) => (r.active ? undefined : "opacity-60")} />
             </SectionCard>
           );

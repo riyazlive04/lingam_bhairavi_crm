@@ -2,8 +2,8 @@
 import { describe, expect, it } from "vitest";
 import { NBC_RESIDENTIAL_RULES } from "@/db/seed-v3/nbc";
 import {
-  bandText, finalDecision, matchRules, noteNumbers, notesText, parseQuantity, parseRequirements, parseSystemTemplates, quotationPlan,
-  recommend, systemStatusLabel, toMetric, type NbcRuleLike, type SurveyFacts,
+  bandText, defaultDecision, figureText, finalDecision, fullyDecided, matchRules, noteNumbers, notesText, parseQuantity, parseRecommendation,
+  parseRequirements, parseSystemTemplates, quotationPlan, recommend, systemStatusLabel, toMetric, type NbcRuleLike, type SurveyFacts,
 } from "@/lib/nbc";
 
 const RULES: NbcRuleLike[] = NBC_RESIDENTIAL_RULES.map((r, i) => ({
@@ -240,5 +240,82 @@ describe("snapshot comparison", () => {
     const reordered = JSON.parse(JSON.stringify(Object.fromEntries(Object.entries(rec).reverse())));
     expect(sameRecommendation({ ...reordered, final: { systems: {}, changed: [] } }, rec)).toBe(true);
     expect(sameRecommendation(recommend(apt(40), RULES), rec)).toBe(false);
+  });
+});
+
+// ---------------------------------------------------------------- state fire rules (build-docs/features/state-fire-rules.md)
+// TEST FIXTURE ONLY: an invented "TN" row to exercise the layer. It is not the TN Fire Act and is never seeded.
+const nbcC2 = byRef("A-3/A-4 (c)(2)");
+const TN_ROW: NbcRuleLike = {
+  ...nbcC2, id: 900, edition: "TN Fire Act", state: "Tamil Nadu", sourceRef: "TEST FIXTURE, not the TN Fire Act",
+  requirements: { ...parseRequirements(nbcC2.requirements), wetRiser: "R", downComer: "NR", ugTankL: 100000 },
+};
+const WITH_TN = [...RULES, TN_ROW];
+const tn = (heightM: number | null, extra: Partial<SurveyFacts> = {}) => apt(heightM, { state: "Tamil Nadu", ...extra });
+
+describe("state-fire-rules", () => {
+  it("AC1: a TN survey shows the TN rules next to NBC and flags where they differ", () => {
+    const rec = recommend(tn(22), WITH_TN);
+    expect(rec.state?.label).toBe("TN Fire Act");
+    expect(rec.state?.rec.rule?.id).toBe(900);
+    expect(rec.state?.differs.sort()).toEqual(["downComer", "wetRiser"]);
+    expect(rec.checks.some((c) => c.level === "review" && c.text.includes("NBC and TN Fire Act differ on"))).toBe(true);
+    expect(rec.confidence).toBe("review");
+  });
+  it("AC1: owner picks: differing systems have no default and approval needs a choice for each", () => {
+    const rec = recommend(tn(22), WITH_TN);
+    const d = defaultDecision(rec);
+    expect(d.wetRiser).toBeUndefined();
+    expect(d.downComer).toBeUndefined();
+    expect(d.extinguisher).toBe("R"); // both agree
+    expect(fullyDecided(rec)).toBe(false);
+    expect(() => finalDecision(rec)).toThrow(/wet riser/i);
+    const final = finalDecision(rec, { wetRiser: "R", downComer: "R" });
+    expect(final.systems.wetRiser).toBe("R");
+    expect(final.changed.sort()).toEqual(["downComer", "wetRiser"]);
+  });
+  it("AC2: figures are not merged: NBC figures stay NBC's, TN figures stay in the TN layer", () => {
+    const plain = recommend(apt(22), RULES);
+    const rec = recommend(tn(22), WITH_TN);
+    expect(rec.figures).toEqual(plain.figures);
+    expect(rec.state?.rec.figures.find((f) => f.key === "ugTankL")?.value).toBe(100000);
+    expect(figureText(rec.state!.rec.figures.find((f) => f.key === "ugTankL")!, "TN Fire Act")).toBe("1,00,000 litre");
+  });
+  it("AC3: a Karnataka survey ignores Tamil Nadu rows", () => {
+    expect(recommend(apt(22, { state: "Karnataka" }), WITH_TN)).toEqual(recommend(apt(22), RULES));
+  });
+  it("AC4: with no TN rows loaded, a TN survey gives exactly today's NBC result", () => {
+    expect(recommend(tn(22), RULES)).toEqual(recommend(apt(22), RULES));
+  });
+  it("AC4: TN rows for another group only: NBC result plus an info note", () => {
+    const rec = recommend({ groupCode: "A", subdivision: "A-4", heightM: 22, state: "Tamil Nadu" }, [...RULES, { ...TN_ROW, groupCode: "G", subdivision: "G-1" }]);
+    expect(rec.state).toBeUndefined();
+    expect(rec.checks.at(-1)).toEqual({ level: "info", text: "No TN Fire Act rules loaded for Group A (Residential). NBC only." });
+  });
+  it("AC4: an inactive TN row is ignored", () => {
+    expect(recommend(tn(22), [...RULES, { ...TN_ROW, active: false }])).toEqual(recommend(apt(22), RULES));
+  });
+  it("NBC undecided but TN decides: the TN answer is the default", () => {
+    // a lodge 16 m tall has no NBC row (see "15 m and taller" above); give TN a row for it
+    const tnLodge: NbcRuleLike = { ...TN_ROW, subdivision: "A-1", minHeightM: 15, minInclusive: true, maxHeightM: null, minRooms: null, maxRooms: null };
+    const rec = recommend({ ...lodge(20, 16), state: "Tamil Nadu" }, [...RULES, tnLodge]);
+    expect(rec.systems.every((s) => s.status === "not_decided")).toBe(true);
+    expect(rec.state?.differs).toEqual([]);
+    expect(defaultDecision(rec)).toEqual(defaultDecision(rec.state!.rec));
+    expect(fullyDecided(rec)).toBe(true);
+  });
+  it("TN layer messages name the TN source, and site-fact checks are not repeated", () => {
+    const rec = recommend(tn(50, { basements: 1, supply: "HT" }), WITH_TN);
+    expect(rec.checks.filter((c) => c.text.startsWith("Basement present"))).toHaveLength(1);
+    expect(rec.checks.some((c) => c.text === "No row in the TN Fire Act table for A-4 at 50 m height. Owner to decide the systems.")).toBe(true);
+    expect(systemStatusLabel("required_note", ["4"], "TN Fire Act")).toBe("Required (check TN Fire Act Note 4)");
+  });
+  it("AC6: an old snapshot without the state layer still reads and decides as before", () => {
+    const old = JSON.parse(JSON.stringify(recommend(apt(22), RULES)));
+    delete old.state;
+    const rec = parseRecommendation(old)!;
+    expect(rec.state).toBeUndefined();
+    expect(defaultDecision(rec)).toEqual(defaultDecision(recommend(apt(22), RULES)));
+    expect(fullyDecided(rec)).toBe(true);
   });
 });

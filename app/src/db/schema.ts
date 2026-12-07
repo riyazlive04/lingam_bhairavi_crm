@@ -895,6 +895,8 @@ export const nbcRules = pgTable("nbc_rules", {
   sourceRef: varchar("source_ref", { length: 120 }),
   sortOrder: integer("sort_order").default(0).notNull(),
   active: boolean("active").default(true).notNull(),
+  /** null = national NBC row; a state name = that state's own fire rules (e.g. TN Fire Act), shown next to NBC */
+  state: varchar("state", { length: 60 }),
   updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
 }, (t) => [index("nbc_group_idx").on(t.groupCode, t.sortOrder)]);
 
@@ -907,6 +909,8 @@ export const siteSurveys = pgTable("site_surveys", {
   quotationId: integer("quotation_id"),
   projectName: varchar("project_name", { length: 200 }).notNull(),
   siteAddress: text("site_address"),
+  /** state of the site (null = Tamil Nadu); picks the state fire rules shown next to NBC */
+  state: varchar("state", { length: 60 }),
   groupCode: varchar("group_code", { length: 2 }),
   subdivision: varchar("subdivision", { length: 20 }),
   heightM: doublePrecision("height_m"),
