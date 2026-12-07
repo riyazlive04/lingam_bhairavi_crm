@@ -25,6 +25,7 @@
 - Local dev: PGlite in `app/.data/`. The first boot can crash with a V8 "Zone" out-of-memory error when free RAM is low; a restart works.
 - `npm install` on npm 11 blocks esbuild's postinstall script (seen 2026-12-07); check whether vitest still runs.
 - Run vitest one file at a time on this machine (`npx vitest run <file>`); the full run can hit the V8 "Zone" OOM.
+- Tally on Vercel: protect the Tally endpoint with an HTTPS proxy + password or secret header. An IP allow list cannot work (Vercel outgoing IPs change) unless the CRM moves to a VPS (PLAN Q4).
 - Embedded migrations normalise CRLF (`scripts/embed-migrations.mjs`) so a Windows checkout does not change old SQL.
 
 ## Open questions

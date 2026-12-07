@@ -128,7 +128,7 @@ The same steps are on the page under **How to connect**, written for the client'
 
 - Tally's HTTP server has no login of its own. Port 9000 must never be open to the whole internet.
 - Recommended: a reverse proxy (nginx or Caddy) in front of Tally with HTTPS and either a user name and password or a shared secret header. Both are supported in Settings.
-- Alternative: a firewall rule that only allows the CRM server's outgoing addresses.
+- A firewall rule that only allows the CRM server's outgoing addresses is **not enough on Vercel**: its outgoing addresses change. It works only if the CRM moves to a server with a fixed address (VPS), and even then use it together with the proxy password.
 - Secrets are stored sealed (AES-256-GCM, key derived from `AUTH_SECRET`). The page only shows dots and the last 2 characters. If `AUTH_SECRET` changes, the page asks for the secret again. Secrets are never written to the audit log.
 - The address may not point at this server itself or at cloud metadata addresses.
 - Only admin and accounts can see the page; every save, test and sync is in the audit log.
@@ -162,6 +162,8 @@ Everything above is tested against the simulator only. These points follow Tally
 12. **Auto-push on issue** (sending a document the moment it is issued) is out of scope for now; documents go at the next daily sync or Sync now.
 
 ## 10. What we need from LBE
+
+Sent to LBE as [client/LB-Tally-integration-requirements.pdf](client/LB-Tally-integration-requirements.pdf) (source: the `.md` next to it; rebuild with `node app/scripts/doc-pdf.mjs <file.md>` from the repo root, or `node scripts/doc-pdf.mjs ../docs/client/<file>.md` from `app/`).
 
 - Tally edition and release (TallyPrime 4, 5, or ERP 9), and the cloud host.
 - The address and port we can reach, and how it will be protected (proxy with password, secret header, or IP allow list).
