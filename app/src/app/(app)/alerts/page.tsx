@@ -160,17 +160,17 @@ export default async function AlertsPage({ searchParams }: { searchParams: Promi
                         )}
                         {a.status !== "done" ? (
                           <>
-                            <SubmitButton data-help={h("alerts-done")} size="sm" variant="success" formAction={markAlertDoneAction} name="id" value={String(a.id)} pendingText="Saving…">Mark done</SubmitButton>
+                            <SubmitButton data-help={h("alerts-done")} size="sm" variant="success" formAction={markAlertDoneAction.bind(null, a.id)} pendingText="Saving…">Mark done</SubmitButton>
                             <span data-help={h("alerts-snooze")} className="ml-1 text-caption text-ink-soft" id={`snz-${a.id}`}>Snooze for</span>
                             {[1, 3, 7].map((d) => (
-                              <SubmitButton key={d} data-help={d === 3 ? h("alerts-snooze-3") : undefined} size="sm" variant="ghost" formAction={snoozeAlertAction} name="snooze" value={`${a.id}:${d}`}
+                              <SubmitButton key={d} data-help={d === 3 ? h("alerts-snooze-3") : undefined} size="sm" variant="ghost" formAction={snoozeAlertAction.bind(null, a.id, d)}
                                 pendingText="Snoozing…" aria-describedby={`snz-${a.id}`}>{d} day{d === 1 ? "" : "s"}</SubmitButton>
                             ))}
                           </>
                         ) : (
                           <>
                             <span className="text-caption text-ink-soft">Resolved {fmtDateTime(a.resolvedAt)}</span>
-                            <SubmitButton data-help={h("alerts-reopen")} size="sm" variant="ghost" formAction={reopenAlertAction} name="reopen" value={String(a.id)} pendingText="Reopening…">Reopen</SubmitButton>
+                            <SubmitButton data-help={h("alerts-reopen")} size="sm" variant="ghost" formAction={reopenAlertAction.bind(null, a.id)} pendingText="Reopening…">Reopen</SubmitButton>
                           </>
                         )}
                         <span className="ml-auto text-caption text-ink-faint">Raised {fmtDate(a.createdAt)}</span>

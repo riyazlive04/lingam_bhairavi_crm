@@ -236,7 +236,7 @@ export default async function SurveyPage({ params, searchParams }: { params: Pro
         <SectionCard title="Owner decision" icon={CheckCheck} dataHelp="survey-owner-decision"
           description="Approve the list as it is, or change any system and add a note.">
           <form action={approveSurvey} className="space-y-4">
-            <input type="hidden" name="id" value={s.id} />
+            <input type="hidden" name="surveyId" value={s.id} />
             <details className="group rounded-xl border border-line" open={undecided} data-help="survey-change">
               <summary className="cursor-pointer select-none rounded-xl px-4 py-2.5 text-sm font-medium text-brand-700 hover:bg-muted dark:text-brand-300">
                 Change systems {undecided && <span className="text-warning">(some are not decided)</span>}

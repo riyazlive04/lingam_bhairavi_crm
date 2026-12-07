@@ -111,7 +111,7 @@ export function PurchaseOrderForm({ action, id, vendors, projects, salesOrders, 
 
   return (
     <form action={action} className="space-y-4">
-      {id && <input type="hidden" name="id" value={id} />}
+      {id && <input type="hidden" name="poId" value={id} />}
       <input type="hidden" name="lines" value={payload} />
       {soLinked && <input type="hidden" name="salesOrderId" value={salesOrderId} />}
 

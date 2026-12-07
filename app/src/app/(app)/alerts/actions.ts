@@ -37,11 +37,12 @@ function done() {
   revalidatePath("/");
 }
 
-export async function markAlertDoneAction(form: FormData) {
+// The id/days are bound per button (a formAction button cannot carry name/value); still validated: bound args come from the client.
+export async function markAlertDoneAction(rawId: unknown, form: FormData) {
   const user = await actor();
   let target: string;
   try {
-    const id = Id.parse(form.get("id"));
+    const id = Id.parse(rawId);
     const db = await getDb();
     const r = await db.update(alerts).set({ status: "done", resolvedAt: new Date(), snoozedUntil: null })
       .where(and(eq(alerts.id, id), alertScope(user))).returning({ id: alerts.id });
@@ -55,13 +56,12 @@ export async function markAlertDoneAction(form: FormData) {
   redirect(target);
 }
 
-export async function snoozeAlertAction(form: FormData) {
+export async function snoozeAlertAction(rawId: unknown, rawDays: unknown, form: FormData) {
   const user = await actor();
   let target: string;
   try {
-    const [idRaw, daysRaw] = String(form.get("snooze") ?? "").split(":");
-    const id = Id.parse(idRaw);
-    const days = z.coerce.number().int().refine((d) => [1, 3, 7].includes(d), "Snooze must be 1, 3 or 7 days").parse(daysRaw);
+    const id = Id.parse(rawId);
+    const days = z.coerce.number().int().refine((d) => [1, 3, 7].includes(d), "Snooze must be 1, 3 or 7 days").parse(rawDays);
     const until = addDays(todayIST(), days);
     const db = await getDb();
     const r = await db.update(alerts).set({ status: "snoozed", snoozedUntil: until })
@@ -76,11 +76,11 @@ export async function snoozeAlertAction(form: FormData) {
   redirect(target);
 }
 
-export async function reopenAlertAction(form: FormData) {
+export async function reopenAlertAction(rawId: unknown, form: FormData) {
   const user = await actor();
   let target: string;
   try {
-    const id = Id.parse(form.get("reopen"));
+    const id = Id.parse(rawId);
     const db = await getDb();
     const r = await db.update(alerts).set({ status: "open", snoozedUntil: null, resolvedAt: null })
       .where(and(eq(alerts.id, id), alertScope(user))).returning({ id: alerts.id });

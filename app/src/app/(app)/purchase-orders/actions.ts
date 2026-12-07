@@ -52,11 +52,11 @@ function revalidatePo(id?: number | null, salesOrderId?: number | null) {
 /** Create or update (draft only) a vendor PO. intent "send" also marks it sent in the same transaction. */
 export async function savePurchaseOrder(fd: FormData) {
   const user = await requireWrite("purchaseOrders");
-  const rawId = Number(fd.get("id")) || null;
+  const rawId = Number(fd.get("poId")) || null;
   let target: string;
   try {
     const h = headerSchema.parse({
-      id: fd.get("id") ?? "", vendorId: fd.get("vendorId"), poDate: fd.get("poDate"), expectedDate: fd.get("expectedDate") ?? "",
+      id: fd.get("poId") ?? "", vendorId: fd.get("vendorId"), poDate: fd.get("poDate"), expectedDate: fd.get("expectedDate") ?? "",
       salesOrderId: fd.get("salesOrderId") ?? "", projectId: fd.get("projectId") ?? "", terms: fd.get("terms"), notes: fd.get("notes"),
       intent: fd.get("intent") ?? "draft",
     });

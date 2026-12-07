@@ -59,7 +59,7 @@ async function checkAllocations(db: DB, total: number, allocs: { projectId: numb
 export async function saveExpense(form: FormData) {
   const user = await requireWrite("expenses");
   const db = await getDb();
-  const rawId = Number(form.get("id")) || 0;
+  const rawId = Number(form.get("voucherId")) || 0;
   let target = "/expenses";
   const back = rawId > 0 ? `/expenses/${rawId}` : "/expenses/new";
   try {

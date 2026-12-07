@@ -84,7 +84,7 @@ export function VoucherForm({
 
   return (
     <form action={action} className="space-y-4">
-      {initial.id && <input type="hidden" name="id" value={initial.id} />}
+      {initial.id && <input type="hidden" name="voucherId" value={initial.id} />}
       <input type="hidden" name="allocations" value={payload} />
 
       <FormSection title="Voucher" description="What was spent, when and on what.">

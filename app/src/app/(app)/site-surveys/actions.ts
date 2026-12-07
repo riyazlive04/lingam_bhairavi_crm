@@ -233,10 +233,10 @@ const approveSchema = z.object({ id: idSchema, mode: z.enum(["as_is", "change"])
 
 export async function approveSurvey(form: FormData) {
   const user = await requireAdmin();
-  const id = idSchema.parse(form.get("id"));
+  const id = idSchema.parse(form.get("surveyId"));
   let target: string;
   try {
-    const p = approveSchema.parse({ id: form.get("id"), mode: form.get("mode"), note: form.get("note") });
+    const p = approveSchema.parse({ id: form.get("surveyId"), mode: form.get("mode"), note: form.get("note") });
     const db = await getDb();
     const s = await loadSurvey(db, id);
     const st = parseSurveyStatus(s.status);
