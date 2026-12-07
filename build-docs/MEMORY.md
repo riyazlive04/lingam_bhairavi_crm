@@ -31,7 +31,14 @@
 - Embedded migrations normalise CRLF (`scripts/embed-migrations.mjs`) so a Windows checkout does not change old SQL.
 
 ## Open questions
-See PLAN.md (Q1–Q4).
+See PLAN.md (Q1–Q4). From the 2026-12-07 acceptance review (decision needed, not built):
+- Project orders: delivery by challan writes no cost, so project profit, P&L and order profit disagree (PRJ-2026-001: 19.3 / 54.2 / 74.1 %). Cost on delivery, or a hygiene alert for deliveries never issued to the project?
+- Profit basis: P&L counts cost on delivery and revenue on invoice (home tile -4,781 %); item margin includes erection labour.
+- AMC invoices are not linked to the contract, so a period can be billed twice (needs a migration).
+- Service-call SLA is judged on resolution, not response; priority does not change the deadline.
+- Website lead webhook: 2 Dec transcript says deferred (Jagan offered access), not dropped as recorded above.
+- REQ-068 is Jagan's ask, not Rajagopalan's; client not yet told the NBC tool is rule-based, not AI.
+- Sirah Digital as a default security-report recipient; payment chase at 2/3/5 days; hydrant BOQ by size range; missed entries per person; Office 365 SMTP AUTH vs OAuth.
 
 ## Known issues
 - README still says Version 2.1.
