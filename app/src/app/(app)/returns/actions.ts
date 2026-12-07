@@ -37,7 +37,6 @@ const lineIn = z.object({
   key: z.string().min(1).max(40),
   qty: z.number().positive("Quantity must be greater than 0"),
   rate: z.number().min(0, "Rate cannot be negative").max(1e9),
-  gstRate: z.number().min(0).max(28, "GST rate looks wrong"),
   restock: z.boolean().default(false),
 });
 const parseLines = (form: FormData) =>
@@ -45,11 +44,11 @@ const parseLines = (form: FormData) =>
 
 /**
  * A credit / debit note can never be worth more than the original document: the rate may be lowered (down to 0 for a
- * free replacement) but not raised above the invoiced / billed rate, and GST cannot be higher than on the original line.
+ * free replacement) but not raised above the invoiced / billed rate. GST is always the original line's rate (GST law),
+ * taken from the server, never from the form.
  */
-function assertPriceWithinOriginal(l: { rate: number; gstRate: number }, a: { description: string; rate: number; gstRate: number }) {
+function assertPriceWithinOriginal(l: { rate: number }, a: { description: string; rate: number }) {
   if (l.rate > Number(a.rate) + 0.005) throw new UserError(`"${a.description.slice(0, 60)}": the rate cannot be more than the original ${Number(a.rate).toFixed(2)}`);
-  if (l.gstRate > Number(a.gstRate) + 1e-6) throw new UserError(`"${a.description.slice(0, 60)}": GST cannot be more than the original ${Number(a.gstRate)}%`);
 }
 
 function assertNotFuture(date: string) {
@@ -67,7 +66,7 @@ const salesHeader = z.object({
   intent,
 });
 
-/** Builds validated credit-note lines from server data; only qty, rate, GST and restock come from the form. */
+/** Builds validated credit-note lines from server data; only qty, rate and restock come from the form. */
 function buildSalesLines(input: z.infer<typeof lineIn>[], avail: ReturnableLine[]) {
   const byKey = new Map(avail.map((a) => [a.key, a]));
   const seen = new Set<string>();
@@ -79,7 +78,7 @@ function buildSalesLines(input: z.infer<typeof lineIn>[], avail: ReturnableLine[
     if (l.qty > a.returnable + 1e-6) throw new UserError(`"${a.description.slice(0, 60)}": only ${a.returnable} ${a.uom} can be returned (entered ${l.qty})`);
     assertPriceWithinOriginal(l, a);
     return {
-      orderLineId: a.orderLineId, itemId: a.itemId, description: a.description, qty: l.qty, rate: l.rate, gstRate: l.gstRate,
+      orderLineId: a.orderLineId, itemId: a.itemId, description: a.description, qty: l.qty, rate: l.rate, gstRate: Number(a.gstRate),
       restock: !!a.itemId && l.restock,
     };
   });
@@ -271,7 +270,7 @@ export async function saveVendorReturn(form: FormData) {
         seen.add(l.key);
         if (l.qty > a.returnable + 1e-6) throw new UserError(`"${a.description.slice(0, 60)}": only ${a.returnable} ${a.uom} can go back (billed less returned, and what is in stock)`);
         assertPriceWithinOriginal(l, a);
-        return { purchaseInvoiceLineId: a.purchaseInvoiceLineId, itemId: a.itemId, qty: l.qty, rate: l.rate, gstRate: l.gstRate };
+        return { purchaseInvoiceLineId: a.purchaseInvoiceLineId, itemId: a.itemId, qty: l.qty, rate: l.rate, gstRate: Number(a.gstRate) };
       });
       const t = returnTotals(lines);
       if (!t.lines.length) throw new UserError("Enter the quantity going back for at least one line");

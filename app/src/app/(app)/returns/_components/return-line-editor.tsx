@@ -20,11 +20,10 @@ export type ReturnEditorLine = {
   restock: boolean;
 };
 
-const GST_RATES = [0, 5, 12, 18, 28];
 
 /**
  * Return / credit note line editor with live GST totals. Posts JSON in the hidden input "lines"
- * as [{ key, qty, rate, gstRate, restock }] for lines with qty above 0. The server re-checks every quantity.
+ * as [{ key, qty, rate, restock }] for lines with qty above 0. The server re-checks every quantity and sets GST from the original line.
  */
 export function ReturnLineEditor({ initial, showRestock, totalLabel }: { initial: ReturnEditorLine[]; showRestock: boolean; totalLabel: string }) {
   const [lines, setLines] = useState(initial);
@@ -44,7 +43,7 @@ export function ReturnLineEditor({ initial, showRestock, totalLabel }: { initial
   return (
     <div className="space-y-3" data-help="return-lines">
       <input type="hidden" name="lines" value={JSON.stringify(valid.map((l) => ({
-        key: l.key, qty: l.qty, rate: l.rate || 0, gstRate: l.gstRate, restock: showRestock && l.stockable ? l.restock : false,
+        key: l.key, qty: l.qty, rate: l.rate || 0, restock: showRestock && l.stockable ? l.restock : false,
       })))} />
       <LineItemsTable minWidth={showRestock ? 900 : 760} caption="Return lines">
         <thead>
@@ -86,11 +85,8 @@ export function ReturnLineEditor({ initial, showRestock, totalLabel }: { initial
                   <input className={li.numInput} type="number" inputMode="decimal" step="any" min={0} disabled={none} aria-label={`Line ${idx + 1} rate`}
                     value={Number.isFinite(l.rate) ? l.rate : ""} onChange={(e) => set(idx, { rate: Number(e.target.value) })} />
                 </td>
-                <td className="w-20">
-                  <select className={li.numInput} value={l.gstRate} disabled={none} aria-label={`Line ${idx + 1} GST rate`} onChange={(e) => set(idx, { gstRate: Number(e.target.value) })}>
-                    {[...new Set([...GST_RATES, l.gstRate])].sort((a, b) => a - b).map((g) => <option key={g} value={g}>{g}</option>)}
-                  </select>
-                </td>
+                {/* GST on a credit / debit note follows the original line: fixed, not editable */}
+                <td className="w-20 text-right tabular-nums" aria-label={`Line ${idx + 1} GST rate`}>{l.gstRate}</td>
                 {showRestock && (
                   <td className="w-52">
                     <select className={li.input} data-help={idx === firstReturnable ? "return-restock" : undefined} value={l.stockable && l.restock ? "yes" : "no"} disabled={none || !l.stockable} aria-label={`Line ${idx + 1} back to stock`}

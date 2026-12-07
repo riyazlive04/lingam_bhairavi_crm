@@ -14,3 +14,4 @@
 | 2026-12-07 | price-feed (REQ-005) | A price typed on the item page or a vendor's quoted rate now becomes the item's latest cost for new quotations (`recordLatestCost`, newest date wins, same rule as posted purchase bills). Before, a typed price was ignored once any purchase bill existed | see git log |
 | 2026-12-07 | reports | `marginOf` gave +11,346 % on a month of only credit notes (negative sales); now 0 when sales are nil or negative | see git log |
 | 2026-12-07 | receivables-net (REQ-053) | Dashboard Receivables tile shows net due (as the receivables page), not gross. Dunning emails deduct open credit notes and unapplied advances and are skipped when credits cover the overdue amount | see git log |
+| 2026-12-07 | returns-gst (REQ-049, BR-17) | Credit / debit note GST could be lowered (0 % on an 18 % line saved 6,000 instead of 7,080). GST now always comes from the original line on the server; the editor shows it read-only | see git log |
