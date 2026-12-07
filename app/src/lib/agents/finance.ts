@@ -4,6 +4,8 @@ import { and, eq, gte, inArray, isNull, lt, or, sql } from "drizzle-orm";
 import { customers, emailOutbox, purchaseInvoices, salesInvoices, vendors } from "@/db/schema";
 import { addDays, daysBetween, fmtDate, money, moneyShort } from "@/lib/format";
 import { queueEmail } from "@/lib/email";
+import { customerAdvances } from "@/lib/billing";
+import { openCreditNotes } from "@/lib/returns";
 import { defineAgent, numericParams } from "./define";
 import { describeDue, groupBy, isReminderDue, istDayStart, plural } from "./rules";
 import { dunningEmail } from "./templates";
@@ -51,6 +53,11 @@ export const receivablesAgent = defineAgent({
         .map((r) => r.id),
     );
 
+    // Credits the customer already has with us are deducted, so we never chase money we owe back.
+    const credits = new Map<number, number>();
+    for (const c of [...(await openCreditNotes(db)), ...(await customerAdvances(db, { openOnly: true }))])
+      credits.set(c.customerId, (credits.get(c.customerId) ?? 0) + Number(c.balance));
+
     const out: AlertDraft[] = [];
     let emails = 0;
     const notes: string[] = [];
@@ -62,7 +69,9 @@ export const receivablesAgent = defineAgent({
 
       // ---- dunning email (one per customer)
       const email = c.email?.trim();
-      if (c.autoReminders && email && params.maxReminders > 0 && !emailedToday.has(c.customerId)) {
+      const credit = credits.get(c.customerId) ?? 0;
+      const netOverdue = overdue.reduce((s, r) => s + r.outstanding, 0) - credit;
+      if (c.autoReminders && email && params.maxReminders > 0 && netOverdue > 0.5 && !emailedToday.has(c.customerId)) {
         const eligible = overdue.filter((r) =>
           isReminderDue({
             dueDate: r.dueDate, lastReminderAt: r.lastReminderAt, reminderCount: r.reminderCount, today,
@@ -87,13 +96,14 @@ export const receivablesAgent = defineAgent({
               contactPerson: c.contactPerson,
               company,
               reminderNo,
+              credits: credit,
               invoices: overdue
                 .sort((a, b) => a.dueDate.localeCompare(b.dueDate))
                 .map((r) => ({ number: r.number, invoiceDate: r.invoiceDate, dueDate: r.dueDate, total: Number(r.total), outstanding: r.outstanding, daysOverdue: Math.max(0, r.late) })),
             });
             await queueEmail(db, { to: email, subject: tpl.subject, html: tpl.html, agent: "receivables", entityType: "customer", entityId: c.customerId });
             emails++;
-            notes.push(`Reminder #${reminderNo} → ${c.customer} (${money(overdue.reduce((s, r) => s + r.outstanding, 0))})`);
+            notes.push(`Reminder #${reminderNo} → ${c.customer} (${money(netOverdue)})`);
           }
         }
       }

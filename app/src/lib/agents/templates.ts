@@ -21,9 +21,13 @@ export function dunningEmail(opts: {
   invoices: DunningInvoice[];
   company: CompanyInfo;
   reminderNo: number;
+  /** Unadjusted credit notes + unapplied advances, deducted from the amount asked for. */
+  credits?: number;
 }): { subject: string; html: string } {
   const { company, invoices } = opts;
-  const totalDue = invoices.reduce((s, i) => s + i.outstanding, 0);
+  const credits = Math.max(0, opts.credits ?? 0);
+  const invoicesDue = invoices.reduce((s, i) => s + i.outstanding, 0);
+  const totalDue = Math.max(0, invoicesDue - credits);
   const oldest = Math.max(0, ...invoices.map((i) => i.daysOverdue));
   const firm = opts.reminderNo >= 3;
   const subject = `${firm ? "Final reminder" : "Payment reminder"}: ${money(totalDue)} outstanding | ${company.name}`;
@@ -54,7 +58,8 @@ export function dunningEmail(opts: {
 <th style="padding:6px 8px;text-align:right">Amount</th><th style="padding:6px 8px;text-align:right">Outstanding</th><th style="padding:6px 8px;text-align:right">Days overdue</th>
 </tr></thead>
 <tbody>${rows}</tbody>
-<tfoot><tr><td colspan="4" style="padding:8px;text-align:right"><b>Total outstanding</b></td><td style="padding:8px;text-align:right"><b>${esc(money(totalDue))}</b></td><td></td></tr></tfoot>
+<tfoot>${credits > 0 ? `<tr><td colspan="4" style="padding:8px;text-align:right">Invoices outstanding</td><td style="padding:8px;text-align:right">${esc(money(invoicesDue))}</td><td></td></tr>
+<tr><td colspan="4" style="padding:8px;text-align:right">Less credit notes and advances with us</td><td style="padding:8px;text-align:right">${esc(money(credits))}</td><td></td></tr>` : ""}<tr><td colspan="4" style="padding:8px;text-align:right"><b>${credits > 0 ? "Net amount payable" : "Total outstanding"}</b></td><td style="padding:8px;text-align:right"><b>${esc(money(totalDue))}</b></td><td></td></tr></tfoot>
 </table>
 ${company.bank ? `<p style="margin-top:16px"><b>Bank details:</b><br>${esc(company.bank).replace(/\n/g, "<br>")}</p>` : ""}
 <p>If the payment has already been made, please ignore this reminder and share the payment reference so we can update our records.</p>

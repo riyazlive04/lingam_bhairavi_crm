@@ -4,7 +4,8 @@
  * chart and the short lists. Every block only shows when the role can read that module.
  */
 import Link from "next/link";
-import { and, desc, eq, gte, inArray, ne, notInArray, sql } from "drizzle-orm";
+import { and, desc, eq, gte, ne, notInArray, sql } from "drizzle-orm";
+import { customerOutstanding, sumAgeing } from "@/lib/billing";
 import {
   AlertTriangle, BarChart3, Bell, CalendarDays, ClipboardCheck, Clock, FileText, FireExtinguisher, FolderKanban, Info, LineChart,
   OctagonAlert, PhoneCall, Plus, Receipt, ShoppingCart, Tags, TrendingUp, Truck, Wallet, Warehouse, Wrench, type LucideIcon,
@@ -50,16 +51,10 @@ async function quoteKpis(db: DB, today: string) {
   return r;
 }
 
+// Net of unadjusted credit notes and unapplied advances, the same figure as the receivables page.
 async function receivableKpis(db: DB, today: string) {
-  const [r] = await db
-    .select({
-      outstanding: sql<number>`coalesce(sum(${salesInvoices.total} - ${salesInvoices.paidAmount}),0)`.mapWith(Number),
-      overdue: sql<number>`coalesce(sum(${salesInvoices.total} - ${salesInvoices.paidAmount}) filter (where ${salesInvoices.dueDate} < ${today}::date),0)`.mapWith(Number),
-      overdueCount: sql<number>`count(*) filter (where ${salesInvoices.dueDate} < ${today}::date)`.mapWith(Number),
-    })
-    .from(salesInvoices)
-    .where(and(inArray(salesInvoices.status, ["issued", "partially_paid"]), sql`${salesInvoices.total} - ${salesInvoices.paidAmount} > 0.5`));
-  return r;
+  const t = sumAgeing(await customerOutstanding(db, today));
+  return { netDue: t.netDue, overdue: t.overdue, credits: t.creditNotes + t.advances };
 }
 
 async function payableKpis(db: DB, today: string) {
@@ -241,8 +236,8 @@ export default async function Dashboard() {
       tone={profit.netProfit < 0 ? "bad" : profit.sales ? "good" : "default"} href="/reports?tab=pnl" />),
   );
   if (show.receivables && rk) moneyTiles.push(
-    tile("receivables", <Metric icon={Wallet} label="Receivables" value={moneyShort(rk.outstanding)}
-      hint={`${moneyShort(rk.overdue)} overdue (${rk.overdueCount} invoices)`} tone={rk.overdue ? "bad" : "default"} href="/billing" />),
+    tile("receivables", <Metric icon={Wallet} label="Receivables" value={moneyShort(rk.netDue)}
+      hint={`${moneyShort(rk.overdue)} overdue${rk.credits ? ` · after ${moneyShort(rk.credits)} credits and advances` : ""}`} tone={rk.overdue ? "bad" : "default"} href="/billing" />),
   );
   if (show.payables && pk) moneyTiles.push(
     tile("payables", <Metric icon={ShoppingCart} label="Payables due in 7 days" value={moneyShort(pk.due)}

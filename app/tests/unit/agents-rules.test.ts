@@ -100,3 +100,21 @@ describe("budget / cost helpers", () => {
     expect(mergeParams({ a: 1, b: 2 }, { a: "5", b: "x", c: 9 })).toEqual({ a: 5, b: 2 });
   });
 });
+
+describe("receivables (REQ-053): dunning email is net of credits", async () => {
+  const { dunningEmail } = await import("@/lib/agents/templates");
+  const base = {
+    customerName: "Acme", company: { name: "LBE" }, reminderNo: 1,
+    invoices: [{ number: "INV/1", invoiceDate: "2026-11-01", dueDate: "2026-11-15", total: 35400, outstanding: 35400, daysOverdue: 6 }],
+  };
+  it("asks for the invoice amount less credit notes and advances", () => {
+    const e = dunningEmail({ ...base, credits: 12080 });
+    expect(e.subject).toContain("23,320");
+    expect(e.html).toContain("Net amount payable");
+  });
+  it("without credits it asks for the full outstanding", () => {
+    const e = dunningEmail(base);
+    expect(e.subject).toContain("35,400");
+    expect(e.html).not.toContain("Net amount payable");
+  });
+});
