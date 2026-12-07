@@ -5,7 +5,7 @@
  * and `suggestedSupplyRate` for rule 2.
  */
 import "server-only";
-import { and, asc, desc, eq, inArray } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, lte, or } from "drizzle-orm";
 import type { DB } from "@/db";
 import { items, priceHistory, settings, vendors } from "@/db/schema";
 import { daysBetween, round2, todayIST } from "./format";
@@ -25,6 +25,18 @@ export type LatestCost = {
 };
 
 type CostFields = Pick<typeof items.$inferSelect, "lastPurchaseRate" | "lastPurchaseDate" | "lastPurchaseVendorId" | "listPrice">;
+
+/**
+ * A dated buying price that is not an invoice (a vendor's quoted rate, or a price typed on the item) becomes the
+ * item's latest cost when it is at least as new as the current one, exactly as a posted purchase invoice does.
+ * LBE feeds supplier prices daily (pipe prices change daily), so these must reach quotations. Returns true when it did.
+ */
+export async function recordLatestCost(db: Executor, itemId: number, rate: number, date: string, vendorId: number | null): Promise<boolean> {
+  const r = await db.update(items).set({ lastPurchaseRate: rate, lastPurchaseDate: date, lastPurchaseVendorId: vendorId })
+    .where(and(eq(items.id, itemId), or(isNull(items.lastPurchaseDate), lte(items.lastPurchaseDate, date))))
+    .returning({ id: items.id });
+  return r.length > 0;
+}
 
 /** Pure: CONVENTIONS rule 1: lastPurchaseRate, falling back to listPrice. */
 export function latestCostOf(it: CostFields): LatestCost {

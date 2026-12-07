@@ -3,6 +3,7 @@ import { and, eq } from "drizzle-orm";
 import { expenseAllocations, expenses, items, priceHistory, projects, purchaseInvoiceLines, purchaseInvoices, stockMovements, vendorItems, vendors } from "@/db/schema";
 import { PurchaseError, postPurchaseInvoice } from "@/lib/purchasing";
 import { projectCost } from "@/lib/costing";
+import { recordLatestCost } from "@/lib/items";
 import { addDays, round2, todayIST } from "@/lib/format";
 import { freshSeededDb, scalar, type TestDb } from "./helpers";
 
@@ -132,5 +133,33 @@ describe("projectCostSummary (rule 5): expense allocations", () => {
     const r1 = (await projectCost(t.db, p1.id))!;
     expect(r1.actualCost).toBe(b1.actualCost);
     expect(r1.pendingExpenses).toBe(b1.pendingExpenses);
+  });
+});
+
+describe("price-feed (REQ-005): a typed or quoted rate becomes the latest cost", () => {
+  const costOf = async (id: number) => (await t.db.select({ r: items.lastPurchaseRate, d: items.lastPurchaseDate, v: items.lastPurchaseVendorId }).from(items).where(eq(items.id, id)))[0];
+
+  it("AC1: a rate dated on or after the last purchase replaces it (same day included)", async () => {
+    const [it0] = await t.db.select().from(items).limit(1);
+    const [vendor] = await t.db.select().from(vendors).limit(1);
+    await t.db.update(items).set({ lastPurchaseRate: 100, lastPurchaseDate: "2026-12-01", lastPurchaseVendorId: vendor.id }).where(eq(items.id, it0.id));
+    expect(await recordLatestCost(t.db, it0.id, 120, "2026-12-05", null)).toBe(true);
+    expect(await costOf(it0.id)).toEqual({ r: 120, d: "2026-12-05", v: null });
+    expect(await recordLatestCost(t.db, it0.id, 125, "2026-12-05", vendor.id)).toBe(true);
+    expect(await costOf(it0.id)).toEqual({ r: 125, d: "2026-12-05", v: vendor.id });
+  });
+
+  it("AC2: an older rate never overrides a newer purchase", async () => {
+    const [it0] = await t.db.select().from(items).limit(1);
+    await t.db.update(items).set({ lastPurchaseRate: 200, lastPurchaseDate: "2026-12-06", lastPurchaseVendorId: null }).where(eq(items.id, it0.id));
+    expect(await recordLatestCost(t.db, it0.id, 90, "2026-11-30", null)).toBe(false);
+    expect(await costOf(it0.id)).toEqual({ r: 200, d: "2026-12-06", v: null });
+  });
+
+  it("AC3: an item with no purchase yet takes the rate", async () => {
+    const [it0] = await t.db.select().from(items).limit(1);
+    await t.db.update(items).set({ lastPurchaseRate: null, lastPurchaseDate: null, lastPurchaseVendorId: null }).where(eq(items.id, it0.id));
+    expect(await recordLatestCost(t.db, it0.id, 75, "2026-12-07", null)).toBe(true);
+    expect((await costOf(it0.id)).r).toBe(75);
   });
 });

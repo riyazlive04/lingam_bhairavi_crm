@@ -185,7 +185,7 @@ export default async function VendorDetailPage({ params, searchParams }: { param
             ]} />
           </SectionCard>
           {write && (
-            <SectionCard title="Link item or update rate" description="Rates from posted purchase invoices update automatically. Use this for quoted rates or new suppliers.">
+            <SectionCard title="Link item or update rate" description="Rates from posted purchase invoices update automatically. A quoted rate saved here becomes the item's latest cost for new quotations.">
               <form action={linkVendorItem.bind(null, v.id)} className="space-y-3">
                 <Field label="Item" required>
                   <Select name="itemId" data-help="vendor-rate-item" required defaultValue="">

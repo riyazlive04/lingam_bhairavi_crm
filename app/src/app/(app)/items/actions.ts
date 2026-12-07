@@ -9,7 +9,8 @@ import { items, priceHistory } from "@/db/schema";
 import { requireWrite } from "@/lib/auth";
 import { audit } from "@/lib/audit";
 import { SYSTEMS } from "@/lib/constants";
-import { round2, todayIST } from "@/lib/format";
+import { fmtDate, round2, todayIST } from "@/lib/format";
+import { recordLatestCost } from "@/lib/items";
 
 const optStr = (max: number) => z.string().trim().max(max).optional().transform((v) => (v ? v : null));
 const optNum = z.union([z.literal(""), z.coerce.number().min(0)]).optional().transform((v) => (v === "" || v === undefined ? null : v));
@@ -98,12 +99,15 @@ export async function updateListPrice(id: number, fd: FormData) {
     if (!it) throw new Error("Item not found");
     const rate = round2(p.data.listPrice);
     const date = p.data.date ?? todayIST();
-    await db.transaction(async (tx) => {
+    const usedForQuotes = await db.transaction(async (tx) => {
       await tx.update(items).set({ listPrice: rate }).where(eq(items.id, id));
       await tx.insert(priceHistory).values({ itemId: id, kind: "list", rate, date, refType: "manual" });
+      return recordLatestCost(tx, id, rate, date, null);
     });
-    await audit(db, user.id, "update", "item", id, { listPrice: { from: it.listPrice, to: rate } });
-    target = `/items/${id}?ok=` + encodeURIComponent("List price updated");
+    await audit(db, user.id, "update", "item", id, { listPrice: { from: it.listPrice, to: rate }, usedForQuotes });
+    target = `/items/${id}?ok=` + encodeURIComponent(usedForQuotes
+      ? `Price updated. New quotations use this price from ${fmtDate(date)}.`
+      : "Price saved. A newer purchase price is still used for quotations.");
   } catch (e) {
     target = `/items/${id}?err=` + encodeURIComponent(publicError(e, "Could not update list price"));
   }

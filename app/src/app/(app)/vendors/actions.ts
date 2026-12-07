@@ -10,6 +10,7 @@ import { requireWrite } from "@/lib/auth";
 import { audit } from "@/lib/audit";
 import { SYSTEMS } from "@/lib/constants";
 import { round2, todayIST } from "@/lib/format";
+import { recordLatestCost } from "@/lib/items";
 import { firstErr, formObj, partyBase } from "./_components/party-schema";
 
 const vendorSchema = z.object({ ...partyBase });
@@ -78,14 +79,19 @@ export async function linkVendorItem(vendorId: number, fd: FormData) {
     if (!v) throw new Error("Vendor not found");
     const set: { leadTimeDays: number | null; lastRate?: number; lastDate?: string } = { leadTimeDays: p.data.leadTimeDays };
     if (p.data.lastRate != null) { set.lastRate = p.data.lastRate; set.lastDate = todayIST(); }
-    await db.insert(vendorItems).values({ vendorId, itemId: it.id, ...set })
-      .onConflictDoUpdate({ target: [vendorItems.vendorId, vendorItems.itemId], set });
-    await audit(db, user.id, "update", "vendor_item", vendorId, { itemId: it.id, ...set });
-    target = `/vendors/${vendorId}?ok=` + encodeURIComponent(`${it.code} linked to vendor`);
+    // A quoted rate is today's buying price from this vendor: it prices new quotations (newest date wins).
+    const usedForQuotes = await db.transaction(async (tx) => {
+      await tx.insert(vendorItems).values({ vendorId, itemId: it.id, ...set })
+        .onConflictDoUpdate({ target: [vendorItems.vendorId, vendorItems.itemId], set });
+      return set.lastRate != null && set.lastDate != null ? recordLatestCost(tx, it.id, set.lastRate, set.lastDate, vendorId) : false;
+    });
+    await audit(db, user.id, "update", "vendor_item", vendorId, { itemId: it.id, ...set, usedForQuotes });
+    target = `/vendors/${vendorId}?ok=` + encodeURIComponent(usedForQuotes ? `${it.code}: rate saved. New quotations use it.` : `${it.code} linked to vendor`);
   } catch (e) {
     target = `/vendors/${vendorId}?err=` + encodeURIComponent(publicError(e, "Could not link item"));
   }
   revalidatePath(`/vendors/${vendorId}`);
+  revalidatePath(`/items/${p.data.itemId}`);
   redirect(target);
 }
 

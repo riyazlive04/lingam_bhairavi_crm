@@ -245,7 +245,7 @@ export default async function ItemDetailPage({ params, searchParams }: { params:
             {!seeCost && <p className="mt-3 text-caption text-ink-soft">Buying prices and margins are hidden for your role. Suggested selling rate: {money0(sell)}.</p>}
           </SectionCard></div>
           {seeCost && (
-            <SectionCard title="List price" description="Only used until a purchase invoice sets the latest cost. Updating it records a list price point.">
+            <SectionCard title="List price" description="A price you type here is used for new quotations when it is newer than the last purchase invoice. Use it for the supplier's rate of the day.">
               {write ? (
                 <form action={updateListPrice.bind(null, it.id)} className="space-y-3">
                   <Field label="New list price (₹)" required>
