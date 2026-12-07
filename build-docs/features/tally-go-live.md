@@ -5,7 +5,7 @@ Jagan's top priority (2 Dec): stop entering the same data twice in Tally and the
 
 ## Steps
 **Now (not blocked)**
-1. Produce the "LB Tally integration requirements" PDF (the 9 details plus the connection-string steps) from `docs/TALLY_INTEGRATION.md`, promised on 2 Dec [24:43]. **Done 2026-12-07:** `docs/client/LB-Tally-integration-requirements.md` → `.pdf` (3 pages, A4) via `app/scripts/doc-pdf.mjs`. Covers: 9 details with where to find each in Tally, ledger name table (defaults from `lib/tally/xml.ts`), turning on the Tally connection (TallyPrime and ERP 9), safe exposure (HTTPS proxy + password or secret header), go-live steps, what syncs.
+1. Produce the "LB Tally integration requirements" PDF (the 9 details plus the connection-string steps) from `docs/TALLY_INTEGRATION.md`, promised on 2 Dec [24:43]. **Done 2026-12-07:** `docs/client/LB-Tally-integration-requirements.md` → `.pdf` (3 pages, A4, git-ignored like all PDFs; rebuild from the `.md`) via `app/scripts/doc-pdf.mjs`. Covers: 9 details with where to find each in Tally, ledger name table (defaults from `lib/tally/xml.ts`), turning on the Tally connection (TallyPrime and ERP 9), safe exposure (HTTPS proxy + password or secret header), go-live steps, what syncs.
 
 **When LBE sends the details (Rajagopal via Vinayagam)**
 2. Check the edition and release against what `lib/tally/xml.ts` supports (TallyPrime / ERP 9 XML over HTTP). If it's an older ERP 9 release, make the small XML changes noted in the 2 Dec list.

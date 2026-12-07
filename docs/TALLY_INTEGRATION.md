@@ -163,7 +163,7 @@ Everything above is tested against the simulator only. These points follow Tally
 
 ## 10. What we need from LBE
 
-Sent to LBE as [client/LB-Tally-integration-requirements.pdf](client/LB-Tally-integration-requirements.pdf) (source: the `.md` next to it; rebuild with `node app/scripts/doc-pdf.mjs <file.md>` from the repo root, or `node scripts/doc-pdf.mjs ../docs/client/<file>.md` from `app/`).
+Sent to LBE as a PDF built from [client/LB-Tally-integration-requirements.md](client/LB-Tally-integration-requirements.md): from `app/`, run `node scripts/doc-pdf.mjs ../docs/client/LB-Tally-integration-requirements.md`. PDFs are git-ignored; the `.md` is the source.
 
 - Tally edition and release (TallyPrime 4, 5, or ERP 9), and the cloud host.
 - The address and port we can reach, and how it will be protected (proxy with password, secret header, or IP allow list).
