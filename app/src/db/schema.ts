@@ -4,10 +4,16 @@
  * Money is stored as double precision (INR, rounded to 2dp in app code via lib/format.round2).
  */
 import {
-  pgTable, serial, integer, text, varchar, boolean, doublePrecision, date, timestamp, jsonb, uniqueIndex, index,
+  pgTable, serial, integer, text, varchar, boolean, doublePrecision, date, timestamp, jsonb, uniqueIndex, index, customType,
 } from "drizzle-orm/pg-core";
 
 const ts = () => timestamp("created_at", { withTimezone: true }).defaultNow().notNull();
+/** Postgres bytea. Neon (pg) returns a Buffer, PGlite a Uint8Array; both come back as Buffer. */
+const bytea = customType<{ data: Buffer; driverData: Buffer | Uint8Array | string }>({
+  dataType: () => "bytea",
+  toDriver: (v) => v,
+  fromDriver: (v) => (typeof v === "string" ? Buffer.from(v.replace(/^\\x/, ""), "hex") : Buffer.isBuffer(v) ? v : Buffer.from(v)),
+});
 
 // ---------------------------------------------------------------- core
 export const users = pgTable("users", {
@@ -936,6 +942,19 @@ export const siteSurveys = pgTable("site_surveys", {
   createdBy: integer("created_by"),
   createdAt: ts(),
 }, (t) => [uniqueIndex("site_surveys_number_uq").on(t.number)]);
+
+/** Drawings and site photos attached to a survey (v4). Bytes stay in Postgres; list queries must not select `data`. */
+export const surveyFiles = pgTable("survey_files", {
+  id: serial("id").primaryKey(),
+  surveyId: integer("survey_id").notNull(),
+  name: varchar("name", { length: 160 }).notNull(),
+  /** sniffed from the bytes: application/pdf | image/jpeg | image/png | image/webp */
+  mime: varchar("mime", { length: 40 }).notNull(),
+  size: integer("size").notNull(),
+  data: bytea("data").notNull(),
+  uploadedBy: integer("uploaded_by"),
+  createdAt: ts(),
+}, (t) => [index("survey_files_survey_idx").on(t.surveyId)]);
 
 // ---------------------------------------------------------------- Tally integration
 /** Which CRM record maps to which Tally master / voucher. */

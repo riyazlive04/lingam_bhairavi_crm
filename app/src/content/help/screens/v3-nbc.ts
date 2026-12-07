@@ -75,10 +75,12 @@ export const nbcHelpScreens: HelpScreen[] = [
           { target: "survey-source", text: "This line shows the row of NBC Table 7 that was used.", action: { kind: "look" } },
           { target: "survey-water", text: "Water tank and pump figures come from the same row.", action: { kind: "look" } },
           { target: "survey-checks", text: "Checks for the owner list what the table could not decide.", action: { kind: "look" } },
+          { target: "survey-files", text: "Drawings and site photos for this building. Click one to open it.", action: { kind: "look" } },
         ],
         tips: [
           "The system only applies rows of the rule table. It never guesses a requirement.",
           "When state rules are loaded for the building's state, a second section shows them next to NBC. Where the two differ, the owner picks.",
+          "Add drawings or photos picks files from the phone or computer. Phone photos are made smaller before upload. Up to 15 files of 4 MB each.",
         ],
       },
       {

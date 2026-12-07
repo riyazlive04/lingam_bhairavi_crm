@@ -15,5 +15,9 @@ export const MIGRATIONS: { name: string; sql: string }[] = [
   {
     "name": "0003_v4_state_rules.sql",
     "sql": "ALTER TABLE \"nbc_rules\" ADD COLUMN \"state\" varchar(60);--> statement-breakpoint\nALTER TABLE \"site_surveys\" ADD COLUMN \"state\" varchar(60);"
+  },
+  {
+    "name": "0004_v4_survey_files.sql",
+    "sql": "CREATE TABLE \"survey_files\" (\n\t\"id\" serial PRIMARY KEY NOT NULL,\n\t\"survey_id\" integer NOT NULL,\n\t\"name\" varchar(160) NOT NULL,\n\t\"mime\" varchar(40) NOT NULL,\n\t\"size\" integer NOT NULL,\n\t\"data\" \"bytea\" NOT NULL,\n\t\"uploaded_by\" integer,\n\t\"created_at\" timestamp with time zone DEFAULT now() NOT NULL\n);\n--> statement-breakpoint\nCREATE INDEX \"survey_files_survey_idx\" ON \"survey_files\" USING btree (\"survey_id\");"
   }
 ];

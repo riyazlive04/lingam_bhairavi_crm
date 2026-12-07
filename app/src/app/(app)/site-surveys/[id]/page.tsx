@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { eq, inArray } from "drizzle-orm";
-import { CheckCheck, ClipboardList, Droplets, FilePlus2, FileText, Pencil, Printer, RefreshCw, RotateCcw, Send, ShieldQuestion } from "lucide-react";
+import { CheckCheck, ClipboardList, Droplets, FilePlus2, FileText, Paperclip, Pencil, Printer, RefreshCw, RotateCcw, Send, ShieldQuestion } from "lucide-react";
 import { getDb } from "@/db";
 import { customers, leads, quotations, siteSurveys, users } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
@@ -16,9 +16,12 @@ import {
 import { Field, Flash, LinkButton, Select, Textarea } from "@/components/ui";
 import { Callout, ConfirmButton, DetailPage, KeyValueGrid, MenuLink, MetaChip, SectionCard, StatusPill } from "@/components/patterns";
 import { SubmitButton } from "@/components/submit-button";
-import { approveSurvey, createQuotationFromSurvey, recalculateSurvey, reopenSurvey, sendForApproval } from "../actions";
+import { approveSurvey, createQuotationFromSurvey, recalculateSurvey, removeSurveyFile, reopenSurvey, sendForApproval } from "../actions";
 import { FigureList, SystemChecklist } from "../_components/rec-view";
 import { getNbcSettings, loadRules } from "../_lib/data";
+import { listSurveyFiles } from "../_lib/files";
+import { SurveyFileUpload } from "../_components/survey-file-upload";
+import { SURVEY_FILES_PER_SURVEY, fileSizeText, isImage } from "@/lib/survey-files";
 
 export const metadata = { title: "Site survey" };
 
@@ -35,11 +38,12 @@ export default async function SurveyPage({ params, searchParams }: { params: Pro
   const [s] = await db.select().from(siteSurveys).where(eq(siteSurveys.id, sid));
   if (!s) notFound();
   const userIds = [s.createdBy, s.approvedBy].filter((x): x is number => x != null);
-  const [[cust], [lead], [quote], people] = await Promise.all([
+  const [[cust], [lead], [quote], people, files] = await Promise.all([
     s.customerId ? db.select({ id: customers.id, name: customers.name, city: customers.city }).from(customers).where(eq(customers.id, s.customerId)) : Promise.resolve([]),
     s.leadId ? db.select({ id: leads.id, number: leads.number, name: leads.name, company: leads.company }).from(leads).where(eq(leads.id, s.leadId)) : Promise.resolve([]),
     s.quotationId ? db.select({ id: quotations.id, number: quotations.number, status: quotations.status }).from(quotations).where(eq(quotations.id, s.quotationId)) : Promise.resolve([]),
     userIds.length ? db.select({ id: users.id, name: users.name }).from(users).where(inArray(users.id, userIds)) : Promise.resolve([]),
+    listSurveyFiles(db, sid),
   ]);
   const nameOf = (uid: number | null) => people.find((p) => p.id === uid)?.name ?? null;
 
@@ -48,6 +52,7 @@ export default async function SurveyPage({ params, searchParams }: { params: Pro
   const writable = canWrite(user.role, "surveys");
   const isAdmin = user.role === "admin";
   const quoteWrite = canWrite(user.role, "quotations");
+  const canRemoveFiles = writable && (open || isAdmin);
   const stored = parseRecommendation(s.result);
   const facts = {
     groupCode: s.groupCode, subdivision: s.subdivision, heightM: s.heightM, floorsAbove: s.floorsAbove, basements: s.basements,
@@ -216,6 +221,42 @@ export default async function SurveyPage({ params, searchParams }: { params: Pro
           <ul className="mt-3 space-y-1.5">
             {infoChecks.map((c) => <li key={c.text} className="flex gap-2 text-sm text-ink-soft"><span aria-hidden className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-ink-faint" />{c.text}</li>)}
           </ul>
+        )}
+      </SectionCard>
+
+      <SectionCard title="Drawings and photos" icon={Paperclip} count={files.length} dataHelp="survey-files"
+        description="Building drawings and site photos for the owner's review. PDF, JPEG, PNG or WebP, up to 4 MB each.">
+        {writable && (files.length < SURVEY_FILES_PER_SURVEY
+          ? <div className="mb-4"><SurveyFileUpload surveyId={s.id} /></div>
+          : <p className="mb-4 text-caption text-ink-soft">This survey holds the most files allowed ({SURVEY_FILES_PER_SURVEY}). Remove one to add another.</p>)}
+        {files.length === 0 ? <p className="text-sm text-ink-soft">No drawings or photos yet.</p> : (
+        <ul className="grid gap-3 sm:grid-cols-2">
+          {files.map((f) => {
+            const href = `/site-surveys/${s.id}/files/${f.id}`;
+            return (
+              <li key={f.id} className="flex items-center gap-3 rounded-xl border border-line p-2">
+                <a href={href} target="_blank" rel="noopener" className="shrink-0" aria-label={`Open ${f.name}`}>
+                  {isImage(f.mime)
+                    // eslint-disable-next-line @next/next/no-img-element -- auth-gated route, not a static asset
+                    ? <img src={href} alt="" loading="lazy" className="h-14 w-14 rounded-lg object-cover" />
+                    : <span className="grid h-14 w-14 place-items-center rounded-lg bg-muted"><FileText className="h-6 w-6 text-ink-soft" aria-hidden /></span>}
+                </a>
+                <div className="min-w-0 flex-1">
+                  <a href={href} target="_blank" rel="noopener" className="block truncate text-sm font-medium text-brand-700 hover:underline dark:text-brand-300">{f.name}</a>
+                  <p className="text-caption text-ink-soft">{fileSizeText(f.size)} · {f.by ?? "Unknown"}, {fmtDate(istDate(f.createdAt))}</p>
+                </div>
+                {canRemoveFiles && (
+                  <form action={removeSurveyFile}>
+                    <input type="hidden" name="id" value={s.id} />
+                    <input type="hidden" name="fileId" value={f.id} />
+                    <ConfirmButton variant="ghost" size="sm" className="text-danger" confirmVariant="danger" stacked pendingText="Removing…"
+                      confirm={`Remove ${f.name}?`} confirmLabel="Yes, remove">Remove</ConfirmButton>
+                  </form>
+                )}
+              </li>
+            );
+          })}
+        </ul>
         )}
       </SectionCard>
 

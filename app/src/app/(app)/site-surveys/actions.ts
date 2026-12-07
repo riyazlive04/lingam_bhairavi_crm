@@ -25,6 +25,7 @@ import {
 } from "@/lib/nbc";
 import { itemPricing } from "../quotations/_lib/data";
 import { SETTING_SETBACK, SETTING_TEMPLATES, getNbcSettings, loadRules } from "./_lib/data";
+import { SurveyFileError, addSurveyFile, deleteSurveyFile } from "./_lib/files";
 
 // ---------------------------------------------------------------- helpers
 const idSchema = z.coerce.number().int().positive();
@@ -171,6 +172,39 @@ export async function saveSurvey(form: FormData) {
     target = withMsg(`/site-surveys/${id}`, "ok", msg);
   } catch (e) {
     target = withMsg(rawId ? `/site-surveys/${rawId}/edit` : "/site-surveys/new", "err", errMsg(e));
+  }
+  redirect(target);
+}
+
+// ---------------------------------------------------------------- survey: drawings and photos
+/** Called from the browser once per file (photos already resized), so each request stays under Vercel's 4.5 MB cap. */
+export async function uploadSurveyFile(form: FormData): Promise<{ error?: string }> {
+  try {
+    const user = await requireWrite("surveys");
+    const id = idSchema.parse(form.get("id"));
+    const file = form.get("file");
+    if (!(file instanceof File)) throw new SurveyFileError("Choose a file to add.");
+    const db = await getDb();
+    await addSurveyFile(db, user.id, id, file.name, new Uint8Array(await file.arrayBuffer()));
+    revalidatePath(`/site-surveys/${id}`);
+    return {};
+  } catch (e) {
+    return { error: publicError(e, "The file could not be saved. Please try again.", [SurveyFileError]) };
+  }
+}
+
+export async function removeSurveyFile(form: FormData) {
+  const user = await requireWrite("surveys");
+  const id = idSchema.parse(form.get("id"));
+  const fileId = idSchema.parse(form.get("fileId"));
+  let target: string;
+  try {
+    const db = await getDb();
+    await deleteSurveyFile(db, user, id, fileId);
+    revalidatePath(`/site-surveys/${id}`);
+    target = withMsg(`/site-surveys/${id}`, "ok", "File removed");
+  } catch (e) {
+    target = withMsg(`/site-surveys/${id}`, "err", publicError(e, "Something went wrong. Please try again.", [SurveyFileError]));
   }
   redirect(target);
 }
