@@ -323,12 +323,13 @@ export function scoreOf(p: ScoreParts): number {
 export function vendorReason(v: VendorStats, all: readonly VendorStats[], opts: { showCost: boolean }): string {
   const bits: string[] = [];
   const priced = all.filter((x) => x.refRate != null && x.refRate > 0).sort((a, b) => a.refRate! - b.refRate!);
-  const window = v.avgRate != null ? "in the last 6 months" : "on the last price";
+  const window = v.avgRate != null ? "in the last 6 months" : "by last price";
   if (v.refRate != null && v.refRate > 0 && priced.length) {
     const cheapest = priced[0];
     if (cheapest.vendorId === v.vendorId || cheapest.refRate === v.refRate) {
       const next = priced.find((x) => x.vendorId !== v.vendorId && x.refRate! > v.refRate!);
-      if (priced.length === 1) bits.push(opts.showCost ? `Only vendor with a price ${window} (${money0(v.refRate)})` : `Only vendor with a price ${window}`);
+      const only = `Only vendor with a price ${v.avgRate != null ? "in the last 6 months" : "on record"}`;
+      if (priced.length === 1) bits.push(opts.showCost ? `${only} (${money0(v.refRate)})` : only);
       else if (opts.showCost && next) bits.push(`Cheapest ${window} (${money0(v.refRate)}, ${Math.round(((next.refRate! - v.refRate) / next.refRate!) * 100)}% below the next)`);
       else bits.push(opts.showCost ? `Cheapest ${window} (${money0(v.refRate)})` : `Cheapest ${window}`);
     } else {

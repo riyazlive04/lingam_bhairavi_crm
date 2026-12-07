@@ -162,6 +162,11 @@ describe("vendor scoring", () => {
     expect(st[0]).toMatchObject({ refRate: null, purchases: 0, leadDays: 5, leadFromHistory: false });
     expect(vendorReason(st[0], st, { showCost: true })).toBe("No price on record, no delivery dates on record yet, quotes 5 days lead time.");
   });
+
+  it("one vendor with only an old price reads plainly (was 'Only vendor with a price on the last price')", () => {
+    const one = { ...vendorStats([{ vendorId: 9, vendorName: "Old", leadTimeDays: null }], [], [], today)[0], lastRate: 1000, refRate: 1000, avgRate: null };
+    expect(vendorReason(one, [one], { showCost: false })).toMatch(/^Only vendor with a price on record,/);
+  });
 });
 
 describe("stock plan and PO prefill", () => {

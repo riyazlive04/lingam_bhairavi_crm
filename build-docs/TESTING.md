@@ -22,3 +22,4 @@
 | 2026-12-07 | quote-approval | `tests/unit/quote-approval.test.ts` 12/12 (new: 0.00 line needs approval, erection-only line does not, qty 0 ignored); pricing 10/10, boq-import, estimate, state-fire-rules pass; `tsc` clean | Found by the follow-up reviewer (Q 0021 sent with 120 Rmt at 0.00) |
 | 2026-12-07 | stale-price | `tests/unit/quote-approval.test.ts` 14/14 (new: list + volatile stale, list + normal not, purchase windows, manual never); `tsc`, eslint clean | Found by the follow-up reviewer (Pipe GI 300NB at the October list price showed no warning) |
 | 2026-12-07 | po-prefill | `tests/unit/purchase-orders.test.ts` 11/11 (new: 2 returned of 10 → buy 2, with and without the original PO); integration purchase-orders 4/4; `tsc` clean | Found by the follow-up reviewer (SO-0009) |
+| 2026-12-07 | purchase-advisor | `tests/advisor.test.ts` 19/19 (new wording case) | Found by the v3/v4 reviewer |

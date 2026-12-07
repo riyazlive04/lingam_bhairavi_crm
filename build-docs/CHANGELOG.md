@@ -18,3 +18,4 @@
 | 2026-12-07 | quote-approval (REQ-045/047) | A quantified line with no supply or erection price now needs owner approval (Below margin mode). Before, an imported BOQ row left at 0.00 went into a sent quote with no approval | see git log |
 | 2026-12-07 | stale-price (REQ-046) | A list price on a fast-moving item (never bought) now shows "Stale, not checked" on quote lines and in BOQ import, and counts in the quote's stale callout (`isLineCostStale`, one rule for all three screens) | see git log |
 | 2026-12-07 | po-prefill (REQ-048) | "Create vendor PO" from a customer order now re-buys goods the customer returned (replacement pending); before it said "nothing left to buy" | see git log |
+| 2026-12-07 | purchase-advisor (REQ-064) | Reason text "Only vendor with a price on the last price" → "Only vendor with a price on record"; "Cheapest on the last price" → "Cheapest by last price" | see git log |
