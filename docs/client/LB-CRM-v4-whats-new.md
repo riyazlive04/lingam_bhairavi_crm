@@ -33,7 +33,7 @@ Version 4 follows Version 3 (1 December 2026). It adds 6 new features and 15 fix
 
 **We need from you:** the TN Fire Act rule table.
 
-<!-- shots: acceptance-shots/survey-rules.jpg = The rule table, with the note on state rules -->
+<!-- shots: acceptance-shots/v4-state-field.jpg = New survey: the State field | acceptance-shots/v4-state-note.jpg = A Tamil Nadu survey: the TN Fire Act note -->
 
 ### 2 · Drawings and photos on a site survey (REQ‑069)
 
@@ -69,6 +69,8 @@ Version 4 follows Version 3 (1 December 2026). It adds 6 new features and 15 fix
 
 **Try it:** as Site Engineer, **Expenses** → **New voucher**, attach a bill photo and submit; as Owner, open the voucher.
 
+<!-- shots: acceptance-shots/v4-voucher-photo-phone.jpg = Site Engineer adds the bill photo on the phone | acceptance-shots/v4-voucher-photo-owner.jpg = Owner sees the bill photo before approving -->
+
 ### 5 · This customer's last price while quoting (REQ‑009)
 
 **Before:** the quotation line showed only the general last sold rate, or nothing.
@@ -84,6 +86,8 @@ Version 4 follows Version 3 (1 December 2026). It adds 6 new features and 15 fix
 **Before:** "LBE Fire Safety CRM".
 
 **Now:** "Linga Bhairavi CRM", with a red flame icon.
+
+<!-- shots: acceptance-shots/v4-tab-before.jpg = Before (Version 3) | acceptance-shots/v4-tab-now.jpg = Now (Version 4) -->
 
 ## 3. Fixes
 

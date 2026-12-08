@@ -63,7 +63,7 @@ For the full test steps and results of each requirement, see the acceptance test
 
 **Still open:** NBC rules are loaded for residential buildings only; the TN Fire Act table is needed from you.
 
-<!-- shots: acceptance-shots/survey-recommendation.jpg = Recommendation waiting for the owner | acceptance-shots/survey-approved.jpg = Approved as recommended | acceptance-shots/survey-rules.jpg = NBC rule table | acceptance-shots/survey-files.jpg = Drawings and photos -->
+<!-- shots: acceptance-shots/survey-recommendation.jpg = Recommendation waiting for the owner | acceptance-shots/survey-approved.jpg = Approved as recommended | acceptance-shots/v4-state-note.jpg = A Tamil Nadu survey: the TN Fire Act note | acceptance-shots/survey-files.jpg = Drawings and photos -->
 
 ### Quotations and BOQ templates
 
@@ -282,7 +282,7 @@ For the full test steps and results of each requirement, see the acceptance test
 
 **Try it:** as Site Engineer add a voucher with a bill photo; as Owner approve it.
 
-<!-- shots: acceptance-shots/expenses.jpg = Vouchers waiting for approval | acceptance-shots/expense-split.jpg = A voucher split between two projects -->
+<!-- shots: acceptance-shots/expenses.jpg = Vouchers waiting for approval | acceptance-shots/expense-split.jpg = A voucher split between two projects | acceptance-shots/v4-voucher-photo-owner.jpg = A voucher with its bill photo -->
 
 ## 8. Service
 
