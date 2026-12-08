@@ -13,3 +13,6 @@ work/transcript_raw.md
 deliverables/
 *.pdf
 work/proposal.txt
+
+# Client-supplied documents (WhatsApp); never committed
+Report_by_clients/
