@@ -175,6 +175,7 @@ Sirah Digital · internal test checklist · 8 December 2026
 ### B13 · Smaller fixes
 
 - [ ] **Qty and UOM boxes** in the quotation editor: squeezed on a laptop screen on Production; readable on Local (same screen as A6).
+- [ ] **Site survey number boxes**: Site survey & NBC → New site survey → **Building**. Building height, Plot area and Built-up area boxes were a thin sliver on a laptop screen on Production (the unit picker took the row); readable on Local.
 - [ ] **What to buy** reasons: Local says "Only vendor with a price on record" or "Cheapest by last price" where Production gave an unclear reason.
 - [ ] **Reports & profit → Monthly P&L**: a month with only credit notes showed a huge margin % (for example +11,346 %) on Production; Local shows 0 %. Hard to reproduce by hand; covered by an automatic check.
 - [ ] **Help screenshots**: the red step markers now sit on the right buttons on scrolled screenshots (open any Help topic).

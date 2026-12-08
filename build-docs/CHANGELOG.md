@@ -34,3 +34,4 @@
 | 2026-12-08 | feature-report | `docs/client/LB-CRM-feature-report.md`: every built feature by menu screen, with REQ numbers, one try-it step, open gaps and screenshots (26-page PDF) | see git log |
 | 2026-12-08 | v4-whats-new | `docs/client/LB-CRM-v4-whats-new.md`: client release notes for Version 4, 6 features and 15 fixes, before and now, with screenshots | see git log |
 | 2026-12-08 | v4-whats-new | New screenshots: State field, TN Fire Act note, voucher bill photo (phone and Owner), browser tab before and now; added to the feature report too | see git log |
+| 2026-12-08 | survey-form | Fix: survey Building step number boxes squeezed to 26 px by the unit picker (Select base `w-full` beat `w-28`); now `basis-28`. Measured 299 px box / 112 px picker at 1920, 1280 and 412 px wide | see git log |

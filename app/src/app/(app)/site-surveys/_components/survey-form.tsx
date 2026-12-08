@@ -67,7 +67,8 @@ function MeasureField({ name, label, kind, value, onChange, hint, dataHelp, onRa
       <div className="flex gap-2" data-help={dataHelp}>
         <Input value={text} inputMode="decimal" autoComplete="off" className="text-right" aria-invalid={bad || undefined}
           placeholder={kind === "area" ? "e.g. 1.5 lakh" : "e.g. 22"} onChange={(e) => update(e.target.value, unit)} />
-        <Select aria-label={`${label} unit`} className="w-28 shrink-0" value={unit} onChange={(e) => { const u = e.target.value as typeof unit; setUnit(u); update(text, u); }}>
+        {/* basis, not width: Select's base class is w-full, which beat w-28 and squeezed the number box to nothing */}
+        <Select aria-label={`${label} unit`} className="shrink-0 basis-28" value={unit} onChange={(e) => { const u = e.target.value as typeof unit; setUnit(u); update(text, u); }}>
           <option value={metric}>{unitLabel(metric)}</option>
           <option value={imperial}>{unitLabel(imperial)}</option>
         </Select>

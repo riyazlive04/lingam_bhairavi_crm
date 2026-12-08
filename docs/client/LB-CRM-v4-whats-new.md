@@ -4,7 +4,7 @@ Prepared by Sirah Digital for Linga Bhairavi Enterprise, Hosur · 8 December 202
 
 ## 1. Summary
 
-Version 4 follows Version 3 (1 December 2026). It adds 6 new features and 15 fixes found when we tested every requirement against your meetings. It goes live after your review.
+Version 4 follows Version 3 (1 December 2026). It adds 6 new features and 16 fixes, found when we tested every requirement against your meetings and during your own review. It goes live after your review.
 
 | | New in Version 4 | Requirement |
 | --- | --- | --- |
@@ -110,6 +110,7 @@ These worked wrongly or not at all in Version 3.
 | 13 | Quotations | Qty and UOM boxes squeezed on a laptop screen | Readable |
 | 14 | What to buy (REQ‑064) | Unclear reason for the suggested vendor | Plain reasons, for example "Cheapest by last price" |
 | 15 | Reports & profit (REQ‑054) and Help | A month with only credit notes showed a huge margin %; Help step markers sat off their buttons | 0 % on such a month; markers on the right buttons |
+| 16 | Site survey (REQ‑067) | On a laptop, the number boxes for building height, plot area and built-up area were squeezed to a sliver by the unit picker | Full-width number boxes, with a small m / ft picker beside them |
 
 
 ## 4. What we need from you
