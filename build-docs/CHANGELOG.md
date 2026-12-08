@@ -30,3 +30,4 @@
 | 2026-12-07 | acceptance-report | 31 app screenshots per requirement in the acceptance test report (`scripts/capture-acceptance.mjs` on a fresh demo DB, second dev server via `NEXT_DIST_DIR`); `doc-pdf.mjs` renders `<!-- shots: file = caption \| … -->` | see git log |
 | 2026-12-08 | acceptance-report | Report rewritten as a manual test guide: one block per requirement (what you asked, what we built, how to test it, what you should see, screenshot), demo logins; 21 more screenshots; `doc-pdf.mjs` keeps each feature block on one page and prints single shots wide | see git log |
 | 2026-12-08 | v4-test-checklist | `docs/client/LB-CRM-v4-changes-test-checklist.md`: every change since production (Version 3, `main` 9af01eb) with steps, production vs local behaviour and a tick box | see git log |
+| 2026-12-08 | meeting-2-dec | `docs/client/LB-CRM-2-Dec-meeting-features.md`: REQ‑068, 070 (2 Dec meeting) and 069, with steps, screenshots and what LBE must send | 00632ae |
