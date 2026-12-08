@@ -322,3 +322,49 @@ describe("state-fire-rules", () => {
     expect(fullyDecided(rec)).toBe(true);
   });
 });
+
+// ---------------------------------------------------------------- written conditions (build-docs/features/tn-fire-rules-draft.md, section 7)
+// TEST FIXTURE ONLY: the wording copies TNFRS p. 6 (A-3/A-4 below 15 m), but the row is built here for the test.
+const COND_ROW: NbcRuleLike = {
+  ...TN_ROW, id: 901, edition: "TNFRS", subdivision: "A-3/A-4", minHeightM: null, minInclusive: false, maxHeightM: 15, maxInclusive: false,
+  sourceRef: "TEST FIXTURE",
+  requirements: {
+    extinguisher: "R", hoseReel: "R", wetRiser: "NR", downComer: "NR", yardHydrant: "NR", sprinkler: "R", manualAlarm: "NR", autoDetection: "NR",
+    ugTankL: null, terraceTankL: 5000, pumpUgLpm: null, pumpTerraceLpm: null, notes: {},
+    printed: { terraceTankL: "(a). 5,000 liters (or) (b).10000 liters if the basement is sprinklered." },
+    conds: { sprinkler: "Only for basement area, if the area is more than 200 sq.mts.", pumpTerraceLpm: "450 LPM, or 900 LPM if the basement area is sprinklered" },
+  },
+};
+
+describe("written conditions on a rule (TNFRS style)", () => {
+  const rec = recommend(tn(10), [...RULES, COND_ROW]);
+  const layer = rec.state!.rec;
+  const s = (k: string) => layer.systems.find((x) => x.key === k)!;
+  const f = (k: string) => layer.figures.find((x) => x.key === k)!;
+  it("a required system with a condition is 'check', labelled with the source and the words", () => {
+    expect(s("sprinkler").status).toBe("required_note");
+    expect(s("sprinkler").cond).toBe("Only for basement area, if the area is more than 200 sq.mts.");
+    expect(systemStatusLabel("required_note", s("sprinkler").notes, "TNFRS", s("sprinkler").cond))
+      .toBe("Required (check TNFRS: Only for basement area, if the area is more than 200 sq.mts.)");
+    expect(s("extinguisher").status).toBe("required");
+  });
+  it("a figure with no value but a condition is 'see', a value keeps its printed text", () => {
+    expect(f("pumpTerraceLpm").status).toBe("see_note");
+    expect(figureText(f("pumpTerraceLpm"), "TNFRS")).toBe("See TNFRS: 450 LPM, or 900 LPM if the basement area is sprinklered");
+    expect(figureText(f("terraceTankL"), "TNFRS")).toBe("5,000 litre");
+    expect(f("terraceTankL").printed).toContain("10000 liters if the basement is sprinklered");
+  });
+  it("conditional items become one owner check naming them; the state layer has no NBC column notes", () => {
+    expect(layer.checks).toContainEqual({ level: "review", text: "In the TNFRS rules, automatic sprinkler system, pump at terrace tank level depend on a condition shown under each. Owner to check for this building." });
+    expect(layer.systems.every((x) => x.columnNote === null)).toBe(true);
+    expect(rec.systems.some((x) => x.columnNote)).toBe(true); // NBC keeps them
+  });
+  it("NBC labels without a condition are unchanged", () => {
+    expect(systemStatusLabel("required_note", ["4"])).toBe("Required (check NBC Note 4)");
+    expect(systemStatusLabel("required_note", ["4"], "NBC", null)).toBe("Required (check NBC Note 4)");
+  });
+  it("conditions survive the JSON column and old rows without them read as none", () => {
+    expect(parseRequirements(JSON.parse(JSON.stringify(COND_ROW.requirements))).conds?.sprinkler).toBe("Only for basement area, if the area is more than 200 sq.mts.");
+    expect(parseRequirements({ extinguisher: "R" }).conds).toBeUndefined();
+  });
+});

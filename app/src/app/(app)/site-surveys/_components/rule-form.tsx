@@ -88,6 +88,9 @@ export function RuleForm({ rule }: { rule: NbcRuleLike | null }) {
             <Field label="Note no.">
               <Input name={`note_${s.key}`} defaultValue={req.notes[s.key] ?? ""} maxLength={40} inputMode="numeric" />
             </Field>
+            <Field label="Condition in words" hint="Only when the rule prints a condition instead of a note number, copied word for word" className="col-span-2">
+              <Input name={`cond_${s.key}`} defaultValue={req.conds?.[s.key] ?? ""} maxLength={120} />
+            </Field>
           </div>
         ))}
       </FormSection>
@@ -105,7 +108,10 @@ export function RuleForm({ rule }: { rule: NbcRuleLike | null }) {
               </Field>
             </div>
             <Field label="As printed" hint="For example: 5 000 (5 000) (see Note 6)">
-              <Input name={`printed_${f.key}`} defaultValue={req.printed?.[f.key] ?? ""} maxLength={80} />
+              <Input name={`printed_${f.key}`} defaultValue={req.printed?.[f.key] ?? ""} maxLength={120} />
+            </Field>
+            <Field label="Condition in words" hint="Only when the rule prints a condition, copied word for word">
+              <Input name={`cond_${f.key}`} defaultValue={req.conds?.[f.key] ?? ""} maxLength={120} />
             </Field>
           </div>
         ))}

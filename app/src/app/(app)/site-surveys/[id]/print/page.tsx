@@ -8,7 +8,7 @@ import { requireUser } from "@/lib/auth";
 import { fmtDate } from "@/lib/format";
 import { getCompany } from "@/lib/billing";
 import { istDate } from "@/lib/quotations";
-import { figureText, groupLabel, notesText, parseRecommendation, parseSurveyStatus, subdivisionLabel } from "@/lib/nbc";
+import { checkText, figureText, groupLabel, parseRecommendation, parseSurveyStatus, subdivisionLabel } from "@/lib/nbc";
 import { DocNotes, DocSignature, DocTable, DocumentSheet } from "@/components/patterns";
 import { effectiveStatus } from "../../_components/rec-view";
 
@@ -71,7 +71,7 @@ export default async function SurveyPrintPage({ params }: { params: Promise<{ id
                 <td className="whitespace-normal">{x.label}</td>
                 <td><strong>{st === "not_required" ? "Not required" : "Required"}</strong></td>
                 <td className="whitespace-normal">
-                  {final.changed.includes(x.key) ? "As decided at review" : st === "required_note" ? `NBC ${notesText(x.notes)}` : rec.rule ? "Table 7" : "As decided at review"}
+                  {final.changed.includes(x.key) ? "As decided at review" : st === "required_note" ? checkText(x.notes, "NBC", x.cond) : rec.rule ? "Table 7" : "As decided at review"}
                 </td>
               </tr>
             );

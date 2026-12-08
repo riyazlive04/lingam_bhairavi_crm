@@ -482,19 +482,24 @@ export async function saveRule(form: FormData) {
     if (p.state && (!edition || /^nbc\b/i.test(edition))) throw new Error("Name the source of a state rule, for example TN Fire Act");
     const notes: Record<string, string> = {};
     const printed: Record<string, string> = {};
+    const conds: Record<string, string> = {};
     if (p.occupancyNote) notes.occupancy = p.occupancyNote;
-    const req = { notes, printed } as Requirements;
+    const req = { notes, printed, conds } as Requirements;
     for (const k of NBC_SYSTEM_KEYS) {
       req[k] = cellSchema.parse(form.get(`cell_${k}`));
       const n = notesField.parse(form.get(`note_${k}`));
       if (n) notes[k] = n;
+      const c = optText(120).parse(form.get(`cond_${k}`));
+      if (c) conds[k] = c;
     }
     for (const k of NBC_FIGURE_KEYS) {
       req[k] = optNum(1e9, "Figure").parse(form.get(`fig_${k}`));
       const n = notesField.parse(form.get(`note_${k}`));
       if (n) notes[k] = n;
-      const pr = optText(80).parse(form.get(`printed_${k}`));
+      const pr = optText(120).parse(form.get(`printed_${k}`));
       if (pr) printed[k] = pr;
+      const c = optText(120).parse(form.get(`cond_${k}`));
+      if (c) conds[k] = c;
     }
     const subdivision = p.subdivision.replace(/\s+/g, "");
     const values = {

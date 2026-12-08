@@ -148,11 +148,14 @@ export type Cell = "R" | "NR";
  * One row of Table 7. `notes` maps a system / figure key (or "occupancy" for a note on the occupancy heading)
  * to the note numbers printed in that cell, e.g. { sprinkler: "4", pumpUgLpm: "12, 13" }.
  * `printed` keeps the figure text exactly as printed, e.g. { terraceTankL: "5 000 (5 000)" }.
- * A figure that is null with a note is "see Note n"; null without a note is NR.
+ * `conds` holds a condition printed in words instead of a note number (state rules, e.g. TNFRS:
+ * { sprinkler: "Only for basement area, if the area is more than 200 sq.mts." }); a required cell with one is "check".
+ * A figure that is null with a note or condition is "see …"; null without either is NR.
  */
 export type Requirements = Record<NbcSystemKey, Cell> & Record<NbcFigureKey, number | null> & {
   notes: Record<string, string>;
   printed?: Record<string, string>;
+  conds?: Record<string, string>;
 };
 
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
@@ -170,6 +173,8 @@ export function parseRequirements(raw: unknown): Requirements {
     return m;
   };
   const r = { notes: strMap(o.notes), printed: strMap(o.printed) } as Requirements;
+  const conds = strMap(o.conds);
+  if (Object.keys(conds).length) r.conds = conds; // only when present, so NBC rows read back exactly as stored
   for (const k of NBC_SYSTEM_KEYS) r[k] = o[k] === "R" ? "R" : "NR";
   for (const k of NBC_FIGURE_KEYS) {
     const v = o[k];
@@ -312,8 +317,9 @@ export function matchRules(f: SurveyFacts, rules: readonly NbcRuleLike[]): Match
 export type SystemStatus = "required" | "required_note" | "not_required" | "not_decided";
 export type FigureStatus = "value" | "see_note" | "not_required" | "not_decided";
 
-export type RecSystem = { key: NbcSystemKey; label: string; status: SystemStatus; notes: string[]; columnNote: string | null };
-export type RecFigure = { key: NbcFigureKey; label: string; unit: string; status: FigureStatus; value: number | null; printed: string | null; notes: string[] };
+/** `cond`: a condition printed in words (state rules); optional because recommendations saved before it have none. */
+export type RecSystem = { key: NbcSystemKey; label: string; status: SystemStatus; notes: string[]; cond?: string | null; columnNote: string | null };
+export type RecFigure = { key: NbcFigureKey; label: string; unit: string; status: FigureStatus; value: number | null; printed: string | null; notes: string[]; cond?: string | null };
 export type OwnerCheck = { level: "review" | "info"; text: string };
 export type Confidence = "clear" | "review";
 
@@ -350,18 +356,22 @@ export type RecommendOptions = {
 
 const fmtNum = (n: number) => (Number.isInteger(n) ? String(n) : String(Math.round(n * 100) / 100));
 
-export function systemStatusLabel(s: SystemStatus, notes: readonly string[] = [], source = "NBC"): string {
+/** "NBC Note 4", "TNFRS: Only for basement area…", or both. */
+export function checkText(notes: readonly string[], source = "NBC", cond?: string | null): string {
+  return `${source}${notes.length ? ` ${notesText(notes)}` : ""}${cond ? `: ${cond}` : ""}`;
+}
+export function systemStatusLabel(s: SystemStatus, notes: readonly string[] = [], source = "NBC", cond?: string | null): string {
   if (s === "required") return "Required";
-  if (s === "required_note") return `Required (check ${source} ${notesText(notes)})`;
+  if (s === "required_note") return `Required (check ${checkText(notes, source, cond)})`;
   if (s === "not_required") return "Not required";
   return "Not decided";
 }
-export function figureText(f: Pick<RecFigure, "status" | "value" | "unit" | "printed" | "notes">, source = "NBC"): string {
+export function figureText(f: Pick<RecFigure, "status" | "value" | "unit" | "printed" | "notes" | "cond">, source = "NBC"): string {
   if (f.status === "value" && f.value != null) {
     const base = `${f.value.toLocaleString("en-IN")} ${f.unit}`;
-    return f.notes.length ? `${base} (check ${source} ${notesText(f.notes)})` : base;
+    return f.notes.length || f.cond ? `${base} (check ${checkText(f.notes, source, f.cond)})` : base;
   }
-  if (f.status === "see_note") return `See ${source} ${notesText(f.notes)}`;
+  if (f.status === "see_note") return `See ${checkText(f.notes, source, f.cond)}`;
   if (f.status === "not_required") return "Not required";
   return "Not decided";
 }
@@ -424,17 +434,19 @@ function recommendLayer(f: SurveyFacts, rules: readonly NbcRuleLike[], opts: Rec
   const rule = m.matched[0] ?? null;
   const req = rule ? parseRequirements(rule.requirements) : null;
   const notesOf = (k: string) => (req ? noteNumbers(req.notes[k]) : []);
+  const condOf = (k: string) => req?.conds?.[k] ?? null;
 
   const systems: RecSystem[] = NBC_SYSTEMS.map((s) => {
-    const notes = notesOf(s.key);
-    const status: SystemStatus = !req ? "not_decided" : req[s.key] === "R" ? (notes.length ? "required_note" : "required") : "not_required";
-    return { key: s.key, label: s.label, status, notes, columnNote: NBC_COLUMN_NOTES[s.key] ?? null };
+    const notes = notesOf(s.key), cond = condOf(s.key);
+    const status: SystemStatus = !req ? "not_decided" : req[s.key] === "R" ? (notes.length || cond ? "required_note" : "required") : "not_required";
+    // Table 7's column notes are NBC's; a state layer has none
+    return { key: s.key, label: s.label, status, notes, cond, columnNote: opts.layerLabel ? null : NBC_COLUMN_NOTES[s.key] ?? null };
   });
   const figures: RecFigure[] = NBC_FIGURES.map((x) => {
-    const notes = notesOf(x.key);
+    const notes = notesOf(x.key), cond = condOf(x.key);
     const value = req ? req[x.key] : null;
-    const status: FigureStatus = !req ? "not_decided" : value != null ? "value" : notes.length ? "see_note" : "not_required";
-    return { key: x.key, label: x.label, unit: x.unit, status, value, printed: req?.printed?.[x.key] ?? null, notes };
+    const status: FigureStatus = !req ? "not_decided" : value != null ? "value" : notes.length || cond ? "see_note" : "not_required";
+    return { key: x.key, label: x.label, unit: x.unit, status, value, printed: req?.printed?.[x.key] ?? null, notes, cond };
   });
   const occupancyNotes = notesOf("occupancy");
 
@@ -445,6 +457,8 @@ function recommendLayer(f: SurveyFacts, rules: readonly NbcRuleLike[], opts: Rec
     for (const x of figures) x.notes.forEach((n) => all.add(n));
     const list = [...all].sort((a, b) => Number(a) - Number(b));
     if (list.length) review(`This row of the ${L} table refers to ${notesText(list)}. Owner to check ${list.length === 1 ? "it" : "them"} for this building.`);
+    const conditional = [...systems.filter((s) => s.status !== "not_required"), ...figures].filter((x) => x.cond).map((x) => x.label.toLowerCase());
+    if (conditional.length) review(`In the ${L} rules, ${conditional.join(", ")} ${conditional.length === 1 ? "depends" : "depend"} on a condition shown under ${conditional.length === 1 ? "it" : "each"}. Owner to check for this building.`);
   }
 
   // ---- facts entered at the site

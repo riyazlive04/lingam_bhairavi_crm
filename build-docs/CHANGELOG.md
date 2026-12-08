@@ -35,3 +35,4 @@
 | 2026-12-08 | v4-whats-new | `docs/client/LB-CRM-v4-whats-new.md`: client release notes for Version 4, 6 features and 15 fixes, before and now, with screenshots | see git log |
 | 2026-12-08 | v4-whats-new | New screenshots: State field, TN Fire Act note, voucher bill photo (phone and Owner), browser tab before and now; added to the feature report too | see git log |
 | 2026-12-08 | survey-form | Fix: survey Building step number boxes squeezed to 26 px by the unit picker (Select base `w-full` beat `w-28`); now `basis-28`. Measured 299 px box / 112 px picker at 1920, 1280 and 412 px wide | see git log |
+| 2026-12-08 | tn-fire-rules (conditions) | Rules can carry a condition in words per system/figure (`conds`); survey shows "Required (check TNFRS: …)", one owner check lists conditional items; state layer no longer shows NBC column notes; rule form/list/print updated. TNFRS rows not loaded yet | see git log |

@@ -56,11 +56,13 @@ export default async function NbcRulesPage({ searchParams }: { searchParams: Pro
     .map((g) => `${groupByCode(g)?.name ?? g} (Group ${g}: ${subRange(national.filter((r) => r.groupCode === g))})`);
   const stateRows = all.filter((r) => r.active && r.state);
 
-  const cellText = (v: string, notes: string | undefined) => {
+  // a cell with a written condition shows R* and the condition on hover
+  const cellText = (v: string, notes: string | undefined, cond?: string) => {
     const n = noteNumbers(notes);
     return (
-      <span className={cx("whitespace-nowrap", v === "R" ? "font-semibold text-ink" : "text-ink-faint")}>
-        {v}{n.length > 0 && <span className="text-caption font-normal text-warning"> Note {n.join(", ")}</span>}
+      <span title={cond} className={cx("whitespace-nowrap", v === "R" ? "font-semibold text-ink" : "text-ink-faint")}>
+        {v}{cond && <span className="text-warning">*<span className="sr-only"> ({cond})</span></span>}
+        {n.length > 0 && <span className="text-caption font-normal text-warning"> Note {n.join(", ")}</span>}
       </span>
     );
   };
@@ -78,15 +80,16 @@ export default async function NbcRulesPage({ searchParams }: { searchParams: Pro
     { key: "on", header: "Status", card: "badge", cell: (r) => (r.active ? <StatusPill status="active" label="In use" /> : <StatusPill status="inactive" label="Turned off" />) },
     ...NBC_SYSTEMS.map((s): Column<NbcRuleLike> => ({
       key: s.key, header: SHORT[s.key], label: s.label, card: "field", align: "center",
-      cell: (r) => { const q = parseRequirements(r.requirements); return cellText(q[s.key], q.notes[s.key]); },
+      cell: (r) => { const q = parseRequirements(r.requirements); return cellText(q[s.key], q.notes[s.key], q.conds?.[s.key]); },
     })),
     ...NBC_FIGURES.map((f): Column<NbcRuleLike> => ({
       key: f.key, header: SHORT[f.key], label: f.label, card: "field", align: "right",
       cell: (r) => {
         const q = parseRequirements(r.requirements);
         const n = noteNumbers(q.notes[f.key]);
-        if (q[f.key] == null) return n.length ? <span className="text-warning">See Note {n.join(", ")}</span> : <span className="text-ink-faint">NR</span>;
-        return <span title={q.printed?.[f.key]}>{q[f.key]!.toLocaleString("en-IN")}{n.length ? <span className="text-caption text-warning"> Note {n.join(", ")}</span> : null}</span>;
+        const cond = q.conds?.[f.key];
+        if (q[f.key] == null) return n.length || cond ? <span className="text-warning" title={cond}>See {n.length ? `Note ${n.join(", ")}` : "condition"}</span> : <span className="text-ink-faint">NR</span>;
+        return <span title={[q.printed?.[f.key], cond].filter(Boolean).join(" · ") || undefined}>{q[f.key]!.toLocaleString("en-IN")}{n.length ? <span className="text-caption text-warning"> Note {n.join(", ")}</span> : null}</span>;
       },
     })),
     ...(isAdmin ? [{

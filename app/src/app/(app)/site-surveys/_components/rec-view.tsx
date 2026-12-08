@@ -35,7 +35,7 @@ export function SystemChecklist({ systems, final, changed = [], compact = false,
       {systems.map((s) => {
         const st = effectiveStatus(s, final);
         const Icon = st === "not_required" ? CircleMinus : st === "not_decided" ? CircleHelp : CircleCheck;
-        const sub = st === "required_note" ? systemStatusLabel(st, s.notes, source)
+        const sub = st === "required_note" ? systemStatusLabel(st, s.notes, source, s.cond)
           : st === "not_decided" ? `No ${source} rule applied. Owner to decide.`
           : null;
         const wasChanged = changed.includes(s.key);
