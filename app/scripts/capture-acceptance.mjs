@@ -95,6 +95,35 @@ const SHOTS = [
       throw new Error("no survey waiting for approval");
     },
   },
+  { id: "items", path: "/items" },
+  { id: "items-make", path: "/items?q=extinguisher" },
+  { id: "spares", path: "/items?system=spares" },
+  { id: "item-selling", path: "/items/4?tab=sales" },
+  { id: "purchase-bill", path: "/purchases", open: /^\/purchases\/\d+$/ },
+  { id: "quote-detail", path: "/quotations", open: /^\/quotations\/\d+$/ },
+  { id: "quote-approval", path: "/quotations?approval=pending", open: /^\/quotations\/\d+$/ },
+  { id: "emails", path: "/emails" },
+  { id: "stock", path: "/stock" },
+  { id: "payables", path: "/billing/payables" },
+  { id: "invoice-print", path: "/billing/invoices", open: /^\/billing\/invoices\/\d+$/, suffix: "/print" },
+  { id: "advances", path: "/billing/advances" },
+  { id: "refill-reminders", path: "/refills/reminders" },
+  { id: "survey-files", path: "/site-surveys", open: /^\/site-surveys\/\d+$/, text: "Drawings and photos" },
+  { id: "users", path: "/settings/users" },
+  { id: "agents", path: "/agents" },
+  { id: "expenses", path: "/expenses" },
+  { id: "audit", path: "/settings/audit" },
+  { id: "meeting-notes", path: "/meeting-notes" },
+  { id: "customer", path: "/customers/1" },
+  { id: "system", path: "/settings/system" },
+  {
+    // last: switches the viewport to a phone and leaves it there
+    id: "mobile", path: "/", run: async (page) => {
+      await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 2 });
+      await page.reload({ waitUntil: "networkidle0" });
+      await wait(1500);
+    },
+  },
 ];
 let snapPage = snap;
 
@@ -118,6 +147,12 @@ try {
     if (only && !new RegExp(only).test(s.id)) continue;
     try {
       await go(page, s.path);
+      if (s.open) {
+        // open the first matching link on a list page (ids differ between demo databases)
+        const href = await page.$$eval("main a[href]", (as, src) => as.map((x) => x.getAttribute("href")).find((h) => new RegExp(src).test(h)), s.open.source);
+        if (!href) throw new Error(`no link matching ${s.open}`);
+        await go(page, href + (s.suffix ?? ""));
+      }
       if (s.run) await s.run(page);
       if (s.text && !(await scrollToText(page, s.text, s.offset))) console.log(`  ${s.id}: text "${s.text}" not found`);
       await snap(page, s.id);

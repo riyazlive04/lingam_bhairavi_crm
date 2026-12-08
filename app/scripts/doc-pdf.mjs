@@ -38,8 +38,8 @@ if (md.includes("<!-- help:")) {
       (cards.length > 2 ? `<div class="cards">${cards.slice(2).join("")}</div>` : "");
   });
 }
-// <!-- shots: dir/a.jpg = caption | dir/b.jpg = caption --> becomes a two-column grid of screenshots, paths relative to the .md file.
-md = md.replace(/<!-- shots:\s+([\s\S]+?)\s*-->/g, (_, list) => `<div class="cards">${list.split("|").map((entry) => {
+// <!-- shots: dir/a.jpg = caption | dir/b.jpg = caption --> becomes a two-column grid of screenshots (one entry: a single wide shot), paths relative to the .md file.
+md = md.replace(/<!-- shots:\s+([\s\S]+?)\s*-->/g, (_, list) => `<div class="cards shots${list.includes("|") ? "" : " one"}">${list.split("|").map((entry) => {
   const [file, ...cap] = entry.split("=");
   const data = fs.readFileSync(path.resolve(path.dirname(src), file.trim())).toString("base64");
   return `<figure class="card"><div class="shot"><img src="data:image/jpeg;base64,${data}" alt=""></div><figcaption>${esc(cap.join("=").trim())}</figcaption></figure>`;
@@ -67,6 +67,8 @@ const css = `
   .lead { break-inside: avoid; }
   .lead .cards { margin-bottom: 4pt; }
   .cards { display: grid; grid-template-columns: 1fr 1fr; gap: 8pt 10pt; margin: 4pt 0 10pt; }
+  .cards.one { grid-template-columns: 1fr; width: 80%; margin: 6pt auto 12pt; }
+  .test { break-inside: avoid; }
   .card, .vids figure { margin: 0; break-inside: avoid; }
   .shot { position: relative; border: 0.75pt solid #d1d5db; line-height: 0; container-type: inline-size; }
   .shot img, .vids img { width: 100%; }
@@ -79,7 +81,11 @@ const css = `
   .vids figcaption { text-align: center; }
   .page { break-before: page; }
 `;
-const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${title}</title><style>${css}</style></head><body>${marked.parse(md, { gfm: true })}</body></html>`;
+// In a document with shots blocks, each ### section stays on one page, so every screenshot sits under its own heading.
+const parsed = marked.parse(md, { gfm: true });
+const body = !parsed.includes("cards shots") ? parsed : parsed.split(/(?=<h[23][ >])/)
+  .map((c) => (c.startsWith("<h3") ? `<section class="test">${c}</section>` : c)).join("");
+const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${title}</title><style>${css}</style></head><body>${body}</body></html>`;
 
 const out = src.replace(/\.md$/, ".pdf");
 const browser = await puppeteer.launch({ executablePath: browserPath, headless: true });
