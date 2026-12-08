@@ -31,3 +31,4 @@
 | 2026-12-08 | acceptance-report | Report rewritten as a manual test guide: one block per requirement (what you asked, what we built, how to test it, what you should see, screenshot), demo logins; 21 more screenshots; `doc-pdf.mjs` keeps each feature block on one page and prints single shots wide | see git log |
 | 2026-12-08 | v4-test-checklist | `docs/client/LB-CRM-v4-changes-test-checklist.md`: every change since production (Version 3, `main` 9af01eb) with steps, production vs local behaviour and a tick box | see git log |
 | 2026-12-08 | meeting-2-dec | `docs/client/LB-CRM-2-Dec-meeting-features.md`: REQ‑068, 070 (2 Dec meeting) and 069, with steps, screenshots and what LBE must send | 00632ae |
+| 2026-12-08 | feature-report | `docs/client/LB-CRM-feature-report.md`: every built feature by menu screen, with REQ numbers, one try-it step, open gaps and screenshots (26-page PDF) | see git log |
