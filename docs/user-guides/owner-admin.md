@@ -101,6 +101,73 @@ The automation agents now include the **AMC & Service** agent, which reminds the
 ### Printouts and screens
 Every printout (quotation, invoice, challan, purchase order, credit and debit notes, receipts and AMC reports) now uses the same A4 layout. When you delete or cancel something, the button asks you to confirm right there on the page. If you prefer to see more rows on screen, switch the table density to compact.
 
+## 8. New in version 4
+
+### Approving a site survey
+Sales or the site engineer answers the survey at the building. The rule table then lists the fire protection systems needed. You make the final decision.
+1. Open **Site survey & NBC**. The tile **Awaiting owner** shows how many surveys are waiting for you. Click it.
+2. Open a survey. Read **Fire protection systems required by NBC**. **Clear** means one row of the table fits exactly. **Owner review** means you must decide some systems yourself.
+3. For a Tamil Nadu building, a second card shows the **TNFRS** rows next to NBC. Where they differ, you pick.
+4. Read **Checks for the owner** and look at **Drawings and photos**.
+5. In **Owner decision**:
+   - If you agree, click **Approve as recommended**.
+   - To change a system, set it to **Required** or **Not required**, write a **Note** (the sales team sees it) and click **Change and approve**.
+6. Sales can then click **Create draft quotation** on the survey. **Print for client** gives a printable copy.
+
+If the rule table was changed after the survey was saved, the survey says so. Click **Check again** to use the current rules. To change a survey you already approved, open the **More** menu (the **…** button) and click **Reopen**, then **Yes, reopen**.
+
+### AI second opinion on a survey (advisory only)
+On a survey, the card **AI second opinion** can read the answers and the rule result. It points out answers worth measuring again and site risks the table does not cover.
+1. Click **Get AI opinion**. It takes up to a minute.
+2. Read the summary and the points. Check them at the site before you rely on them.
+3. If the answers change later, the card says **Out of date**. Click **Ask again**.
+
+The AI **never** decides Required or Not required. Only the rule table and you do. If the card says **AI opinion is not set up**, ask Sirah Digital to turn it on (it needs an AI account and is billed per use).
+
+### Turning on the Tamil Nadu (TNFRS) rules
+The TNFRS rows from your document are loaded but turned off until you approve them.
+1. Open **Site survey & NBC** and click **NBC rule table** at the top.
+2. Click **Show … turned-off rows** to read each row with its page number. Check them against your copy.
+3. In the card **TNFRS rows waiting for your approval**, click **Activate approved TNFRS rows**, then **Yes, turn them on**.
+4. Only the rows the survey can match today are turned on. The others stay off until the survey asks the extra questions they need (floors, plot area, beds, persons or floor area).
+
+You can turn any single row off again with **Turn off** on that row.
+
+### Security checks
+Open **Security checks** (under **Admin**). A check runs every morning at 8:00 AM.
+1. Read the top message: **All clear**, **A few things need a look** or **Something needs attention today**.
+2. **Latest findings** lists each check. Urgent ones come first, and each one says what to do.
+3. Click **Run check now** to check again after a fix.
+4. In **Who gets the report**, type the email addresses (separated by commas) and click **Save recipients**. Add Sirah Digital and your own team.
+
+### What to buy
+**What to buy** (under **Buy**) shows which items will run short and who to buy from. These are suggestions only; you decide.
+- **Short now**: open orders need more than you have in stock and on order.
+- **Coming up**: extra stock needed if open quotes are won.
+- **Next 3 months**: stock to consider, based on the last 6 months.
+
+The suggested vendor is ranked on price, on-time delivery and your past buying from them. Click **Other vendors** to compare. **Raise PO with …** opens a new PO with the vendor and quantity filled in. Check it and save it.
+
+Quotations and orders also show a warning when items will be short, with **See what to buy**.
+
+### Estimate tab on a quotation
+Open a quotation and click the **Estimate** tab. It is internal only and is never printed or sent.
+1. **Project estimate** shows what the job will cost you before GST, and the margin.
+2. **How far you can negotiate** shows the lowest price you can agree and still keep your minimum margin.
+3. When a customer comes back after some weeks, click **Re-check today's prices**. It compares the costs on the quote with the latest purchase prices. Pipe prices move the most.
+4. If costs moved, you can click **Update quote costs to today's prices**, then **Yes, update costs**. Selling prices do not change. If the margin drops below the minimum, the quote needs approval again.
+
+### Vendor documents on a purchase order
+Each purchase order has a **Vendor documents** card for the vendor's quote, the signed PO, the delivery challan and test certificates (PDF or photo, up to 15 per PO).
+1. Open the PO and click **Add vendor documents**.
+2. Pick one or more files.
+3. Click a file to open it. To delete one, click **Remove**, then **Yes, remove**.
+
+While a PO is draft, sent or partly received, purchase can remove files. After it is received, closed or cancelled, only you (admin) can.
+
+### Tally sync
+**Tally sync** (under **Money**) sends invoices, bills, payments and returns from the CRM to Tally every morning, and brings back receipts entered in Tally. It takes a backup before each run. The accounts guide explains it step by step.
+
 ## Quick help
 
 **I forgot my password. What do I do?**
