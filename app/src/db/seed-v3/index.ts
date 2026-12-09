@@ -5,6 +5,7 @@
  */
 import type { DB } from "../index";
 import { seedNbcRules, seedSurveysDemo } from "./nbc";
+import { seedTnfrsRules } from "../seed-tnfrs";
 import { seedLeadsDemo } from "./leads";
 import { seedAdvisorDemo } from "./advisor";
 import { seedTallyDemo } from "./tally";
@@ -14,6 +15,8 @@ import { seedSecurityDemo } from "./security";
 
 export async function seedV3Reference(db: DB): Promise<void> {
   await seedNbcRules(db);
+  // TNFRS draft rows, loaded turned off until the owner approves them (see seed-tnfrs.ts)
+  await seedTnfrsRules(db);
 }
 
 export async function seedV3Demo(db: DB): Promise<void> {
