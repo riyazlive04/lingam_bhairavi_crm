@@ -23,5 +23,9 @@ export const MIGRATIONS: { name: string; sql: string }[] = [
   {
     "name": "0005_v4_expense_files.sql",
     "sql": "CREATE TABLE \"expense_files\" (\n\t\"id\" serial PRIMARY KEY NOT NULL,\n\t\"expense_id\" integer NOT NULL,\n\t\"name\" varchar(160) NOT NULL,\n\t\"mime\" varchar(40) NOT NULL,\n\t\"size\" integer NOT NULL,\n\t\"data\" \"bytea\" NOT NULL,\n\t\"uploaded_by\" integer,\n\t\"created_at\" timestamp with time zone DEFAULT now() NOT NULL\n);\n--> statement-breakpoint\nCREATE INDEX \"expense_files_expense_idx\" ON \"expense_files\" USING btree (\"expense_id\");"
+  },
+  {
+    "name": "0006_v4_survey_ai_review.sql",
+    "sql": "ALTER TABLE \"site_surveys\" ADD COLUMN \"ai_review\" jsonb;"
   }
 ];

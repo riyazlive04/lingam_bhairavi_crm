@@ -946,6 +946,8 @@ export const siteSurveys = pgTable("site_surveys", {
   /** computed recommendation snapshot */
   result: jsonb("result"),
   matchedRuleId: integer("matched_rule_id"),
+  /** AI second opinion (advisory text only, never changes the systems); see src/lib/ai-review.ts */
+  aiReview: jsonb("ai_review"),
   /** draft | recommended | approved | quoted */
   status: varchar("status", { length: 12 }).default("draft").notNull(),
   reviewNote: text("review_note"),

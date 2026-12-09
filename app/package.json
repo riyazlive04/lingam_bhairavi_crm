@@ -11,6 +11,7 @@
     "guides": "node scripts/embed-guides.mjs"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.18.0",
     "@electric-sql/pglite": "^0.5.17",
     "@neondatabase/serverless": "^1.2.1",
     "bcryptjs": "^3.0.3",

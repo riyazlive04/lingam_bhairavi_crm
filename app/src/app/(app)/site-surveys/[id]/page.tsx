@@ -2,21 +2,22 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { eq, inArray } from "drizzle-orm";
-import { CheckCheck, ClipboardList, Droplets, FilePlus2, FileText, Paperclip, Pencil, Printer, RefreshCw, RotateCcw, Send, ShieldQuestion } from "lucide-react";
+import { CheckCheck, ClipboardList, Droplets, FilePlus2, FileText, Paperclip, Pencil, Printer, RefreshCw, RotateCcw, Send, ShieldQuestion, Sparkles } from "lucide-react";
 import { getDb } from "@/db";
 import { customers, leads, quotations, siteSurveys, users } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
 import { canRead, canWrite } from "@/lib/rbac";
-import { fmtDate } from "@/lib/format";
+import { fmtDate, fmtDateTime } from "@/lib/format";
+import { aiReviewConfigured, parseAiReview, reviewFactsHash, surveyExtras } from "@/lib/ai-review";
 import { istDate } from "@/lib/quotations";
 import {
   HOME_STATE, NBC_SYSTEMS, SURVEY_STATUS_LABEL, SURVEY_STATUS_SEMANTIC, defaultDecision, fullyDecided, groupLabel, parseRecommendation, parseSurveyStatus, recommend,
   sameRecommendation, subdivisionLabel, type NbcSystemKey, type RecSystem,
 } from "@/lib/nbc";
-import { Field, Flash, LinkButton, Select, Textarea } from "@/components/ui";
+import { Field, Flash, LinkButton, Select, Textarea, cx } from "@/components/ui";
 import { Callout, ConfirmButton, DetailPage, KeyValueGrid, MenuLink, MetaChip, SectionCard, StatusPill } from "@/components/patterns";
 import { SubmitButton } from "@/components/submit-button";
-import { approveSurvey, createQuotationFromSurvey, recalculateSurvey, removeSurveyFile, reopenSurvey, sendForApproval, uploadSurveyFile } from "../actions";
+import { approveSurvey, createQuotationFromSurvey, generateAiReview, recalculateSurvey, removeSurveyFile, reopenSurvey, sendForApproval, uploadSurveyFile } from "../actions";
 import { FigureList, SystemChecklist } from "../_components/rec-view";
 import { getNbcSettings, loadRules } from "../_lib/data";
 import { SURVEY_FILES_PER_SURVEY, listSurveyFiles } from "../_lib/files";
@@ -78,6 +79,9 @@ export default async function SurveyPage({ params, searchParams }: { params: Pro
   const a = s.answers ?? {};
   const sb = s.setbacks ?? {};
   const sbText = (["front", "rear", "left", "right"] as const).filter((k) => sb[k] != null).map((k) => `${k} ${sb[k]} m`).join(", ");
+  const aiReady = aiReviewConfigured();
+  const ai = parseAiReview(s.aiReview);
+  const aiStale = !!ai && ai.factsHash !== reviewFactsHash(facts, rec, surveyExtras(s));
 
   const primary = status === "draft" && writable && !isAdmin ? (
     <form action={sendForApproval}>
@@ -221,6 +225,35 @@ export default async function SurveyPage({ params, searchParams }: { params: Pro
           <ul className="mt-3 space-y-1.5">
             {infoChecks.map((c) => <li key={c.text} className="flex gap-2 text-sm text-ink-soft"><span aria-hidden className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-ink-faint" />{c.text}</li>)}
           </ul>
+        )}
+      </SectionCard>
+
+      <SectionCard title="AI second opinion" icon={Sparkles} dataHelp="survey-ai-review"
+        description="Advisory only. The systems above come from the NBC and state rule tables, not from this opinion."
+        actions={writable && aiReady && (
+          <form action={generateAiReview}>
+            <input type="hidden" name="id" value={s.id} />
+            <SubmitButton size="sm" variant="secondary" pendingText="Asking…" data-help="survey-ai-generate">
+              <Sparkles className="icon-sm" aria-hidden /> {ai ? "Ask again" : "Get AI opinion"}
+            </SubmitButton>
+          </form>
+        )}>
+        {ai ? (
+          <>
+            {aiStale && <Callout tone="info" title="Out of date">The survey answers or the rule result changed after this opinion was written. Ask again to refresh it.</Callout>}
+            <p className={cx("text-sm text-ink", aiStale && "mt-3")}>{ai.summary}</p>
+            {ai.pointsToCheck.length > 0 && (
+              <ul className="mt-3 space-y-2">
+                {ai.pointsToCheck.map((p) => <li key={p} className="flex gap-2 text-sm text-ink"><span aria-hidden className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-brand-500" />{p}</li>)}
+              </ul>
+            )}
+            <p className="mt-3 text-caption text-ink-faint">Written {ai.generatedAt ? fmtDateTime(new Date(ai.generatedAt)) : ""}. Check anything it says at the site before relying on it.</p>
+          </>
+        ) : (
+          <p className="text-sm text-ink-soft">
+            {aiReady ? "No AI opinion yet. It reads the survey answers and the rule result, then points out answers worth re-checking and site risks the table does not cover."
+              : "AI opinion is not set up. The administrator can turn it on under Settings, System."}
+          </p>
         )}
       </SectionCard>
 

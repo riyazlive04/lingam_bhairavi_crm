@@ -27,6 +27,7 @@ import { itemPricing } from "../quotations/_lib/data";
 import { SETTING_SETBACK, SETTING_TEMPLATES, getNbcSettings, loadRules } from "./_lib/data";
 import { addSurveyFile, deleteSurveyFile } from "./_lib/files";
 import { AttachmentError } from "@/lib/attachments";
+import { aiReviewConfigured, reviewSurveyWithAI, surveyExtras } from "@/lib/ai-review";
 
 // ---------------------------------------------------------------- helpers
 const idSchema = z.coerce.number().int().positive();
@@ -299,6 +300,29 @@ export async function recalculateSurvey(form: FormData) {
     await audit(db, user.id, "update", "site_survey", id, { recalculated: true, rule: result.ruleIds[0] ?? null });
     revalidateSurvey(id);
     target = withMsg(`/site-surveys/${id}`, "ok", "Recommendation updated with the current rule table");
+  } catch (e) {
+    target = withMsg(`/site-surveys/${id}`, "err", errMsg(e));
+  }
+  redirect(target);
+}
+
+/** AI second opinion: advisory text stored in ai_review. Never touches result, matchedRuleId or the owner's decision. */
+export async function generateAiReview(form: FormData) {
+  const user = await requireWrite("surveys");
+  const id = idSchema.parse(form.get("id"));
+  let target: string;
+  try {
+    if (!aiReviewConfigured()) throw new Error("AI review is not set up. Ask the administrator to set ANTHROPIC_API_KEY");
+    const db = await getDb();
+    const s = await loadSurvey(db, id);
+    const facts = factsOf(s);
+    const rec = parseRecommendation(s.result) ?? await computeFor(db, facts);
+    const review = await reviewSurveyWithAI(facts, rec, surveyExtras(s));
+    if (!review) throw new Error("The AI review could not be written right now. Try again in a minute");
+    await db.update(siteSurveys).set({ aiReview: review }).where(eq(siteSurveys.id, id));
+    await audit(db, user.id, "update", "site_survey", id, { aiReview: true, model: review.model, points: review.pointsToCheck.length });
+    revalidateSurvey(id);
+    target = withMsg(`/site-surveys/${id}`, "ok", "AI second opinion added");
   } catch (e) {
     target = withMsg(`/site-surveys/${id}`, "err", errMsg(e));
   }
