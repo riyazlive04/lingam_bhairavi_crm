@@ -10,31 +10,13 @@ import { requireWrite } from "@/lib/auth";
 import { audit } from "@/lib/audit";
 import { canWrite } from "@/lib/rbac";
 import { nextNumber } from "@/lib/sequence";
-import { round2, todayIST } from "@/lib/format";
+import { todayIST } from "@/lib/format";
 import {
-  composeActivityNote, isOpenLead, LEAD_ACTIVITY_MODES, LEAD_INTERESTS, LEAD_OUTCOMES, LEAD_SOURCES, leadStatusAfterActivity, leadStatusLabel,
+  composeActivityNote, isOpenLead, LEAD_ACTIVITY_MODES, LEAD_OUTCOMES, leadStatusAfterActivity, leadStatusLabel,
 } from "@/lib/leads";
 import type { SessionUser } from "@/lib/session";
-import { UserError, errMsg, flashUrl, zId, zMoney, zOptDate, zOptId, zOptText, zText } from "../projects/_lib/forms";
-
-const zEmail = z.preprocess((v) => (v === "" || v == null ? undefined : String(v).trim()), z.string().email("Enter a valid email").max(160).optional());
-
-const LeadInput = z.object({
-  name: zText(200, "Name"),
-  company: zOptText(200),
-  phone: zOptText(30),
-  email: zEmail,
-  city: zOptText(80),
-  source: z.enum(LEAD_SOURCES, { message: "Choose where the enquiry came from" }),
-  branch: zOptText(60),
-  interest: z.enum(LEAD_INTERESTS, { message: "Choose product, service or project" }),
-  requirement: zOptText(4000),
-  estValue: zMoney,
-  ownerId: zOptId,
-  nextFollowUpDate: zOptDate,
-  customerId: zOptId,
-});
-type LeadData = z.infer<typeof LeadInput>;
+import { UserError, errMsg, flashUrl, zId, zOptDate, zOptText } from "../projects/_lib/forms";
+import { LeadInput, leadValues, requireContact } from "./_lib/capture";
 
 async function assertOwner(db: DB, ownerId: number | undefined) {
   if (!ownerId) return;
@@ -46,16 +28,9 @@ async function assertCustomer(db: DB, customerId: number | undefined) {
   const [c] = await db.select({ id: customers.id }).from(customers).where(eq(customers.id, customerId)).limit(1);
   if (!c) throw new UserError("That customer no longer exists");
 }
-function leadValues(d: LeadData) {
-  return {
-    name: d.name, company: d.company ?? null, phone: d.phone ?? null, email: d.email ?? null, city: d.city ?? null,
-    source: d.source, branch: d.source === "branch" ? d.branch ?? null : null, interest: d.interest, requirement: d.requirement ?? null,
-    estValue: round2(d.estValue), ownerId: d.ownerId ?? null, nextFollowUpDate: d.nextFollowUpDate ?? null, customerId: d.customerId ?? null,
-  };
-}
 function parseLead(form: FormData) {
   const d = LeadInput.parse(Object.fromEntries(form));
-  if (!d.phone && !d.email) throw new UserError("Add a phone number or an email so the team can call back");
+  requireContact(d);
   return d;
 }
 async function loadLead(db: DB, id: number) {

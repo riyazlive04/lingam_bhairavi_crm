@@ -21,6 +21,6 @@ export async function middleware(req: NextRequest) {
 }
 
 export const config = {
-  // everything except login, auth API, cron API, static assets
-  matcher: ["/((?!login|forbidden|api/auth|api/cron|_next/static|_next/image|favicon.ico|robots.txt).*)"],
+  // everything except login, auth API, cron API, the lead webhook (own bearer secret), static assets
+  matcher: ["/((?!login|forbidden|api/auth|api/cron|api/leads/webhook|_next/static|_next/image|favicon.ico|robots.txt).*)"],
 };
