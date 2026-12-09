@@ -27,5 +27,9 @@ export const MIGRATIONS: { name: string; sql: string }[] = [
   {
     "name": "0006_v4_survey_ai_review.sql",
     "sql": "ALTER TABLE \"site_surveys\" ADD COLUMN \"ai_review\" jsonb;"
+  },
+  {
+    "name": "0007_v4_po_files.sql",
+    "sql": "CREATE TABLE \"purchase_order_files\" (\n\t\"id\" serial PRIMARY KEY NOT NULL,\n\t\"po_id\" integer NOT NULL,\n\t\"name\" varchar(160) NOT NULL,\n\t\"mime\" varchar(40) NOT NULL,\n\t\"size\" integer NOT NULL,\n\t\"data\" \"bytea\" NOT NULL,\n\t\"uploaded_by\" integer,\n\t\"created_at\" timestamp with time zone DEFAULT now() NOT NULL\n);\n--> statement-breakpoint\nALTER TABLE \"purchase_order_files\" ADD CONSTRAINT \"purchase_order_files_po_id_purchase_orders_id_fk\" FOREIGN KEY (\"po_id\") REFERENCES \"public\".\"purchase_orders\"(\"id\") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint\nCREATE INDEX \"purchase_order_files_po_idx\" ON \"purchase_order_files\" USING btree (\"po_id\");"
   }
 ];

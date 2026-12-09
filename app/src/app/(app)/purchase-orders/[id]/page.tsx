@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { and, asc, desc, eq } from "drizzle-orm";
-import { Ban, FileText, Lock, Pencil, Printer, Send } from "lucide-react";
+import { Ban, FileText, Lock, Paperclip, Pencil, Printer, Send } from "lucide-react";
 import { getDb } from "@/db";
 import {
   auditLog, customers, items, projects, purchaseInvoices, purchaseOrderLines, purchaseOrders, salesOrderLines, salesOrders, users, vendors,
@@ -16,8 +16,11 @@ import {
   type Column, type TimelineItem,
 } from "@/components/patterns";
 import { SubmitButton } from "@/components/submit-button";
-import { cancelPo, closePo, markPoSent } from "../actions";
+import { cancelPo, closePo, markPoSent, removePoFile, uploadPoFile } from "../actions";
 import { PoStatusBadge, receivedText } from "../_components/po-bits";
+import { PO_FILES_PER_PO, canRemovePoFiles, listPoFiles } from "../_lib/files";
+import { FileUpload } from "@/components/file-upload";
+import { AttachmentList } from "@/components/attachment-list";
 
 export const metadata = { title: "Purchase order" };
 
@@ -41,7 +44,7 @@ export default async function PurchaseOrderPage({ params, searchParams }: { para
   if (!row) notFound();
   const { po, vendor } = row;
 
-  const [lines, bills, activity] = await Promise.all([
+  const [lines, bills, activity, files] = await Promise.all([
     db.select({ l: purchaseOrderLines, code: items.code, name: items.name, uom: items.uom, size: items.size, make: items.make, soDesc: salesOrderLines.description, soStatus: salesOrderLines.deliveryStatus })
       .from(purchaseOrderLines).innerJoin(items, eq(items.id, purchaseOrderLines.itemId))
       .leftJoin(salesOrderLines, eq(salesOrderLines.id, purchaseOrderLines.salesOrderLineId))
@@ -51,6 +54,7 @@ export default async function PurchaseOrderPage({ params, searchParams }: { para
     db.select({ id: auditLog.id, at: auditLog.at, action: auditLog.action, details: auditLog.details, userName: users.name }).from(auditLog)
       .leftJoin(users, eq(users.id, auditLog.userId))
       .where(and(eq(auditLog.entityType, "purchase_order"), eq(auditLog.entityId, id))).orderBy(desc(auditLog.at), desc(auditLog.id)).limit(15),
+    listPoFiles(db, id),
   ]);
 
   const write = canWrite(user.role, "purchaseOrders");
@@ -66,6 +70,7 @@ export default async function PurchaseOrderPage({ params, searchParams }: { para
   const leftToBill = lines.some((x) => pendingReceipt(x.l) > 0);
   const canCancel = write && (po.status === "draft" || po.status === "sent") && nothingReceived && activeBills.length === 0;
   const canClose = write && ["sent", "partial", "received"].includes(po.status);
+  const canRemoveFiles = write && canRemovePoFiles(po.status, user.role);
 
   type L = (typeof lines)[number];
   const lineCols: Column<L>[] = [
@@ -239,6 +244,14 @@ export default async function PurchaseOrderPage({ params, searchParams }: { para
         empty={bills.length === 0 && (live ? "No bills yet. When the vendor's invoice arrives, use Create purchase invoice." : "No bills raised against this PO.")}>
         <ResponsiveTable flush rows={bills} columns={billCols} rowKey={(b) => b.id} caption="Bills" />
       </SectionCard></div>
+
+      <SectionCard title="Vendor documents" icon={Paperclip} count={files.length} dataHelp="po-files"
+        description="The vendor's quote, signed PO, delivery challan or test certificates. PDF or photo.">
+        {write && (files.length < PO_FILES_PER_PO
+          ? <div className="mb-4"><FileUpload id={id} action={uploadPoFile} label="Add vendor documents" dataHelp="po-file-add" /></div>
+          : <p className="mb-4 text-caption text-ink-soft">This PO holds the most files allowed ({PO_FILES_PER_PO}). Remove one to add another.</p>)}
+        <AttachmentList files={files} baseHref={`/purchase-orders/${id}/files`} ownerId={id} remove={canRemoveFiles ? removePoFile : undefined} empty="No vendor documents yet." />
+      </SectionCard>
 
       <SectionCard title="Details">
         <KeyValueGrid items={[

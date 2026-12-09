@@ -970,6 +970,19 @@ export const surveyFiles = pgTable("survey_files", {
   createdAt: ts(),
 }, (t) => [index("survey_files_survey_idx").on(t.surveyId)]);
 
+/** Vendor documents on a purchase order (quote, signed PO, delivery challan, test certificate). v4. List queries must not select `data`. */
+export const purchaseOrderFiles = pgTable("purchase_order_files", {
+  id: serial("id").primaryKey(),
+  poId: integer("po_id").notNull().references(() => purchaseOrders.id, { onDelete: "cascade" }),
+  name: varchar("name", { length: 160 }).notNull(),
+  /** sniffed from the bytes: application/pdf | image/jpeg | image/png | image/webp */
+  mime: varchar("mime", { length: 40 }).notNull(),
+  size: integer("size").notNull(),
+  data: bytea("data").notNull(),
+  uploadedBy: integer("uploaded_by"),
+  createdAt: ts(),
+}, (t) => [index("purchase_order_files_po_idx").on(t.poId)]);
+
 // ---------------------------------------------------------------- Tally integration
 /** Which CRM record maps to which Tally master / voucher. */
 export const tallyLinks = pgTable("tally_links", {
