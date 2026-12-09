@@ -17,6 +17,7 @@ import { ActionMenu } from "./patterns/action-menu";
 import { MenuLink } from "./patterns/action-menu-items";
 import { HelpProvider } from "./help/help-provider";
 import { HelpButton } from "./help/help-button";
+import { WelcomeDialog } from "./onboarding/welcome-dialog";
 
 const COLLAPSE_KEY = "lbe-nav-collapsed";
 
@@ -74,7 +75,7 @@ function ThemeToggle() {
   );
 }
 
-export function AppShell({ user, alertCount, demo, children }: { user: { name: string; role: Role }; alertCount: number; demo: boolean; children: ReactNode }) {
+export function AppShell({ user, alertCount, demo, children }: { user: { id?: number; name: string; role: Role }; alertCount: number; demo: boolean; children: ReactNode }) {
   const path = usePathname();
   const [open, setOpen] = useState(false);
   const [palette, setPalette] = useState(false);
@@ -297,6 +298,7 @@ export function AppShell({ user, alertCount, demo, children }: { user: { name: s
       </nav>
 
       <CommandPalette role={user.role} open={palette} onClose={() => setPalette(false)} />
+      {user.id != null && <WelcomeDialog userId={user.id} userName={user.name} role={user.role} />}
     </div>
     </HelpProvider>
   );
