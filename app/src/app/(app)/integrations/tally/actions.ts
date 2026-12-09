@@ -93,11 +93,26 @@ export async function syncTallyNowAction() {
     const cfg = await loadTallyConfig(db);
     if (!cfg.enabled) throw new Error("Tally sync is turned off. Turn it on in Settings first");
     const r = await runTallySync(db, { trigger: "manual", userId: user.id });
-    target = back(r.status === "ok" ? "ok" : "err", r.status === "ok" ? `Sync finished. ${r.summary}` : `Sync finished with problems. ${r.summary}. See the run history below`);
+    target = back(r.status === "ok" ? "ok" : "err", r.status === "ok" ? `Sync finished. A backup was kept with the run. ${r.summary}` : `Sync finished with problems. ${r.summary}. See the run history below`);
   } catch (e) {
     target = back("err", errMsg(e));
   }
   revalidatePath(PAGE);
   revalidatePath("/billing", "layout");
   redirect(target);
+}
+
+/** Dry run: shows what Sync now would send and which Tally receipts it would apply. Sends and changes nothing. */
+export async function previewTallySyncAction() {
+  const user = await requireWrite("integrations");
+  let target: string;
+  try {
+    const db = await getDb();
+    const r = await runTallySync(db, { trigger: "preview", userId: user.id });
+    target = back(r.status === "error" ? "err" : "ok", r.summary);
+  } catch (e) {
+    target = back("err", errMsg(e));
+  }
+  revalidatePath(PAGE);
+  redirect(`${target}#tally-preview`);
 }
