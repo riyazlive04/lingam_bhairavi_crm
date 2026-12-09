@@ -203,27 +203,35 @@ export function weekStart(today: string): string {
 /**
  * Whether this run should email the recipients.
  * - problems found: once per day for the same set of problems;
- * - all clear: once per week (the first run of the week) as a summary.
+ * - all clear: once per day when the daily summary is on (asked for in the 2 Dec 2026 meeting),
+ *   otherwise once per week (the first run of the week) as a summary.
  */
 export function shouldEmail(opts: {
   status: FindingSeverity;
   signature: string;
   emailedTodaySignatures: string[];
   emailedThisWeek: boolean;
-}): "problems" | "weekly" | null {
+  /** send an all clear summary every day; `emailedTodaySignatures` must then include "" once today's all clear went out */
+  dailySummary?: boolean;
+}): "problems" | "daily" | "weekly" | null {
   if (opts.status !== "ok") return opts.emailedTodaySignatures.includes(opts.signature) ? null : "problems";
+  if (opts.dailySummary) return opts.emailedTodaySignatures.includes("") ? null : "daily";
   return opts.emailedThisWeek ? null : "weekly";
 }
+
+export type AllClearPeriod = "daily" | "weekly";
 
 const esc = (s: string) =>
   s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 
-export function securitySubject(findings: SecurityFinding[]): string {
+export function securitySubject(findings: SecurityFinding[], period: AllClearPeriod = "weekly"): string {
   const p = problems(findings).length;
-  return p ? `LBE CRM security check: ${n(p, "thing needs", "things need")} attention` : "LBE CRM security check: all clear this week";
+  if (p) return `LBE CRM security check: ${n(p, "thing needs", "things need")} attention`;
+  return period === "daily" ? "LBE CRM security check: all clear today" : "LBE CRM security check: all clear this week";
 }
 
-export function securityEmail(opts: { findings: SecurityFinding[]; ranAt: Date; appUrl?: string | null; companyName: string }): { subject: string; html: string } {
+export function securityEmail(opts: { findings: SecurityFinding[]; ranAt: Date; appUrl?: string | null; companyName: string; period?: AllClearPeriod }): { subject: string; html: string } {
+  const period = opts.period ?? "weekly";
   const bad = problems(opts.findings);
   const good = opts.findings.filter((f) => f.severity === "ok");
   const colour: Record<FindingSeverity, string> = { critical: "#b42318", warning: "#b54708", ok: "#067647" };
@@ -232,7 +240,9 @@ export function securityEmail(opts: { findings: SecurityFinding[]; ranAt: Date; 
     `<li style="margin-bottom:10px"><b style="color:${colour[f.severity]}">${label[f.severity]}:</b> <b>${esc(f.title)}</b><br><span style="color:#475467">${esc(f.detail)}</span></li>`;
   const intro = bad.length
     ? `The daily security check of the ${esc(opts.companyName)} CRM found ${n(bad.length, "thing")} that ${bad.length === 1 ? "needs" : "need"} attention.`
-    : `The daily security check of the ${esc(opts.companyName)} CRM found nothing wrong this week. This is the weekly all clear summary.`;
+    : period === "daily"
+      ? `The daily security check of the ${esc(opts.companyName)} CRM found nothing wrong today. This is the daily all clear summary.`
+      : `The daily security check of the ${esc(opts.companyName)} CRM found nothing wrong this week. This is the weekly all clear summary.`;
   const html = `<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#16191f;line-height:1.5">
 <p>Hello,</p>
 <p>${intro}</p>
@@ -243,5 +253,5 @@ ${bad.length ? `<h3 style="font-size:15px;margin:16px 0 8px">Needs attention</h3
 <p>Sirah Digital</p>
 <p style="color:#9aa3af;font-size:11px">This email goes to the people listed on the Security checks screen of the CRM. An admin can change the list there.</p>
 </div>`;
-  return { subject: securitySubject(opts.findings), html };
+  return { subject: securitySubject(opts.findings, period), html };
 }

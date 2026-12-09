@@ -28,6 +28,7 @@ import { SETTING_SETBACK, SETTING_TEMPLATES, getNbcSettings, loadRules } from ".
 import { addSurveyFile, deleteSurveyFile } from "./_lib/files";
 import { AttachmentError } from "@/lib/attachments";
 import { aiReviewConfigured, reviewSurveyWithAI, surveyExtras } from "@/lib/ai-review";
+import { closeSurveyApprovalAlert, notifySurveyAwaitingApproval } from "./_lib/approval-alert";
 
 // ---------------------------------------------------------------- helpers
 const idSchema = z.coerce.number().int().positive();
@@ -222,8 +223,17 @@ export async function sendForApproval(form: FormData) {
     if (parseSurveyStatus(s.status) !== "draft") throw new Error("This survey is not a draft");
     await db.update(siteSurveys).set({ status: "recommended" }).where(eq(siteSurveys.id, id));
     await audit(db, user.id, "update", "site_survey", id, { status: "recommended" });
+    // tell the owner; the survey is already sent, so a failed notice must not undo it
+    let told = "";
+    try {
+      const n = await notifySurveyAwaitingApproval(db, s, user.name);
+      told = n.emails ? ". The owner has an alert and an email" : ". The owner has an alert";
+    } catch (e) {
+      console.error("[site-surveys] owner notice failed", e);
+    }
     revalidateSurvey(id);
-    target = withMsg(`/site-surveys/${id}`, "ok", "Sent to the owner for approval");
+    revalidatePath("/alerts");
+    target = withMsg(`/site-surveys/${id}`, "ok", `Sent to the owner for approval${told}`);
   } catch (e) {
     target = withMsg(`/site-surveys/${id}`, "err", errMsg(e));
   }
@@ -258,7 +268,9 @@ export async function approveSurvey(form: FormData) {
       status: "approved", result: { ...rec, final }, reviewNote: p.note, approvedBy: user.id, approvedAt: new Date(),
     }).where(eq(siteSurveys.id, id));
     await audit(db, user.id, "update", "site_survey", id, { status: "approved", changed: final.changed, note: p.note });
+    await closeSurveyApprovalAlert(db, id);
     revalidateSurvey(id);
+    revalidatePath("/alerts");
     target = withMsg(`/site-surveys/${id}`, "ok", final.changed.length ? `Approved with ${final.changed.length} change${final.changed.length === 1 ? "" : "s"}` : "Approved as recommended");
   } catch (e) {
     target = withMsg(`/site-surveys/${id}`, "err", errMsg(e));

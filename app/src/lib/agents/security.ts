@@ -1,7 +1,8 @@
 /**
  * Daily security check agent. Rule-based (no AI): reads the audit log, the user list and the server
  * configuration, stores each run in security_checks and emails the recipients in setting
- * "security.recipients" when something needs attention (plus a weekly all clear).
+ * "security.recipients" when something needs attention, plus an all clear summary every day
+ * (param dailySummary, default on) or once a week.
  * Maintainer: Sirah Digital.
  */
 import "server-only";
@@ -38,10 +39,11 @@ const meta = {
   failedPerAccount: { label: "Warn when one user's failed logins reach", hint: "For a single email address, last 24 hours.", min: 1, max: 100 },
   unknownEmails: { label: "Warn when logins with unknown emails reach", hint: "Different emails that have no account.", min: 1, max: 100 },
   inactiveDays: { label: "Warn about active users not seen for (days)", hint: "Accounts nobody uses should be turned off.", min: 7, max: 730, unit: "days" },
-  weeklyAllClear: { label: "Send a weekly all clear email", hint: "On the first check of each week, even when nothing is wrong.", min: 0, max: 1 },
+  dailySummary: { label: "Email a summary every day", hint: "1 = an all clear email after every daily check, even when nothing is wrong. 0 = only when something needs attention.", min: 0, max: 1 },
+  weeklyAllClear: { label: "Send a weekly all clear email", hint: "Used when the daily summary is off: on the first check of each week, even when nothing is wrong.", min: 0, max: 1 },
 };
 
-type Params = { failedLoginSpike: number; failedPerAccount: number; unknownEmails: number; inactiveDays: number; weeklyAllClear: number };
+type Params = { failedLoginSpike: number; failedPerAccount: number; unknownEmails: number; inactiveDays: number; dailySummary: number; weeklyAllClear: number };
 
 /** Runs every check and returns the findings (no writes). */
 export async function collectSecurityFindings(db: DB, params: Params, now = new Date()): Promise<SecurityFinding[]> {
@@ -116,9 +118,9 @@ export const securityCheckAgent = defineAgent<Params>({
   key: SECURITY_AGENT_KEY,
   name: "Daily Security Check",
   description: "Every morning, checks failed logins, new admins and role changes, unused accounts, demo passwords and the server settings. " +
-    "If anything looks wrong it emails the people on the Security checks screen (Sirah Digital and your team). An all clear summary goes out once a week.",
+    "If anything looks wrong it emails the people on the Security checks screen (Sirah Digital and your team). When nothing is wrong, an all clear summary goes out every day (or once a week if the daily summary is turned off).",
   ownerRole: "admin",
-  defaultParams: { failedLoginSpike: 10, failedPerAccount: 5, unknownEmails: 3, inactiveDays: 90, weeklyAllClear: 1 },
+  defaultParams: { failedLoginSpike: 10, failedPerAccount: 5, unknownEmails: 3, inactiveDays: 90, dailySummary: 1, weeklyAllClear: 1 },
   paramSchema: numericParams(meta),
   paramMeta: meta,
   minutesSavedPerAlert: 10,
@@ -140,6 +142,7 @@ export const securityCheckAgent = defineAgent<Params>({
       signature,
       emailedTodaySignatures: todays.filter((r) => r.emailed).map(sigOf),
       emailedThisWeek: params.weeklyAllClear !== 1 || recent.some((r) => r.emailed),
+      dailySummary: params.dailySummary === 1,
     });
 
     const same = todays.find((r) => r.status === status && sigOf(r) === signature);
@@ -159,14 +162,14 @@ export const securityCheckAgent = defineAgent<Params>({
       if (!recipients.emails.length) {
         notes.push("No recipients set, so no email was sent. Add them on the Security checks screen");
       } else {
-        const tpl = securityEmail({ findings, ranAt: now, appUrl: process.env.APP_URL ?? null, companyName: company.name });
+        const tpl = securityEmail({ findings, ranAt: now, appUrl: process.env.APP_URL ?? null, companyName: company.name, period: mode === "daily" ? "daily" : "weekly" });
         // one email per recipient (the outbox cc column is short, and each person gets their own copy)
         for (const to of recipients.emails.slice(0, 10)) {
           await queueEmail(db, { to, subject: tpl.subject, html: tpl.html, agent: SECURITY_AGENT_KEY, entityType: "security_check", entityId: rowId });
           emails++;
         }
         await db.update(securityChecks).set({ emailed: true }).where(eq(securityChecks.id, rowId));
-        notes.push(mode === "weekly" ? "Weekly all clear emailed" : `Emailed ${recipients.emails.length} recipient${recipients.emails.length === 1 ? "" : "s"}`);
+        notes.push(mode === "weekly" ? "Weekly all clear emailed" : mode === "daily" ? "Daily all clear emailed" : `Emailed ${recipients.emails.length} recipient${recipients.emails.length === 1 ? "" : "s"}`);
       }
     }
 
