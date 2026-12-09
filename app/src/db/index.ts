@@ -108,6 +108,20 @@ async function upgradeExisting(db: DB) {
   } catch (e) {
     console.error("[db] version 3 upgrade step failed (boot continues):", e);
   }
+  try {
+    const { eq } = await import("drizzle-orm");
+    const flag = async (key: string) => (await db.select().from(schema.settings).where(eq(schema.settings.key, key)).limit(1))[0]?.value === true;
+    const mark = (key: string) => db.insert(schema.settings).values({ key, value: true })
+      .onConflictDoUpdate({ target: schema.settings.key, set: { value: true } });
+    // TNFRS draft rows (Tamil Nadu), loaded turned off for the owner to approve on the rule table page
+    if (!(await flag("migrations.v4_tnfrs_loaded"))) {
+      const { seedTnfrsRules } = await import("./seed-tnfrs");
+      await seedTnfrsRules(db);
+      await mark("migrations.v4_tnfrs_loaded");
+    }
+  } catch (e) {
+    console.error("[db] TNFRS rule load failed (boot continues):", e);
+  }
 }
 
 async function init(): Promise<DB> {

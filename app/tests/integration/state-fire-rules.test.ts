@@ -36,7 +36,8 @@ describe("state-fire-rules AC7: upgrade from version 3", () => {
       await client.query(`INSERT INTO site_surveys (number, project_name, group_code, subdivision, height_m, status, result) VALUES ('SS-1', 'Old survey', 'A', 'A-4', 22, 'recommended', $1)`,
         [JSON.stringify(v3Result)]);
 
-      await run(client, MIGRATIONS[v4].sql);
+      // upgrade the way boot does: 0003 and every later migration, so the current schema can read the rows
+      for (const m of MIGRATIONS.slice(v4)) await run(client, m.sql);
 
       const rules = await db0.select().from(schema.nbcRules);
       const [survey] = await db0.select().from(schema.siteSurveys);

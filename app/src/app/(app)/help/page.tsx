@@ -14,6 +14,7 @@ import { TRAINING_VIDEOS } from "@/content/help/videos.generated";
 import { EmptyState, PageHeader, buttonClass } from "@/components/ui";
 import { Callout, Prose, SectionCard, StatusPill, SummaryRows, Tabs, type TabItem } from "@/components/patterns";
 import { HelpHub } from "@/components/help/help-hub";
+import { ReplayWelcomeButton } from "@/components/onboarding/replay-welcome-button";
 import { SUPPORT_URL } from "@/components/help/constants";
 
 export const metadata = { title: "Help and guides" };
@@ -48,10 +49,13 @@ export default async function HelpPage({ searchParams }: { searchParams: Promise
         title="How can we help?"
         subtitle="Watch a short step by step video for any task. Your role is picked for you. Press ? on any screen for help with that screen."
         actions={
+          <>
+          <ReplayWelcomeButton />
           <a href={SUPPORT_URL} target="_blank" rel="noopener" className={buttonClass("secondary")}>
             <LifeBuoy className="icon-sm text-brand-600" aria-hidden /> Contact Sirah Digital <ExternalLink className="icon-xs text-ink-soft" aria-hidden />
             <span className="sr-only">(opens in a new tab)</span>
           </a>
+          </>
         }
       />
 

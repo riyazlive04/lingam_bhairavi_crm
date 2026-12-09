@@ -4,7 +4,7 @@
  */
 import Link from "next/link";
 import { eq } from "drizzle-orm";
-import { BookOpen, Cable, History, PlugZap, RefreshCw, Scale, Settings2 } from "lucide-react";
+import { BookOpen, Cable, Download, Eye, History, PlugZap, RefreshCw, Scale, Settings2, ShieldCheck } from "lucide-react";
 import { getDb } from "@/db";
 import { customers, tallyLinks } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
@@ -12,13 +12,13 @@ import { canWrite } from "@/lib/rbac";
 import { customerOutstanding } from "@/lib/billing";
 import { fmtDate, fmtDateTime, money, round2 } from "@/lib/format";
 import { loadTallyConfig, maskSecret } from "@/lib/tally/config";
-import { ENTITY_LABEL, entityHref, recentRuns, type SyncCounts, type SyncRecordError } from "@/lib/tally/sync";
+import { ENTITY_LABEL, entityHref, latestPreview, recentRuns, type PlannedRecord, type SyncCounts, type SyncRecordError } from "@/lib/tally/sync";
 import { SubmitButton } from "@/components/submit-button";
 import { Field, Flash, Input, PageHeader, Select } from "@/components/ui";
 import {
   Callout, FormFooter, FormSection, KeyValueGrid, Metric, MetricStrip, ResponsiveTable, SectionCard, StatusPill, Tabs, activeTab, type Column,
 } from "@/components/patterns";
-import { saveTallySettingsAction, syncTallyNowAction, testTallyConnectionAction } from "./actions";
+import { previewTallySyncAction, saveTallySettingsAction, syncTallyNowAction, testTallyConnectionAction } from "./actions";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Tally sync" };
@@ -43,8 +43,13 @@ export default async function TallyPage({ searchParams }: { searchParams: Promis
   const tab = activeTab(sp.tab, TABS);
   const write = canWrite(user.role, "integrations");
   const db = await getDb();
-  const [cfg, runs] = await Promise.all([loadTallyConfig(db), recentRuns(db, 20)]);
+  const [cfg, runs, preview] = await Promise.all([loadTallyConfig(db), recentRuns(db, 20), latestPreview(db)]);
+  const pv = (preview?.counts ?? {}) as Partial<SyncCounts>;
+  const pvPlan = (Array.isArray(pv.plan) ? pv.plan : []) as PlannedRecord[];
+  const pvErrors = (Array.isArray(preview?.errors) ? preview.errors : []) as SyncRecordError[];
   const last = runs[0];
+  // a preview is out of date once a real run has happened after it
+  const pvStale = !!preview && !!last && new Date(last.startedAt) > new Date(preview.startedAt);
   const lastCounts = (last?.counts ?? {}) as Partial<SyncCounts>;
   const balRun = runs.find((r) => (r.counts as Partial<SyncCounts>)?.balances);
   const balances = (balRun?.counts as Partial<SyncCounts> | undefined)?.balances ?? null;
@@ -97,10 +102,17 @@ export default async function TallyPage({ searchParams }: { searchParams: Promis
       <PageHeader
         title="Tally sync"
         subtitle="Sends invoices, bills, receipts, payments and returns to Tally, and brings back receipts the accounts team entered in Tally."
-        actions={write && cfg.enabled ? (
-          <form action={syncTallyNowAction}>
-            <SubmitButton data-help="tally-sync-now" pendingText="Syncing…"><RefreshCw className="icon-sm" aria-hidden /> Sync now</SubmitButton>
-          </form>
+        actions={write ? (
+          <div className="flex flex-wrap gap-2">
+            <form action={previewTallySyncAction}>
+              <SubmitButton data-help="tally-preview" variant="secondary" pendingText="Checking…"><Eye className="icon-sm" aria-hidden /> Preview sync</SubmitButton>
+            </form>
+            {cfg.enabled && (
+              <form action={syncTallyNowAction}>
+                <SubmitButton data-help="tally-sync-now" pendingText="Syncing…"><RefreshCw className="icon-sm" aria-hidden /> Sync now</SubmitButton>
+              </form>
+            )}
+          </div>
         ) : null}
       />
       <Flash ok={sp.ok} err={sp.err} />
@@ -150,6 +162,65 @@ export default async function TallyPage({ searchParams }: { searchParams: Promis
             )}
           </SectionCard>
 
+          {preview && (
+            <div id="tally-preview" className="scroll-mt-20">
+              <SectionCard title="Preview: what Sync now would do" icon={Eye} dataHelp="tally-preview-result" flush={pvPlan.length > 0}
+                count={pv.planTotal ?? pvPlan.length}
+                description={`Checked ${fmtDateTime(preview.startedAt)}. Nothing was sent to Tally and nothing in the CRM was changed.`}
+                actions={<StatusPill status={preview.status} />}
+                empty={pvPlan.length === 0 && pvErrors.length === 0 && (preview.summary ?? "A sync would send nothing new.")}>
+                {pvStale && (
+                  <div className="px-4 pt-3 sm:px-5">
+                    <Callout tone="warning" title="A sync has run since this preview">Press Preview sync again to see what is left.</Callout>
+                  </div>
+                )}
+                {preview.summary && (pvPlan.length > 0 || pvErrors.length > 0) && <p className="px-4 py-3 text-sm text-ink-soft sm:px-5">{preview.summary}</p>}
+                {pvPlan.length > 0 && (
+                  <ul className="divide-y divide-line border-t border-line">
+                    {pvPlan.map((p, k) => {
+                      const href = entityHref(p.entityType, p.entityId);
+                      const pill = p.action === "create" ? { s: "progress" as const, l: "New in Tally" } : p.action === "alter" ? { s: "warning" as const, l: "Changes in Tally" } : { s: "success" as const, l: "Receipt from Tally" };
+                      return (
+                        <li key={k} className="flex flex-col gap-1 px-4 py-2 text-sm sm:flex-row sm:items-start sm:gap-3 sm:px-5">
+                          <span className="shrink-0"><StatusPill semantic={pill.s} label={pill.l} noDot /></span>
+                          <span className="min-w-0">
+                            <span className="font-medium text-ink">{ENTITY_LABEL[p.entityType] ?? p.entityType}: </span>
+                            {href ? <Link href={href} className="text-brand-700 hover:underline dark:text-brand-300">{p.label}</Link> : <span className="text-ink">{p.label}</span>}
+                            {p.amount != null && <span className="text-ink"> · {money(p.amount)}</span>}
+                            {p.detail && <span className="block text-ink-soft">{p.detail}</span>}
+                          </span>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+                {(pv.planTotal ?? 0) > pvPlan.length && (
+                  <p className="border-t border-line px-4 py-2 text-caption text-ink-soft sm:px-5">Showing the first {pvPlan.length} of {pv.planTotal}.</p>
+                )}
+                {pvErrors.length > 0 && (
+                  <details className="border-t border-line" open>
+                    <summary className="cursor-pointer px-4 py-2 text-sm font-medium text-ink sm:px-5">{pvErrors.length} record{pvErrors.length === 1 ? "" : "s"} would need a look</summary>
+                    <ul className="divide-y divide-line border-t border-line">
+                      {pvErrors.map((e, k) => {
+                        const href = entityHref(e.entityType, e.entityId);
+                        return (
+                          <li key={k} className="flex flex-col gap-1 px-4 py-2 text-sm sm:flex-row sm:items-start sm:gap-3 sm:px-5">
+                            <span className="shrink-0"><StatusPill semantic={e.level === "warning" ? "warning" : "danger"} label={e.level === "warning" ? "Note" : "Error"} /></span>
+                            <span className="min-w-0">
+                              <span className="font-medium text-ink">{ENTITY_LABEL[e.entityType] ?? e.entityType}: </span>
+                              {href ? <Link href={href} className="text-brand-700 hover:underline dark:text-brand-300">{e.label}</Link> : <span className="text-ink">{e.label}</span>}
+                              <span className="block text-ink-soft">{e.message}</span>
+                            </span>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </details>
+                )}
+              </SectionCard>
+            </div>
+          )}
+
           <SectionCard title="Run history" icon={History} count={runs.length} dataHelp="tally-history" flush={runs.length > 0}
             description="The latest 20 runs. Open a run to see each record that failed."
             empty={runs.length === 0 && "No runs yet. Use Sync now, or wait for the daily sync at 8:00 AM."}>
@@ -170,6 +241,20 @@ export default async function TallyPage({ searchParams }: { searchParams: Promis
                       </span>
                     </div>
                     {r.summary && <p className="mt-1 text-sm text-ink-soft">{r.summary}</p>}
+                    {c.snapshot && (
+                      <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-caption text-ink-soft" data-help={i === 0 ? "tally-backup" : undefined}>
+                        <ShieldCheck className="icon-xs text-success" aria-hidden />
+                        <span>
+                          Backup taken {fmtDateTime(c.snapshot.takenAt)}: {c.snapshot.tallyBalances.length} Tally balance{c.snapshot.tallyBalances.length === 1 ? "" : "s"},
+                          {" "}{c.snapshot.changed.length} record{c.snapshot.changed.length === 1 ? "" : "s"} changed
+                          {c.snapshot.invoicesBefore.length ? `, ${c.snapshot.invoicesBefore.length} invoice${c.snapshot.invoicesBefore.length === 1 ? "" : "s"} marked paid from Tally` : ""}
+                          {c.snapshot.truncated ? " (list cut short)" : ""}
+                        </span>
+                        <a href={`/integrations/tally/runs/${r.id}/backup`} className="inline-flex items-center gap-1 text-brand-700 hover:underline dark:text-brand-300">
+                          <Download className="icon-xs" aria-hidden /> Download
+                        </a>
+                      </p>
+                    )}
                     {errs.length > 0 && (
                       <details className="mt-2 rounded-lg border border-line" open={i === 0 && nErr > 0} data-help={i === 0 ? "tally-run-errors" : undefined}>
                         <summary className="cursor-pointer px-3 py-2 text-sm font-medium text-ink">Show {errs.length} record{errs.length === 1 ? "" : "s"} that need a look</summary>
@@ -311,22 +396,30 @@ function ConnectGuide() {
     <SectionCard title="How to connect your Tally" icon={BookOpen} dataHelp="tally-guide" description="For your IT person. It takes about 30 minutes.">
       <div className="space-y-5 text-sm text-ink-soft">
         <section className="space-y-2">
-          <h3 className={h3}>1. Turn on Tally&apos;s HTTP server</h3>
+          <h3 className={h3}>1. Turn on Tally&apos;s connection (connection string)</h3>
+          <p>It is off by default. Do this on the computer or cloud server that holds your books.</p>
+          <p className="font-medium text-ink">TallyPrime</p>
           <ol className="list-decimal space-y-1 pl-5">
-            <li>Open TallyPrime on the computer or cloud server that holds your books.</li>
-            <li>Press F1 (Help), choose Settings, then Connectivity.</li>
-            <li>Set &quot;TallyPrime acts as&quot; to Both (or Server), and the port to 9000.</li>
-            <li>Restart TallyPrime and keep your company open. Tally answers only while it is running with the company loaded.</li>
-            <li>On Tally ERP 9: Gateway of Tally, F12 Configure, Advanced Configuration, &quot;Tally is acting as&quot; Both, port 9000.</li>
+            <li>Press F1 (Help), then Settings, Connectivity, Client/Server configuration.</li>
+            <li>Set &quot;TallyPrime acts as&quot; to Both.</li>
+            <li>Set &quot;Enable ODBC&quot; to Yes and the port to 9000. Save.</li>
+            <li>Close and reopen TallyPrime, and open the company.</li>
           </ol>
+          <p className="font-medium text-ink">Tally.ERP 9</p>
+          <ol className="list-decimal space-y-1 pl-5">
+            <li>From Gateway of Tally press F12 (Configure), then Advanced Configuration.</li>
+            <li>Set &quot;Tally.ERP 9 is acting as&quot; to Both, &quot;Enable ODBC Server&quot; to Yes and the port to 9000. Accept.</li>
+            <li>Close and reopen Tally, and open the company.</li>
+          </ol>
+          <p><span className="font-medium text-ink">Check it works:</span> on that same computer, open a web browser at http://localhost:9000. It should say &quot;TallyPrime Server is Running&quot;. Tally must stay open with the company loaded for the sync to work (the daily sync runs at 8:00 AM).</p>
         </section>
         <section className="space-y-2">
-          <h3 className={h3}>2. Make it reachable, safely</h3>
-          <p>Tally&apos;s server has no password of its own, so never open port 9000 to the whole internet. Pick one:</p>
+          <h3 className={h3}>2. Let the CRM reach Tally, safely</h3>
+          <p>Tally&apos;s connection has no password of its own: anyone who can reach port 9000 can read and change your books. Never open port 9000 directly to the internet.</p>
           <ul className="list-disc space-y-1 pl-5">
-            <li><span className="font-medium text-ink">Reverse proxy (recommended):</span> put nginx or Caddy in front of Tally with HTTPS, and require a password or a secret header. Enter the same details under Settings.</li>
-            <li><span className="font-medium text-ink">Firewall allow list:</span> allow port 9000 only from the CRM server&apos;s outgoing IP addresses. Ask us for the current list.</li>
-            <li>If your Tally Cloud provider offers a VPN or a private link, that works too. Tell us the details.</li>
+            <li><span className="font-medium text-ink">Secure gateway (required):</span> ask your cloud host or IT person to put a reverse proxy (nginx or Caddy) in front of Tally that answers on https and lets a request through only with a user name and password, or a secret header we agree on. Enter the same details under Settings.</li>
+            <li><span className="font-medium text-ink">IP allow list:</span> not enough on its own. The CRM runs on cloud servers whose address changes, so always use the password or secret header as well.</li>
+            <li>If your Tally Cloud provider offers a VPN or a private link, tell us the details and we will check it with you.</li>
           </ul>
         </section>
         <section className="space-y-2">
@@ -336,22 +429,26 @@ function ConnectGuide() {
         <section className="space-y-2">
           <h3 className={h3}>4. Test, then switch to live</h3>
           <ol className="list-decimal space-y-1 pl-5">
+            <li>Backup first: take a full Tally backup and restore it as a test company (for example &quot;LBE Test&quot;). Connect to the test company before the live one.</li>
             <li>Under Settings, choose Live, enter the address and the company name exactly as in Tally, and save.</li>
             <li>On Overview, press Test connection. It should list your company.</li>
             <li>Set &quot;Sync documents dated on or after&quot; to the day you start, so older documents already in Tally are not sent twice.</li>
-            <li>Press Sync now and check the run history. Fix any record marked Error and sync again.</li>
+            <li>Press Preview sync to see what would be sent, then Sync now, and check the run history. Fix any record marked Error and sync again.</li>
           </ol>
         </section>
         <section className="space-y-2">
-          <h3 className={h3}>What we need from you</h3>
-          <ul className="list-disc space-y-1 pl-5">
-            <li>Tally edition and release (TallyPrime 4, 5 or ERP 9) and who hosts it.</li>
-            <li>The address and port we can reach, and how it is protected.</li>
-            <li>The company name as shown in Tally.</li>
-            <li>Your ledger names for sales, purchase, GST, round off, cash and bank, and whether you use separate ledgers per GST rate.</li>
-            <li>Whether you keep stock in Tally (item invoices) or only accounts.</li>
-            <li>Whether Tally numbers vouchers automatically, so the CRM invoice numbers can be kept.</li>
-          </ul>
+          <h3 className={h3}>What we need from you (9 details)</h3>
+          <ol className="list-decimal space-y-1 pl-5">
+            <li><span className="font-medium text-ink">Tally version:</span> TallyPrime (which release, for example 4.1 or 5.0) or Tally.ERP 9 (which release). TallyPrime: Help (F1), About.</li>
+            <li><span className="font-medium text-ink">Where Tally runs:</span> the cloud host company, and the name and phone number of the person who manages it.</li>
+            <li><span className="font-medium text-ink">Company name exactly as Tally shows it,</span> and the date to start syncing from (for example 1 April 2026).</li>
+            <li><span className="font-medium text-ink">Ledger names</span> for sales, purchase, Output and Input CGST, SGST and IGST, round off, cash and bank, and whether you keep one GST ledger per rate (for example Output CGST 9% and Output CGST 6%).</li>
+            <li><span className="font-medium text-ink">Voucher type names</span> (if renamed) and how each is numbered: Manual, Automatic, or Automatic (Manual Override).</li>
+            <li><span className="font-medium text-ink">Accounts only, or stock too:</span> whether your sales and purchase vouchers list items with quantity, and if so the units you use (Nos, Mtr, Set and so on).</li>
+            <li><span className="font-medium text-ink">Your customer and supplier list</span> from Tally (Sundry Debtors and Sundry Creditors, exported to Excel), so we can match names before the first sync.</li>
+            <li><span className="font-medium text-ink">Connection details</span> after steps 1 and 2: the address the CRM should call (for example https://tally.yourhost.in) and how it is protected. Send the password or secret separately, by phone or a different message.</li>
+            <li><span className="font-medium text-ink">A test copy of your company</span> restored from today&apos;s backup, and confirmation that a full backup of the live company was taken.</li>
+          </ol>
         </section>
       </div>
     </SectionCard>

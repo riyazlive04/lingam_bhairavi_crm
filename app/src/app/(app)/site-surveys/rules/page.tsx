@@ -19,6 +19,8 @@ import { Callout, ConfirmButton, FormFooter, ListPage, ResponsiveTable, SectionC
 import { SubmitButton } from "@/components/submit-button";
 import { saveNbcSettings, setRuleActive } from "../actions";
 import { getNbcSettings, loadRules } from "../_lib/data";
+import { TNFRS_EDITION, TNFRS_MATCHABLE_KEYS, TNFRS_STATE, isDemoStateRule, tnfrsKeyOf } from "@/db/seed-tnfrs";
+import { approveTnfrsRows } from "./actions";
 
 export const metadata = { title: "NBC rule table" };
 
@@ -55,6 +57,12 @@ export default async function NbcRulesPage({ searchParams }: { searchParams: Pro
   const loaded = [...new Set(national.map((r) => r.groupCode))]
     .map((g) => `${groupByCode(g)?.name ?? g} (Group ${g}: ${subRange(national.filter((r) => r.groupCode === g))})`);
   const stateRows = all.filter((r) => r.active && r.state);
+  // TNFRS draft rows: loaded turned off until the owner approves the ones the survey can match today
+  const tnfrs = all.filter((r) => r.edition === TNFRS_EDITION && r.state === TNFRS_STATE);
+  const matchable = new Set(TNFRS_MATCHABLE_KEYS);
+  const tnfrsReady = tnfrs.filter((r) => !r.active && matchable.has(tnfrsKeyOf(r.sourceRef) ?? ""));
+  const tnfrsWaiting = tnfrs.filter((r) => !matchable.has(tnfrsKeyOf(r.sourceRef) ?? ""));
+  const demoTn = all.filter((r) => r.active && r.state === TNFRS_STATE && isDemoStateRule({ edition: r.edition ?? null, sourceRef: r.sourceRef, condition: r.condition }));
 
   // a cell with a written condition shows R* and the condition on hover
   const cellText = (v: string, notes: string | undefined, cond?: string) => {
@@ -140,6 +148,26 @@ export default async function NbcRulesPage({ searchParams }: { searchParams: Pro
       isEmpty={false}
     >
       <div className="space-y-4" data-help="rule-table">
+        {tnfrs.length > 0 && (tnfrsReady.length > 0 || demoTn.length > 0) && (
+          <SectionCard title="TNFRS rows waiting for your approval"
+            description="TNFRS Requirements of Fire Safety Installations (2009), loaded for Tamil Nadu and turned off until you approve them. Use Show turned-off rows to read each row with its page number.">
+            <div className="space-y-3 text-sm text-ink-soft">
+              <p>
+                {tnfrsReady.length} row{tnfrsReady.length === 1 ? "" : "s"} can be matched from what the survey records today.
+                {" "}{tnfrsWaiting.length} row{tnfrsWaiting.length === 1 ? "" : "s"} need a fact the survey does not record yet (floors, plot area, beds, persons or floor area) and stay off.
+                {demoTn.length > 0 && ` Approving also turns off the demo Tamil Nadu row${demoTn.length === 1 ? "" : "s"} (kept, not deleted).`}
+              </p>
+              {isAdmin ? (
+                <form action={approveTnfrsRows}>
+                  <ConfirmButton pendingText="Saving…" confirmLabel="Yes, turn them on"
+                    confirm={`Turn on ${tnfrsReady.length} TNFRS rows for Tamil Nadu surveys? They show next to NBC from now on.`}>
+                    Activate approved TNFRS rows
+                  </ConfirmButton>
+                </form>
+              ) : <p>Only the owner (admin) can approve them.</p>}
+            </div>
+          </SectionCard>
+        )}
         {sections.length === 0 && (
           <SectionCard title="No rules yet" empty="No rows of Table 7 are loaded. Add the first row from the printed table." />
         )}

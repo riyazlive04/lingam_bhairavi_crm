@@ -4,6 +4,7 @@ import { getDb, isDemoDatabase } from "@/db";
 import { agentRuns, customers, emailOutbox, items, projects, quotations, users } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
 import { smtpConfigured } from "@/lib/email";
+import { aiReviewConfigured } from "@/lib/ai-review";
 import { fmtDateTime } from "@/lib/format";
 import { Flash } from "@/components/ui";
 import { KeyValueGrid, Metric, MetricStrip, SectionCard, StatusPill, statusLabel } from "@/components/patterns";
@@ -23,6 +24,8 @@ export default async function SystemPage({ searchParams }: { searchParams: Promi
   // booleans only; never render secret values
   const cron = !!process.env.CRON_SECRET;
   const authSecret = !!process.env.AUTH_SECRET && process.env.AUTH_SECRET.length >= 32;
+  const leadHook = !!process.env.LEADS_WEBHOOK_SECRET;
+  const ai = aiReviewConfigured();
 
   const cnt = (rows: { n: number }[]) => Number(rows[0]?.n ?? 0);
   const [nUsers, nCustomers, nItems, nQuotes, nProjects, nEmails, lastRun] = await Promise.all([
@@ -50,6 +53,8 @@ export default async function SystemPage({ searchParams }: { searchParams: Promi
               { label: "Email (Office 365 SMTP)", value: <Check ok={smtp} yes="Configured, emails are sent" no="Not configured, emails are only logged" /> },
               { label: "Automation cron secret", value: <Check ok={cron} yes="Set" no="Not set, so scheduled agents cannot run" /> },
               { label: "Session signing secret", value: <Check ok={authSecret} yes="Set" no="Using the development default. Set AUTH_SECRET" /> },
+              { label: "Enquiry webhook secret", value: <Check ok={leadHook} yes="Set, the website can send leads" no="Not set, so the website cannot send leads. Set LEADS_WEBHOOK_SECRET" /> },
+              { label: "AI survey review", value: <Check ok={ai} yes="Configured" no="Not configured. Set ANTHROPIC_API_KEY" /> },
               { label: "Environment", value: process.env.VERCEL_ENV ?? process.env.NODE_ENV ?? "unknown" },
               {
                 label: "Last agent run",

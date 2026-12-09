@@ -11,14 +11,15 @@ import { canWrite } from "@/lib/rbac";
 import { fmtDateTime } from "@/lib/format";
 import { loadCompany } from "@/lib/agents";
 import { smtpConfigured } from "@/lib/email";
-import { loadSecurityRecipients } from "@/lib/agents/security";
+import { SECURITY_AGENT_KEY, loadSecurityRecipients } from "@/lib/agents/security";
+import { loadAgentRules } from "@/lib/agents/engine";
 import { problems, type FindingSeverity, type SecurityFinding } from "@/lib/agents/security-rules";
 import { SubmitButton } from "@/components/submit-button";
 import { Field, Flash, Textarea } from "@/components/ui";
 import {
   Callout, ListPage, Metric, MetricStrip, ResponsiveTable, SectionCard, StatusPill, type Column, type StatusSemantic,
 } from "@/components/patterns";
-import { runSecurityCheckAction, saveSecurityRecipientsAction } from "./actions";
+import { runSecurityCheckAction, saveSecurityDailySummaryAction, saveSecurityRecipientsAction } from "./actions";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Security checks" };
@@ -42,7 +43,8 @@ export default async function SecurityPage({ searchParams }: { searchParams: Pro
     db.select().from(securityChecks).orderBy(desc(securityChecks.ranAt), desc(securityChecks.id)).limit(30),
     loadCompany(db),
   ]);
-  const recipients = await loadSecurityRecipients(db, company);
+  const [recipients, rules] = await Promise.all([loadSecurityRecipients(db, company), loadAgentRules(db)]);
+  const dailySummary = (rules.find((r) => r.agent.key === SECURITY_AGENT_KEY)?.params as { dailySummary?: number } | undefined)?.dailySummary === 1;
   // With SMTP off the report is only written to the email log, so never claim it was sent.
   const sentWord = smtpConfigured() ? "Sent" : "Logged only";
   const latest = history[0];
@@ -77,7 +79,9 @@ export default async function SecurityPage({ searchParams }: { searchParams: Pro
   return (
     <ListPage
       title="Security checks"
-      subtitle="A check runs every morning. If anything looks wrong, an email goes to the people listed below, so everyone sees the same thing."
+      subtitle={dailySummary
+        ? "A check runs every morning and its summary is emailed to the people listed below, so everyone sees the same thing."
+        : "A check runs every morning. If anything looks wrong, an email goes to the people listed below, so everyone sees the same thing."}
       primaryAction={admin && (
         <form action={runSecurityCheckAction}>
           <SubmitButton data-help="security-run" pendingText="Checking…"><Play className="icon-sm" aria-hidden /> Run check now</SubmitButton>
@@ -98,7 +102,7 @@ export default async function SecurityPage({ searchParams }: { searchParams: Pro
             tone={status === "critical" ? "bad" : status === "warning" ? "warn" : "good"} hint={`Checked ${fmtDateTime(latest.ranAt)}`} />
           <Metric label="Needs attention" value={bad.length} tone={bad.length ? "warn" : "good"} hint={`Out of ${findings.length} checks`} />
           <Metric label="Report email" value={latest.emailed ? sentWord : "Not sent"} icon={Mail}
-            hint={latest.emailed && !smtpConfigured() ? "Email is not set up yet, so nothing left the system" : latest.emailed ? "For this result" : "Sent when something is wrong, and once a week"} />
+            hint={latest.emailed && !smtpConfigured() ? "Email is not set up yet, so nothing left the system" : latest.emailed ? "For this result" : dailySummary ? "Sent after every daily check" : "Sent when something is wrong, and once a week"} />
         </MetricStrip></div>
       )}
       density={false}
@@ -126,6 +130,20 @@ export default async function SecurityPage({ searchParams }: { searchParams: Pro
           ) : (
             <p className="text-sm text-ink-soft">{recipients.emails.join(", ") || "Nobody yet"}</p>
           )}
+          <div className="mt-4 flex flex-col gap-2 border-t border-line pt-4 sm:flex-row sm:items-center sm:justify-between" data-help="security-daily-summary">
+            <div className="min-w-0">
+              <p className="text-sm font-medium text-ink">Email a summary every day: {dailySummary ? "On" : "Off"}</p>
+              <p className="text-caption text-ink-soft">{dailySummary
+                ? "Everyone above gets the result of every morning check, even when all is clear."
+                : "Emails go only when something needs attention, plus one all clear a week."}</p>
+            </div>
+            {admin && (
+              <form action={saveSecurityDailySummaryAction}>
+                <input type="hidden" name="dailySummary" value={dailySummary ? "0" : "1"} />
+                <SubmitButton size="sm" variant="secondary" pendingText="Saving…">{dailySummary ? "Turn off daily summary" : "Turn on daily summary"}</SubmitButton>
+              </form>
+            )}
+          </div>
         </SectionCard>
 
         <SectionCard dataHelp="security-history" title="Past checks" icon={History} count={history.length} flush={history.length > 0}

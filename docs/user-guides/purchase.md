@@ -79,6 +79,25 @@ Sales now see the date and vendor of the price on every quotation line. Entering
 ### Vendor net due
 The Vendors list shows **Bills due** and **Net due** (after unadjusted debit notes).
 
+## 5. New in version 4
+
+### What to buy
+Open **What to buy** (under **Buy**) every morning. It shows which items will run short, how many to buy and who to buy from, from your own purchase history. These are suggestions only. You decide and raise the PO.
+1. **Short now**: open customer orders need more than you have in stock and on order. Buy these first.
+2. **Coming up**: extra stock needed if open quotes are won.
+3. **Next 3 months**: stock to consider, based on what went out in the last 6 months.
+4. For each item, the **Suggested vendor** is ranked on price, on-time delivery and your past buying. Click **Other vendors** to compare.
+5. Click **Raise PO with …**. A new PO opens with the vendor and quantity filled in. Check the rate and save it.
+
+Click an item to see its **Vendor comparison** and **Buying price, last 12 months**.
+
+### Vendor documents on a purchase order
+Keep the vendor's quote, signed PO, delivery challan and test certificates with the PO.
+1. Open the PO. Find the **Vendor documents** card.
+2. Click **Add vendor documents** and pick the files (PDF or photo, up to 15 per PO).
+3. Click a file name to open it.
+4. To delete a wrong file, click **Remove**, then **Yes, remove**. After the PO is received, closed or cancelled, only the admin can remove files.
+
 ## Quick help
 
 **I saved an invoice but the price didn't change. Why?**

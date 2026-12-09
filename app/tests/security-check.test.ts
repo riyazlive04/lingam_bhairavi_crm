@@ -113,6 +113,22 @@ describe("status, email rules and recipients", () => {
     expect(shouldEmail({ status: "ok", signature: "", emailedTodaySignatures: [], emailedThisWeek: false })).toBe("weekly");
     expect(shouldEmail({ status: "ok", signature: "", emailedTodaySignatures: [], emailedThisWeek: true })).toBeNull();
   });
+  it("with the daily summary on, emails an all clear once every day and problems as before", () => {
+    const daily = { dailySummary: true, emailedThisWeek: true };
+    expect(shouldEmail({ ...daily, status: "ok", signature: "", emailedTodaySignatures: [] })).toBe("daily");
+    expect(shouldEmail({ ...daily, status: "ok", signature: "", emailedTodaySignatures: [""] })).toBeNull();
+    // a problem emailed earlier today does not stop the all clear once it is fixed
+    expect(shouldEmail({ ...daily, status: "ok", signature: "", emailedTodaySignatures: ["b:warning"] })).toBe("daily");
+    expect(shouldEmail({ ...daily, status: "warning", signature: "b:warning", emailedTodaySignatures: [""] })).toBe("problems");
+    expect(shouldEmail({ ...daily, status: "warning", signature: "b:warning", emailedTodaySignatures: ["b:warning"] })).toBeNull();
+    expect(shouldEmail({ dailySummary: false, status: "ok", signature: "", emailedTodaySignatures: [], emailedThisWeek: false })).toBe("weekly");
+  });
+  it("daily all clear email says today", () => {
+    const e = securityEmail({ findings: [ok], ranAt: new Date(), companyName: "LBE", period: "daily" });
+    expect(e.subject).toBe("LBE CRM security check: all clear today");
+    expect(e.html).toContain("found nothing wrong today");
+    expect(securityEmail({ findings: [warn], ranAt: new Date(), companyName: "LBE", period: "daily" }).subject).toBe("LBE CRM security check: 1 thing needs attention");
+  });
   it("week starts on Monday", () => {
     expect(weekStart("2026-12-01")).toBe("2026-11-30"); // Tuesday
     expect(weekStart("2026-11-30")).toBe("2026-11-30"); // Monday

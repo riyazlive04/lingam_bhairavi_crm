@@ -108,6 +108,32 @@ Under **Service**, **AMC** lists annual maintenance contracts with their visit s
 ### Net due on customers
 The Customers list now shows **Invoices due** and **Net due**. Net due is what the customer really owes after credit notes and advances.
 
+## 5. New in version 4
+
+### Site survey: from enquiry to the owner's decision
+Use this when a building needs fire protection worked out from the National Building Code (NBC).
+1. Open the lead and click **Start site survey**. You can also use **New site survey** in the **New** menu.
+2. Go through the five steps: **Client and site**, **Occupancy**, **Building**, **Access and power**, **Notes and check**. Measure height and areas at the site. You can type feet or metres.
+3. Click **Save and see recommendation**. The survey lists each system as required or not, from the rule table.
+4. Add **Drawings and photos** with **Add drawings or photos** (PDF or photo, up to 4 MB each).
+5. Click **Send for owner approval**. The owner checks it and approves it, or changes it with a note.
+6. Once it is approved, click **Create draft quotation**. Use **Print for client** to give the customer a copy.
+
+Until the owner approves, you can still change the answers with **Edit answers**.
+
+### AI second opinion (advisory only)
+On a survey, the card **AI second opinion** has a **Get AI opinion** button. It reads your answers and points out anything worth measuring again, and site risks the table does not cover. It never decides which systems are required. Check what it says at the site. If you change the answers, click **Ask again**.
+
+### Estimate tab on a quotation
+If your login can see costs, a quotation has an **Estimate** tab. It is internal only and is never printed or sent.
+1. **Project estimate**: what the job will cost us, and the margin.
+2. **How far you can negotiate**: the lowest price that still keeps the minimum margin. Use it before you agree a discount.
+3. **Re-check today's prices**: when a customer comes back after some weeks, click it before you agree a price. It shows which costs moved, for example pipe.
+4. **Update quote costs to today's prices**, then **Yes, update costs**, puts today's costs on the quote. Selling prices do not change. If the margin falls below the minimum, the quote needs the owner's approval again.
+
+### Stock warning on quotes and orders
+If a quote, once won, would need more stock than you have, the quote shows **If this quote is won, … items will be short**. An order shows **… items on this order will be short**. Click **See what to buy** and tell purchase early.
+
 ## Quick help
 
 **The rate on a line looks wrong. What should I do?**

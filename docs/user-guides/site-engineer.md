@@ -71,6 +71,17 @@ Breakdown complaints are logged in **Service calls**. Each call has a response d
 ### Project History tab
 Your projects now have a **History** tab that shows everything that happened on the site in date order: material issued, returns, expenses and more.
 
+### Site survey at the building
+The office may ask you to do the site survey. It works out the fire protection systems from the National Building Code.
+1. Open **Site survey & NBC** and click **New site survey**, or open the survey the office started and click **Edit answers**.
+2. Go through the five steps: **Client and site**, **Occupancy**, **Building**, **Access and power**, **Notes and check**.
+3. Measure height, areas, set-backs and the approach road width on site. You can type feet or metres.
+4. Click **Save and see recommendation**.
+5. Take photos and add the drawings with **Add drawings or photos** (PDF or photo, up to 4 MB each).
+6. Click **Send for owner approval**.
+
+The **AI second opinion** card (button **Get AI opinion**) may list points to measure again. Check them at the site. It never decides which systems are required.
+
 ## Quick help
 
 **Can I attach a photo of the bill?**

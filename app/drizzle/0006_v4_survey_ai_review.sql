@@ -1,0 +1,1 @@
+ALTER TABLE "site_surveys" ADD COLUMN "ai_review" jsonb;

@@ -11,12 +11,20 @@
  *   3. Read Sundry Debtors closing balances for the reconciliation table.
  *   4. Write a tally_sync_runs row with counts, per-record errors and a summary.
  *
+ * Safety (promised in the 2 Dec 2026 review: "back up before any operation"):
+ *   - Backup: before a real run sends anything, it reads the Sundry Debtors balances from Tally and keeps them with
+ *     the run, together with the previous link of every record it changes and the state of every invoice a pulled
+ *     receipt marks paid (counts.snapshot). If that backup cannot be taken, nothing is sent.
+ *   - Preview (trigger "preview"): builds and checks every record exactly like a real run but sends nothing and
+ *     writes nothing except its own tally_sync_runs row with the plan (counts.plan). Receipts are read from Tally
+ *     (read only) and matched, but not recorded. Previews are kept out of the run history.
+ *
  * Transport: demo mode calls the simulator in-process (same code as /api/integrations/tally-sim);
  * live mode POSTs to the configured URL with a timeout and retries.
  */
 import "server-only";
 import { createHash } from "node:crypto";
-import { and, asc, desc, eq, gte, inArray, isNotNull } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNotNull, ne } from "drizzle-orm";
 import type { DB } from "@/db";
 import {
   customers, items, payments, purchaseInvoiceLines, purchaseInvoices, purchaseReturnLines, purchaseReturns, salesInvoiceLines,
@@ -36,10 +44,44 @@ import {
 
 // ================================================================ types
 
-export type SyncTrigger = "cron" | "manual";
+export type SyncTrigger = "cron" | "manual" | "preview";
 
 /** One entry of tally_sync_runs.errors. `level` warning does not make the run partial. */
 export type SyncRecordError = { entityType: string; entityId: number | null; label: string; message: string; level: "error" | "warning" };
+
+/** One thing a preview found that a real sync would do. */
+export type PlannedRecord = {
+  entityType: string; entityId: number | null; label: string;
+  /** create: new in Tally; alter: changed since the last sync; apply_receipt: a Tally receipt that would mark a CRM invoice paid */
+  action: "create" | "alter" | "apply_receipt";
+  amount?: number;
+  detail?: string;
+};
+
+/** Previous link of a record this run changed in Tally (null when it was new). */
+export type ChangedRecord = {
+  entityType: string; entityId: number; label: string; action: "create" | "alter";
+  before: { tallyName: string | null; tallyVoucherNo: string | null; hash: string | null; lastSyncedAt: string } | null;
+};
+
+/** Backup kept with every real run, taken before anything is sent. */
+export type SyncSnapshot = {
+  takenAt: string;
+  /** Sundry Debtors closing balances in Tally before this run sent anything (Tally sign: debit negative) */
+  tallyBalances: { ledger: string; closing: number }[];
+  /** number of CRM-to-Tally links before the run */
+  linksBefore: number;
+  changed: ChangedRecord[];
+  /** invoices a pulled Tally receipt changed, as they were before */
+  invoicesBefore: { id: number; number: string; status: string; paidAmount: number; paymentId: number }[];
+  /** true when the lists were cut at SNAPSHOT_CAP entries */
+  truncated?: boolean;
+};
+
+export const PLAN_CAP = 1000;
+export const SNAPSHOT_CAP = 5000;
+/** previews kept; older ones are deleted */
+export const PREVIEWS_KEPT = 10;
 
 export type SyncCounts = {
   pushed: Record<string, number>;
@@ -51,6 +93,13 @@ export type SyncCounts = {
   balances?: { asOf: string; rows: { ledger: string; closing: number }[] } | null;
   /** true when the time budget ran out and some records wait for the next run */
   stoppedEarly?: boolean;
+  /** preview runs: nothing was sent; `pushed` and `pulled` are what a real run would do */
+  preview?: boolean;
+  plan?: PlannedRecord[];
+  /** total planned records (plan is cut at PLAN_CAP) */
+  planTotal?: number;
+  /** real runs: the backup taken before sending */
+  snapshot?: SyncSnapshot | null;
 };
 
 export type SyncResult = { runId: number; status: "ok" | "partial" | "error"; summary: string; counts: SyncCounts; errors: SyncRecordError[] };
@@ -149,7 +198,22 @@ type Ctx = {
   counts: SyncCounts; errors: SyncRecordError[];
   /** party keys ("customer:12") whose master failed in this run, so their vouchers are skipped */
   failedParties: Set<string>;
+  /** preview: build and check everything, send and write nothing */
+  dryRun: boolean;
+  plan: PlannedRecord[];
+  /** real runs only */
+  snapshot: SyncSnapshot | null;
 };
+
+function planned(ctx: Ctx, p: PlannedRecord) {
+  ctx.counts.planTotal = (ctx.counts.planTotal ?? 0) + 1;
+  if (ctx.plan.length < PLAN_CAP) ctx.plan.push(p);
+}
+
+function remember<T>(ctx: Ctx, list: T[], entry: T) {
+  if (list.length < SNAPSHOT_CAP) list.push(entry);
+  else if (ctx.snapshot) ctx.snapshot.truncated = true;
+}
 
 const linkKey = (t: string, id: number) => `${t}:${id}`;
 
@@ -171,8 +235,13 @@ async function pushOne(ctx: Ctx, rec: { entityType: string; entityId: number; la
   }
   const hash = sha(`${rec.report}|${ctx.cfg.company}|${body}`);
   if (link?.hash === hash) { ctx.counts.skipped++; return true; }
-  if (Date.now() > ctx.deadline) { ctx.counts.stoppedEarly = true; return false; }
   const action: TallyAction = link?.hash ? "Alter" : "Create";
+  if (ctx.dryRun) {
+    planned(ctx, { entityType: rec.entityType, entityId: rec.entityId, label: rec.label, action: action === "Create" ? "create" : "alter" });
+    ctx.counts.pushed[rec.countKey] = (ctx.counts.pushed[rec.countKey] ?? 0) + 1;
+    return true;
+  }
+  if (Date.now() > ctx.deadline) { ctx.counts.stoppedEarly = true; return false; }
   const xml = importEnvelope(rec.report, ctx.cfg.company, action === "Create" ? body : rec.build("Alter"));
   let r = parseImportResponse(await ctx.send(xml)); // TallyConnectionError bubbles up and stops the run
   // the ledger or voucher may already be in Tally (entered by hand before the CRM was connected): alter it instead
@@ -184,6 +253,12 @@ async function pushOne(ctx: Ctx, rec: { entityType: string; entityId: number; la
     return false;
   }
   await upsertLink(ctx.db, { entityType: rec.entityType, entityId: rec.entityId, tallyName: rec.tallyName ?? null, tallyGuid: rec.voucherNo ? remoteId(rec.entityType, rec.entityId) : null, tallyVoucherNo: rec.voucherNo ?? null, hash });
+  if (ctx.snapshot) {
+    remember(ctx, ctx.snapshot.changed, {
+      entityType: rec.entityType, entityId: rec.entityId, label: rec.label, action: action === "Create" ? "create" : "alter",
+      before: link ? { tallyName: link.tallyName, tallyVoucherNo: link.tallyVoucherNo, hash: link.hash, lastSyncedAt: new Date(link.lastSyncedAt).toISOString() } : null,
+    });
+  }
   ctx.links.set(key, { ...(link ?? { id: 0, entityType: rec.entityType, entityId: rec.entityId, tallyGuid: null }), tallyName: rec.tallyName ?? null, tallyVoucherNo: rec.voucherNo ?? null, hash, lastSyncedAt: new Date() } as Link);
   ctx.counts.pushed[rec.countKey] = (ctx.counts.pushed[rec.countKey] ?? 0) + 1;
   return true;
@@ -203,34 +278,89 @@ async function pushVoucher(ctx: Ctx, entityType: string, entityId: number, label
 export async function runTallySync(db: DB, o: { trigger: SyncTrigger; userId?: number | null; transport?: Transport; budgetMs?: number }): Promise<SyncResult> {
   const cfg = await loadTallyConfig(db);
   const started = Date.now();
-  const [run] = await db.insert(tallySyncRuns).values({ trigger: o.trigger, status: "ok", counts: {}, errors: [], summary: "Running" }).returning({ id: tallySyncRuns.id });
+  const dryRun = o.trigger === "preview";
+  const [run] = await db.insert(tallySyncRuns).values({ trigger: o.trigger, status: "ok", counts: {}, errors: [], summary: dryRun ? "Preview running" : "Running" }).returning({ id: tallySyncRuns.id });
   const counts: SyncCounts = { pushed: {}, skipped: 0, failed: 0, pulled: { receipts: 0, applied: 0, amount: 0, alreadyIn: 0, unmatched: 0 }, warnings: 0, balances: null };
+  if (dryRun) { counts.preview = true; counts.planTotal = 0; } else counts.snapshot = null;
   const errors: SyncRecordError[] = [];
+  const plan: PlannedRecord[] = [];
   let fatal: string | null = null;
   try {
-    if (!cfg.enabled) throw new TallyConnectionError("Tally sync is turned off in the settings");
+    // a preview sends nothing, so it may run before sync is switched on (to check the data first)
+    if (!cfg.enabled && !dryRun) throw new TallyConnectionError("Tally sync is turned off in the settings");
     const company = await getCompany(db);
     const ctx: Ctx = {
       db, cfg, send: o.transport ?? transportFor(db, cfg),
       opts: { companyState: company.state || "Tamil Nadu", ledgers: cfg.ledgers, voucherTypes: cfg.voucherTypes, invoiceMode: cfg.invoiceMode },
       deadline: started + (o.budgetMs ?? 45_000),
       links: new Map((await db.select().from(tallyLinks)).map((l) => [linkKey(l.entityType, l.entityId), l])),
-      counts, errors, failedParties: new Set(),
+      counts, errors, failedParties: new Set(), dryRun, plan, snapshot: null,
     };
+    if (!dryRun) {
+      // backup first: if it cannot be taken, nothing is sent
+      ctx.snapshot = await takeSnapshot(ctx);
+      counts.snapshot = ctx.snapshot;
+    }
     await pushAll(ctx);
     if (cfg.pullReceipts) await pullReceipts(ctx);
-    await readBalances(ctx);
+    if (!dryRun) await readBalances(ctx);
   } catch (e) {
     fatal = e instanceof TallyConnectionError ? e.message : "The sync stopped because of an unexpected error";
     if (!(e instanceof TallyConnectionError)) console.error("[tally] sync failed", e);
     errors.push({ entityType: "connection", entityId: null, label: "Connection", message: fatal, level: "error" });
   }
   const pushedTotal = Object.values(counts.pushed).reduce((s, n) => s + n, 0);
-  const status: SyncResult["status"] = fatal ? (pushedTotal || counts.pulled.applied ? "partial" : "error") : counts.failed ? "partial" : "ok";
-  const summary = summarize(counts, fatal);
+  const status: SyncResult["status"] = fatal ? (!dryRun && (pushedTotal || counts.pulled.applied) ? "partial" : "error") : counts.failed ? "partial" : "ok";
+  if (dryRun) counts.plan = plan;
+  const summary = dryRun ? summarizePreview(counts, fatal) : summarize(counts, fatal);
   await db.update(tallySyncRuns).set({ finishedAt: new Date(), status, counts, errors, summary }).where(eq(tallySyncRuns.id, run.id));
-  if (o.userId) await audit(db, o.userId, "run", "tally_sync", run.id, { status, summary });
+  if (dryRun) await prunePreviews(db);
+  if (o.userId) {
+    await audit(db, o.userId, dryRun ? "preview" : "run", "tally_sync", run.id, dryRun
+      ? { status, summary }
+      : { status, summary, backup: counts.snapshot ? { balances: counts.snapshot.tallyBalances.length, changed: counts.snapshot.changed.length } : null });
+  }
   return { runId: run.id, status, summary, counts, errors };
+}
+
+/** Reads what a real run is about to overwrite. Any failure stops the run before anything is sent. */
+async function takeSnapshot(ctx: Ctx): Promise<SyncSnapshot> {
+  const stop = (why: string) => new TallyConnectionError(`Could not take the backup from Tally, so nothing was sent. ${why}`);
+  let reply: string;
+  try {
+    reply = await ctx.send(ledgerBalancesExportRequest(ctx.cfg.company, "Sundry Debtors"));
+  } catch (e) {
+    if (e instanceof TallyConnectionError) throw stop(e.message);
+    throw e;
+  }
+  const err = exportError(reply);
+  if (err) throw stop(`Tally answered: ${err}`);
+  return {
+    takenAt: new Date().toISOString(),
+    tallyBalances: parseLedgerBalances(reply).map((b) => ({ ledger: b.name, closing: b.closing })),
+    linksBefore: ctx.links.size,
+    changed: [],
+    invoicesBefore: [],
+  };
+}
+
+async function prunePreviews(db: DB) {
+  const old = await db.select({ id: tallySyncRuns.id }).from(tallySyncRuns).where(eq(tallySyncRuns.trigger, "preview"))
+    .orderBy(desc(tallySyncRuns.startedAt), desc(tallySyncRuns.id)).offset(PREVIEWS_KEPT);
+  if (old.length) await db.delete(tallySyncRuns).where(inArray(tallySyncRuns.id, old.map((r) => r.id)));
+}
+
+export function summarizePreview(c: SyncCounts, fatal: string | null = null): string {
+  const would = Object.entries(c.pushed).filter(([, n]) => n > 0);
+  const total = would.reduce((s, [, n]) => s + n, 0);
+  const parts: string[] = ["Preview only, nothing was sent to Tally"];
+  if (fatal) parts.push(fatal);
+  parts.push(total ? `A sync would send ${total} (${would.map(([k, n]) => `${n} ${k}`).join(", ")})` : "A sync would send nothing new");
+  if (c.skipped) parts.push(`${c.skipped} unchanged`);
+  if (c.pulled.applied) parts.push(`${c.pulled.applied} receipt${c.pulled.applied === 1 ? "" : "s"} from Tally would be applied (${money(c.pulled.amount)})`);
+  if (c.pulled.unmatched) parts.push(`${c.pulled.unmatched} receipt${c.pulled.unmatched === 1 ? "" : "s"} would not match`);
+  if (c.failed) parts.push(`${c.failed} record${c.failed === 1 ? "" : "s"} would fail`);
+  return parts.join(". ");
 }
 
 export function summarize(c: SyncCounts, fatal: string | null = null): string {
@@ -470,6 +600,25 @@ async function pullReceipts(ctx: Ctx) {
         : `${money(rc.amount)} could not be matched to an open CRM invoice. Put the invoice number in the bill-wise reference or the narration in Tally, or record it in Billing`, "warning");
       continue;
     }
+    if (ctx.dryRun) {
+      // same allocation as below, against the outstanding amounts this preview has already used up
+      let any = false;
+      for (const a of m.allocations) {
+        const ref = refs.find((r) => r.id === a.invoiceId);
+        if (!ref) continue;
+        const amt = round2(Math.min(a.amount, ref.outstanding));
+        if (amt <= 0) continue;
+        planned(ctx, { entityType: "sales_invoice", entityId: ref.id, label: ref.number, action: "apply_receipt", amount: amt, detail: label });
+        ref.outstanding = round2(ref.outstanding - amt);
+        ctx.counts.pulled.amount = round2(ctx.counts.pulled.amount + amt);
+        any = true;
+      }
+      seenGuids.add(rc.guid);
+      if (any) ctx.counts.pulled.applied++;
+      if (m.unallocated > 0.5) fail(ctx, "tally_receipt", null, label, `${money(m.unallocated)} of this receipt is more than the open invoices it mentions. The rest would not be recorded`, "warning");
+      continue;
+    }
+    const before: SyncSnapshot["invoicesBefore"] = [];
     const applied = await db.transaction(async (tx) => {
       const ids: number[] = [];
       for (const a of m.allocations) {
@@ -481,6 +630,7 @@ async function pullReceipts(ctx: Ctx) {
           direction: "in", customerId: inv.customerId, salesInvoiceId: inv.id, amount: amt, date: rc.date!, mode: "bank",
           reference: `Tally ${rc.number}`.slice(0, 80), notes: `Entered in Tally${rc.narration ? `: ${rc.narration}` : ""}`.slice(0, 1000),
         }).returning({ id: payments.id });
+        before.push({ id: inv.id, number: inv.number, status: inv.status, paidAmount: Number(inv.paidAmount), paymentId: p.id });
         const paid = round2(Number(inv.paidAmount) + amt);
         await tx.update(salesInvoices).set({ paidAmount: paid, status: invoiceStatusFor(Number(inv.total), paid, inv.status) }).where(eq(salesInvoices.id, inv.id));
         await tx.insert(tallyLinks).values({ entityType: "payment", entityId: p.id, tallyGuid: rc.guid.slice(0, 120), tallyVoucherNo: rc.number.slice(0, 60) || null, tallyName: rc.party.slice(0, 250) || null, hash: "pulled" });
@@ -492,6 +642,7 @@ async function pullReceipts(ctx: Ctx) {
       return ids;
     });
     seenGuids.add(rc.guid);
+    if (ctx.snapshot) for (const b of before) remember(ctx, ctx.snapshot.invoicesBefore, b);
     if (applied.length) {
       ctx.counts.pulled.applied++;
       for (const id of applied) await audit(db, null, "create", "payment", id, { source: "tally", guid: rc.guid, voucher: rc.number });
@@ -535,7 +686,15 @@ export async function testTallyConnection(db: DB, cfgOverride?: TallyConfig): Pr
   }
 }
 
-/** Latest runs for the page. */
+/** Latest real runs for the page (previews are left out). */
 export async function recentRuns(db: DB, limit = 20) {
-  return db.select().from(tallySyncRuns).orderBy(desc(tallySyncRuns.startedAt), desc(tallySyncRuns.id)).limit(limit);
+  return db.select().from(tallySyncRuns).where(ne(tallySyncRuns.trigger, "preview"))
+    .orderBy(desc(tallySyncRuns.startedAt), desc(tallySyncRuns.id)).limit(limit);
+}
+
+/** The newest preview, if any. */
+export async function latestPreview(db: DB) {
+  const [r] = await db.select().from(tallySyncRuns).where(eq(tallySyncRuns.trigger, "preview"))
+    .orderBy(desc(tallySyncRuns.startedAt), desc(tallySyncRuns.id)).limit(1);
+  return r ?? null;
 }

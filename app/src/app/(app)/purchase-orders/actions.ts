@@ -12,6 +12,8 @@ import { publicError } from "@/lib/errors";
 import { round2, todayIST } from "@/lib/format";
 import { nextNumber } from "@/lib/sequence";
 import { computePoTotals, markSoLinesOrdered, poLineAmount, revertSoLinesOrdered } from "@/lib/purchase-orders";
+import { AttachmentError } from "@/lib/attachments";
+import { addPoFile, deletePoFile } from "./_lib/files";
 
 class PoError extends Error {}
 
@@ -240,5 +242,38 @@ export async function closePo(fd: FormData) {
     target = `/purchase-orders/${id}?err=` + encodeURIComponent(msg(e, "Could not close the PO"));
   }
   revalidatePo(id, soId);
+  redirect(target);
+}
+
+// ---------------------------------------------------------------- vendor documents
+/** Called from the browser once per file (photos already resized), so each request stays under Vercel's 4.5 MB cap. */
+export async function uploadPoFile(fd: FormData): Promise<{ error?: string }> {
+  try {
+    const user = await requireWrite("purchaseOrders");
+    const id = idSchema.parse(fd.get("id"));
+    const file = fd.get("file");
+    if (!(file instanceof File)) throw new AttachmentError("Choose a file to add.");
+    const db = await getDb();
+    await addPoFile(db, user.id, id, file.name, new Uint8Array(await file.arrayBuffer()));
+    revalidatePath(`/purchase-orders/${id}`);
+    return {};
+  } catch (e) {
+    return { error: publicError(e, "The file could not be saved. Please try again.", [AttachmentError]) };
+  }
+}
+
+export async function removePoFile(fd: FormData) {
+  const user = await requireWrite("purchaseOrders");
+  const id = idSchema.parse(fd.get("id"));
+  const fileId = idSchema.parse(fd.get("fileId"));
+  let target: string;
+  try {
+    const db = await getDb();
+    await deletePoFile(db, user, id, fileId);
+    revalidatePath(`/purchase-orders/${id}`);
+    target = `/purchase-orders/${id}?ok=` + encodeURIComponent("File removed");
+  } catch (e) {
+    target = `/purchase-orders/${id}?err=` + encodeURIComponent(publicError(e, "Something went wrong. Please try again.", [AttachmentError]));
+  }
   redirect(target);
 }

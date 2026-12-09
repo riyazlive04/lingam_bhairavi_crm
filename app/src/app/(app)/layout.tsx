@@ -18,7 +18,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     .where(and(eq(alerts.status, "open"),
       roles ? or(inArray(alerts.assignedRole, roles), eq(alerts.assignedUserId, user.id), isNull(alerts.assignedRole)) : undefined));
   return (
-    <AppShell user={{ name: user.name, role: user.role }} alertCount={Number(n)} demo={isDemoDatabase()}>
+    <AppShell user={{ id: user.id, name: user.name, role: user.role }} alertCount={Number(n)} demo={isDemoDatabase()}>
       {/* Streams in after the page paints, so it can never hold up first render. */}
       <Suspense fallback={null}><StartupDigest user={user} /></Suspense>
       {children}

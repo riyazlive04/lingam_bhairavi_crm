@@ -2,7 +2,7 @@
 
 This guide is for accounts staff (system role **accounts**). You will keep using **Tally / Vyapar** for statutory accounts and GST returns. In the CRM you raise customer invoices for delivered orders, record payments and advances, handle credit and debit notes, approve expenses and keep track of **customer and vendor outstanding**. The system also sends **payment reminder emails** for you.
 
-> We are still confirming with the owner how CRM invoices relate to Tally/Vyapar: which one is the master, and whether we export to Tally (open question Q-11). Until then, follow the owner's instructions, and avoid entering the same invoice differently in two places.
+> **The CRM sends its entries to Tally for you.** Raise invoices, bills, payments and returns in the CRM, and **Tally sync** posts them into Tally every morning. Do not type them into Tally again. See section 5.
 
 ## Your first day
 
@@ -83,6 +83,68 @@ Receivables, the Customers list and each customer page show **Invoices due** and
 ### AMC billing
 **AMC** (under **Service**) shows each contract's value and billing frequency. Use **Create invoice** on the contract (or on a chargeable service call) to raise the invoice.
 
+## 5. Tally sync
+
+Open **Tally sync** (under **Money**). Only admin and accounts can see it.
+
+### What goes to Tally, and what does not
+
+| Goes to Tally | Does **not** go to Tally (enter these in Tally yourself) |
+|---|---|
+| Customers (as Sundry Debtors) and vendors (as Sundry Creditors) | Expense vouchers |
+| Sales invoices | Stock movements: material issued to site, deliveries, stock returns |
+| Posted purchase bills | Cancelling a document that was already sent. Cancel it in Tally too |
+| Receipts and advances from customers | Applying an advance or a credit note to an invoice |
+| Payments to vendors | |
+| Credit notes (customer returns) and debit notes (returns to vendor) | |
+
+It also works the other way: a receipt you enter in Tally comes back to the CRM and marks the invoice paid, if the invoice number is in the bill reference or narration.
+
+Only documents dated on or after the **Sync documents dated on or after** date in **Settings** are sent.
+
+### Every morning, on its own
+While **Turn on Tally sync** is ticked (in the **Settings** tab), the sync runs every morning at 8:00 AM. You do not need to press anything. Check the **Overview** tab once a day to see that it worked.
+
+### Before a big sync: Preview sync
+1. Click **Preview sync** at the top of the page.
+2. Read the card **Preview: what Sync now would do**. Nothing is sent to Tally and nothing in the CRM changes.
+3. Each line has a label:
+   - **New in Tally**: this record will be created in Tally.
+   - **Changes in Tally**: this record is already in Tally and was edited in the CRM, so Tally will be updated.
+   - **Receipt from Tally**: a receipt entered in Tally that will mark this CRM invoice paid.
+4. If you see **records would need a look**, open each one (the name is a link), fix it, and click **Preview sync** again.
+5. If the card says **A sync has run since this preview**, click **Preview sync** again to see what is left.
+
+Preview works even while the sync is turned off, so you can check everything before going live.
+
+### Sending now: Sync now
+1. Click **Sync now** (shown only while the sync is turned on).
+2. Before anything is sent, the CRM takes a backup. If the backup cannot be taken, **nothing is sent** and you see a message saying so. Try again later, or call Sirah Digital.
+3. When it finishes, the message at the top says how many records were sent.
+
+A record that was already sent and has not changed is skipped, so pressing **Sync now** twice never creates duplicates in Tally.
+
+### Run history and the backup
+- **Run history** lists the last 20 runs: when, whether by hand or daily, how many were sent, how many unchanged, receipts brought in and errors.
+- Each run shows a line **Backup taken …** with a **Download** link. The file lists the Tally balances before the run and every record the run created or changed. Keep it if anything looks wrong, and send it to Sirah Digital.
+- This backup is not a full copy of your Tally books. **Keep taking your normal Tally backup** inside Tally as you do today.
+
+### Fixing records that failed
+1. In **Run history**, open **Show … records that need a look** on the run.
+2. **Error** means the record was not sent. **Note** is for information only.
+3. Click the record name. It opens in the CRM.
+4. Read the message under the record and fix what it says. If the message is about a ledger, check that the ledger name in **Settings** matches Tally exactly. If you do not understand the message, send a screenshot to Sirah Digital.
+5. Click **Preview sync** to check, then **Sync now**, or wait for tomorrow's run. Only the fixed record is sent.
+
+### Checking balances: Reconciliation
+The **Reconciliation** card compares each customer's CRM outstanding with their Tally balance. **Matches** is fine. **Differs** usually means a receipt, credit note or opening balance is in one system only, or a sale is dated before the sync start date. Find the missing entry and add it in the right place.
+
+### Settings (once, with your IT person)
+- The **Settings** tab holds the Tally address, the company name exactly as in Tally, the ledger names and what to sync. Ledger names must match Tally letter for letter.
+- **Test connection** on the **Overview** tab checks that the CRM can reach Tally.
+- The **How to connect** tab is for your IT person.
+- While the mode is **Demo (practice Tally)**, nothing reaches your real books.
+
 ## Quick help
 
 **A customer says they already paid but still got a reminder. What happened?**
@@ -96,6 +158,12 @@ The company's Office 365 mailbox hasn't been connected yet. Until it is, emails 
 
 **How do I give a customer a statement of account?**
 In **Billing & outstanding**, open the customer's receivables. You can print the statement or export it to Excel.
+
+**Do I still enter invoices in Tally?**
+No. Enter them once in the CRM and **Tally sync** posts them. Enter in Tally only what is in the right-hand column of the table in section 5, such as expenses.
+
+**A sale is in the CRM but not in Tally. Why?**
+Open **Tally sync** and look at the latest run in **Run history**. Either it failed (fix it as in section 5), the sync is turned off, or the invoice is dated before the sync start date.
 
 **Can I cancel a posted purchase bill?**
 No. Posted bills can't be cancelled in the CRM. If goods went back to the supplier, record a **Return to vendor** from the bill: it becomes a debit note you can adjust against the vendor's open bills. For anything else, speak to your admin.

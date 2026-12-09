@@ -27,6 +27,8 @@ import { itemPricing } from "../quotations/_lib/data";
 import { SETTING_SETBACK, SETTING_TEMPLATES, getNbcSettings, loadRules } from "./_lib/data";
 import { addSurveyFile, deleteSurveyFile } from "./_lib/files";
 import { AttachmentError } from "@/lib/attachments";
+import { aiReviewConfigured, reviewSurveyWithAI, surveyExtras } from "@/lib/ai-review";
+import { closeSurveyApprovalAlert, notifySurveyAwaitingApproval } from "./_lib/approval-alert";
 
 // ---------------------------------------------------------------- helpers
 const idSchema = z.coerce.number().int().positive();
@@ -221,8 +223,17 @@ export async function sendForApproval(form: FormData) {
     if (parseSurveyStatus(s.status) !== "draft") throw new Error("This survey is not a draft");
     await db.update(siteSurveys).set({ status: "recommended" }).where(eq(siteSurveys.id, id));
     await audit(db, user.id, "update", "site_survey", id, { status: "recommended" });
+    // tell the owner; the survey is already sent, so a failed notice must not undo it
+    let told = "";
+    try {
+      const n = await notifySurveyAwaitingApproval(db, s, user.name);
+      told = n.emails ? ". The owner has an alert and an email" : ". The owner has an alert";
+    } catch (e) {
+      console.error("[site-surveys] owner notice failed", e);
+    }
     revalidateSurvey(id);
-    target = withMsg(`/site-surveys/${id}`, "ok", "Sent to the owner for approval");
+    revalidatePath("/alerts");
+    target = withMsg(`/site-surveys/${id}`, "ok", `Sent to the owner for approval${told}`);
   } catch (e) {
     target = withMsg(`/site-surveys/${id}`, "err", errMsg(e));
   }
@@ -257,7 +268,9 @@ export async function approveSurvey(form: FormData) {
       status: "approved", result: { ...rec, final }, reviewNote: p.note, approvedBy: user.id, approvedAt: new Date(),
     }).where(eq(siteSurveys.id, id));
     await audit(db, user.id, "update", "site_survey", id, { status: "approved", changed: final.changed, note: p.note });
+    await closeSurveyApprovalAlert(db, id);
     revalidateSurvey(id);
+    revalidatePath("/alerts");
     target = withMsg(`/site-surveys/${id}`, "ok", final.changed.length ? `Approved with ${final.changed.length} change${final.changed.length === 1 ? "" : "s"}` : "Approved as recommended");
   } catch (e) {
     target = withMsg(`/site-surveys/${id}`, "err", errMsg(e));
@@ -299,6 +312,29 @@ export async function recalculateSurvey(form: FormData) {
     await audit(db, user.id, "update", "site_survey", id, { recalculated: true, rule: result.ruleIds[0] ?? null });
     revalidateSurvey(id);
     target = withMsg(`/site-surveys/${id}`, "ok", "Recommendation updated with the current rule table");
+  } catch (e) {
+    target = withMsg(`/site-surveys/${id}`, "err", errMsg(e));
+  }
+  redirect(target);
+}
+
+/** AI second opinion: advisory text stored in ai_review. Never touches result, matchedRuleId or the owner's decision. */
+export async function generateAiReview(form: FormData) {
+  const user = await requireWrite("surveys");
+  const id = idSchema.parse(form.get("id"));
+  let target: string;
+  try {
+    if (!aiReviewConfigured()) throw new Error("AI review is not set up. Ask the administrator to set ANTHROPIC_API_KEY");
+    const db = await getDb();
+    const s = await loadSurvey(db, id);
+    const facts = factsOf(s);
+    const rec = parseRecommendation(s.result) ?? await computeFor(db, facts);
+    const review = await reviewSurveyWithAI(facts, rec, surveyExtras(s));
+    if (!review) throw new Error("The AI review could not be written right now. Try again in a minute");
+    await db.update(siteSurveys).set({ aiReview: review }).where(eq(siteSurveys.id, id));
+    await audit(db, user.id, "update", "site_survey", id, { aiReview: true, model: review.model, points: review.pointsToCheck.length });
+    revalidateSurvey(id);
+    target = withMsg(`/site-surveys/${id}`, "ok", "AI second opinion added");
   } catch (e) {
     target = withMsg(`/site-surveys/${id}`, "err", errMsg(e));
   }
