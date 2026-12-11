@@ -139,6 +139,8 @@ export function splitGst(taxAmount: number, interState: boolean): { cgst: number
 
 export type TallyLedgerNames = {
   sales: string; purchase: string;
+  /** Optional separate ledgers for inter-state (IGST) sales and purchases, e.g. "Igst Sales @18%". Blank = use sales / purchase. */
+  salesInterstate: string; purchaseInterstate: string;
   cgstOutput: string; sgstOutput: string; igstOutput: string;
   cgstInput: string; sgstInput: string; igstInput: string;
   roundOff: string; cash: string; bank: string;
@@ -149,7 +151,7 @@ export type TallyVoucherTypes = {
 };
 
 export const DEFAULT_LEDGERS: TallyLedgerNames = {
-  sales: "Sales Account", purchase: "Purchase Account",
+  sales: "Sales Account", purchase: "Purchase Account", salesInterstate: "", purchaseInterstate: "",
   cgstOutput: "Output CGST", sgstOutput: "Output SGST", igstOutput: "Output IGST",
   cgstInput: "Input CGST", sgstInput: "Input SGST", igstInput: "Input IGST",
   roundOff: "Round Off", cash: "Cash", bank: "Bank Account",
@@ -367,8 +369,11 @@ export function buildTradeVoucher(doc: TradeDoc, o: BuildOptions): VoucherModel 
   const output = OUTPUT_SIDE[doc.kind];
   const counter = (x: number) => r2(partyDebit ? x : -x);
   const L = o.ledgers;
-  const mainLedger = output ? L.sales : L.purchase;
   const inter = isInterState(o.companyState, { gstin: doc.partyGstin, state: doc.partyState });
+  // Inter-state documents go to the IGST sales/purchase ledger when the company keeps one (e.g. "Igst Sales @18%").
+  const mainLedger = output
+    ? (inter && L.salesInterstate ? L.salesInterstate : L.sales)
+    : (inter && L.purchaseInterstate ? L.purchaseInterstate : L.purchase);
   const total = r2(doc.total);
   const tax = r2(doc.taxAmount);
   const lines = doc.lines.filter((l) => Number(l.qty) !== 0 || Number(l.amount) !== 0);

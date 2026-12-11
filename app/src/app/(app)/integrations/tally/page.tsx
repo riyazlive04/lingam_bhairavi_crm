@@ -352,6 +352,14 @@ export default async function TallyPage({ searchParams }: { searchParams: Promis
                 <Input name={`ledger_${k}`} defaultValue={cfg.ledgers[k]} required maxLength={120} data-help={i === 0 ? "tally-ledgers" : undefined} />
               </Field>
             ))}
+            {([
+              ["salesInterstate", "Inter-state sales ledger", "For customers outside your state (IGST), for example Igst Sales @18%. Leave blank to use the sales ledger."],
+              ["purchaseInterstate", "Inter-state purchase ledger", "For suppliers outside your state (IGST). Leave blank to use the purchase ledger."],
+            ] as const).map(([k, label, hint]) => (
+              <Field key={k} label={label} hint={hint}>
+                <Input name={`ledger_${k}`} defaultValue={cfg.ledgers[k]} maxLength={120} />
+              </Field>
+            ))}
           </FormSection>
 
           <FormSection title="Voucher types" description="Change only if your Tally uses renamed voucher types." columns={3}>
