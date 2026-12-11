@@ -12,7 +12,7 @@ import type { Role } from "@/lib/constants";
 import { buttonClass } from "../ui";
 import { useHelp } from "../help/help-provider";
 import { topicsForRole } from "../help/logic";
-import { WELCOME_LATER_KEY, WELCOME_REPLAY_EVENT, digestPending, shouldShowWelcome, welcomeFor, welcomeSeenKey } from "./logic";
+import { WELCOME_REPLAY_EVENT, digestPending, shouldShowWelcome, welcomeFor, welcomeLaterKey, welcomeSeenKey } from "./logic";
 
 const read = (s: Storage | undefined, k: string) => { try { return s?.getItem(k) ?? null; } catch { return null; } };
 const write = (s: Storage | undefined, k: string, v: string) => { try { s?.setItem(k, v); } catch { /* storage blocked */ } };
@@ -31,14 +31,14 @@ export function WelcomeDialog({ userId, userName, role }: { userId: number; user
     const check = () => {
       const show = shouldShowWelcome({
         seen: read(window.localStorage, welcomeSeenKey(userId)) === "1",
-        later: read(window.sessionStorage, WELCOME_LATER_KEY) === "1",
+        later: read(window.sessionStorage, welcomeLaterKey(userId)) === "1",
         digestOnScreen: !!document.querySelector('[data-help="digest-panel"]'),
         digestCookie: digestPending(document.cookie),
         waitedMs: Date.now() - began,
       });
       if (show) { setOpen(true); return; }
       // Nothing more to wait for once it has been seen or put off.
-      if (read(window.localStorage, welcomeSeenKey(userId)) === "1" || read(window.sessionStorage, WELCOME_LATER_KEY) === "1") return;
+      if (read(window.localStorage, welcomeSeenKey(userId)) === "1" || read(window.sessionStorage, welcomeLaterKey(userId)) === "1") return;
       timer = window.setTimeout(check, 1000);
     };
     timer = window.setTimeout(check, 1200);
@@ -53,7 +53,7 @@ export function WelcomeDialog({ userId, userName, role }: { userId: number; user
   }, []);
 
   const start = useCallback(() => { write(window.localStorage, welcomeSeenKey(userId), "1"); setOpen(false); }, [userId]);
-  const later = useCallback(() => { write(window.sessionStorage, WELCOME_LATER_KEY, "1"); setOpen(false); }, []);
+  const later = useCallback(() => { write(window.sessionStorage, welcomeLaterKey(userId), "1"); setOpen(false); }, [userId]);
 
   const showMe = useCallback(async () => {
     start();

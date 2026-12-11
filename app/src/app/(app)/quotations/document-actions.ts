@@ -15,7 +15,7 @@ import { audit } from "@/lib/audit";
 import { diffFields } from "@/lib/audit-diff";
 import { publicError } from "@/lib/errors";
 import { canApproveTechBoq, canWrite } from "@/lib/rbac";
-import { isEditableStatus } from "@/lib/quotations";
+import { isQuoteLocked } from "@/lib/price-controls";
 import { assertQuoteInScope } from "@/lib/record-scope-server";
 import {
   DEFAULT_AMC_INCLUSIONS, OFFER_TYPES, amcTotal, applySelection, defaultAmcOptions, getOfferTemplateOverrides, getRefillRateCard, nextTechBoqStatus,
@@ -45,7 +45,8 @@ async function loadEditable(db: DB, id: number) {
   const [q] = await db.select().from(quotations).where(eq(quotations.id, id));
   if (!q) throw new Error("Quotation not found");
   await assertQuoteInScope(q); // v5: sales changes only its own quotations
-  if (!isEditableStatus(q.status)) throw new Error(`A ${q.status} quotation can't be changed. Use Revise instead`);
+  // v5: once issued (sent, or a draft that was sent before) the customer copy is locked; changes go through Revise
+  if (isQuoteLocked(q)) throw new Error("This quotation has been issued and is locked. Use Revise to make a new revision");
   return q;
 }
 function revalidateDocs(id: number) {

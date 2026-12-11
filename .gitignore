@@ -4,6 +4,8 @@ node_modules/
 .next/
 .vercel/
 *.mp4
+# training videos served on the Help page must ship with the app
+!app/public/help/videos/*.mp4
 .data/
 work/audio/
 work/transcript_raw.md

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { ROLES, type Role } from "@/lib/constants";
 import { GUIDES } from "@/content/guides.generated";
 import { TRAINING_VIDEOS } from "@/content/help/videos.generated";
-import { ROLE_SOP, digestPending, shouldShowWelcome, welcomeFor, welcomeSeenKey } from "@/components/onboarding/logic";
+import { ROLE_SOP, digestPending, shouldShowWelcome, welcomeFor, welcomeLaterKey, welcomeSeenKey } from "@/components/onboarding/logic";
 
 const roles = Object.keys(ROLES) as Role[];
 const base = { seen: false, later: false, digestOnScreen: false, digestCookie: false, waitedMs: 0 };
@@ -24,6 +24,7 @@ describe("first-login welcome", () => {
 
   it("keys 'seen' per user", () => {
     expect(welcomeSeenKey(7)).not.toBe(welcomeSeenKey(8));
+    expect(welcomeLaterKey(7)).not.toBe(welcomeLaterKey(8)); // "Later" by one user must not hide the welcome for the next user on the same tab
   });
 
   it("reads the digest cookie exactly", () => {

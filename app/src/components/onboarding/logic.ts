@@ -28,8 +28,8 @@ export function welcomeFor(role: Role, videos: TrainingVideo[] = TRAINING_VIDEOS
 
 /** localStorage key: "seen" is per user, so a shared office PC still greets each new joiner once. */
 export const welcomeSeenKey = (userId: number | string) => `lbe-welcome-seen:${userId}`;
-/** sessionStorage key: "Later" only hides it until the next sign-in or new tab. */
-export const WELCOME_LATER_KEY = "lbe-welcome-later";
+/** sessionStorage key: "Later" only hides it for this user until the next sign-in or new tab (per user, so another person signing in on the same tab is still greeted). */
+export const welcomeLaterKey = (userId: number | string) => `lbe-welcome-later:${userId}`;
 /** Window event the Help page's "Replay the welcome" button fires. */
 export const WELCOME_REPLAY_EVENT = "lbe:welcome-replay";
 
