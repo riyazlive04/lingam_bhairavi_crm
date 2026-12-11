@@ -17,7 +17,7 @@ const errMsg = (e: unknown) => (e instanceof z.ZodError ? e.issues.map((i) => i.
 const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 const on = (f: FormData, k: string) => f.get(k) === "on" || f.get(k) === "true";
 
-const LEDGER_KEYS = ["sales", "purchase", "cgstOutput", "sgstOutput", "igstOutput", "cgstInput", "sgstInput", "igstInput", "roundOff", "cash", "bank"] as const;
+const LEDGER_KEYS = ["sales", "purchase", "salesInterstate", "purchaseInterstate", "cgstOutput", "sgstOutput", "igstOutput", "cgstInput", "sgstInput", "igstInput", "roundOff", "cash", "bank"] as const;
 const VTYPE_KEYS = ["sales", "purchase", "receipt", "payment", "creditNote", "debitNote"] as const;
 const PUSH_KEYS = ["customers", "vendors", "stockItems", "sales", "purchases", "receipts", "payments", "creditNotes", "debitNotes"] as const;
 

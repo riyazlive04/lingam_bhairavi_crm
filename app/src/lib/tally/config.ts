@@ -18,6 +18,9 @@ const name = (label: string) => z.string().trim().min(1, `${label} is required`)
 
 export const ledgersSchema = z.object({
   sales: name("Sales ledger"), purchase: name("Purchase ledger"),
+  /** optional: inter-state (IGST) sales / purchase ledgers; blank = use sales / purchase */
+  salesInterstate: z.string().trim().max(120, "Inter-state sales ledger is too long").default(""),
+  purchaseInterstate: z.string().trim().max(120, "Inter-state purchase ledger is too long").default(""),
   cgstOutput: name("Output CGST ledger"), sgstOutput: name("Output SGST ledger"), igstOutput: name("Output IGST ledger"),
   cgstInput: name("Input CGST ledger"), sgstInput: name("Input SGST ledger"), igstInput: name("Input IGST ledger"),
   roundOff: name("Round off ledger"), cash: name("Cash ledger"), bank: name("Bank ledger"),

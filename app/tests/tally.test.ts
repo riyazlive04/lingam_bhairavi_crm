@@ -141,6 +141,25 @@ describe("sign conventions and balance", () => {
     expect(amountOf(dn, "Input SGST")).toBe(900);
     for (const v of [p, cn, dn]) expect(voucherBalance(v)).toBe(0);
   });
+  it("inter-state documents use the IGST sales / purchase ledger when one is set", () => {
+    const L = { ...DEFAULT_LEDGERS, sales: "Local Sales @18%", salesInterstate: "Igst Sales @18%", purchase: "Local Purchase@18%", purchaseInterstate: "Igst Purchase @18%" };
+    const o = { ...opts, ledgers: L };
+    const local = buildTradeVoucher(sale({ partyGstin: TN_GSTIN }), o);
+    expect(amountOf(local, "Local Sales @18%")).toBe(10000);
+    expect(amountOf(local, "Igst Sales @18%")).toBeUndefined();
+    const inter = buildTradeVoucher(sale({ partyGstin: KA_GSTIN }), o);
+    expect(amountOf(inter, "Igst Sales @18%")).toBe(10000);
+    expect(amountOf(inter, "Local Sales @18%")).toBeUndefined();
+    expect(amountOf(inter, "Output IGST")).toBe(1800);
+    const cn = buildTradeVoucher(sale({ kind: "credit_note", partyGstin: KA_GSTIN, reference: "LBE/INV/2026-27/0001" }), o);
+    expect(amountOf(cn, "Igst Sales @18%")).toBe(-10000);
+    const pur = buildTradeVoucher(sale({ kind: "purchase", partyGstin: KA_GSTIN, reference: "VB-1" }), o);
+    expect(amountOf(pur, "Igst Purchase @18%")).toBe(-10000);
+    // blank inter-state ledger falls back to the main ledger
+    const fallback = buildTradeVoucher(sale({ partyGstin: KA_GSTIN }), { ...opts, ledgers: { ...L, salesInterstate: "" } });
+    expect(amountOf(fallback, "Local Sales @18%")).toBe(10000);
+    for (const v of [local, inter, cn, pur, fallback]) expect(voucherBalance(v)).toBe(0);
+  });
   it("round off takes the paise so every voucher balances", () => {
     const v = buildTradeVoucher(sale({ subtotal: 10000.4, taxAmount: 1800.07, total: 11800 }), opts);
     expect(amountOf(v, "Round Off")).toBe(-0.47);
