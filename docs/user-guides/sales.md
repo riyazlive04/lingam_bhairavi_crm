@@ -16,6 +16,7 @@ What changes for you: you **no longer need to call suppliers for every price**. 
 - Your work is mostly in the **Sell** group of the menu: **Quotations**, **Import BOQ**, **Follow-ups**, **Customers** and **BOQ templates**. You will also use **Orders & delivery** and **Returns** (under **Deliver**), **AMC**, **Service calls** and **Refills** (under **Service**), and **Projects** and **Expenses** (under **Projects & site**).
 - The **New** button in the top bar starts a **New quotation**, an **Import BOQ**, a **New expense** or a **New service call** in one click.
 - On a phone, the tab bar at the bottom gives you **Home**, **Quotations**, **Follow-ups** and **Orders & delivery**. Tap **More** for everything else.
+- You see only your own leads, quotations and follow-ups. When you mark a lead or quotation lost, the coordinator calls the customer to verify it.
 
 ## 1. Daily workflow
 

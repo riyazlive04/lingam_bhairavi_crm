@@ -82,6 +82,13 @@ The office may ask you to do the site survey. It works out the fire protection s
 
 The **AI second opinion** card (button **Get AI opinion**) may list points to measure again. Check them at the site. It never decides which systems are required.
 
+### Fire licence application (Form 3)
+The client files Form 3 (Appendix III) with the Divisional Officer, Fire & Rescue Services. The CRM fills it from the survey.
+1. On the survey, click **Fire licence (Form 3)**. Client, address, occupancy, floors, road width, the recommended systems and the water tank are already filled in.
+2. Click **Edit details**. At the building, type the rows only the client's papers or the site can answer: walls, emergency doors, windows, roof, staircases, buildings on each side (North, South, East, West), nearest hydrant, fire station, watchman.
+3. Click **Save Form 3**. A row you change is kept; clear it to go back to the survey's answer.
+4. Click **Print or save PDF**. The building owner signs it.
+
 ## Quick help
 
 **Can I attach a photo of the bill?**
