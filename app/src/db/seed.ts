@@ -19,6 +19,7 @@ import {
 } from "./seed-data/demo";
 import { seedV2Demo } from "./seed-v2";
 import { seedV3Demo, seedV3Reference } from "./seed-v3";
+import { V5_DEMO_USERS, seedV5Reference } from "./seed-v5";
 
 // ------------------------------------------------------------------ helpers
 function mulberry32(seed: number) {
@@ -101,6 +102,8 @@ export async function seed(db: DB): Promise<void> {
     { key: "engineer", name: "Senthil Kumar (Site Engineer)", email: "engineer@lbe.demo", role: "engineer", phone: "+91 9442000105" },
     { key: "engineer2", name: "Arun Prakash (Site Engineer)", email: "engineer2@lbe.demo", role: "engineer", phone: "+91 9442000106" },
     { key: "store", name: "Murali (Stores)", email: "store@lbe.demo", role: "store", phone: "+91 9442000107" },
+    // v5 roles (Quotation Reference Pack); also added to older demo databases by seedV5Demo
+    ...V5_DEMO_USERS.map((u) => ({ key: u.role, ...u })),
   ];
   const userIds = await db.insert(s.users)
     .values(userDefs.map((u) => ({ name: u.name, email: u.email, role: u.role, phone: u.phone, passwordHash: pw })))
@@ -872,5 +875,12 @@ export async function seed(db: DB): Promise<void> {
   await db.insert(s.settings).values([
     { key: "migrations.v3_reference_done", value: true },
     { key: "migrations.v3_demo_seeded", value: true },
+  ]).onConflictDoNothing();
+
+  // ---------------------------------------------------------------- version 5 (price categories, pricing / company defaults)
+  await seedV5Reference(db);
+  await db.insert(s.settings).values([
+    { key: "migrations.v5_reference_done", value: true },
+    { key: "migrations.v5_demo_users_done", value: true },
   ]).onConflictDoNothing();
 }

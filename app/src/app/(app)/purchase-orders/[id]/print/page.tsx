@@ -1,22 +1,27 @@
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { asc, eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { items, projects, purchaseOrderLines, purchaseOrders, salesOrders, users, vendors } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
+import { canSeeVendorRates } from "@/lib/rbac";
 import { fmtDate, money, pct, qty, round2 } from "@/lib/format";
 import { DEFAULT_PO_TERMS } from "@/lib/purchase-orders";
 import { amountInWords, getCompany } from "@/lib/billing";
+import { getDocPrintBranding } from "@/lib/document-settings";
 import { gstSummary, isIntraState } from "@/lib/returns";
 import { DocNotes, DocSignature, DocTable, DocTotals, DocumentSheet, GstSummaryTable } from "@/components/patterns";
 
 export const metadata = { title: "Purchase order" };
 
 export default async function PrintPurchaseOrderPage({ params }: { params: Promise<{ id: string }> }) {
-  await requireUser("purchaseOrders");
+  const user = await requireUser("purchaseOrders");
+  // v5: the printed PO carries vendor rates, so only roles that may see them can print it
+  if (!canSeeVendorRates(user.role)) redirect("/forbidden");
   const { id: idStr } = await params;
   const id = Number(idStr);
   if (!Number.isInteger(id) || id <= 0) notFound();
   const db = await getDb();
+  const branding = await getDocPrintBranding(db); // v5: owner's logo, signatory, signature and stamp
   const [row] = await db.select({ po: purchaseOrders, vendor: vendors, soNumber: salesOrders.number, projectName: projects.name, siteAddress: projects.siteAddress, raisedBy: users.name, raisedPhone: users.phone })
     .from(purchaseOrders)
     .leftJoin(vendors, eq(vendors.id, purchaseOrders.vendorId))
@@ -41,7 +46,7 @@ export default async function PrintPurchaseOrderPage({ params }: { params: Promi
 
   return (
     <DocumentSheet
-      company={company}
+      company={{ ...company, logo: branding.logo }}
       title="Purchase order"
       numberLabel="PO no."
       number={po.number}
@@ -104,7 +109,7 @@ export default async function PrintPurchaseOrderPage({ params }: { params: Promi
 
       {row.raisedBy && <DocNotes><p>Raised by {row.raisedBy}{row.raisedPhone ? ` · ${row.raisedPhone}` : ""}</p></DocNotes>}
 
-      <DocSignature company={company.name} />
+      <DocSignature company={company.name} signatory={branding.signatory} />
     </DocumentSheet>
   );
 }

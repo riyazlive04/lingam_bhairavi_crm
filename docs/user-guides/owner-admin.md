@@ -116,6 +116,9 @@ Sales or the site engineer answers the survey at the building. The rule table th
 
 If the rule table was changed after the survey was saved, the survey says so. Click **Check again** to use the current rules. To change a survey you already approved, open the **More** menu (the **…** button) and click **Reopen**, then **Yes, reopen**.
 
+### Fire licence application (Form 3)
+Every survey has a **Fire licence (Form 3)** button. It opens Form 3 (Appendix III) filled from the survey: client, address, occupancy, floors, road width, the systems you approved and the water tank. Click **Edit details** to type the rest, **Save Form 3**, then **Print or save PDF** for the client to sign. It is addressed to the Krishnagiri Division by default; change **Division** for other districts.
+
 ### AI second opinion on a survey (advisory only)
 On a survey, the card **AI second opinion** can read the answers and the rule result. It points out answers worth measuring again and site risks the table does not cover.
 1. Click **Get AI opinion**. It takes up to a minute.

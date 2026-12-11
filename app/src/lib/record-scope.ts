@@ -1,0 +1,38 @@
+/**
+ * v5 record scope (Quotation Reference Pack, "Sales: assigned leads ... Enforce permissions on server").
+ * A salesperson sees and changes only their own leads, quotations and follow-ups. Admin, operations,
+ * coordinator, accounts and purchase keep the whole book (their module access is still checked by rbac).
+ *
+ * Ownership as stored today:
+ * - quotation: quotations.prepared_by (set to the creator; revisions and duplicates go to whoever made them)
+ * - lead: leads.owner_id, or leads.created_by while the lead has no owner
+ * - follow-up: through its quotation
+ * Maintainer: Sirah Digital.
+ */
+import { and, eq, isNull, or, type SQL } from "drizzle-orm";
+import { leads, quotations } from "@/db/schema";
+import type { Role } from "./constants";
+
+type Who = { id: number; role: Role };
+
+/** Roles limited to their own records. */
+export const isOwnRecordsOnly = (role: Role | undefined) => role === "sales";
+
+/** Extra WHERE for quotation lists (undefined = no limit). Follow-up lists join quotations and use the same scope. */
+export function quoteScope(user: Who): SQL | undefined {
+  return isOwnRecordsOnly(user.role) ? eq(quotations.preparedBy, user.id) : undefined;
+}
+
+/** Extra WHERE for lead lists (undefined = no limit). */
+export function leadScope(user: Who): SQL | undefined {
+  return isOwnRecordsOnly(user.role) ? or(eq(leads.ownerId, user.id), and(isNull(leads.ownerId), eq(leads.createdBy, user.id))) : undefined;
+}
+
+export function canSeeQuote(user: Who, q: { preparedBy: number | null }): boolean {
+  return !isOwnRecordsOnly(user.role) || q.preparedBy === user.id;
+}
+
+export function canSeeLead(user: Who, l: { ownerId: number | null; createdBy: number | null }): boolean {
+  if (!isOwnRecordsOnly(user.role)) return true;
+  return l.ownerId === user.id || (l.ownerId == null && l.createdBy === user.id);
+}

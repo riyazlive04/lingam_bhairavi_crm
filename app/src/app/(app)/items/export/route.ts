@@ -3,7 +3,7 @@ import { and, asc, eq, ilike, or, type SQL } from "drizzle-orm";
 import { getDb } from "@/db";
 import { items, vendors } from "@/db/schema";
 import { getSession } from "@/lib/auth";
-import { canRead, canSeeCost } from "@/lib/rbac";
+import { canRead, canSeeVendorRates } from "@/lib/rbac";
 import { SYSTEMS } from "@/lib/constants";
 import { todayIST } from "@/lib/format";
 import { NB_SIZES, isPriceStale, latestCostOf, normaliseNB, priceAgeDays, suggestedSupplyRate } from "@/lib/items";
@@ -15,7 +15,7 @@ export async function GET(req: Request) {
   const user = await getSession();
   if (!user) return new Response("Not signed in", { status: 401 });
   if (!canRead(user.role, "items")) return new Response("Forbidden", { status: 403 });
-  const seeCost = canSeeCost(user.role);
+  const seeCost = canSeeVendorRates(user.role);
   const url = new URL(req.url);
   const system = url.searchParams.get("system") ?? "";
   const group = url.searchParams.get("group") ?? "";

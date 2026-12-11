@@ -5,7 +5,7 @@ import { Pencil, Printer, Scale, Trash2 } from "lucide-react";
 import { getDb } from "@/db";
 import { auditLog, customers, projects, salesInvoices, salesOrders, salesReturnLines, salesReturns, users } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
-import { canRead, canSeeCost, canWrite } from "@/lib/rbac";
+import { canRead, canSeeVendorRates, canWrite } from "@/lib/rbac";
 import { fmtDate, fmtDateTime, money, qty } from "@/lib/format";
 import { openSalesInvoices } from "@/lib/billing";
 import { maxAdjustable, noteBalance, reasonLabel } from "@/lib/returns";
@@ -41,7 +41,7 @@ export default async function CreditNotePage({ params, searchParams }: { params:
   const write = canWrite(user.role, "returns");
   const billingWrite = canWrite(user.role, "billing");
   const billingRead = canRead(user.role, "billing");
-  const showCost = canSeeCost(user.role);
+  const showCost = canSeeVendorRates(user.role);
   const balance = isPosted ? noteBalance(r.total, r.adjustedAmount) : 0;
 
   const [lines, history, open] = await Promise.all([

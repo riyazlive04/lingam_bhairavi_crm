@@ -18,6 +18,9 @@ export type CompanyForm = {
   website: string;
   bank: { accountName: string; bankName: string; accountNo: string; ifsc: string; branch: string };
   quoteTerms: string;
+  /** v5: brand printed on offers (blank = "Chakraa Fire") and the central office contact printed on customer documents */
+  brand: string;
+  centralContact: string;
 };
 
 export type PricingForm = {
@@ -49,6 +52,8 @@ export function toCompanyForm(o: Record<string, unknown>): CompanyForm {
     website: s(o.website),
     bank: { accountName: s(b.accountName), bankName: s(b.bankName), accountNo: s(b.accountNo), ifsc: s(b.ifsc), branch: s(b.branch) },
     quoteTerms: s(o.quoteTerms ?? o.terms),
+    brand: s(o.brand),
+    centralContact: s(o.centralContact),
   };
 }
 
@@ -72,4 +77,9 @@ export function formatBankDetails(b: CompanyForm["bank"]) {
     b.ifsc && `IFSC: ${b.ifsc}`,
     b.branch && `Branch: ${b.branch}`,
   ].filter(Boolean).join("\n");
+}
+
+/** Upserts one settings row (JSON value). Server code only; actions call it after requireWrite("settings"). */
+export async function writeSetting(db: DB, key: string, value: Record<string, unknown>) {
+  await db.insert(settings).values({ key, value }).onConflictDoUpdate({ target: settings.key, set: { value } });
 }

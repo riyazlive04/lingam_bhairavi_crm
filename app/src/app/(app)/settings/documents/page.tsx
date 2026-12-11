@@ -1,0 +1,125 @@
+import { getDb } from "@/db";
+import { requireUser } from "@/lib/auth";
+import { Field, Flash, Input, Table, Td, Textarea, Th } from "@/components/ui";
+import { FormFooter, FormSection } from "@/components/patterns";
+import { SubmitButton } from "@/components/submit-button";
+import { BRAND_IMAGE_ACCEPT, getDocBranding, getForm3Settings } from "@/lib/document-settings";
+import { DEFAULT_DIVISION } from "@/lib/form3";
+import { STANDARD_REFILL_ROWS, getRefillRateCard } from "@/lib/offer-templates";
+import { saveDocBranding, saveForm3Settings, saveRefillRateCard } from "../document-actions";
+
+export const metadata = { title: "Document settings" };
+
+const IMAGES = [
+  { key: "logo", label: "Logo", hint: "Printed at the top of quotations, invoices and the public verification page. Wide PNG with a transparent or white background works best." },
+  { key: "signature", label: "Signature", hint: "Printed above “Authorised signatory” when printing is switched on below." },
+  { key: "stamp", label: "Company stamp", hint: "Printed next to the signature when printing is switched on below." },
+] as const;
+
+/**
+ * Owner settings for customer documents: logo, authorised signatory, signature and stamp, the refill rate card
+ * (Annexure C) and the Form 3 divisions. Stored as JSON in the settings table. Owner (admin) only.
+ */
+export default async function DocumentSettingsPage({ searchParams }: { searchParams: Promise<{ ok?: string; err?: string }> }) {
+  await requireUser("settings");
+  const sp = await searchParams;
+  const db = await getDb();
+  const [b, card, f3] = await Promise.all([getDocBranding(db), getRefillRateCard(db), getForm3Settings(db)]);
+  const rows = [...(card ?? STANDARD_REFILL_ROWS), ...Array.from({ length: 3 }, () => null)];
+  const num = "text-right";
+
+  return (
+    <div className="space-y-8">
+      <Flash ok={sp.ok} err={sp.err} />
+
+      <form action={saveDocBranding} id="branding" data-help="settings-doc-branding" className="scroll-mt-24 space-y-4">
+        <FormSection title="Authorised signatory" description="Printed under “Authorised signatory” on quotations, invoices, credit notes, purchase orders, challans and receipts.">
+          <Field label="Signatory name"><Input name="signatoryName" maxLength={120} defaultValue={b.signatoryName} placeholder="For example: R. Sundaram" /></Field>
+          <Field label="Designation"><Input name="signatoryDesignation" maxLength={120} defaultValue={b.signatoryDesignation} placeholder="For example: Managing Director" /></Field>
+          <label className="flex items-start gap-2 text-sm text-ink sm:col-span-2" data-help="settings-print-signature">
+            <input type="checkbox" name="printSignature" defaultChecked={b.printSignature} className="mt-1 icon-sm accent-brand-600" />
+            <span>
+              <span className="font-medium">Print signature and stamp on documents</span>
+              <span className="block text-caption text-ink-soft">Off by default. When off, documents print a blank line for a wet signature.</span>
+            </span>
+          </label>
+        </FormSection>
+        <FormSection title="Logo, signature and stamp" description="PNG, JPEG or WebP, up to 300 KB each. SVG is not accepted.">
+          {IMAGES.map((im) => {
+            const current = b[im.key];
+            return (
+              <div key={im.key} className="space-y-2 sm:col-span-2">
+                <Field label={im.label} hint={im.hint}>
+                  <Input type="file" name={im.key} accept={BRAND_IMAGE_ACCEPT} data-help={`settings-${im.key}-upload`} />
+                </Field>
+                {current ? (
+                  <div className="flex flex-wrap items-center gap-4">
+                    <span className="rounded-lg border border-line bg-muted p-2">
+                      {/* eslint-disable-next-line @next/next/no-img-element -- validated data URL from settings */}
+                      <img src={current} alt={`Current ${im.label.toLowerCase()}`} className="h-14 w-auto max-w-[14rem] object-contain" />
+                    </span>
+                    <label className="flex items-center gap-2 text-sm text-ink">
+                      <input type="checkbox" name={`remove_${im.key}`} className="icon-sm accent-brand-600" /> Remove
+                    </label>
+                  </div>
+                ) : <p className="text-caption text-ink-faint">None uploaded.</p>}
+              </div>
+            );
+          })}
+        </FormSection>
+        <FormFooter note="A new file replaces the current one. Applies to every document printed from now on.">
+          <SubmitButton pendingText="Saving…">Save logo and signatory</SubmitButton>
+        </FormFooter>
+      </form>
+
+      <form action={saveRefillRateCard} id="refill-card" data-help="settings-refill-card" className="scroll-mt-24 space-y-3">
+        <div>
+          <h2 className="font-display text-heading font-semibold text-ink">Refill rate card (Annexure C)</h2>
+          <p className="text-sm text-ink-soft">
+            Rows added by “Add standard refill rows” on an extinguisher offer. Edit a row, tick Remove to delete it, or fill a blank row to add one.
+            {card ? "" : " Showing the standard rows until you save your own card."}
+          </p>
+        </div>
+        <input type="hidden" name="count" value={rows.length} />
+        <Table>
+          <thead>
+            <tr>
+              <Th>Extinguisher type</Th><Th>Capacity</Th><Th className="text-right">Refill rate (₹)</Th><Th className="text-right">HPT rate (₹)</Th>
+              <Th className="text-right">Every (months)</Th><Th>Remove</Th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r, i) => (
+              <tr key={i}>
+                <Td><Input name={`type_${i}`} maxLength={80} defaultValue={r?.extinguisherType ?? ""} aria-label={`Row ${i + 1} extinguisher type`} placeholder={r ? undefined : "New row"} className="min-w-32" /></Td>
+                <Td><Input name={`capacity_${i}`} maxLength={40} defaultValue={r?.capacity ?? ""} aria-label={`Row ${i + 1} capacity`} className="min-w-20" /></Td>
+                <Td><Input name={`refill_${i}`} type="number" min={0} step="0.01" inputMode="decimal" defaultValue={r?.refillRate ?? ""} aria-label={`Row ${i + 1} refill rate`} className={`${num} min-w-24`} /></Td>
+                <Td><Input name={`hpt_${i}`} type="number" min={0} step="0.01" inputMode="decimal" defaultValue={r ? r.hptRate : ""} aria-label={`Row ${i + 1} HPT rate`} className={`${num} min-w-24`} /></Td>
+                <Td><Input name={`freq_${i}`} type="number" min={1} max={120} step="1" inputMode="numeric" defaultValue={r?.frequencyMonths ?? 12} aria-label={`Row ${i + 1} frequency in months`} className={`${num} min-w-20`} /></Td>
+                <Td>{r ? <input type="checkbox" name={`remove_${i}`} aria-label={`Remove row ${i + 1}`} className="icon-sm accent-brand-600" /> : null}</Td>
+              </tr>
+            ))}
+          </tbody>
+        </Table>
+        <FormFooter note="Need more rows? Save, and three new blank rows appear.">
+          {card && <SubmitButton name="reset" value="1" variant="ghost" pendingText="Resetting…">Reset to standard rows</SubmitButton>}
+          <SubmitButton pendingText="Saving…">Save rate card</SubmitButton>
+        </FormFooter>
+      </form>
+
+      <form action={saveForm3Settings} id="form3" data-help="settings-form3" className="scroll-mt-24 space-y-4">
+        <FormSection title="Form 3 divisions" description="The Fire and Rescue Services division a fire licence application (Form 3) is addressed to." columns={1}>
+          <Field label="Default division" required hint={`Prefilled on every Form 3 that has no division typed. The original default was ${DEFAULT_DIVISION}.`}>
+            <Input name="defaultDivision" required maxLength={200} defaultValue={f3.defaultDivision} />
+          </Field>
+          <Field label="Other divisions" hint="One per line. Offered as choices on the Form 3 edit page; any other division can still be typed.">
+            <Textarea name="divisions" rows={5} defaultValue={f3.divisions.filter((d) => d !== f3.defaultDivision).join("\n")} placeholder={"Dharmapuri Division, Dharmapuri\nVellore Division, Vellore"} />
+          </Field>
+        </FormSection>
+        <FormFooter>
+          <SubmitButton pendingText="Saving…">Save divisions</SubmitButton>
+        </FormFooter>
+      </form>
+    </div>
+  );
+}

@@ -5,7 +5,7 @@ import { customers } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
 import { todayIST } from "@/lib/format";
 import { getPricingSettings } from "@/lib/pricing";
-import { canSeeCost, canWrite } from "@/lib/rbac";
+import { canSeeBuyingCost, canWrite } from "@/lib/rbac";
 import { EmptyState, Flash, LinkButton } from "@/components/ui";
 import { FormPage } from "@/components/patterns";
 import { BoqImport } from "./_components/boq-import";
@@ -33,7 +33,7 @@ export default async function BoqImportPage({ searchParams }: { searchParams: Pr
 
   const db = await getDb();
   const pricing = await getPricingSettings(db);
-  const showCost = canSeeCost(user.role);
+  const showCost = canSeeBuyingCost(user.role);
   const [custs, catalog] = await Promise.all([
     db.select({ id: customers.id, name: customers.name, city: customers.city }).from(customers).where(eq(customers.active, true)).orderBy(asc(customers.name)),
     loadImportCatalog(db, { withCost: showCost, markupPct: pricing.defaultMarkupPct }),

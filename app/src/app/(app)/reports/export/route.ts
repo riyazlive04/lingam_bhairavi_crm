@@ -1,7 +1,7 @@
 import ExcelJS from "exceljs";
 import { getDb } from "@/db";
 import { getSession } from "@/lib/auth";
-import { canRead, canSeeCost } from "@/lib/rbac";
+import { canRead, canSeeBuyingCost } from "@/lib/rbac";
 import { audit } from "@/lib/audit";
 import { todayIST } from "@/lib/format";
 import {
@@ -23,7 +23,7 @@ type Col = { header: string; width?: number; fmt?: "inr" | "pct" | "qty" };
 export async function GET(req: Request) {
   const user = await getSession();
   if (!user) return new Response("Not signed in", { status: 401 });
-  if (!canRead(user.role, "reports") || !canSeeCost(user.role)) return new Response("Forbidden", { status: 403 });
+  if (!canRead(user.role, "reports") || !canSeeBuyingCost(user.role)) return new Response("Forbidden", { status: 403 });
 
   const url = new URL(req.url);
   const sp = Object.fromEntries(url.searchParams.entries()) as ReportSP;

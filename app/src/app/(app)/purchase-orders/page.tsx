@@ -4,7 +4,7 @@ import { Plus } from "lucide-react";
 import { getDb } from "@/db";
 import { customers, projects, purchaseOrderLines, purchaseOrders, salesOrders, vendors } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
-import { canRead, canWrite } from "@/lib/rbac";
+import { canRead, canSeeVendorRates, canWrite } from "@/lib/rbac";
 import { fmtDate, money, moneyShort, todayIST } from "@/lib/format";
 import { PO_STATUSES, PO_STATUS_LABEL, isPoStatus } from "@/lib/purchase-orders";
 import { Badge, Flash, LinkButton, Select, cx } from "@/components/ui";
@@ -23,6 +23,8 @@ const posInt = (s?: string) => (s && /^\d+$/.test(s) && Number(s) > 0 ? Number(s
 
 export default async function PurchaseOrdersPage({ searchParams }: { searchParams: Promise<SP> }) {
   const user = await requireUser("purchaseOrders");
+  // v5: PO values are vendor rates; sales, operations and store see status only
+  const rates = canSeeVendorRates(user.role);
   const sp = await searchParams;
   const db = await getDb();
   const write = canWrite(user.role, "purchaseOrders");
@@ -116,7 +118,7 @@ export default async function PurchaseOrdersPage({ searchParams }: { searchParam
         </>
       ) },
     { key: "status", header: "Status", card: "badge", cell: ({ po }) => <PoStatusBadge status={po.status} /> },
-    { key: "value", header: "Value", align: "right", card: "amount", nowrap: true, cell: ({ po }) => money(po.total) },
+    ...(rates ? [{ key: "value", header: "Value", align: "right", card: "amount", nowrap: true, cell: ({ po }) => money(po.total) }] as Column<Row>[] : []),
     { key: "recv", header: <span data-help="po-col-received">Received</span>, label: "Received", priority: 3,
       cell: ({ po }) => po.status === "draft" || po.status === "cancelled" ? <span className="text-ink-faint">-</span> : <ProgressBar size="sm" label="Received" value={pctOf.get(po.id) ?? 0} /> },
   ];
@@ -145,9 +147,9 @@ export default async function PurchaseOrdersPage({ searchParams }: { searchParam
       }
       stats={
         <MetricStrip>
-          <div data-help="po-metric-open"><Metric label="Open with vendors" value={moneyShort(summary.openValue)} hint={`${summary.openN} PO${summary.openN === 1 ? "" : "s"} awaiting material`} href={href({ status: "open", page: undefined })} /></div>
+          <div data-help="po-metric-open"><Metric label="Open with vendors" value={rates ? moneyShort(summary.openValue) : summary.openN} hint={`${summary.openN} PO${summary.openN === 1 ? "" : "s"} awaiting material`} href={href({ status: "open", page: undefined })} /></div>
           <div data-help="po-metric-overdue"><Metric label="Overdue deliveries" value={summary.overdueN} tone={summary.overdueN > 0 ? "bad" : "default"} hint="Past the expected date" href={href({ status: "overdue", page: undefined })} /></div>
-          <Metric label="Ordered this month" value={moneyShort(summary.monthValue)} />
+          {rates && <Metric label="Ordered this month" value={moneyShort(summary.monthValue)} />}
           <Metric label="Drafts to send" value={summary.drafts} tone={summary.drafts > 0 ? "warn" : "default"} href={href({ status: "draft", page: undefined })} />
         </MetricStrip>
       }

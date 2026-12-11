@@ -6,6 +6,7 @@ import { customers, deliveries, deliveryLines, items, projects, salesOrderLines,
 import { requireUser } from "@/lib/auth";
 import { fmtDate, qty } from "@/lib/format";
 import { getCompany } from "@/lib/billing";
+import { getDocPrintBranding } from "@/lib/document-settings";
 import { DocNotes, DocSignature, DocTable, DocumentSheet } from "@/components/patterns";
 
 export const metadata = { title: "Delivery challan" };
@@ -16,6 +17,7 @@ export default async function ChallanPage({ params }: { params: Promise<{ id: st
   const orderId = Number(id), delId = Number(deliveryId);
   if (!Number.isInteger(orderId) || !Number.isInteger(delId)) notFound();
   const db = await getDb();
+  const branding = await getDocPrintBranding(db); // v5: owner's logo, signatory, signature and stamp
 
   const [d] = await db.select().from(deliveries).where(and(eq(deliveries.id, delId), eq(deliveries.orderId, orderId)));
   if (!d) notFound();
@@ -44,7 +46,7 @@ export default async function ChallanPage({ params }: { params: Promise<{ id: st
 
   return (
     <DocumentSheet
-      company={company}
+      company={{ ...company, logo: branding.logo }}
       title="Delivery challan"
       numberLabel="Challan no."
       number={d.number}
@@ -78,7 +80,7 @@ export default async function ChallanPage({ params }: { params: Promise<{ id: st
         <p>Material sent for supply against the above purchase order. Not for sale. Please check the quantities and sign the duplicate copy.</p>
       </DocNotes>
 
-      <DocSignature company={company.name} left={<>Received in good condition{d.receivedBy ? `: ${d.receivedBy}` : ""}<span className="block text-[0.6875rem] text-[var(--doc-soft)]">Name, signature and seal</span></>} />
+      <DocSignature company={company.name} signatory={branding.signatory} left={<>Received in good condition{d.receivedBy ? `: ${d.receivedBy}` : ""}<span className="block text-[0.6875rem] text-[var(--doc-soft)]">Name, signature and seal</span></>} />
     </DocumentSheet>
   );
 }

@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { BarChart3, Download, Table2 } from "lucide-react";
 import { getDb } from "@/db";
 import { requireUser } from "@/lib/auth";
-import { canRead, canSeeCost } from "@/lib/rbac";
+import { canRead, canSeeBuyingCost } from "@/lib/rbac";
 import { searchString } from "@/lib/url";
 import { PROJECT_STATUSES, SYSTEMS } from "@/lib/constants";
 import { fmtDate, money0, moneyShort, pct, qty, todayIST } from "@/lib/format";
@@ -41,7 +41,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   const today = todayIST();
   const p = parseReportParams(sp, today);
 
-  if (!canSeeCost(user.role)) {
+  if (!canSeeBuyingCost(user.role)) {
     return (
       <ListPage title={TITLE} density={false} notices={<Flash ok={sp.ok} err={sp.err} />} isEmpty
         empty={<EmptyState title="These reports show buying prices">Ask the admin if you need access.</EmptyState>} />

@@ -4,7 +4,7 @@ import { and, asc, desc, eq, inArray, ne, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { customers, items, projects, purchaseInvoices, salesOrders, stockAllocations, stockMovements, users } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
-import { canRead, canSeeCost, canWrite } from "@/lib/rbac";
+import { canRead, canSeeVendorRates, canWrite } from "@/lib/rbac";
 import { fmtDate, fmtDateTime, money, qty, round2, todayIST } from "@/lib/format";
 import { latestCostOf } from "@/lib/items";
 import { MOVEMENT_TYPES, type MovementType } from "@/lib/stock";
@@ -32,7 +32,7 @@ export default async function StockItemPage({ params, searchParams }: { params: 
   const db = await getDb();
   const [it] = await db.select().from(items).where(eq(items.id, itemId));
   if (!it) notFound();
-  const seeCost = canSeeCost(user.role);
+  const seeCost = canSeeVendorRates(user.role);
   const write = canWrite(user.role, "stock");
   const today = todayIST();
   const role = user.role;
@@ -173,7 +173,8 @@ export default async function StockItemPage({ params, searchParams }: { params: 
             ["Reorder level", it.reorderLevel > 0 ? qty(it.reorderLevel) : "Not set"],
             ["Open allocations", openAllocs],
             ...(seeCost
-              ? [["Value (latest cost)", money(round2(Math.max(0, onHand) * cost))] as [string, string], ["Latest cost", `${money(cost)} / ${it.uom}`] as [string, string]]
+              ? [["Value (latest cost)", money(round2(Math.max(0, onHand) * cost))] as [string, string], ["Latest cost", `${money(cost)} / ${it.uom}`] as [string, string],
+                ...(it.landedCost != null ? [["Landed cost", `${money(it.landedCost)} / ${it.uom}`] as [string, string]] : [])]
               : [["Movements", moves.length] as [string, number]]),
           ]} />
         </SectionCard></div>

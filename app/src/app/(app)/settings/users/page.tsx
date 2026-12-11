@@ -118,9 +118,11 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
         <div data-help="users-roles"><SectionCard title="What each role can do">
           <ul className="grid gap-2 text-sm text-ink-soft sm:grid-cols-2">
             <li><b className="text-ink">Owner or admin</b>: everything, approves expenses, settings.</li>
-            <li><b className="text-ink">Sales</b>: quotations, follow-ups, customers, refills, orders.</li>
-            <li><b className="text-ink">Purchase</b>: purchase invoices, items and prices, vendors.</li>
-            <li><b className="text-ink">Accounts</b>: billing, outstanding, approves expenses.</li>
+            <li><b className="text-ink">Sales</b>: quotations, follow-ups, customers, refills, orders. Selling prices only, no buying cost or markup.</li>
+            <li><b className="text-ink">Purchase</b>: purchase invoices, items and vendor rates, vendors. No quotation estimate or profit.</li>
+            <li><b className="text-ink">Accounts</b>: billing, outstanding, approves expenses, sees buying cost and margin.</li>
+            <li><b className="text-ink">Operations</b>: reads like sales and approves discounts above the sales limit (2 to 4%). No buying cost.</li>
+            <li><b className="text-ink">Coordinator</b>: independent follow-up calls and lost-lead checks. No cost, cannot change prices.</li>
             <li><b className="text-ink">Site engineer</b>: own projects, expense vouchers, refills (no buying prices).</li>
             <li><b className="text-ink">Store</b>: stock and deliveries (no buying prices).</li>
           </ul>

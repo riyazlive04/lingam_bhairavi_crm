@@ -57,6 +57,13 @@
       "when": 1796783826548,
       "tag": "0007_v4_po_files",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1796971553847,
+      "tag": "0008_v5_pricing_controls",
+      "breakpoints": true
     }
   ]
 }

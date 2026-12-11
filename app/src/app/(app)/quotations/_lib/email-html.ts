@@ -60,6 +60,6 @@ export function quotationEmailHtml({ q, customer, lines, company, message, sende
   <p style="font-size:12px;color:#444"><i>${esc(numberToIndianWords(t.grand))}</i></p>
   ${q.terms || company.quoteTerms ? `<p style="font-size:12px"><b>Terms &amp; conditions</b><br>${esc(q.terms || company.quoteTerms).replace(/\n/g, "<br>")}</p>` : ""}
   <p>We look forward to your valued order. Please feel free to contact us for any clarification.</p>
-  <p>Regards,<br>${esc(senderName)}<br><b>${esc(company.name)}</b><br>${esc(company.address)}${company.phone ? `<br>Ph: ${esc(company.phone)}` : ""}${company.email ? `<br>${esc(company.email)}` : ""}</p>
+  <p>Regards,<br>${esc(senderName)}<br><b>${esc(company.name)}</b><br>${esc(company.address)}${company.phone ? `<br>Ph: ${esc(company.phone)}` : ""}${company.email ? `<br>${esc(company.email)}` : ""}${company.centralContact ? `<br>For verification or negotiation, contact our central office: ${esc(company.centralContact)}` : ""}</p>
 </div>`;
 }

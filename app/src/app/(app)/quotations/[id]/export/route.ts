@@ -6,6 +6,7 @@ import { customers, quotationLines, quotations } from "@/db/schema";
 import { getSession } from "@/lib/auth";
 import { audit } from "@/lib/audit";
 import { canRead } from "@/lib/rbac";
+import { canSeeQuote } from "@/lib/record-scope";
 import { SYSTEMS, type SystemKey } from "@/lib/constants";
 import { fmtDate } from "@/lib/format";
 import { computeQuoteTotals } from "@/lib/pricing";
@@ -30,7 +31,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
 
   const db = await getDb();
   const [q] = await db.select().from(quotations).where(eq(quotations.id, id));
-  if (!q) return new Response("Not found", { status: 404 });
+  if (!q || !canSeeQuote(user, q)) return new Response("Not found", { status: 404 }); // v5: sales exports only its own quotations
   const [[cust], allLines, company] = await Promise.all([
     db.select().from(customers).where(eq(customers.id, q.customerId)),
     db.select().from(quotationLines).where(eq(quotationLines.quotationId, id)).orderBy(asc(quotationLines.sortOrder), asc(quotationLines.id)),

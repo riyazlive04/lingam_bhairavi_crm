@@ -14,6 +14,8 @@ export const ROLE_SOP: Record<Role, { slug: string; title: string }> = {
   accounts: { slug: "accounts", title: "Accounts" },
   engineer: { slug: "site-engineer", title: "Site engineer" },
   store: { slug: "store", title: "Store" },
+  operations: { slug: "operations", title: "Operations" },
+  coordinator: { slug: "coordinator", title: "Coordinator" },
 };
 
 export type Welcome = { video: TrainingVideo | null; sopHref: string; sopTitle: string };

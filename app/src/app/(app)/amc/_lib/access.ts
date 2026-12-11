@@ -1,4 +1,4 @@
-import { canRead, canSeeCost, canWrite } from "@/lib/rbac";
+import { canRead, canSeeSellingValues, canWrite } from "@/lib/rbac";
 import type { Role } from "@/lib/constants";
 
 /**
@@ -13,7 +13,7 @@ export function amcAccess(role: Role) {
   return {
     write,
     manage,
-    money: canSeeCost(role),
+    money: canSeeSellingValues(role),
     billing: canRead(role, "billing"),
   };
 }

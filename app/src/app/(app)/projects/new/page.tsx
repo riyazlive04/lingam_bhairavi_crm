@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { getDb } from "@/db";
 import { requireUser } from "@/lib/auth";
-import { canSeeCost, canWrite } from "@/lib/rbac";
+import { canSeeBuyingCost, canWrite } from "@/lib/rbac";
 import { Flash } from "@/components/ui";
 import { FormPage } from "@/components/patterns";
 import { ProjectForm } from "../_components/project-form";
@@ -16,7 +16,7 @@ export default async function NewProjectPage({ searchParams }: { searchParams: P
       notices={<Flash err={sp.err} />}>
       <ProjectForm
         db={db}
-        showFinancials={canSeeCost(user.role)}
+        showFinancials={canSeeBuyingCost(user.role)}
         canAssign={user.role !== "engineer"}
         values={{
           status: "planning",

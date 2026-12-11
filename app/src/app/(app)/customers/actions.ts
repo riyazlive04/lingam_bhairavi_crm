@@ -8,6 +8,7 @@ import { getDb } from "@/db";
 import { customers } from "@/db/schema";
 import { requireWrite } from "@/lib/auth";
 import { audit } from "@/lib/audit";
+import { getCustomerDefaults } from "@/lib/document-settings";
 import { firstErr, formObj, optStr, partyBase } from "../vendors/_components/party-schema";
 
 const customerSchema = z.object({
@@ -26,8 +27,11 @@ export async function createCustomer(fd: FormData) {
   try {
     const dup = await db.select({ id: customers.id }).from(customers).where(sql`lower(${customers.name}) = lower(${p.data.name})`);
     if (dup.length) throw new Error(`A customer named “${p.data.name}” already exists`);
-    const [c] = await db.insert(customers).values({ ...p.data, autoReminders: fd.get("autoReminders") === "on" }).returning({ id: customers.id });
-    await audit(db, user.id, "create", "customer", c.id, { name: p.data.name });
+    // No limit typed: use the owner's default for new customers (Settings › Customers; 0 = no limit when not set)
+    const typed = String(fd.get("creditLimit") ?? "").trim();
+    const creditLimit = typed === "" ? (await getCustomerDefaults(db)).creditLimit : p.data.creditLimit;
+    const [c] = await db.insert(customers).values({ ...p.data, creditLimit, autoReminders: fd.get("autoReminders") === "on" }).returning({ id: customers.id });
+    await audit(db, user.id, "create", "customer", c.id, { name: p.data.name, creditLimit, creditLimitFromDefault: typed === "" });
     target = `/customers/${c.id}?ok=` + encodeURIComponent("Customer created");
   } catch (e) {
     target = "/customers/new?err=" + encodeURIComponent(publicError(e, "Could not create customer"));

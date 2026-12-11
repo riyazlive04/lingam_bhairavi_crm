@@ -122,6 +122,25 @@ async function upgradeExisting(db: DB) {
   } catch (e) {
     console.error("[db] TNFRS rule load failed (boot continues):", e);
   }
+  try {
+    const { eq } = await import("drizzle-orm");
+    const flag = async (key: string) => (await db.select().from(schema.settings).where(eq(schema.settings.key, key)).limit(1))[0]?.value === true;
+    const mark = (key: string) => db.insert(schema.settings).values({ key, value: true })
+      .onConflictDoUpdate({ target: schema.settings.key, set: { value: true } });
+    const { seedV5Reference, seedV5DemoUsers } = await import("./seed-v5");
+    // v5 (Quotation Reference Pack): price categories + pricing / company defaults, never overwriting owner values
+    if (!(await flag("migrations.v5_reference_done"))) {
+      await seedV5Reference(db);
+      await mark("migrations.v5_reference_done");
+    }
+    // demo logins for the new roles: only on the demo database (never on a production DATABASE_URL unless asked)
+    if ((isDemoDatabase() || process.env.SEED_V2_DEMO === "1") && !(await flag("migrations.v5_demo_users_done"))) {
+      await seedV5DemoUsers(db);
+      await mark("migrations.v5_demo_users_done");
+    }
+  } catch (e) {
+    console.error("[db] version 5 upgrade step failed (boot continues):", e);
+  }
 }
 
 async function init(): Promise<DB> {

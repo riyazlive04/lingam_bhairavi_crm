@@ -136,6 +136,10 @@ export type CompanySettings = {
   gstin: string;
   quoteTerms: string;
   bankDetails: string;
+  /** v5: brand printed on offers (settings company.brand), default "Chakraa Fire" */
+  brand: string;
+  /** v5: central contact line printed on customer documents (blank = not printed) */
+  centralContact: string;
 };
 
 export const DEFAULT_COMPANY: CompanySettings = {
@@ -154,6 +158,8 @@ export const DEFAULT_COMPANY: CompanySettings = {
     "Quantities are as per BOQ; actuals will be billed as per site measurement.",
   ].join("\n"),
   bankDetails: "",
+  brand: "Chakraa Fire",
+  centralContact: "",
 };
 
 function str(v: unknown, fallback: string): string {
@@ -173,6 +179,8 @@ export function parseCompanySettings(raw: unknown): CompanySettings {
     gstin: str(o.gstin, ""),
     quoteTerms: str(o.quoteTerms ?? o.terms, DEFAULT_COMPANY.quoteTerms),
     bankDetails: str(o.bankDetails ?? o.bank, ""),
+    brand: str(o.brand, DEFAULT_COMPANY.brand),
+    centralContact: str(o.centralContact, ""),
   };
 }
 

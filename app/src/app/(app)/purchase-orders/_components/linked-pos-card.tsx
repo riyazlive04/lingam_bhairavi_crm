@@ -9,7 +9,7 @@ import { getDb } from "@/db";
 import { purchaseOrderLines, purchaseOrders, vendors } from "@/db/schema";
 import { fmtDate, money0 } from "@/lib/format";
 import { poReceivedPct } from "@/lib/purchase-orders";
-import { canRead, canSeeCost } from "@/lib/rbac";
+import { canRead, canSeeVendorRates } from "@/lib/rbac";
 import type { Role } from "@/lib/constants";
 import { ProgressBar, ResponsiveTable, SectionCard, type Column } from "@/components/patterns";
 import { PoStatusBadge } from "./po-bits";
@@ -30,7 +30,7 @@ export async function LinkedPosCard({ role, salesOrderId, projectId, className, 
     : [];
   const link = canRead(role, "purchaseOrders");
   // PO totals are buying prices: hidden from roles that may not see cost (engineers on the order / project page)
-  const showTotal = link || canSeeCost(role);
+  const showTotal = link || canSeeVendorRates(role);
 
   type Po = (typeof pos)[number];
   const columns: Column<Po>[] = [

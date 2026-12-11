@@ -5,6 +5,7 @@ import { customers, items, projects, salesInvoiceLines, salesInvoices, salesOrde
 import { requireUser } from "@/lib/auth";
 import { fmtDate, money, qty, round2 } from "@/lib/format";
 import { amountInWords, getCompany } from "@/lib/billing";
+import { getDocPrintBranding } from "@/lib/document-settings";
 import { DocNotes, DocSignature, DocTable, DocTotals, DocumentSheet, GstSummaryTable } from "@/components/patterns";
 
 export const metadata = { title: "Tax invoice" };
@@ -15,6 +16,7 @@ export default async function InvoicePrintPage({ params }: { params: Promise<{ i
   const invoiceId = Number(id);
   if (!Number.isInteger(invoiceId) || invoiceId <= 0) notFound();
   const db = await getDb();
+  const branding = await getDocPrintBranding(db); // v5: owner's logo, signatory, signature and stamp
   const [row] = await db.select({ inv: salesInvoices, c: customers, po: salesOrders.customerPoNumber, poDate: salesOrders.customerPoDate, projectName: projects.name, site: projects.siteAddress })
     .from(salesInvoices)
     .innerJoin(customers, eq(customers.id, salesInvoices.customerId))
@@ -54,7 +56,7 @@ export default async function InvoicePrintPage({ params }: { params: Promise<{ i
 
   return (
     <DocumentSheet
-      company={company}
+      company={{ ...company, logo: branding.logo }}
       title="Tax invoice"
       numberLabel="Invoice no."
       number={inv.number}
@@ -104,7 +106,7 @@ export default async function InvoicePrintPage({ params }: { params: Promise<{ i
         <p>Payment due within {c.paymentTermsDays} days of invoice date. Interest may be charged on overdue amounts. Subject to Hosur jurisdiction. E. &amp; O.E.</p>
       </DocNotes></div>
 
-      <DocSignature company={company.name} left="Received by (name and signature)" />
+      <DocSignature company={company.name} signatory={branding.signatory} left="Received by (name and signature)" />
     </DocumentSheet>
   );
 }

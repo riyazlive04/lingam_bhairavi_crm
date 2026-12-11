@@ -14,13 +14,15 @@ import type { ReactNode } from "react";
 import { getDb, type DB } from "@/db";
 import { agentRuns, alerts, amcContracts, amcVisits, customers, extinguisherAssets, projects, purchaseInvoices, quotations, salesInvoices, vendors } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
-import { canRead, canSeeCost, canWrite } from "@/lib/rbac";
+import { canRead, canSeeSellingValues, canWrite } from "@/lib/rbac";
 import { ROLES, type Role } from "@/lib/constants";
 import { addDays, addMonths, daysBetween, fmtDate, money0, moneyShort, pct, qty, todayIST } from "@/lib/format";
 import { lastMonths, istDayStart, monthStart, describeDue } from "@/lib/agents/rules";
 import { pendingDeliveryCounts, pendingDeliveryLines, refillsDueByCustomer, topAlerts } from "@/lib/agents/queries";
 import { projectCosts } from "@/lib/agents/hygiene";
 import { monthlyPnl } from "@/lib/reports";
+import { quoteScope } from "@/lib/record-scope"; // v5 follow-up and control
+import { ControlStrip } from "./_components/control-strip";
 import { pendingQtyOf } from "@/lib/orders";
 import { CardLink, EmptyState, buttonClass, cx } from "@/components/ui";
 import { BarChart, Metric, MetricStrip, ResponsiveTable, SectionCard, StatusPill, type Column } from "@/components/patterns";
@@ -139,7 +141,7 @@ export default async function Dashboard() {
   const db = await getDb();
   const today = todayIST();
   const role: Role = user.role;
-  const money = canSeeCost(role);
+  const money = canSeeSellingValues(role);
   const show = {
     quotes: money && canRead(role, "quotations"),
     followups: canRead(role, "followups"),
@@ -172,7 +174,7 @@ export default async function Dashboard() {
     show.refills ? refillsDueByCustomer(db, today, 10, 6) : Promise.resolve([]),
     canRead(role, "quotations")
       ? db.select({ id: quotations.id, number: quotations.number, status: quotations.status, quoteDate: quotations.quoteDate, grandTotal: quotations.grandTotal, customer: customers.name })
-        .from(quotations).innerJoin(customers, eq(customers.id, quotations.customerId)).orderBy(desc(quotations.createdAt), desc(quotations.id)).limit(6)
+        .from(quotations).innerJoin(customers, eq(customers.id, quotations.customerId)).where(quoteScope(user)).orderBy(desc(quotations.createdAt), desc(quotations.id)).limit(6)
       : Promise.resolve([]),
     show.chart ? monthlySeries(db, today) : Promise.resolve([]),
     show.profit ? profitKpi(db, today) : none,
@@ -328,6 +330,7 @@ export default async function Dashboard() {
           <MetricStrip className={cx(g.tiles.length === 3 && "lg:grid-cols-3", g.tiles.length === 2 && "lg:grid-cols-2")}>{g.tiles}</MetricStrip>
         </section>
       ))}
+      <ControlStrip db={db} role={role} /> {/* v5 owner / operations control metrics */}
 
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_24rem]">
         <div className="min-w-0 space-y-4">

@@ -64,7 +64,7 @@ const FIELD_LABEL: Record<string, string> = {
 
 /**
  * One chronological feed of everything that happened on a project.
- * `full` = the viewer may see selling values and buying prices (canSeeCost). Expense amounts show to anyone with spend access.
+ * `full` = the viewer may see selling values and buying prices (canSeeBuyingCost). Expense amounts show to anyone with spend access.
  */
 export async function loadProjectHistory(db: DB, p: ProjectLike, viewer: SessionUser, full: boolean): Promise<HistoryEvent[]> {
   const pid = p.id;

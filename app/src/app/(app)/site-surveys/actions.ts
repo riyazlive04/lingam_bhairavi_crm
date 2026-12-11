@@ -12,6 +12,7 @@ import { getDb, type DB } from "@/db";
 import { boqTemplateLines, boqTemplates, customers, leads, nbcRules, quotationLines, quotations, settings, siteSurveys } from "@/db/schema";
 import { requireWrite } from "@/lib/auth";
 import { audit } from "@/lib/audit";
+import { getCustomerDefaults } from "@/lib/document-settings";
 import { publicError } from "@/lib/errors";
 import { addDays, round2, todayIST } from "@/lib/format";
 import { computeQuoteTotals, costSnapshot, getPricingSettings, suggestRates, type CostSource } from "@/lib/pricing";
@@ -29,6 +30,8 @@ import { addSurveyFile, deleteSurveyFile } from "./_lib/files";
 import { AttachmentError } from "@/lib/attachments";
 import { aiReviewConfigured, reviewSurveyWithAI, surveyExtras } from "@/lib/ai-review";
 import { closeSurveyApprovalAlert, notifySurveyAwaitingApproval } from "./_lib/approval-alert";
+import { FORM3_KEYS, FORM3_MAX, onlyForm3, type Form3Key } from "@/lib/form3";
+import { saveForm3Details } from "./_lib/form3";
 
 // ---------------------------------------------------------------- helpers
 const idSchema = z.coerce.number().int().positive();
@@ -118,7 +121,7 @@ export async function saveSurvey(form: FormData) {
     }
     let customerId = p.customerId;
     if (p.newCustomerName) {
-      const [c] = await db.insert(customers).values({ name: p.newCustomerName, phone: p.newCustomerPhone, city: p.newCustomerCity, type: "customer" })
+      const [c] = await db.insert(customers).values({ name: p.newCustomerName, phone: p.newCustomerPhone, city: p.newCustomerCity, type: "customer", creditLimit: (await getCustomerDefaults(db)).creditLimit })
         .returning({ id: customers.id });
       customerId = c.id;
       await audit(db, user.id, "create", "customer", c.id, { name: p.newCustomerName, via: "site survey" });
@@ -156,7 +159,8 @@ export async function saveSurvey(form: FormData) {
       const s = await loadSurvey(db, p.id);
       const st = parseSurveyStatus(s.status);
       if (st === "approved" || st === "quoted") throw new Error("An approved survey can't be edited. Ask the owner to reopen it");
-      await db.update(siteSurveys).set(values).where(eq(siteSurveys.id, s.id));
+      // Form 3 rows typed on the fire licence page live in the same answers; keep them
+      await db.update(siteSurveys).set({ ...values, answers: { ...onlyForm3(s.answers), ...answers } }).where(eq(siteSurveys.id, s.id));
       id = s.id;
       await audit(db, user.id, "update", "site_survey", id, { group: p.groupCode, subdivision, heightM: p.heightM, rule: result.ruleIds[0] ?? null });
     } else {
@@ -175,6 +179,30 @@ export async function saveSurvey(form: FormData) {
     target = withMsg(`/site-surveys/${id}`, "ok", msg);
   } catch (e) {
     target = withMsg(rawId ? `/site-surveys/${rawId}/edit` : "/site-surveys/new", "err", errMsg(e));
+  }
+  redirect(target);
+}
+
+// ---------------------------------------------------------------- survey: fire licence application (Form 3)
+const form3Schema = z.object(Object.fromEntries(
+  FORM3_KEYS.map((k) => [k, z.string().max(FORM3_MAX, `Keep each answer under ${FORM3_MAX} characters`).optional()]),
+) as Record<Form3Key, z.ZodOptional<z.ZodString>>);
+
+/** Saves the hand-typed rows of Form 3. Allowed at any survey status: it does not change the recommendation. */
+export async function saveForm3(form: FormData) {
+  const user = await requireWrite("surveys");
+  const id = Number(form.get("id")) || 0;
+  let target: string;
+  try {
+    if (!Number.isInteger(id) || id <= 0) throw new Error("Site survey not found");
+    const submitted = form3Schema.parse(Object.fromEntries(FORM3_KEYS.map((k) => [k, form.get(k) ?? undefined])));
+    const db = await getDb();
+    const kept = await saveForm3Details(db, id, submitted);
+    await audit(db, user.id, "update", "site_survey", id, { form3: kept.map((k) => k.slice("form3.".length)) });
+    revalidatePath(`/site-surveys/${id}/form3`);
+    target = withMsg(`/site-surveys/${id}/form3`, "ok", "Form 3 details saved");
+  } catch (e) {
+    target = withMsg(id > 0 ? `/site-surveys/${id}/form3/edit` : "/site-surveys", "err", errMsg(e));
   }
   redirect(target);
 }
@@ -368,7 +396,7 @@ export async function createQuotationFromSurvey(form: FormData) {
     if (!customerId && lead) {
       customerId = lead.customerId;
       if (!customerId) {
-        const [c] = await db.insert(customers).values({ name: lead.company || lead.name, contactPerson: lead.company ? lead.name : null, phone: lead.phone, email: lead.email, city: lead.city, type: "customer" })
+        const [c] = await db.insert(customers).values({ name: lead.company || lead.name, contactPerson: lead.company ? lead.name : null, phone: lead.phone, email: lead.email, city: lead.city, type: "customer", creditLimit: (await getCustomerDefaults(db)).creditLimit })
           .returning({ id: customers.id });
         customerId = c.id;
         await db.update(leads).set({ customerId }).where(eq(leads.id, lead.id));

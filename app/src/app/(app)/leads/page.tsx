@@ -4,14 +4,16 @@ import { CalendarClock, Inbox, Plus, Target, TrendingUp } from "lucide-react";
 import { getDb } from "@/db";
 import { customers, leads, users } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
-import { canRead, canWrite } from "@/lib/rbac";
+import { canRead, canVerifyLost, canWrite } from "@/lib/rbac";
+import { leadScope } from "@/lib/record-scope"; // v5 follow-up and control
+import { lostVerificationCounts } from "@/lib/control-metrics";
 import { addDays, daysBetween, fmtDate, moneyShort, money0, pct, todayIST } from "@/lib/format";
 import {
   conversionRate, followUpState, isFollowUpDue, LEAD_INTEREST_LABEL, LEAD_SOURCES, LEAD_SOURCE_LABEL, LEAD_STATUSES, LEAD_STATUS_LABEL,
   LEAD_STATUS_SEMANTIC, leadSourceLabel, pipelineSummary, statsBySource, type LeadInterest, type LeadStatus,
 } from "@/lib/leads";
 import { qs as toQs } from "@/lib/url";
-import { Flash, LinkButton, Select, cx } from "@/components/ui";
+import { Badge, Flash, LinkButton, Select, cx } from "@/components/ui";
 import {
   FilterPills, ListEmpty, ListFilters, ListPage, Metric, MetricStrip, Pagination, ResponsiveTable, SectionCard, StatusPill, Tabs,
   activeTab, type Column, type FilterPillItem,
@@ -43,10 +45,12 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
       .from(leads)
       .leftJoin(users, eq(users.id, leads.ownerId))
       .leftJoin(customers, eq(customers.id, leads.customerId))
+      .where(leadScope(user)) // v5: sales sees only its own leads
       .orderBy(asc(leads.nextFollowUpDate), desc(leads.id))
       .limit(5000),
     leadOwners(db),
   ]);
+  const lostToVerify = canVerifyLost(user.role) ? (await lostVerificationCounts(db, today)).pending : null; // v5
   type Row = (typeof all)[number];
   const istDay = (d: Date | null) => (d ? new Date(d.getTime() + 5.5 * 3600e3).toISOString().slice(0, 10) : null);
 
@@ -149,7 +153,10 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
       title="Leads"
       subtitle="Every enquiry from first call to closed project: walk-ins, calls, Google, branch messages and cold calls."
       primaryAction={writable && <LinkButton href="/leads/new" data-help="leads-new"><Plus className="icon-sm" aria-hidden /> New lead</LinkButton>}
-      secondaryActions={canRead(user.role, "followups") ? <LinkButton variant="secondary" href="/follow-ups">Quotation follow-ups</LinkButton> : undefined}
+      secondaryActions={<>
+        {lostToVerify != null && <LinkButton variant="secondary" href="/leads/lost-review">Lost to verify{lostToVerify > 0 && <Badge tone="amber">{lostToVerify}</Badge>}</LinkButton>}
+        {canRead(user.role, "followups") && <LinkButton variant="secondary" href="/follow-ups">Quotation follow-ups</LinkButton>}
+      </>}
       tabs={<Tabs label="Lead views" basePath="/leads" params={{ ...params, tab: undefined }} active={view} items={[
         { id: "list", label: "List", count: filtered.length },
         { id: "pipeline", label: "Pipeline" },

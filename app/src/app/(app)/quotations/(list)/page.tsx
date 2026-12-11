@@ -5,6 +5,7 @@ import { getDb } from "@/db";
 import { customers, quotations, users } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
 import { canWrite } from "@/lib/rbac";
+import { quoteScope } from "@/lib/record-scope";
 import { QUOTE_STATUSES, SYSTEMS, type SystemKey } from "@/lib/constants";
 import { daysBetween, fmtDate, money, moneyShort, pct, todayIST } from "@/lib/format";
 import { EDITABLE_QUOTE_STATUSES, istDate } from "@/lib/quotations";
@@ -38,6 +39,8 @@ export default async function QuotationsPage({ searchParams }: { searchParams: P
 
   // filters (all except status → used for pipeline stats too)
   const base: SQL[] = [];
+  const own = quoteScope(user); // v5: sales sees only its own quotations
+  if (own) base.push(own);
   if (sp.system && sp.system in SYSTEMS) base.push(eq(quotations.system, sp.system));
   const custId = posInt(sp.customer);
   if (custId) base.push(eq(quotations.customerId, custId));

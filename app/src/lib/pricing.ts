@@ -7,6 +7,7 @@
  */
 import type { DB } from "@/db";
 import { marginPct, round2 } from "./format";
+import { effectiveCost } from "./landed-cost";
 
 /** Rule 11: when a quotation needs internal approval before it can be sent. */
 export type ApprovalMode = "off" | "below_margin" | "all";
@@ -17,15 +18,30 @@ export const APPROVAL_MODE_LABEL: Record<ApprovalMode, string> = {
   all: "All quotations",
 };
 
+/** v5: highest discount % each tier may give or approve (Quotation Reference Pack: 2 / 4 / 6). */
+export type DiscountTiers = { sales: number; operations: number; owner: number };
+export const DEFAULT_DISCOUNT_TIERS: DiscountTiers = { sales: 2, operations: 4, owner: 6 };
+
 export type PricingSettings = {
   defaultMarkupPct: number;
   minMarginPct: number;
   gstPct: number;
   quoteValidityDays: number;
   approvalMode: ApprovalMode;
+  /** v5 */
+  discountTiers: DiscountTiers;
+  /** v5: false = sales may not give any discount on their own */
+  salesDiscountEnabled: boolean;
+  /** v5: target margin % on the estimate */
+  targetMarginPct: number;
+  /** v5: fixed overhead (INR) added to a new quotation's estimate */
+  defaultFixedOverhead: number;
 };
 
-export const DEFAULT_PRICING: PricingSettings = { defaultMarkupPct: 40, minMarginPct: 15, gstPct: 18, quoteValidityDays: 30, approvalMode: "below_margin" };
+export const DEFAULT_PRICING: PricingSettings = {
+  defaultMarkupPct: 40, minMarginPct: 15, gstPct: 18, quoteValidityDays: 30, approvalMode: "below_margin",
+  discountTiers: { ...DEFAULT_DISCOUNT_TIERS }, salesDiscountEnabled: true, targetMarginPct: 12, defaultFixedOverhead: 0,
+};
 
 export function parseApprovalMode(v: unknown): ApprovalMode {
   return typeof v === "string" && (APPROVAL_MODES as readonly string[]).includes(v) ? (v as ApprovalMode) : DEFAULT_PRICING.approvalMode;
@@ -45,16 +61,30 @@ export function parsePricingSettings(raw: unknown): PricingSettings {
     gstPct: num(o.gstPct, DEFAULT_PRICING.gstPct, 0, 100),
     quoteValidityDays: Math.round(num(o.quoteValidityDays, DEFAULT_PRICING.quoteValidityDays, 1, 3650)),
     approvalMode: parseApprovalMode(o.approvalMode),
+    discountTiers: parseDiscountTiers(o.discountTiers),
+    salesDiscountEnabled: typeof o.salesDiscountEnabled === "boolean" ? o.salesDiscountEnabled : DEFAULT_PRICING.salesDiscountEnabled,
+    targetMarginPct: num(o.targetMarginPct, DEFAULT_PRICING.targetMarginPct, -100, 100),
+    defaultFixedOverhead: num(o.defaultFixedOverhead, DEFAULT_PRICING.defaultFixedOverhead, 0, 1e9),
   };
 }
 
-/** Reads settings key "pricing" ({defaultMarkupPct,minMarginPct,gstPct,quoteValidityDays,approvalMode}), defaults 40/15/18/30/below_margin. */
+/** Tiers must rise: sales <= operations <= owner (a bad value falls back to the default for that tier). */
+export function parseDiscountTiers(raw: unknown): DiscountTiers {
+  const o = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
+  const sales = num(o.sales, DEFAULT_DISCOUNT_TIERS.sales, 0, 100);
+  const operations = Math.max(sales, num(o.operations, DEFAULT_DISCOUNT_TIERS.operations, 0, 100));
+  const owner = Math.max(operations, num(o.owner, DEFAULT_DISCOUNT_TIERS.owner, 0, 100));
+  return { sales, operations, owner };
+}
+
+/** Reads settings key "pricing" ({defaultMarkupPct,minMarginPct,gstPct,quoteValidityDays,approvalMode} + v5 discountTiers,
+ * salesDiscountEnabled, targetMarginPct, defaultFixedOverhead), defaults 40/15/18/30/below_margin, {2,4,6}/true/12/0. */
 export async function getPricingSettings(db: DB): Promise<PricingSettings> {
   try {
     const row = await db.query.settings.findFirst({ where: (s, { eq }) => eq(s.key, "pricing") });
     return parsePricingSettings(row?.value);
   } catch {
-    return { ...DEFAULT_PRICING };
+    return { ...DEFAULT_PRICING, discountTiers: { ...DEFAULT_DISCOUNT_TIERS } };
   }
 }
 
@@ -66,13 +96,13 @@ export type PriceableItem = {
   listPrice?: number | null;
   markupPct?: number | null;
   erectionRate?: number | null;
+  /** v5: landed cost per unit from the latest posted bill (preferred cost basis when set) */
+  landedCost?: number | null;
 };
 
-/** Rule 1: latest cost = lastPurchaseRate ?? listPrice ?? 0. */
+/** Rule 1 (v5): quote cost basis = landedCost when set, else lastPurchaseRate ?? listPrice ?? 0 (see effectiveCost). */
 export function latestCost(item: PriceableItem): number {
-  const v = item.lastPurchaseRate ?? item.listPrice ?? 0;
-  const n = Number(v);
-  return Number.isFinite(n) ? n : 0;
+  return effectiveCost(item);
 }
 
 /**

@@ -30,9 +30,11 @@ type CostFields = Pick<typeof items.$inferSelect, "lastPurchaseRate" | "lastPurc
  * A dated buying price that is not an invoice (a vendor's quoted rate, or a price typed on the item) becomes the
  * item's latest cost when it is at least as new as the current one, exactly as a posted purchase invoice does.
  * LBE feeds supplier prices daily (pipe prices change daily), so these must reach quotations. Returns true when it did.
+ * v5: such a price has no freight / handling on record, so the older bill's landed cost is cleared (null) and quotes
+ * fall back to this newer rate instead of a stale landed cost.
  */
 export async function recordLatestCost(db: Executor, itemId: number, rate: number, date: string, vendorId: number | null): Promise<boolean> {
-  const r = await db.update(items).set({ lastPurchaseRate: rate, lastPurchaseDate: date, lastPurchaseVendorId: vendorId })
+  const r = await db.update(items).set({ lastPurchaseRate: rate, lastPurchaseDate: date, lastPurchaseVendorId: vendorId, landedCost: null })
     .where(and(eq(items.id, itemId), or(isNull(items.lastPurchaseDate), lte(items.lastPurchaseDate, date))))
     .returning({ id: items.id });
   return r.length > 0;

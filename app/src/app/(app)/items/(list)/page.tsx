@@ -5,7 +5,7 @@ import { Download, Plus } from "lucide-react";
 import { getDb } from "@/db";
 import { items, vendors } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
-import { canSeeCost, canWrite } from "@/lib/rbac";
+import { canSeeVendorRates, canWrite } from "@/lib/rbac";
 import { SYSTEMS } from "@/lib/constants";
 import { fmtDate, money, money0, pct, todayIST, addDays } from "@/lib/format";
 import { NB_SIZES, STALE_DAYS_DEFAULT, STALE_DAYS_VOLATILE, isPriceStale, latestCostOf, normaliseNB, priceAgeDays, suggestedSupplyRate } from "@/lib/items";
@@ -32,7 +32,7 @@ export default async function ItemsPage({ searchParams }: { searchParams: Promis
   const user = await requireUser("items");
   const sp = await searchParams;
   const db = await getDb();
-  const seeCost = canSeeCost(user.role);
+  const seeCost = canSeeVendorRates(user.role);
   const write = canWrite(user.role, "items");
   const today = todayIST();
   const view = sp.view === "matrix" ? "matrix" : "list";

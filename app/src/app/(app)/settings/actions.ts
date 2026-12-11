@@ -37,6 +37,9 @@ const CompanyInput = z.object({
     z.string().refine((g) => g === "" || /^[A-Z]{4}0[A-Z0-9]{6}$/.test(g), "IFSC must look like SBIN0001234")),
   bankBranch: t(120),
   quoteTerms: t(10000),
+  // v5 customer documents
+  brand: t(60),
+  centralContact: t(300),
 });
 
 export async function saveCompany(form: FormData) {
@@ -51,6 +54,7 @@ export async function saveCompany(form: FormData) {
       ...existing,
       name: d.name, tagline: d.tagline, address: d.address, gstin: d.gstin, phone: d.phone, email: d.email, website: d.website,
       bank, bankDetails: formatBankDetails(bank), quoteTerms: d.quoteTerms,
+      brand: d.brand, centralContact: d.centralContact,
     };
     await upsertSetting(db, "company", value);
     await audit(db, user.id, "update", "settings", null, { key: "company" });

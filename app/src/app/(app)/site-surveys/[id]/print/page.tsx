@@ -7,6 +7,7 @@ import { customers, leads, siteSurveys } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
 import { fmtDate } from "@/lib/format";
 import { getCompany } from "@/lib/billing";
+import { getDocPrintBranding } from "@/lib/document-settings";
 import { istDate } from "@/lib/quotations";
 import { checkText, figureText, groupLabel, parseRecommendation, parseSurveyStatus, subdivisionLabel } from "@/lib/nbc";
 import { DocNotes, DocSignature, DocTable, DocumentSheet } from "@/components/patterns";
@@ -20,6 +21,7 @@ export default async function SurveyPrintPage({ params }: { params: Promise<{ id
   const sid = Number(id);
   if (!Number.isInteger(sid) || sid <= 0) notFound();
   const db = await getDb();
+  const branding = await getDocPrintBranding(db); // v5: owner's logo, signatory, signature and stamp
   const [s] = await db.select().from(siteSurveys).where(eq(siteSurveys.id, sid));
   if (!s) notFound();
   const status = parseSurveyStatus(s.status);
@@ -46,7 +48,7 @@ export default async function SurveyPrintPage({ params }: { params: Promise<{ id
 
   return (
     <DocumentSheet
-      company={company}
+      company={{ ...company, logo: branding.logo }}
       title="Fire protection recommendation"
       numberLabel="Survey no."
       number={s.number}
@@ -107,7 +109,7 @@ export default async function SurveyPrintPage({ params }: { params: Promise<{ id
         {layer?.rec.rule?.sourceRef && <p>Reference: {layer.rec.rule.sourceRef} ({layer.rec.rule.occupancy}, {layer.rec.rule.condition.toLowerCase()}).</p>}
       </DocNotes>
 
-      <DocSignature company={company.name} />
+      <DocSignature company={company.name} signatory={branding.signatory} />
     </DocumentSheet>
   );
 }

@@ -4,7 +4,7 @@ import { asc, eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { boqTemplates, customers } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
-import { canSeeCost, canWrite } from "@/lib/rbac";
+import { canSeeBuyingCost, canWrite } from "@/lib/rbac";
 import { SYSTEMS, type SystemKey } from "@/lib/constants";
 import { addDays, todayIST } from "@/lib/format";
 import { getPricingSettings } from "@/lib/pricing";
@@ -43,7 +43,8 @@ export default async function NewQuotationPage({ searchParams }: { searchParams:
   const pricing = await getPricingSettings(db);
   const customerId = posInt(sp.customerId);
   const templateId = posInt(sp.templateId);
-  const markup = numIn(sp.markup, pricing.defaultMarkupPct, 0, 500);
+  // v5: only buying-cost roles choose the markup; everyone else quotes at the default
+  const markup = canSeeBuyingCost(user.role) ? numIn(sp.markup, pricing.defaultMarkupPct, 0, 500) : pricing.defaultMarkupPct;
   const validity = Math.round(numIn(sp.validity, pricing.quoteValidityDays, 1, 365));
 
   // Coming from the Refill Tracker (?source=refill&assetIds=1,2,3) → skip step 1 and pre-fill refill lines.
@@ -56,7 +57,7 @@ export default async function NewQuotationPage({ searchParams }: { searchParams:
     const [cust] = await db.select({ id: customers.id, name: customers.name, city: customers.city }).from(customers).where(eq(customers.id, customerId));
     if (!cust) redirect(`/quotations/new?err=${encodeURIComponent("Customer not found")}`);
     const [tmpl] = templateId ? await db.select().from(boqTemplates).where(eq(boqTemplates.id, templateId)) : [];
-    const showCost = canSeeCost(user.role);
+    const showCost = canSeeBuyingCost(user.role);
     const [catalog, tmplLines, refillLines, company, customerPrices] = await Promise.all([
       loadCatalog(db, { withCost: showCost, markupPct: markup }),
       tmpl ? templateGridLines(db, tmpl.id, markup, showCost) : Promise.resolve([]),
@@ -85,7 +86,7 @@ export default async function NewQuotationPage({ searchParams }: { searchParams:
             templateId: tmpl?.id ?? null, templateName: tmpl?.name ?? null,
             projectName: sp.projectName ?? "", siteLocation: sp.site ?? cust.city ?? "",
             system: tmpl?.system ?? "", quoteDate: today, validUntil: addDays(today, validity),
-            markupPct: markup, discountPct: 0, gstPct: pricing.gstPct, terms: company.quoteTerms, notes: "",
+            markupPct: showCost ? markup : 0, discountPct: 0, gstPct: pricing.gstPct, terms: company.quoteTerms, notes: "",
           }}
           initialLines={lines}
           catalog={catalog}
@@ -173,9 +174,11 @@ export default async function NewQuotationPage({ searchParams }: { searchParams:
               ))}
             </Select>
           </Field>
-          <Field label="Markup % over latest cost" hint={`Default ${pricing.defaultMarkupPct}% from pricing settings`} required>
-            <Input name="markupPct" data-help="quote-markup-start" type="number" inputMode="decimal" min={0} max={500} step="0.5" defaultValue={markup} required className="text-right" />
-          </Field>
+          {canSeeBuyingCost(user.role) ? (
+            <Field label="Markup % over latest cost" hint={`Default ${pricing.defaultMarkupPct}% from pricing settings`} required>
+              <Input name="markupPct" data-help="quote-markup-start" type="number" inputMode="decimal" min={0} max={500} step="0.5" defaultValue={markup} required className="text-right" />
+            </Field>
+          ) : <input type="hidden" name="markupPct" value={markup} />}
           <Field label="Validity (days)" required>
             <Input name="validityDays" data-help="quote-validity" type="number" inputMode="numeric" min={1} max={365} step={1} defaultValue={validity} required className="text-right" />
           </Field>

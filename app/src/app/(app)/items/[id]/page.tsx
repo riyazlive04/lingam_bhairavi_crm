@@ -5,7 +5,7 @@ import { History, LineChart, Pencil, Tag, Users, Warehouse } from "lucide-react"
 import { getDb } from "@/db";
 import { customers, items, priceHistory, purchaseInvoices, quotationLines, quotations, vendorItems, vendors } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
-import { canRead, canSeeCost, canWrite } from "@/lib/rbac";
+import { canRead, canSeeVendorRates, canWrite } from "@/lib/rbac";
 import { SYSTEMS } from "@/lib/constants";
 import { fmtDate, marginPct, money, money0, pct, qty, todayIST } from "@/lib/format";
 import {
@@ -20,6 +20,7 @@ import {
 } from "@/components/patterns";
 import { SubmitButton } from "@/components/submit-button";
 import { PriceChart } from "../_components/price-chart";
+import { PriceCategoryCard } from "../_components/price-category-card"; // v5 price controls
 import { updateListPrice } from "../actions";
 
 export const metadata = { title: "Item" };
@@ -37,7 +38,7 @@ export default async function ItemDetailPage({ params, searchParams }: { params:
     .leftJoin(vendors, eq(vendors.id, items.lastPurchaseVendorId)).where(eq(items.id, itemId));
   if (!row) notFound();
   const it = row.it;
-  const seeCost = canSeeCost(user.role);
+  const seeCost = canSeeVendorRates(user.role);
   const write = canWrite(user.role, "items");
   // only render links the viewer can open (avoid landing on /forbidden)
   const can = {
@@ -238,6 +239,8 @@ export default async function ItemDetailPage({ params, searchParams }: { params:
           <div data-help="item-price-summary"><SectionCard title="Price summary" icon={Tag}>
             <SummaryRows rows={[
               ...(seeCost ? [["Latest cost", money(cost.rate)] as [string, string]] : []),
+              // v5: purchase rate + freight, handling and non-recoverable tax from the latest posted bill (quote cost basis)
+              ...(seeCost && it.landedCost != null ? [["Landed cost", money(it.landedCost)] as [string, string]] : []),
               ["Suggested sell", money(sell)],
               ["Last sale rate", money(it.lastSaleRate)],
               ["Stock available", <span key="a" className={cx(lowStock && "text-danger")}>{qty(stock.available)} {it.uom}</span>],
@@ -262,6 +265,7 @@ export default async function ItemDetailPage({ params, searchParams }: { params:
               )}
             </SectionCard>
           )}
+          {user.role === "admin" && <PriceCategoryCard db={db} item={it} cost={cost.rate ?? 0} />}
         </>
       }
     >
@@ -273,6 +277,9 @@ export default async function ItemDetailPage({ params, searchParams }: { params:
                 hint={cost.source === "purchase"
                   ? <>{fmtDate(cost.date)} · {row.vendorName ?? "-"} · {age}d old{stale && ` (stale after ${it.volatilePrice ? STALE_DAYS_VOLATILE : STALE_DAYS_DEFAULT}d)`}</>
                   : cost.source === "list" ? "From list price (no purchase yet)" : "No price available"} />
+            )}
+            {seeCost && it.landedCost != null && (
+              <Metric label="Landed cost" value={money(it.landedCost)} hint="Rate plus freight, handling and non-recoverable tax. Quotations use this as cost" />
             )}
             <Metric label="Suggested sell" value={money(sell)} hint={seeCost ? `Cost plus ${pct(it.markupPct, 0)} markup` : `Per ${it.uom}`} />
             <Metric label="Last sale rate" value={money(it.lastSaleRate)}
