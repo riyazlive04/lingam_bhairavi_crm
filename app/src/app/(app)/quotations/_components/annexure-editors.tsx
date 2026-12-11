@@ -10,7 +10,8 @@ import { quotationAmcOptions, quotationRefillSchedule, users } from "@/db/schema
 import { canApproveTechBoq, canWrite } from "@/lib/rbac";
 import type { Role } from "@/lib/constants";
 import { money, money0, qty } from "@/lib/format";
-import { getCompanySettings, isEditableStatus } from "@/lib/quotations";
+import { getCompanySettings } from "@/lib/quotations";
+import { isQuoteLocked } from "@/lib/price-controls";
 import {
   OFFER_TYPES, OFFER_TYPE_LABEL, amcTierLabel, parseOfferType, parseTechBoqStatus, refillLabel, refillRowAmount, refillTotals,
 } from "@/lib/offer-templates";
@@ -23,7 +24,7 @@ import {
 import { OfferTechBoqPanel, type TechBoqLine } from "./offer-tech-boq-panel";
 
 type QuoteLike = {
-  id: number; status: string; offerType: string; brand: string | null;
+  id: number; status: string; issuedAt: Date | null; offerType: string; brand: string | null;
   techBoqStatus: string; techBoqNote: string | null; techBoqApprovedBy: number | null; techBoqApprovedAt: Date | null;
 };
 
@@ -38,13 +39,18 @@ export async function OfferDocumentsTab({ q, lines, role }: { q: QuoteLike; line
     getCompanySettings(db),
     q.techBoqApprovedBy != null ? db.select({ name: users.name }).from(users).where(eq(users.id, q.techBoqApprovedBy)) : Promise.resolve([]),
   ]);
-  const editable = isEditableStatus(q.status);
+  const editable = !isQuoteLocked(q); // v5: sent/issued quotes are locked, changes go through Revise
   const can = canWrite(role, "quotations") && editable;
   const offerType = parseOfferType(q.offerType);
   const rt = refillTotals(refill);
 
   return (
     <div className="space-y-4">
+      {!editable && canWrite(role, "quotations") && (
+        <Callout tone="info" title="Issued to the customer">
+          The offer, annexures and technical BOQ are locked as sent. To change them, use Revise to make a new revision.
+        </Callout>
+      )}
       {/* ---------------- offer type and brand */}
       <SectionCard id="offer" title="Offer document" icon={FileText} dataHelp="quote-offer-type"
         description="Choose the template the customer copy prints with. Fire alarm and extinguisher offers follow the techno-commercial layout with annexures."

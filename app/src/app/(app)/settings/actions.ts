@@ -12,6 +12,7 @@ import { ROLES, type Role } from "@/lib/constants";
 import { APPROVAL_MODES, type ApprovalMode } from "@/lib/pricing";
 import { UserError, errMsg, flashUrl, isUniqueViolation, zId } from "../projects/_lib/forms";
 import { formatBankDetails, readSetting } from "./_lib/settings";
+import { settingsFormFailure, type SettingsFormState } from "./_lib/form-state";
 
 const ROLE_KEYS = Object.keys(ROLES) as [Role, ...Role[]];
 const t = (max: number) => z.preprocess((v) => (typeof v === "string" ? v.trim() : ""), z.string().max(max));
@@ -42,7 +43,8 @@ const CompanyInput = z.object({
   centralContact: t(300),
 });
 
-export async function saveCompany(form: FormData) {
+/** Used with `useActionState` (`SettingsForm`): a failure returns state so the form keeps what was typed; success redirects. */
+export async function saveCompany(prev: SettingsFormState, form: FormData): Promise<SettingsFormState> {
   const user = await requireWrite("settings");
   const db = await getDb();
   let target = "/settings";
@@ -60,7 +62,7 @@ export async function saveCompany(form: FormData) {
     await audit(db, user.id, "update", "settings", null, { key: "company" });
     target = flashUrl("/settings", "ok", "Company profile saved");
   } catch (e) {
-    target = flashUrl("/settings", "err", errMsg(e));
+    return settingsFormFailure(prev, e);
   }
   revalidatePath("/", "layout");
   redirect(target);
@@ -76,7 +78,8 @@ const PricingInput = z.object({
   overheadPct: z.coerce.number().min(0, "Overheads cannot be negative").max(50, "Overheads must be 50% or less").default(3),
 });
 
-export async function savePricing(form: FormData) {
+/** Used with `useActionState` (`SettingsForm`): a failure returns state so the form keeps what was typed; success redirects. */
+export async function savePricing(prev: SettingsFormState, form: FormData): Promise<SettingsFormState> {
   const user = await requireWrite("settings");
   const db = await getDb();
   let target = "/settings";
@@ -87,7 +90,7 @@ export async function savePricing(form: FormData) {
     await audit(db, user.id, "update", "settings", null, { key: "pricing", before: existing, after: d });
     target = flashUrl("/settings#pricing", "ok", "Pricing defaults saved");
   } catch (e) {
-    target = flashUrl("/settings#pricing", "err", errMsg(e));
+    return settingsFormFailure(prev, e);
   }
   revalidatePath("/", "layout");
   redirect(target);

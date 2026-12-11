@@ -14,7 +14,7 @@ import type { ReactNode } from "react";
 import { getDb, type DB } from "@/db";
 import { agentRuns, alerts, amcContracts, amcVisits, customers, extinguisherAssets, projects, purchaseInvoices, quotations, salesInvoices, vendors } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
-import { canRead, canSeeSellingValues, canWrite } from "@/lib/rbac";
+import { canRead, canSeeBuyingCost, canSeeSellingValues, canWrite } from "@/lib/rbac";
 import { ROLES, type Role } from "@/lib/constants";
 import { addDays, addMonths, daysBetween, fmtDate, money0, moneyShort, pct, qty, todayIST } from "@/lib/format";
 import { lastMonths, istDayStart, monthStart, describeDue } from "@/lib/agents/rules";
@@ -142,6 +142,7 @@ export default async function Dashboard() {
   const today = todayIST();
   const role: Role = user.role;
   const money = canSeeSellingValues(role);
+  const showMargin = canSeeBuyingCost(role); // v5: margin is owner/accounts only (operations and sales see selling values, never margin)
   const show = {
     quotes: money && canRead(role, "quotations"),
     followups: canRead(role, "followups"),
@@ -253,8 +254,8 @@ export default async function Dashboard() {
   );
   if (show.projects && pj) ops.push(
     tile("projects", <Metric icon={FolderKanban} label="Active projects" value={qty(pj.active)}
-      hint={money ? `Average margin ${pj.avgMargin == null ? "-" : pct(pj.avgMargin, 0)}` : "Open the list for site details"}
-      tone={money && pj.avgMargin != null && pj.avgMargin < 10 ? "warn" : "default"} href="/projects" />),
+      hint={showMargin ? `Average margin ${pj.avgMargin == null ? "-" : pct(pj.avgMargin, 0)}` : "Open the list for site details"}
+      tone={showMargin && pj.avgMargin != null && pj.avgMargin < 10 ? "warn" : "default"} href="/projects" />),
   );
   if (show.stale && stale != null) ops.push(
     tile("stale-prices", <Metric icon={Tags} label="Prices to confirm again" value={qty(stale)} hint="Item groups with old prices" tone={stale ? "warn" : "good"} href="/alerts?agent=stale_price" />),

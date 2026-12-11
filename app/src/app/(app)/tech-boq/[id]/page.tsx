@@ -7,7 +7,7 @@ import { requireUser } from "@/lib/auth";
 import { canApproveTechBoq, canRead, canReadTechBoq, canWrite } from "@/lib/rbac";
 import { SYSTEMS, type SystemKey } from "@/lib/constants";
 import { fmtDate, fmtDateTime } from "@/lib/format";
-import { isEditableStatus } from "@/lib/quotations";
+import { isQuoteLocked } from "@/lib/price-controls";
 import { canSeeQuote } from "@/lib/record-scope";
 import { Flash } from "@/components/ui";
 import { DocNotes, DocSignature, DocumentSheet } from "@/components/patterns";
@@ -62,7 +62,7 @@ export default async function TechBoqPage({ params, searchParams }: { params: Pr
           <Flash ok={sp.ok} err={sp.err} />
           <OfferTechBoqPanel quotationId={id} lines={lines} status={q.techBoqStatus} note={q.techBoqNote} decidedByName={decider?.name ?? null}
             decidedAt={q.techBoqApprovedAt} canFlag={canWrite(user.role, "quotations") || canApproveTechBoq(user.role)} canDecide={canApproveTechBoq(user.role)}
-            editable={isEditableStatus(q.status)} from="tech" />
+            editable={!isQuoteLocked(q)} from="tech" />
         </>
       }
       toolbar={{ backHref: canQuote ? `/quotations/${id}?tab=documents` : "/tech-boq", backLabel: canQuote ? `Back to ${q.number}` : "Technical BOQs" }}

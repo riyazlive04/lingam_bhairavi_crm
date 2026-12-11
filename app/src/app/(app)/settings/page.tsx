@@ -5,6 +5,7 @@ import { FormFooter, FormSection } from "@/components/patterns";
 import { APPROVAL_MODES, APPROVAL_MODE_LABEL } from "@/lib/pricing";
 import { SubmitButton } from "@/components/submit-button";
 import { savePricing, saveCompany } from "./actions";
+import { SettingsForm } from "./_components/settings-form";
 import { readSetting, toCompanyForm, toPricingForm } from "./_lib/settings";
 import { OfferTemplatesSettings } from "../quotations/_components/offer-templates-settings"; // v5 customer documents
 
@@ -23,7 +24,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
       <div className="space-y-8">
         <Flash ok={sp.ok} err={sp.err} />
 
-        <form action={saveCompany} data-help="settings-company" className="space-y-4">
+        <SettingsForm action={saveCompany} data-help="settings-company" className="space-y-4">
           <FormSection title="Company profile" description="Printed on quotations, invoices and emails.">
             <Field label="Company name" required><Input data-help="settings-company-name" name="name" required maxLength={200} defaultValue={c.name} /></Field>
             <Field label="Tagline"><Input name="tagline" maxLength={200} defaultValue={c.tagline} /></Field>
@@ -50,11 +51,11 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
           <FormFooter note="Changes apply to documents created from now on.">
             <SubmitButton data-help="settings-company-save" pendingText="Saving…">Save company profile</SubmitButton>
           </FormFooter>
-        </form>
+        </SettingsForm>
 
         <OfferTemplatesSettings />
 
-        <form action={savePricing} id="pricing" data-help="settings-pricing" className="scroll-mt-24 space-y-4">
+        <SettingsForm action={savePricing} id="pricing" data-help="settings-pricing" className="scroll-mt-24 space-y-4">
           <FormSection title="Pricing defaults" description="How new quotation lines are priced and when they need approval.">
             <Field label="Default markup over latest cost (%)" hint="Suggested supply rate = cost × (1 + markup)">
               <Input data-help="settings-markup" type="number" name="defaultMarkupPct" min={0} max={500} step="0.1" required inputMode="decimal" className="text-right" defaultValue={p.defaultMarkupPct} />
@@ -84,7 +85,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
           <FormFooter>
             <SubmitButton data-help="settings-pricing-save" pendingText="Saving…">Save pricing</SubmitButton>
           </FormFooter>
-        </form>
+        </SettingsForm>
       </div>
     </>
   );
