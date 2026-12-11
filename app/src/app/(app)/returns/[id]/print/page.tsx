@@ -6,6 +6,7 @@ import { customers, items, salesInvoices, salesOrders, salesReturnLines, salesRe
 import { requireUser } from "@/lib/auth";
 import { fmtDate, money, qty, round2 } from "@/lib/format";
 import { amountInWords, getCompany } from "@/lib/billing";
+import { getDocPrintBranding } from "@/lib/document-settings";
 import { gstSummary, isIntraState, reasonLabel } from "@/lib/returns";
 import { DocNotes, DocSignature, DocTable, DocTotals, DocumentSheet, GstSummaryTable } from "@/components/patterns";
 
@@ -22,6 +23,7 @@ export default async function CreditNotePrintPage({ params }: { params: Promise<
   const returnId = Number(id);
   if (!Number.isInteger(returnId) || returnId <= 0) notFound();
   const db = await getDb();
+  const branding = await getDocPrintBranding(db); // v5: owner's logo, signatory, signature and stamp
   const [row] = await db.select({ r: salesReturns, c: customers, invNo: salesInvoices.number, invDate: salesInvoices.invoiceDate, orderNo: salesOrders.number, po: salesOrders.customerPoNumber })
     .from(salesReturns).innerJoin(customers, eq(customers.id, salesReturns.customerId))
     .leftJoin(salesInvoices, eq(salesInvoices.id, salesReturns.salesInvoiceId))
@@ -48,7 +50,7 @@ export default async function CreditNotePrintPage({ params }: { params: Promise<
 
   return (
     <DocumentSheet
-      company={company}
+      company={{ ...company, logo: branding.logo }}
       title="Credit note"
       numberLabel="Credit note no."
       number={r.number}
@@ -96,7 +98,7 @@ export default async function CreditNotePrintPage({ params }: { params: Promise<
         <p>Issued for goods returned by the customer. This credit note reduces the amount payable{row.invNo ? ` against invoice ${row.invNo}` : ""}. E. &amp; O.E.</p>
       </DocNotes>
 
-      <DocSignature company={company.name} />
+      <DocSignature company={company.name} signatory={branding.signatory} />
     </DocumentSheet>
   );
 }

@@ -6,6 +6,7 @@ import { items, purchaseInvoices, purchaseReturnLines, purchaseReturns, vendors 
 import { requireUser } from "@/lib/auth";
 import { fmtDate, money, qty, round2 } from "@/lib/format";
 import { amountInWords, getCompany } from "@/lib/billing";
+import { getDocPrintBranding } from "@/lib/document-settings";
 import { gstSummary, isIntraState } from "@/lib/returns";
 import { DocNotes, DocSignature, DocTable, DocTotals, DocumentSheet, GstSummaryTable } from "@/components/patterns";
 
@@ -17,6 +18,7 @@ export default async function DebitNotePrintPage({ params }: { params: Promise<{
   const returnId = Number(id);
   if (!Number.isInteger(returnId) || returnId <= 0) notFound();
   const db = await getDb();
+  const branding = await getDocPrintBranding(db); // v5: owner's logo, signatory, signature and stamp
   const [row] = await db.select({ r: purchaseReturns, v: vendors, billNo: purchaseInvoices.invoiceNo, billDate: purchaseInvoices.invoiceDate })
     .from(purchaseReturns).innerJoin(vendors, eq(vendors.id, purchaseReturns.vendorId))
     .leftJoin(purchaseInvoices, eq(purchaseInvoices.id, purchaseReturns.purchaseInvoiceId))
@@ -43,7 +45,7 @@ export default async function DebitNotePrintPage({ params }: { params: Promise<{
 
   return (
     <DocumentSheet
-      company={company}
+      company={{ ...company, logo: branding.logo }}
       title="Debit note"
       numberLabel="Debit note no."
       number={r.number}
@@ -91,7 +93,7 @@ export default async function DebitNotePrintPage({ params }: { params: Promise<{
         <p>Issued for goods returned to the supplier. Please adjust this amount{row.billNo ? ` against invoice ${row.billNo}` : ""} or send us a credit note. E. &amp; O.E.</p>
       </DocNotes>
 
-      <DocSignature company={company.name} />
+      <DocSignature company={company.name} signatory={branding.signatory} />
     </DocumentSheet>
   );
 }

@@ -1,6 +1,6 @@
 /**
  * Item advice: vendor comparison, buying price history, and who needs this item. Maintainer: Sirah Digital.
- * Buying prices, rates and trends are shown only to roles with canSeeCost.
+ * Buying prices, rates and trends are shown only to roles with canSeeVendorRates.
  */
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -9,7 +9,7 @@ import { BarChart3, ClipboardList, Store, Truck } from "lucide-react";
 import { getDb } from "@/db";
 import { items } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
-import { canRead, canSeeCost, canWrite } from "@/lib/rbac";
+import { canRead, canSeeVendorRates, canWrite } from "@/lib/rbac";
 import { addMonths, fmtDate, money, money0, pct, qty, todayIST } from "@/lib/format";
 import { monthLabel } from "@/lib/reports";
 import {
@@ -32,7 +32,7 @@ export default async function ItemAdvicePage({ params }: { params: Promise<{ id:
   if (!item) notFound();
 
   const role = user.role;
-  const seeCost = canSeeCost(role);
+  const seeCost = canSeeVendorRates(role);
   const canPo = canWrite(role, "purchaseOrders");
   const seeOrders = canRead(role, "orders");
   const seeQuotes = canRead(role, "quotations");

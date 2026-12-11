@@ -5,6 +5,7 @@ import { customers, paymentAllocations, payments, projects, salesInvoices, sales
 import { requireUser } from "@/lib/auth";
 import { fmtDate, money } from "@/lib/format";
 import { amountInWords, getCompany, receiptNumber } from "@/lib/billing";
+import { getDocPrintBranding } from "@/lib/document-settings";
 import { DocNotes, DocSignature, DocTable, DocTotals, DocumentSheet } from "@/components/patterns";
 
 export const metadata = { title: "Payment receipt" };
@@ -17,6 +18,7 @@ export default async function ReceiptPage({ params }: { params: Promise<{ paymen
   const id = Number(paymentId);
   if (!Number.isInteger(id) || id <= 0) notFound();
   const db = await getDb();
+  const branding = await getDocPrintBranding(db); // v5: owner's logo, signatory, signature and stamp
   const [row] = await db.select({ p: payments, c: customers, invNo: salesInvoices.number, invDate: salesInvoices.invoiceDate, orderNo: salesOrders.number, po: salesOrders.customerPoNumber, projectName: projects.name })
     .from(payments)
     .innerJoin(customers, eq(customers.id, payments.customerId))
@@ -47,7 +49,7 @@ export default async function ReceiptPage({ params }: { params: Promise<{ paymen
 
   return (
     <DocumentSheet
-      company={company}
+      company={{ ...company, logo: branding.logo }}
       title={p.isAdvance ? "Advance receipt" : "Payment receipt"}
       numberLabel="Receipt no."
       number={number}
@@ -94,7 +96,7 @@ export default async function ReceiptPage({ params }: { params: Promise<{ paymen
         <DocNotes><p>Subject to realisation of the cheque.</p></DocNotes>
       )}
 
-      <DocSignature company={company.name} />
+      <DocSignature company={company.name} signatory={branding.signatory} />
     </DocumentSheet>
   );
 }

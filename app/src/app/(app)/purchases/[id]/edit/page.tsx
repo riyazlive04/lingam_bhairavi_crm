@@ -42,6 +42,7 @@ export default async function EditPurchasePage({ params, searchParams }: { param
         po={po ?? null}
         initial={{
           vendorId: inv.vendorId, invoiceNo: inv.invoiceNo, invoiceDate: inv.invoiceDate, dueDate: inv.dueDate ?? "", projectId: inv.projectId, notes: inv.notes ?? "",
+          freightAmount: inv.freightAmount, handlingAmount: inv.handlingAmount, nonRecoverableTaxAmount: inv.nonRecoverableTaxAmount,
           lines: lines.map((l) => ({ itemId: l.itemId, description: l.description ?? "", qty: l.qty, rate: l.rate, gstRate: l.gstRate, poLineId: po ? l.poLineId : null })),
         }}
       />

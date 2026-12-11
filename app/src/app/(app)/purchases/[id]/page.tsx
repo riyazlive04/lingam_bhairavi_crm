@@ -5,7 +5,8 @@ import { Ban, CheckCircle2, Pencil, Undo2, Wallet } from "lucide-react";
 import { getDb } from "@/db";
 import { items, payments, priceHistory, projects, purchaseInvoiceLines, purchaseInvoices, purchaseOrders, users, vendors } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
-import { canRead, canWrite } from "@/lib/rbac";
+import { canRead, canSeeVendorRates, canWrite } from "@/lib/rbac";
+import { extrasTotal } from "@/lib/landed-cost";
 import { PAYMENT_MODES } from "@/lib/constants";
 import { fmtDate, fmtDateTime, money, pct, qty, todayIST } from "@/lib/format";
 import { PRICE_JUMP_PCT, purchaseOutstanding } from "@/lib/purchasing";
@@ -183,6 +184,10 @@ export default async function PurchaseDetailPage({ params, searchParams }: { par
               ["Paid", `${money(inv.paidAmount)} · ${pays.length} payment${pays.length === 1 ? "" : "s"}`],
               ["Outstanding", <span key="o" className={cx(overdue ? "text-danger" : out > 0.5 ? "text-warning" : inv.status === "posted" && "text-success")}>{inv.status === "posted" ? money(out) : "-"}</span>],
               ["Due date", fmtDate(inv.dueDate)],
+              // v5 landed-cost add-ons (not part of the invoice total); vendor-rate roles only
+              ...(canSeeVendorRates(user.role) && extrasTotal({ freight: inv.freightAmount, handling: inv.handlingAmount, nonRecoverableTax: inv.nonRecoverableTaxAmount }) > 0
+                ? [["Landed-cost add-ons", `${money(extrasTotal({ freight: inv.freightAmount, handling: inv.handlingAmount, nonRecoverableTax: inv.nonRecoverableTaxAmount }))} (freight ${money(inv.freightAmount)} · handling ${money(inv.handlingAmount)} · tax ${money(inv.nonRecoverableTaxAmount)})`] as [string, string]]
+                : []),
             ]} />
           </SectionCard></div>
           <SectionCard title="Details">

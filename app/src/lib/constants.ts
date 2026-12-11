@@ -17,6 +17,10 @@ export const ROLES = {
   accounts: "Accounts",
   engineer: "Site Engineer",
   store: "Store",
+  /** v5: Operations Head. Reads like sales, approves discounts in the 2 to 4% band; no buying cost. */
+  operations: "Operations",
+  /** v5: Coordinator. Independent follow-up and lost-lead verification; no cost, no price editing. */
+  coordinator: "Coordinator",
 } as const;
 export type Role = keyof typeof ROLES;
 

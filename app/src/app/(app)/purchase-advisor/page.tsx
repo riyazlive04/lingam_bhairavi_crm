@@ -7,7 +7,7 @@ import Link from "next/link";
 import { Lightbulb } from "lucide-react";
 import { getDb } from "@/db";
 import { requireUser } from "@/lib/auth";
-import { canRead, canSeeCost, canWrite } from "@/lib/rbac";
+import { canRead, canSeeVendorRates, canWrite } from "@/lib/rbac";
 import { qty } from "@/lib/format";
 import { withParams } from "@/lib/url";
 import { PLAN_HISTORY_MONTHS, PLAN_HORIZON_MONTHS, comingUp, shortfalls, stockPlans, vendorAdvice, type ItemInfo } from "@/lib/advisor";
@@ -35,7 +35,7 @@ export default async function PurchaseAdvisorPage({ searchParams }: { searchPara
   const sp = await searchParams;
   const db = await getDb();
   const role = user.role;
-  const seeCost = canSeeCost(role);
+  const seeCost = canSeeVendorRates(role);
   const canPo = canWrite(role, "purchaseOrders");
   const seeOrders = canRead(role, "orders");
   const seeQuotes = canRead(role, "quotations");

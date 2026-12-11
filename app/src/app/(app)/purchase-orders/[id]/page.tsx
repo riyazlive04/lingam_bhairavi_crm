@@ -2,12 +2,13 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { and, asc, desc, eq } from "drizzle-orm";
 import { Ban, FileText, Lock, Paperclip, Pencil, Printer, Send } from "lucide-react";
+import type { ReactNode } from "react";
 import { getDb } from "@/db";
 import {
   auditLog, customers, items, projects, purchaseInvoices, purchaseOrderLines, purchaseOrders, salesOrderLines, salesOrders, users, vendors,
 } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
-import { canRead, canWrite } from "@/lib/rbac";
+import { canRead, canSeeVendorRates, canWrite } from "@/lib/rbac";
 import { fmtDate, fmtDateTime, money, pct, qty, todayIST } from "@/lib/format";
 import { PO_STATUS_LABEL, isPoStatus, pendingReceipt, poReceivedPct } from "@/lib/purchase-orders";
 import { Field, Flash, Input, LinkButton, cx } from "@/components/ui";
@@ -26,6 +27,8 @@ export const metadata = { title: "Purchase order" };
 
 export default async function PurchaseOrderPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ ok?: string; err?: string }> }) {
   const user = await requireUser("purchaseOrders");
+  // v5: vendor rates and PO values only for admin, accounts and purchase (sales, operations and store see status and quantities)
+  const rates = canSeeVendorRates(user.role);
   const { id: idStr } = await params;
   const id = Number(idStr);
   if (!Number.isInteger(id) || id <= 0) notFound();
@@ -105,9 +108,11 @@ export default async function PurchaseOrderPage({ params, searchParams }: { para
         );
       },
     },
-    { key: "rate", header: "Rate", align: "right", priority: 3, nowrap: true, cell: ({ l }) => money(l.rate) },
-    { key: "gst", header: "GST", align: "right", priority: 3, cell: ({ l }) => pct(l.gstRate, 0) },
-    { key: "amount", header: "Amount", align: "right", card: "amount", nowrap: true, cell: ({ l }) => money(l.amount) },
+    ...(rates ? [
+      { key: "rate", header: "Rate", align: "right", priority: 3, nowrap: true, cell: ({ l }) => money(l.rate) },
+      { key: "gst", header: "GST", align: "right", priority: 3, cell: ({ l }) => pct(l.gstRate, 0) },
+      { key: "amount", header: "Amount", align: "right", card: "amount", nowrap: true, cell: ({ l }) => money(l.amount) },
+    ] as Column<L>[] : []),
   ];
   type B = (typeof bills)[number];
   const billCols: Column<B>[] = [
@@ -119,7 +124,7 @@ export default async function PurchaseOrderPage({ params, searchParams }: { para
     },
     { key: "date", header: "Date", card: "subtitle", nowrap: true, cell: (b) => fmtDate(b.invoiceDate) },
     { key: "status", header: "Status", card: "badge", cell: (b) => <StatusPill status={b.status} /> },
-    { key: "total", header: "Total", align: "right", card: "amount", nowrap: true, cell: (b) => money(b.total) },
+    ...(rates ? [{ key: "total", header: "Total", align: "right", card: "amount", nowrap: true, cell: (b) => money(b.total) }] as Column<B>[] : []),
   ];
 
   const isDraft = write && po.status === "draft";
@@ -185,7 +190,7 @@ export default async function PurchaseOrderPage({ params, searchParams }: { para
           <MetaChip label="Vendor" href={vendor && canRead(user.role, "vendors") ? `/vendors/${vendor.id}` : undefined}>{vendor ? vendor.name : "Unknown vendor"}</MetaChip>
           <MetaChip label="Date">{fmtDate(po.poDate)}</MetaChip>
           {row.soNumber && <MetaChip label="Customer order">{row.soNumber}</MetaChip>}
-          <MetaChip label="Value">{money(po.total)}</MetaChip>
+          {rates && <MetaChip label="Value">{money(po.total)}</MetaChip>}
         </>
       }
       primaryAction={primary}
@@ -215,11 +220,13 @@ export default async function PurchaseOrderPage({ params, searchParams }: { para
         <>
           <div data-help="po-summary"><SectionCard title="Summary">
             <SummaryRows rows={[
-              ["Subtotal", money(po.subtotal)],
-              ["GST", money(po.taxAmount)],
-              ["PO value", <strong key="t">{money(po.total)}</strong>],
+              ...(rates ? [
+                ["Subtotal", money(po.subtotal)],
+                ["GST", money(po.taxAmount)],
+                ["PO value", <strong key="t">{money(po.total)}</strong>],
+              ] as [ReactNode, ReactNode][] : []),
               ["Received", <span key="r" className={cx(receivedPct >= 100 ? "text-success" : receivedPct > 0 && "text-warning")}>{pct(receivedPct, 0)}</span>],
-              ["Bills", activeBills.length ? `${activeBills.length} · ${money(activeBills.reduce((s, b) => s + b.total, 0))}` : "None yet"],
+              ["Bills", activeBills.length ? (rates ? `${activeBills.length} · ${money(activeBills.reduce((s, b) => s + b.total, 0))}` : String(activeBills.length)) : "None yet"],
               ["Expected delivery", <span key="e" className={cx(late && "text-danger")}>{po.expectedDate ? fmtDate(po.expectedDate) : "-"}</span>],
             ]} />
           </SectionCard></div>
@@ -233,7 +240,7 @@ export default async function PurchaseOrderPage({ params, searchParams }: { para
         actions={isDraft && lines.length === 0 ? <LinkButton href={`/purchase-orders/${id}/edit`} size="sm" variant="secondary">Add lines</LinkButton> : undefined}
         empty={lines.length === 0 && "No lines on this PO yet. Edit the draft to add items."}>
         <ResponsiveTable flush rows={lines} columns={lineCols} rowKey={(x) => x.l.id} caption="PO lines"
-          footerRows={[
+          footerRows={!rates ? [] : [
             { key: "sub", label: "Subtotal", labelAlign: "right", className: "", labelClassName: "text-ink-soft", cells: { amount: money(po.subtotal) } },
             { key: "gst", label: "GST", labelAlign: "right", className: "", labelClassName: "text-ink-soft", cells: { amount: money(po.taxAmount) } },
             { key: "total", label: "Total", labelAlign: "right", className: "", labelClassName: "font-semibold", cells: { amount: { value: money(po.total), className: "font-semibold" } } },

@@ -7,6 +7,7 @@ import {
   salesInvoices, salesOrderLines, salesOrders, stockMovements, vendors,
 } from "@/db/schema";
 import { addDays, daysBetween, fmtDate, money, moneyShort, pct } from "@/lib/format";
+import { followUpLogged } from "@/lib/follow-up-cadence"; // v5: planned day 1/5/15 slots are not contact
 import { defineAgent, numericParams } from "./define";
 import { budgetUsedPct, listPreview, plural, projectActualCost, toISTDate } from "./rules";
 import type { AlertDraft } from "./types";
@@ -82,7 +83,7 @@ export const dataHygieneAgent = defineAgent({
       .from(quotations)
       .innerJoin(customers, eq(customers.id, quotations.customerId))
       .innerJoin(followUps, eq(followUps.quotationId, quotations.id))
-      .where(and(inArray(quotations.status, ["sent", "negotiation"]), sql`${quotations.nextFollowUpDate} is null`))
+      .where(and(inArray(quotations.status, ["sent", "negotiation"]), sql`${quotations.nextFollowUpDate} is null`, followUpLogged))
       .groupBy(quotations.id, customers.name)
       .having(sql`max(${followUps.date}) <= ${addDays(today, -params.quoteNoFollowUpDays)}::date`);
     for (const q of quiet) {

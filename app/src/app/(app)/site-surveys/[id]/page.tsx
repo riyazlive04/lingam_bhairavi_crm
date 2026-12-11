@@ -100,6 +100,7 @@ export default async function SurveyPage({ params, searchParams }: { params: Pro
     <>
       {open && writable && <LinkButton href={`/site-surveys/${s.id}/edit`} variant="secondary" data-help="survey-edit"><Pencil className="icon-sm" aria-hidden /> Edit answers</LinkButton>}
       {(status === "approved" || status === "quoted") && <LinkButton href={`/site-surveys/${s.id}/print`} variant="secondary" data-help="survey-print"><Printer className="icon-sm" aria-hidden /> Print for client</LinkButton>}
+      <LinkButton href={`/site-surveys/${s.id}/form3`} variant="secondary" data-help="survey-form3"><FileText className="icon-sm" aria-hidden /> Fire licence (Form 3)</LinkButton>
     </>
   );
   const hasMore = writable && (open || (status === "approved" && isAdmin));

@@ -9,7 +9,7 @@ import { requireWrite } from "@/lib/auth";
 import { audit } from "@/lib/audit";
 import { PROJECT_STATUSES } from "@/lib/constants";
 import { round2, todayIST } from "@/lib/format";
-import { canSeeCost } from "@/lib/rbac";
+import { canSeeBuyingCost } from "@/lib/rbac";
 import { nextNumber } from "@/lib/sequence";
 import { projectAccess } from "./_lib/access";
 import { UserError, errMsg, flashUrl, zId, zMoney, zOptDate, zOptId, zOptText, zText } from "./_lib/forms";
@@ -54,7 +54,7 @@ export async function saveProject(form: FormData) {
   try {
     const d = ProjectInput.parse(Object.fromEntries(form));
     const q = await assertRefs(db, d);
-    const full = canSeeCost(user.role);
+    const full = canSeeBuyingCost(user.role);
 
     if (d.id) {
       const [existing] = await db.select().from(projects).where(eq(projects.id, d.id)).limit(1);

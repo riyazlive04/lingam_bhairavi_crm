@@ -10,6 +10,7 @@ import type { DB } from "@/db";
 import { items, payments, priceHistory, purchaseInvoiceLines, purchaseInvoices, stockMovements, vendorItems } from "@/db/schema";
 import { round2 } from "./format";
 import type { Executor } from "./items";
+import { allocateLandedCost } from "./landed-cost";
 import { applyPoReceipts, type PoReceiptResult } from "./purchase-orders";
 
 /** Price change threshold (%) reported after posting. */
@@ -48,7 +49,8 @@ export class PurchaseError extends Error {}
  *  - price_history(kind 'purchase') per line
  *  - vendor_items upsert (lastRate/lastDate only move forward in time)
  *  - stock_movements purchase_in (+qty); if invoice.projectId also issue_project (−qty) to that project
- *  - items.lastPurchaseRate/Date/VendorId when invoice date ≥ item's current lastPurchaseDate
+ *  - items.lastPurchaseRate/Date/VendorId when invoice date ≥ item's current lastPurchaseDate, and with them
+ *    v5 items.landedCost (rate + this bill's add-ons allocated by line value, see lib/landed-cost.ts)
  *  - rule 16: lines with poLineId add their qty to purchase_order_lines.receivedQty and the PO becomes partial / received
  * Throws PurchaseError when the invoice is missing, not a draft, or has no lines.
  */
@@ -98,6 +100,10 @@ export async function postPurchaseInvoice(db: DB, invoiceId: number, userId: num
     // Per item, the last line on the invoice decides the rate.
     const lastByItem = new Map<number, number>();
     for (const l of lines) lastByItem.set(l.itemId, Number(l.rate));
+    // v5 landed cost: the bill's freight / handling / non-recoverable tax spread over lines by value (same last-line rule).
+    const landed = allocateLandedCost(lines, { freight: inv.freightAmount, handling: inv.handlingAmount, nonRecoverableTax: inv.nonRecoverableTaxAmount });
+    const landedByItem = new Map<number, number>();
+    lines.forEach((l, i) => landedByItem.set(l.itemId, landed[i].landedUnitCost));
 
     const priceChanges: PriceChange[] = [];
     let itemsUpdated = 0;
@@ -112,7 +118,7 @@ export async function postPurchaseInvoice(db: DB, invoiceId: number, userId: num
         });
       const b = before.get(itemId)!;
       if (!b.lastPurchaseDate || inv.invoiceDate >= b.lastPurchaseDate) {
-        await tx.update(items).set({ lastPurchaseRate: rate, lastPurchaseDate: inv.invoiceDate, lastPurchaseVendorId: inv.vendorId }).where(eq(items.id, itemId));
+        await tx.update(items).set({ lastPurchaseRate: rate, lastPurchaseDate: inv.invoiceDate, lastPurchaseVendorId: inv.vendorId, landedCost: landedByItem.get(itemId) ?? rate }).where(eq(items.id, itemId));
         itemsUpdated++;
         const old = b.lastPurchaseRate == null ? null : Number(b.lastPurchaseRate);
         if (old && old > 0) {

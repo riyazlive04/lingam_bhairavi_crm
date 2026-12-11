@@ -8,7 +8,7 @@ import {
 import { getDb } from "@/db";
 import { auditLog, boqTemplates, customers, followUps, items, projects, quotationLines, quotations, salesOrders, users, vendors } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
-import { canRead, canSeeCost, canWrite } from "@/lib/rbac";
+import { canRead, canSeeBuyingCost, canWrite } from "@/lib/rbac";
 import { SYSTEMS, type SystemKey } from "@/lib/constants";
 import { addDays, daysBetween, fmtDate, fmtDateTime, money, money0, pct, todayIST } from "@/lib/format";
 import { approvalBlocks, approvalReasons, computeQuoteTotals, getPricingSettings, linePriceWarning, parseCostSource } from "@/lib/pricing";
@@ -30,7 +30,16 @@ import { FollowUpForm, LostForm } from "../_components/forms";
 import { QuoteLinesTable } from "../_components/lines-table";
 import { EstimateSection } from "../_components/estimate-section";
 import { EstimateSummaryCard } from "../_components/estimate-summary";
+import { NegotiationCard } from "../_components/negotiation-card"; // v5 price controls
+import { negotiationCardData, wonCredit } from "../_lib/price-controls-data";
+import { isQuoteLocked } from "@/lib/price-controls";
 import { ShortfallCallout } from "../../purchase-advisor/_components/shortfall-callout";
+import { OfferDocumentsTab } from "../_components/annexure-editors"; // v5 customer documents
+import { isPlannedFollowUp } from "@/lib/follow-up-cadence"; // v5 follow-up and control
+import { canSeeQuote } from "@/lib/record-scope";
+import { CadencePanel } from "../_components/cadence-panel";
+import { LostVerificationBadge, LostVerificationPanel } from "../../leads/_components/lost-verification";
+import { RecordHistory } from "@/components/record-history";
 
 export const metadata = { title: "Quotation" };
 
@@ -47,10 +56,10 @@ export default async function QuotationDetailPage({ params, searchParams }: { pa
   const db = await getDb();
   const sp = await searchParams;
   const [q] = await db.select().from(quotations).where(eq(quotations.id, id));
-  if (!q) notFound();
+  if (!q || !canSeeQuote(user, q)) notFound(); // v5: sales sees only its own quotations
 
   const base = q.number.replace(/-R\d+$/, "");
-  const [[cust], lines, fups, [preparer], tmplRows, orders, projs, family, pricing] = await Promise.all([
+  const [[cust], lines, allFups, [preparer], tmplRows, orders, projs, family, pricing] = await Promise.all([
     db.select().from(customers).where(eq(customers.id, q.customerId)),
     db.select().from(quotationLines).where(eq(quotationLines.quotationId, id)).orderBy(asc(quotationLines.sortOrder), asc(quotationLines.id)),
     db.select({ f: followUps, userName: users.name }).from(followUps).leftJoin(users, eq(users.id, followUps.userId))
@@ -63,6 +72,7 @@ export default async function QuotationDetailPage({ params, searchParams }: { pa
       .where(and(ne(quotations.id, id), or(eq(quotations.number, base), like(quotations.number, `${base}-R%`)))).orderBy(asc(quotations.revision)),
     getPricingSettings(db),
   ]);
+  const fups = allFups.filter(({ f }) => !isPlannedFollowUp(f)); // v5: planned day 1/5/15 slots show in the cadence card
   const userIds = [q.approvalRequestedBy, q.approvedBy].filter((x): x is number => x != null);
   const vendorIds = [...new Set(lines.map((l) => l.costVendorId).filter((x): x is number => x != null))];
   const itemIds = [...new Set(lines.map((l) => l.itemId).filter((x): x is number => x != null))];
@@ -87,8 +97,12 @@ export default async function QuotationDetailPage({ params, searchParams }: { pa
 
   const writable = canWrite(user.role, "quotations");
   const fuWritable = canWrite(user.role, "followups");
-  const showCost = canSeeCost(user.role);
+  // v5: cost, margin, markup and the estimate are for admin and accounts only (not sales, not purchase)
+  const showCost = canSeeBuyingCost(user.role);
   const totals = computeQuoteTotals(lines, q.discountPct, q.gstPct);
+  // v5: never hand cost figures to components for roles without buying-cost access (dev-mode debug info serialises server props).
+  const shownLines = showCost ? lines : lines.map((l) => ({ ...l, costRate: 0, costDate: null, costVendorId: null, lineFloor: null }));
+  const shownTotals = showCost ? totals : { ...totals, cost: 0, marginPct: 0 };
   const editable = isEditableStatus(q.status);
   const open = q.status === "sent" || q.status === "negotiation";
   const today = todayIST();
@@ -106,14 +120,21 @@ export default async function QuotationDetailPage({ params, searchParams }: { pa
   const overdue = open && q.nextFollowUpDate && q.nextFollowUpDate < today;
   const expiredValidity = open && q.validUntil && q.validUntil < today;
   const showApproval = isEditableStatus(q.status) && (reasons.length > 0 || q.approvalStatus !== "not_required");
+  // v5 price controls: issued quotes are locked (Revise instead), discount card, credit check on the won form
+  const locked = isQuoteLocked(q);
+  const canEdit = editable && !locked;
+  const negCard = await negotiationCardData(db, q, user, writable);
+  const credit = sp.action === "won" ? await wonCredit(db, q, cust?.creditLimit ?? 0, totals.grand) : null;
 
   // ------------------------------------------------------------------ tabs and the inline action forms (?action=)
-  const tab = activeTab(sp.tab, showCost ? (["lines", "estimate", "follow-ups", "details"] as const) : (["lines", "follow-ups", "details"] as const));
+  const tab = activeTab(sp.tab, showCost ? (["lines", "estimate", "documents", "follow-ups", "details"] as const) : (["lines", "documents", "follow-ups", "details"] as const));
   const tabParams = { tab: sp.tab };
   const relatedCount = orders.length + projs.length + family.length;
   const tabItems: TabItem[] = [
     { id: "lines", label: <span data-help="quote-tab-lines">Bill of quantities</span>, count: totals.lineCount },
     ...(showCost ? [{ id: "estimate", label: <span data-help="quote-tab-estimate">Estimate</span> }] : []),
+    // v5 customer documents: offer type, Annexure B (AMC), Annexure C (refills), technical BOQ
+    { id: "documents", label: <span data-help="quote-tab-documents">Offer and annexures</span>, alert: q.techBoqStatus === "pending" || q.techBoqStatus === "rejected" },
     { id: "follow-ups", label: <span data-help="quote-tab-follow-ups">Follow-ups</span>, count: fups.length, alert: !!overdue },
     { id: "details", label: <span data-help="quote-tab-details">Details</span>, count: relatedCount || undefined },
   ];
@@ -135,12 +156,12 @@ export default async function QuotationDetailPage({ params, searchParams }: { pa
       </form>
     )
       : open && canWin ? <LinkButton href={actionHref("won")} data-help="quote-mark-won"><CheckCircle2 className="icon-sm" aria-hidden /> Mark won</LinkButton>
-        : editable ? editBtn("primary")
+        : canEdit ? editBtn("primary")
           : null;
-  const primaryIsEdit = writable && !(q.status === "draft" && !sendBlocked) && !(open && canWin) && editable;
+  const primaryIsEdit = writable && !(q.status === "draft" && !sendBlocked) && !(open && canWin) && canEdit;
   const secondary = (
     <>
-      {writable && editable && !primaryIsEdit && editBtn("secondary")}
+      {writable && canEdit && !primaryIsEdit && editBtn("secondary")}
       {canEmail && <LinkButton href={actionHref("email")} variant="secondary" data-help="quote-email"><Mail className="icon-sm" aria-hidden /> Email</LinkButton>}
       <LinkButton href={`/quotations/${id}/print`} variant="secondary" data-help="quote-print"><Printer className="icon-sm" aria-hidden /> Print</LinkButton>
       <a href={`/quotations/${id}/export`} className={buttonClass("secondary")} download data-help="quote-excel"><FileSpreadsheet className="icon-sm" aria-hidden /> Download Excel</a>
@@ -158,7 +179,7 @@ export default async function QuotationDetailPage({ params, searchParams }: { pa
         <input type="hidden" name="id" value={id} />
         <SubmitButton variant="ghost" pendingText="Copying…" data-help="quote-duplicate"><Copy className="icon-sm" aria-hidden /> Duplicate</SubmitButton>
       </form>
-      {q.status !== "draft" && q.status !== "won" && (
+      {(q.status !== "draft" || locked) && q.status !== "won" && (
         <form action={reviseQuotation}>
           <input type="hidden" name="id" value={id} />
           {open ? (
@@ -182,7 +203,7 @@ export default async function QuotationDetailPage({ params, searchParams }: { pa
       )}
       {(canLose || q.status === "draft") && <MenuSeparator />}
       {canLose && <MenuLink href={actionHref("lost")} icon={XCircle} danger data-help="quote-mark-lost">Mark lost</MenuLink>}
-      {q.status === "draft" && (
+      {q.status === "draft" && user.role === "admin" && (
         <form action={deleteDraft}>
           <input type="hidden" name="id" value={id} />
           <ConfirmButton variant="ghost" className="text-danger" confirmVariant="danger" stacked pendingText="Deleting…" confirmLabel="Yes, delete draft"
@@ -202,7 +223,7 @@ export default async function QuotationDetailPage({ params, searchParams }: { pa
       <form action={markWon} className="space-y-4">
         <input type="hidden" name="id" value={id} />
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Customer PO number"><Input name="customerPoNumber" maxLength={80} data-help="quote-won-po-number" /></Field>
+          <Field label="Customer PO number" required><Input name="customerPoNumber" required maxLength={80} data-help="quote-won-po-number" /></Field>
           <Field label="Customer PO date"><Input type="date" name="customerPoDate" defaultValue={today} max={today} data-help="quote-won-po-date" /></Field>
           <Field label="Expected delivery"><Input type="date" name="expectedDelivery" min={today} data-help="quote-won-expected" /></Field>
           <Field label="Project name"><Input name="projectName" defaultValue={q.projectName ?? ""} maxLength={200} /></Field>
@@ -213,6 +234,14 @@ export default async function QuotationDetailPage({ params, searchParams }: { pa
           )}
           <label className="flex items-center gap-2 self-end pb-2 text-sm text-ink" data-help="quote-won-create-project"><input type="checkbox" name="createProject" defaultChecked /> Also create a project</label>
         </div>
+        {credit?.over && (
+          <Callout tone="danger" title="Over the customer's credit limit">
+            Credit limit {money(credit.limit)}. Already due {money(credit.netDue)}, plus this order {money(credit.orderValue)}: over by {money(credit.overBy)}.
+            {user.role === "admin"
+              ? <label className="mt-2 flex items-center gap-2 font-medium text-ink"><input type="checkbox" name="creditOverride" /> Confirm over credit limit</label>
+              : " Only the owner can confirm this order."}
+          </Callout>
+        )}
         <div className="flex justify-end">
           <SubmitButton pendingText="Creating order…" className="max-sm:w-full" confirm="Mark as won and create the sales order?" data-help="quote-won-submit">Mark won and create order</SubmitButton>
         </div>
@@ -262,6 +291,7 @@ export default async function QuotationDetailPage({ params, searchParams }: { pa
           {q.revision > 0 && <Badge tone="violet">Rev {q.revision}</Badge>}
           {editable && q.approvalStatus === "pending" && <StatusPill semantic="warning" label="Awaiting approval" noDot />}
           {editable && q.approvalStatus === "rejected" && <StatusPill semantic="danger" label="Not approved" noDot />}
+          {q.status === "lost" && <LostVerificationBadge status={q.lostVerificationStatus} />}
         </>
       }
       meta={
@@ -279,6 +309,12 @@ export default async function QuotationDetailPage({ params, searchParams }: { pa
       notices={
         <>
           <Flash ok={sp.ok} err={sp.err} />
+          {editable && (q.techBoqStatus === "pending" || q.techBoqStatus === "rejected") && (
+            <Callout tone="warning" title={q.techBoqStatus === "pending" ? "Technical BOQ waits for the site engineer" : "Technical BOQ rejected by the site engineer"}
+              action={tab !== "documents" && <LinkButton href={tabHref(back, tabParams, "documents", "lines")} variant="secondary" size="sm">Review technical BOQ</LinkButton>}>
+              Some lines have specifications to confirm. Sending, emailing and issuing unlock once the engineer approves.
+            </Callout>
+          )}
           {writable && sendBlocked && (
             <Callout tone="warning" title={q.approvalStatus === "pending" ? "Waiting for approval" : "Needs approval before sending"}
               action={<LinkButton href="#approval" variant="secondary" size="sm" data-help="quote-review-approval">Review approval</LinkButton>}>
@@ -345,6 +381,7 @@ export default async function QuotationDetailPage({ params, searchParams }: { pa
       }
     >
       {actionCard}
+      {negCard && tab === "lines" && <NegotiationCard {...negCard} />}
       <ShortfallCallout quotationId={q.id} role={user.role} />
 
       {tab === "lines" && (
@@ -354,7 +391,7 @@ export default async function QuotationDetailPage({ params, searchParams }: { pa
           </EmptyState>
         ) : (
           <div data-help="quote-lines" className="space-y-4">
-            <QuoteLinesTable lines={lines} totals={totals} discountPct={q.discountPct} gstPct={q.gstPct}
+            <QuoteLinesTable lines={shownLines} totals={shownTotals} discountPct={q.discountPct} gstPct={q.gstPct}
               renderMeta={(l) => (l.itemId != null || l.costSource ? (
                 <CostMeta cost={showCost ? l.costRate : null} costDate={l.costDate} vendorName={l.costVendorId ? vendorName.get(l.costVendorId) ?? null : null}
                   source={parseCostSource(l.costSource) ?? (l.itemId == null ? "manual" : null)} volatile={l.itemId != null ? volatileItem.get(l.itemId) ?? false : false} today={today} />
@@ -377,6 +414,7 @@ export default async function QuotationDetailPage({ params, searchParams }: { pa
               <FollowUpForm quotationId={id} back={`${back}?tab=follow-ups`} idPrefix="fu" help />
             </SectionCard></div>
           )}
+          <CadencePanel db={db} quotationId={id} role={user.role} open={open} back={`${back}?tab=follow-ups`} />
           <div data-help="quote-follow-up-history"><SectionCard title="Follow-up history" count={fups.length}
             empty={fups.length === 0 && (q.status === "draft"
               ? "No follow-ups yet. They start once the quotation is marked as sent."
@@ -417,6 +455,7 @@ export default async function QuotationDetailPage({ params, searchParams }: { pa
               ...(q.notes ? [{ label: "Internal notes", value: <span className="whitespace-pre-line font-normal">{q.notes}</span>, wide: true }] : []),
             ]} />
           </SectionCard>
+          {q.status === "lost" && <LostVerificationPanel db={db} entity="quotation" id={id} role={user.role} back={`${back}?tab=details`} />}
           <div data-help="quote-related"><SectionCard title="Related records" count={relatedCount}
             empty={relatedCount === 0 && "No sales order, project or other revision yet. Marking the quotation won creates the order."}>
             <KeyValueGrid columns={1} items={[
@@ -429,8 +468,11 @@ export default async function QuotationDetailPage({ params, searchParams }: { pa
               ) }] : []),
             ]} />
           </SectionCard></div>
+          <RecordHistory db={db} entityType="quotation" entityId={id} showCost={showCost} />
         </>
       )}
+
+      {tab === "documents" && <OfferDocumentsTab q={q} lines={shownLines} role={user.role} />}
 
       {tab === "estimate" && showCost && (
         <EstimateSection quotationId={id} status={q.status} discountPct={q.discountPct} lines={lines} minMarginPct={pricing.minMarginPct} writable={writable} />

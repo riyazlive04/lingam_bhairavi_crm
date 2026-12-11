@@ -3,10 +3,12 @@ import { eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { boqTemplates, customers, quotations } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
-import { canSeeCost, canWrite } from "@/lib/rbac";
+import { canSeeBuyingCost, canWrite } from "@/lib/rbac";
+import { canSeeQuote } from "@/lib/record-scope";
 import { todayIST } from "@/lib/format";
 import { getPricingSettings } from "@/lib/pricing";
 import { isEditableStatus } from "@/lib/quotations";
+import { isQuoteLocked } from "@/lib/price-controls";
 import { Flash } from "@/components/ui";
 import { Callout, FormPage, StatusPill } from "@/components/patterns";
 import { saveQuotation } from "../../actions";
@@ -25,9 +27,11 @@ export default async function EditQuotationPage({ params, searchParams }: { para
   const db = await getDb();
   const sp = await searchParams;
   const [q] = await db.select().from(quotations).where(eq(quotations.id, id));
-  if (!q) notFound();
+  if (!q || !canSeeQuote(user, q)) notFound(); // v5: sales edits only its own quotations
   if (!isEditableStatus(q.status)) redirect(`/quotations/${id}?err=${encodeURIComponent(`A ${q.status} quotation can't be edited. Use Revise instead`)}`);
-  const showCost = canSeeCost(user.role);
+  // v5: issued quotations are locked (the save action refuses them too)
+  if (isQuoteLocked(q)) redirect(`/quotations/${id}?err=${encodeURIComponent("This quotation has been issued and is locked. Use Revise to make a new revision")}`);
+  const showCost = canSeeBuyingCost(user.role);
   const [[cust], tmplRows, pricing, catalog, lines, customerPrices] = await Promise.all([
     db.select({ name: customers.name, city: customers.city }).from(customers).where(eq(customers.id, q.customerId)),
     q.templateId ? db.select({ name: boqTemplates.name }).from(boqTemplates).where(eq(boqTemplates.id, q.templateId)) : Promise.resolve([]),
@@ -64,7 +68,7 @@ export default async function EditQuotationPage({ params, searchParams }: { para
           id: q.id, number: q.number, customerId: q.customerId, customerName: cust ? cust.name + (cust.city ? `, ${cust.city}` : "") : `Customer #${q.customerId}`,
           templateId: q.templateId, templateName: tmplRows[0]?.name ?? null,
           projectName: q.projectName ?? "", siteLocation: q.siteLocation ?? "", system: q.system ?? "",
-          quoteDate: q.quoteDate, validUntil: q.validUntil ?? "", markupPct: q.markupPct, discountPct: q.discountPct, gstPct: q.gstPct,
+          quoteDate: q.quoteDate, validUntil: q.validUntil ?? "", markupPct: showCost ? q.markupPct : 0, discountPct: q.discountPct, gstPct: q.gstPct,
           terms: q.terms ?? "", notes: q.notes ?? "",
         }}
         initialLines={lines}

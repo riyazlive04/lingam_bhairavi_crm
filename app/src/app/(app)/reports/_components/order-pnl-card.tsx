@@ -1,7 +1,7 @@
 import { LineChart } from "lucide-react";
 import { getDb } from "@/db";
 import { getSession } from "@/lib/auth";
-import { canSeeCost } from "@/lib/rbac";
+import { canSeeBuyingCost } from "@/lib/rbac";
 import { money, pct } from "@/lib/format";
 import { orderPnl } from "@/lib/reports";
 import { cx } from "@/components/ui";
@@ -13,7 +13,7 @@ import { Callout, KeyValueGrid, SectionCard } from "@/components/patterns";
  */
 export async function OrderPnlCard({ orderId }: { orderId: number }) {
   const user = await getSession();
-  if (!user || !canSeeCost(user.role)) return null;
+  if (!user || !canSeeBuyingCost(user.role)) return null;
   const db = await getDb();
   const r = await orderPnl(db, { orderId });
   if (!r) return null;

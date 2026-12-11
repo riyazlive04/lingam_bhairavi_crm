@@ -10,7 +10,10 @@ import {
 import { getDb } from "@/db";
 import { customers, leadActivities, leads, projects, quotations, salesOrders, siteSurveys, users } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
-import { canRead, canWrite } from "@/lib/rbac";
+import { canRead, canSeeBuyingCost, canWrite } from "@/lib/rbac";
+import { canSeeLead } from "@/lib/record-scope"; // v5 follow-up and control
+import { RecordHistory } from "@/components/record-history";
+import { LostVerificationBadge, LostVerificationPanel } from "../_components/lost-verification";
 import { addDays, daysBetween, fmtDate, fmtDateTime, money0, todayIST } from "@/lib/format";
 import {
   followUpState, isOpenLead, LEAD_ACTIVITY_LABEL, LEAD_ACTIVITY_MODES, LEAD_INTEREST_LABEL, LEAD_OUTCOMES, LEAD_OUTCOME_LABEL, LEAD_STATUS_LABEL,
@@ -54,7 +57,7 @@ export default async function LeadPage({ params, searchParams }: { params: Promi
     .leftJoin(creator, eq(creator.id, leads.createdBy))
     .where(eq(leads.id, leadId))
     .limit(1);
-  if (!row) notFound();
+  if (!row || !canSeeLead(user, row.l)) notFound(); // v5: sales sees only its own leads
   const l = row.l;
   const today = todayIST();
   const writable = canWrite(user.role, "leads");
@@ -250,7 +253,7 @@ export default async function LeadPage({ params, searchParams }: { params: Promi
               Call {l.name}{l.phone ? ` on ${l.phone}` : ""}, then log the call with the next date.
             </Callout>
           )}
-          {l.status === "lost" && <Callout tone="danger" title="Lost">{l.lostReason || "No reason was given."}</Callout>}
+          {l.status === "lost" && <Callout tone="danger" title="Lost" action={<LostVerificationBadge status={l.lostVerificationStatus} />}>{l.lostReason || "No reason was given."}</Callout>}
           {l.status === "won" && <Callout tone="success" title="Won">{project ? `Now project ${project.code}.` : order ? `Order ${order.number} is open.` : "Well done."} Track delivery and payment below.</Callout>}
           {dupes.length > 0 && (
             <Callout tone="info" title="Another open lead has this phone number">
@@ -278,6 +281,7 @@ export default async function LeadPage({ params, searchParams }: { params: Promi
           <div data-help="lead-history"><SectionCard title="Activity" count={activities.length}>
             <StatusTimeline items={history} />
           </SectionCard></div>
+          <RecordHistory db={db} entityType="lead" entityId={l.id} showCost={canSeeBuyingCost(user.role)} />
         </>
       }
     >
@@ -302,6 +306,8 @@ export default async function LeadPage({ params, searchParams }: { params: Promi
           })}
         </ol>
       </SectionCard></div>
+
+      {l.status === "lost" && <LostVerificationPanel db={db} entity="lead" id={l.id} role={user.role} back={`/leads/${l.id}`} />}
 
       {writable && open && (
         <SectionCard id="log" title="Log a call or visit" icon={CalendarClock} description="What happened, and when to call next. A new lead becomes contacted.">

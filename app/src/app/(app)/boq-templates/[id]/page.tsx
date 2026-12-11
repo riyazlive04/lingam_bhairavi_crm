@@ -4,7 +4,7 @@ import { Copy, Eye, EyeOff, FileText, Pencil, Trash2 } from "lucide-react";
 import { getDb } from "@/db";
 import { boqTemplateLines, boqTemplates, items, quotations } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
-import { canSeeCost, canWrite } from "@/lib/rbac";
+import { canSeeBuyingCost, canWrite } from "@/lib/rbac";
 import { SYSTEMS, type SystemKey } from "@/lib/constants";
 import { money, qty } from "@/lib/format";
 import { getPricingSettings, suggestRates } from "@/lib/pricing";
@@ -32,7 +32,7 @@ export default async function TemplateDetailPage({ params, searchParams }: { par
   const pricing = await getPricingSettings(db);
   const [{ used }] = await db.select({ used: count() }).from(quotations).where(eq(quotations.templateId, id));
   const writable = canWrite(user.role, "boq");
-  const showCost = canSeeCost(user.role);
+  const showCost = canSeeBuyingCost(user.role);
   const unlinked = lines.filter((l) => l.itemId == null).length;
 
   type L = (typeof lines)[number];

@@ -3,7 +3,7 @@ import { and, asc, desc, eq, ilike, or, type SQL } from "drizzle-orm";
 import { getDb } from "@/db";
 import { customers, items, projects, salesOrders, stockAllocations } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
-import { canRead, canSeeCost, canWrite } from "@/lib/rbac";
+import { canRead, canSeeVendorRates, canWrite } from "@/lib/rbac";
 import { SYSTEMS } from "@/lib/constants";
 import { fmtDateTime, money, qty, round2 } from "@/lib/format";
 import { latestCostOf } from "@/lib/items";
@@ -29,7 +29,7 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
   const user = await requireUser("stock");
   const sp = await searchParams;
   const db = await getDb();
-  const seeCost = canSeeCost(user.role);
+  const seeCost = canSeeVendorRates(user.role);
   const write = canWrite(user.role, "stock");
   const role = user.role;
   const view = sp.view === "allocations" ? "allocations" : "onhand";
@@ -173,6 +173,9 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
     { key: "reorder", header: "Reorder at", align: "right", priority: 3, cell: (r) => (r.it.reorderLevel ? qty(r.it.reorderLevel) : <span className="text-ink-faint">-</span>) },
     ...(seeCost ? [
       { key: "cost", header: "Latest cost", align: "right" as const, priority: 3 as const, nowrap: true, cell: (r: R) => money(r.cost) },
+      // v5: landed cost (rate + freight, handling, non-recoverable tax) from the latest posted bill
+      { key: "landed", header: "Landed cost", align: "right" as const, priority: 3 as const, nowrap: true,
+        cell: (r: R) => (r.it.landedCost != null ? money(r.it.landedCost) : <span className="text-ink-faint">-</span>) },
       { key: "value", header: "Value", align: "right" as const, nowrap: true, cell: (r: R) => money(r.value) },
     ] : []),
   ];

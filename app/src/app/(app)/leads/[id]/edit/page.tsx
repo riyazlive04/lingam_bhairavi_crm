@@ -4,6 +4,7 @@ import { getDb } from "@/db";
 import { leads } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
 import { canWrite } from "@/lib/rbac";
+import { canSeeLead } from "@/lib/record-scope";
 import { LEAD_INTERESTS, LEAD_SOURCES, type LeadInterest, type LeadSource } from "@/lib/leads";
 import { EmptyState, Flash, LinkButton } from "@/components/ui";
 import { FormPage } from "@/components/patterns";
@@ -24,7 +25,7 @@ export default async function EditLeadPage({ params, searchParams }: { params: P
   }
   const db = await getDb();
   const [l] = await db.select().from(leads).where(eq(leads.id, leadId)).limit(1);
-  if (!l) notFound();
+  if (!l || !canSeeLead(user, l)) notFound(); // v5: sales edits only its own leads
   const opts = await leadFormOptions(db);
 
   return (

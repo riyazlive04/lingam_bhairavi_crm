@@ -5,7 +5,7 @@ import { Ban, FileText, Lock, RotateCcw, Truck, Undo2, Wallet } from "lucide-rea
 import { getDb } from "@/db";
 import { customers, deliveries, deliveryLines, items, projects, quotations, salesInvoices, salesOrderLines, salesOrders } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
-import { canRead, canSeeCost, canWrite } from "@/lib/rbac";
+import { canRead, canSeeVendorRates, canWrite } from "@/lib/rbac";
 import { fmtDate, money, money0, qty, todayIST } from "@/lib/format";
 import { LINE_STATUS_LABEL, MANUAL_LINE_STATUSES, OPEN_ORDER_STATUSES, netDeliveredQty, pendingQtyOf } from "@/lib/orders";
 import { noteBalance, reasonLabel, returnsForOrder } from "@/lib/returns";
@@ -116,7 +116,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
   const canReturn = o.status !== "cancelled" && lines.some((l) => netDeliveredQty(l.deliveredQty, l.returnedQty) > 1e-6);
   const anyReturned = lines.some((l) => Number(l.returnedQty) > 1e-6);
   const poWrite = canWrite(user.role, "purchaseOrders");
-  const showPurchasing = canRead(user.role, "purchaseOrders") || canSeeCost(user.role);
+  const showPurchasing = canRead(user.role, "purchaseOrders") || canSeeVendorRates(user.role);
   const canDeliver = write && isOpen && pendingLines.length > 0;
   const canInvoice = billingWrite && o.status !== "cancelled";
 

@@ -17,6 +17,8 @@ const ROLE_BY_SLUG = {
   accounts: "accounts",
   "site-engineer": "engineer",
   store: "store",
+  operations: "operations",
+  coordinator: "coordinator",
 };
 
 if (!fs.existsSync(srcDir)) {

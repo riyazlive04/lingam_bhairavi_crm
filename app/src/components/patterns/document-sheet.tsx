@@ -9,6 +9,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { ArrowLeft } from "lucide-react";
 import { money } from "@/lib/format";
+import type { DocSignatory } from "@/lib/document-settings";
 import { cx } from "../ui";
 import { PrintButton } from "./print-button";
 
@@ -19,6 +20,8 @@ export type DocCompany = {
   tagline?: string | null;
   /** Printed after phone and email. */
   website?: string | null;
+  /** Logo data URL (settings documentBranding.logo, validated PNG/JPEG/WebP). Text-only letterhead when absent. */
+  logo?: string | null;
 };
 export type DocParty = { label: string; name: ReactNode; address?: string | null; city?: string | null; state?: string | null; gstin?: string | null; /** extra lines (contact, phone) */ extra?: ReactNode[] };
 
@@ -87,6 +90,10 @@ export function DocumentSheet({ company, title, numberLabel = "No.", number, dat
         {/* Letterhead */}
         <header className="flex flex-col gap-4 border-b-2 border-brand-600 pb-4 print:border-black sm:flex-row sm:items-start sm:justify-between">
           <div className="min-w-0">
+            {company.logo && (
+              // eslint-disable-next-line @next/next/no-img-element -- a small validated data URL from settings
+              <img src={company.logo} alt="" className="doc-logo mb-1.5 h-14 w-auto max-w-[60mm] object-contain object-left" />
+            )}
             <p className="doc-brand font-display text-[1.375rem] font-bold leading-tight text-brand-700 dark:text-brand-300">{company.name}</p>
             {company.tagline && <p className="mt-0.5 text-[0.75rem] font-medium italic text-[var(--doc-soft)]">{company.tagline}</p>}
             {company.address && <p className="mt-1 whitespace-pre-line text-[var(--doc-soft)]">{company.address}</p>}
@@ -211,9 +218,13 @@ export function DocNotes({ title, children }: { title?: ReactNode; children: Rea
 
 /**
  * Signature block. Left: the other party (optional), right: "For <company>" and the authorised signatory.
- * @example <DocSignature company={company.name} left="Received by (name and signature)" />
+ * `signatory` comes from docSignatory(settings documentBranding): the name and designation print under the line;
+ * the signature and stamp images are only passed when the owner switched printing them on.
+ * @example <DocSignature company={company.name} left="Received by (name and signature)" signatory={branding.signatory} />
  */
-export function DocSignature({ company, left, rightLabel = "Authorised signatory" }: { company: string; left?: ReactNode; rightLabel?: string }) {
+export function DocSignature({ company, left, rightLabel = "Authorised signatory", signatory }: { company: string; left?: ReactNode; rightLabel?: string; signatory?: DocSignatory }) {
+  const sig = signatory?.signature ?? null;
+  const stamp = signatory?.stamp ?? null;
   return (
     <footer className="doc-avoid-break mt-10 flex items-end justify-between gap-8 pt-4">
       <div className="min-w-0 flex-1">
@@ -221,8 +232,17 @@ export function DocSignature({ company, left, rightLabel = "Authorised signatory
       </div>
       <div className="min-w-48 text-right">
         <p className="text-[0.75rem]">For <strong>{company}</strong></p>
-        <div className="h-12" />
+        {sig || stamp ? (
+          <div className="flex h-20 items-end justify-end gap-2">
+            {/* eslint-disable-next-line @next/next/no-img-element -- validated data URLs from settings */}
+            {stamp && <img src={stamp} alt="Company stamp" className="h-20 w-auto max-w-[35mm] object-contain" />}
+            {/* eslint-disable-next-line @next/next/no-img-element -- validated data URLs from settings */}
+            {sig && <img src={sig} alt="Signature" className="h-14 w-auto max-w-[45mm] object-contain" />}
+          </div>
+        ) : <div className="h-12" />}
         <p className="border-t border-[var(--doc-line)] pt-1">{rightLabel}</p>
+        {signatory?.name && <p className="font-semibold">{signatory.name}</p>}
+        {signatory?.designation && <p className="text-[0.75rem] text-[var(--doc-soft)]">{signatory.designation}</p>}
       </div>
     </footer>
   );

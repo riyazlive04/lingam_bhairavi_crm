@@ -9,6 +9,7 @@ import { requireUser } from "@/lib/auth";
 import { canRead, canWrite } from "@/lib/rbac";
 import { fmtDate, money, todayIST } from "@/lib/format";
 import { amountInWords, customerAdvances, customerLedger, getCompany, openSalesInvoices, receiptNumber } from "@/lib/billing";
+import { getDocPrintBranding } from "@/lib/document-settings";
 import { openCreditNotes } from "@/lib/returns";
 import { Flash, Input } from "@/components/ui";
 import { Callout, ConfirmButton, DocNotes, DocSignature, DocTable, DocTotals, DocumentSheet, ListFilters } from "@/components/patterns";
@@ -33,6 +34,7 @@ export default async function CustomerLedgerPage({ params, searchParams }: {
   const customerId = Number(cid);
   if (!Number.isInteger(customerId) || customerId <= 0) notFound();
   const db = await getDb();
+  const branding = await getDocPrintBranding(db); // v5: owner's logo, signatory, signature and stamp
   const [c] = await db.select().from(customers).where(eq(customers.id, customerId));
   if (!c) notFound();
   const today = todayIST();
@@ -69,7 +71,7 @@ export default async function CustomerLedgerPage({ params, searchParams }: {
             <Input type="date" name="to" defaultValue={to} aria-label="To date" title="To date" />
           </ListFilters></div>
         </>}
-        company={company}
+        company={{ ...company, logo: branding.logo }}
         title="Statement of account"
         numberLabel="As on"
         number={fmtDate(today)}
@@ -198,7 +200,7 @@ export default async function CustomerLedgerPage({ params, searchParams }: {
           {company.bank && <p className="whitespace-pre-line"><strong>Bank details:</strong> {company.bank}</p>}
         </DocNotes>
 
-        <DocSignature company={company.name} />
+        <DocSignature company={company.name} signatory={branding.signatory} />
       </DocumentSheet>
     </>
   );

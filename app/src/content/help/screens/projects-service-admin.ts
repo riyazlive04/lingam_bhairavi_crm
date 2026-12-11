@@ -13,18 +13,18 @@ const click = (target: string | null, text: string, path?: string): HelpStep => 
 const type = (target: string, value: string, text: string, path?: string): HelpStep => ({ target, text, action: { kind: "type", text: value }, ...(path ? { path } : {}) });
 
 // ---------------------------------------------------------------- who can do what (mirrors src/lib/rbac.ts)
-const EVERYONE: Role[] = ["admin", "sales", "purchase", "accounts", "engineer", "store"];
-const PROJECT_READERS: Role[] = ["admin", "sales", "accounts", "engineer", "purchase"];
-/** Roles that see contract value, margin and billing on a project (canSeeCost). */
-const PROJECT_MONEY: Role[] = ["admin", "sales", "accounts", "purchase"];
+const EVERYONE: Role[] = ["admin", "sales", "purchase", "accounts", "engineer", "store", "operations", "coordinator"];
+const PROJECT_READERS: Role[] = ["admin", "sales", "accounts", "engineer", "purchase", "operations"];
+/** Roles that see contract value, margin and billing on a project (canSeeBuyingCost, v5). */
+const PROJECT_MONEY: Role[] = ["admin", "accounts"];
 const PROJECT_WRITERS: Role[] = ["admin", "engineer"];
 const APPROVERS: Role[] = ["admin", "accounts"];
-const AMC_READERS: Role[] = ["admin", "sales", "engineer", "accounts"];
+const AMC_READERS: Role[] = ["admin", "sales", "engineer", "accounts", "operations"];
 const AMC_FIELD: Role[] = ["admin", "sales", "engineer"];
 const AMC_MANAGERS: Role[] = ["admin", "sales"];
-const REFILL_READERS: Role[] = ["admin", "sales", "engineer", "accounts"];
+const REFILL_READERS: Role[] = ["admin", "sales", "engineer", "accounts", "operations"];
 const REFILL_WRITERS: Role[] = ["admin", "sales", "engineer"];
-const MEETING_READERS: Role[] = ["admin", "sales"];
+const MEETING_READERS: Role[] = ["admin", "sales", "operations"];
 const ADMIN: Role[] = ["admin"];
 
 // ---------------------------------------------------------------- capture paths

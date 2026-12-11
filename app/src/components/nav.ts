@@ -7,7 +7,7 @@ import {
   LayoutDashboard, FileText, PhoneCall, ListChecks, Truck, FolderKanban, Receipt, ShoppingCart, Package,
   Building2, Users, Warehouse, FireExtinguisher, Wallet, Bot, Mail, NotebookPen, Settings, Bell, LifeBuoy, Undo2,
   ClipboardList, Wrench, LineChart, FileSpreadsheet, HandCoins, Headset, Menu,
-  Inbox, Ruler, Lightbulb, RefreshCw, ShieldCheck,
+  Inbox, Ruler, Lightbulb, RefreshCw, ShieldCheck, ClipboardCheck,
   type LucideIcon,
 } from "lucide-react";
 import { canRead, canWrite, type Module } from "@/lib/rbac";
@@ -25,6 +25,7 @@ export const NAV: NavGroup[] = [
   { id: "sell", group: "Sell", items: [
     { href: "/leads", label: "Leads", icon: Inbox, module: "leads", keywords: "enquiry inquiry walk-in prospect pipeline" },
     { href: "/site-surveys", label: "Site survey & NBC", icon: Ruler, module: "surveys", keywords: "nbc national building code recommendation occupancy form 3" },
+    { href: "/tech-boq", label: "Technical BOQs", icon: ClipboardCheck, module: "surveys", keywords: "spec to confirm engineer approval technical" },
     { href: "/quotations", label: "Quotations", icon: FileText, module: "quotations", keywords: "quote estimate offer approval" },
     { href: "/boq-import", label: "Import BOQ", icon: FileSpreadsheet, module: "quotations", keywords: "excel consultant upload boq" },
     { href: "/follow-ups", label: "Follow-ups", icon: PhoneCall, module: "followups", keywords: "call reminder" },
@@ -113,6 +114,8 @@ const MOBILE_PREF: Record<Role, string[]> = {
   accounts: ["/", "/billing", "/expenses", "/reports"],
   engineer: ["/", "/projects", "/expenses", "/service-calls"],
   store: ["/", "/orders", "/stock", "/returns"],
+  operations: ["/", "/leads", "/quotations", "/follow-ups"],
+  coordinator: ["/", "/leads", "/quotations", "/follow-ups"],
 };
 /** Fallback order when a preferred page is not readable for some reason. */
 const MOBILE_FALLBACK = ["/", "/quotations", "/orders", "/projects", "/expenses", "/stock", "/billing", "/alerts"];

@@ -4,7 +4,7 @@ import { Plus } from "lucide-react";
 import { getDb } from "@/db";
 import { customers, projects, users } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
-import { canSeeCost, canWrite } from "@/lib/rbac";
+import { canSeeBuyingCost, canWrite } from "@/lib/rbac";
 import { PROJECT_STATUSES } from "@/lib/constants";
 import { projectCostSummary } from "@/lib/costing";
 import { fmtDate, money0, moneyShort, pct } from "@/lib/format";
@@ -21,7 +21,7 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
   const user = await requireUser("projects");
   const sp = await searchParams;
   const db = await getDb();
-  const full = canSeeCost(user.role);
+  const full = canSeeBuyingCost(user.role);
 
   const conds: SQL[] = [];
   const q = sp.q?.trim();

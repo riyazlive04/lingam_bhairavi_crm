@@ -23,6 +23,8 @@ const lineSchema = z.object({
   /** vendor PO line this bill line receives (rule 16) */
   poLineId: z.coerce.number().int().positive().nullish().transform((v) => v ?? null),
 });
+const money0 = z.union([z.literal(""), z.coerce.number().min(0, "Freight, handling and tax cannot be negative").max(1e9)]).optional()
+  .transform((v) => (v === "" || v === undefined ? 0 : Math.round(v * 100) / 100));
 const headerSchema = z.object({
   vendorId: z.coerce.number().int().positive("Choose a vendor"),
   invoiceNo: z.string().trim().min(1, "Supplier invoice number is required").max(60),
@@ -32,6 +34,10 @@ const headerSchema = z.object({
   notes: z.string().trim().max(2000).optional().transform((v) => (v ? v : null)),
   intent: z.enum(["draft", "post"]).default("draft"),
   purchaseOrderId: z.union([z.literal(""), z.coerce.number().int().positive()]).optional().transform((v) => (v === "" || v === undefined ? null : v)),
+  /** v5 landed-cost add-ons for the whole bill (blank = 0); spread over lines by value when posting */
+  freightAmount: money0,
+  handlingAmount: money0,
+  nonRecoverableTaxAmount: money0,
 });
 
 const msg = (e: unknown, fallback: string) => publicError(e, fallback, [PurchaseError]);
@@ -48,6 +54,7 @@ async function parseAndValidate(fd: FormData, exceptId?: number): Promise<Parsed
     vendorId: fd.get("vendorId"), invoiceNo: fd.get("invoiceNo"), invoiceDate: fd.get("invoiceDate"), dueDate: fd.get("dueDate") ?? "",
     projectId: fd.get("projectId") ?? "", notes: fd.get("notes") ?? "", intent: fd.get("intent") ?? "draft",
     purchaseOrderId: fd.get("purchaseOrderId") ?? "",
+    freightAmount: fd.get("freightAmount") ?? "", handlingAmount: fd.get("handlingAmount") ?? "", nonRecoverableTaxAmount: fd.get("nonRecoverableTaxAmount") ?? "",
   });
   let raw: unknown;
   try { raw = JSON.parse(String(fd.get("lines") ?? "[]")); } catch { throw new PurchaseError("Invalid line data"); }
@@ -121,11 +128,13 @@ export async function createPurchase(fd: FormData) {
       const [inv] = await tx.insert(purchaseInvoices).values({
         vendorId: header.vendorId, invoiceNo: header.invoiceNo, invoiceDate: header.invoiceDate, dueDate: header.dueDate,
         projectId: header.projectId, purchaseOrderId: header.purchaseOrderId, notes: header.notes, status: "draft", createdBy: user.id, ...totals,
+        freightAmount: header.freightAmount, handlingAmount: header.handlingAmount, nonRecoverableTaxAmount: header.nonRecoverableTaxAmount,
       }).returning({ id: purchaseInvoices.id });
       await tx.insert(purchaseInvoiceLines).values(lineRows(inv.id, lines));
       return inv.id;
     });
-    await audit(db, user.id, "create", "purchase_invoice", id, { invoiceNo: header.invoiceNo, vendorId: header.vendorId, total: totals.total, purchaseOrderId: header.purchaseOrderId });
+    await audit(db, user.id, "create", "purchase_invoice", id, { invoiceNo: header.invoiceNo, vendorId: header.vendorId, total: totals.total, purchaseOrderId: header.purchaseOrderId,
+      freightAmount: header.freightAmount, handlingAmount: header.handlingAmount, nonRecoverableTaxAmount: header.nonRecoverableTaxAmount });
     if (header.intent === "post") {
       try {
         const r = await postPurchaseInvoice(db, id, user.id);
@@ -161,12 +170,14 @@ export async function updatePurchase(invoiceId: number, fd: FormData) {
       const r = await tx.update(purchaseInvoices).set({
         vendorId: header.vendorId, invoiceNo: header.invoiceNo, invoiceDate: header.invoiceDate, dueDate: header.dueDate,
         projectId: header.projectId, purchaseOrderId: header.purchaseOrderId, notes: header.notes, ...totals,
+        freightAmount: header.freightAmount, handlingAmount: header.handlingAmount, nonRecoverableTaxAmount: header.nonRecoverableTaxAmount,
       }).where(and(eq(purchaseInvoices.id, invoiceId), eq(purchaseInvoices.status, "draft"))).returning({ id: purchaseInvoices.id });
       if (!r.length) throw new PurchaseError("Only draft invoices can be edited");
       await tx.delete(purchaseInvoiceLines).where(eq(purchaseInvoiceLines.invoiceId, invoiceId));
       await tx.insert(purchaseInvoiceLines).values(lineRows(invoiceId, lines));
     });
-    await audit(db, user.id, "update", "purchase_invoice", invoiceId, { invoiceNo: header.invoiceNo, total: totals.total });
+    await audit(db, user.id, "update", "purchase_invoice", invoiceId, { invoiceNo: header.invoiceNo, total: totals.total,
+      freightAmount: header.freightAmount, handlingAmount: header.handlingAmount, nonRecoverableTaxAmount: header.nonRecoverableTaxAmount });
     if (header.intent === "post") {
       try {
         const r = await postPurchaseInvoice(db, invoiceId, user.id);

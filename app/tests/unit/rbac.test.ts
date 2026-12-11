@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { ACCESS, canApproveExpenses, canRead, canSeeCost, canWrite, moduleForPath, type Module } from "@/lib/rbac";
-import type { Role } from "@/lib/constants";
+import {
+  ACCESS, canApproveExpenses, canRead, canSeeBuyingCost, canSeeSellingValues, canSeeVendorRates, canVerifyLost, canWrite,
+  discountTierFor, moduleForPath, type Module,
+} from "@/lib/rbac";
+import { ROLES as ROLE_LABELS, type Role } from "@/lib/constants";
 
-const ROLES: Role[] = ["admin", "sales", "purchase", "accounts", "engineer", "store"];
+const ROLES = Object.keys(ROLE_LABELS) as Role[];
 const MODULES = Object.keys(ACCESS) as Module[];
 
 describe("RBAC matrix", () => {
@@ -23,9 +26,11 @@ describe("RBAC matrix", () => {
     expect(canWrite("engineer", "expenses")).toBe(true);
   });
   it("store cannot see cost, quotations, billing or vendors", () => {
-    expect(canSeeCost("store")).toBe(false);
-    expect(canSeeCost("engineer")).toBe(false);
-    expect(canSeeCost("purchase")).toBe(true);
+    expect(canSeeBuyingCost("store")).toBe(false);
+    expect(canSeeVendorRates("store")).toBe(false);
+    expect(canSeeSellingValues("store")).toBe(false);
+    expect(canSeeBuyingCost("engineer")).toBe(false);
+    expect(canSeeSellingValues("engineer")).toBe(false);
     expect(canRead("store", "quotations")).toBe(false);
     expect(canRead("store", "billing")).toBe(false);
     expect(canRead("store", "vendors")).toBe(false);
@@ -52,7 +57,65 @@ describe("RBAC matrix", () => {
   it("undefined role has no access", () => {
     expect(canRead(undefined, "dashboard")).toBe(false);
     expect(canWrite(undefined, "expenses")).toBe(false);
-    expect(canSeeCost(undefined)).toBe(false);
+    expect(canSeeBuyingCost(undefined)).toBe(false);
+    expect(canSeeVendorRates(undefined)).toBe(false);
+    expect(canSeeSellingValues(undefined)).toBe(false);
+    expect(discountTierFor(undefined)).toBeNull();
+  });
+});
+
+describe("v5 cost visibility split (Quotation Reference Pack)", () => {
+  const who = (f: (r: Role) => boolean) => ROLES.filter(f).sort();
+  it("buying cost, markup and margin: admin and accounts only", () => {
+    expect(who(canSeeBuyingCost)).toEqual(["accounts", "admin"]);
+  });
+  it("vendor rates: admin, accounts and purchase", () => {
+    expect(who(canSeeVendorRates)).toEqual(["accounts", "admin", "purchase"]);
+  });
+  it("selling values: everyone except site engineer and store", () => {
+    expect(who(canSeeSellingValues)).toEqual(["accounts", "admin", "coordinator", "operations", "purchase", "sales"]);
+  });
+  it("sales sees no buying cost and no vendor rates, even though it reads purchase orders", () => {
+    expect(canSeeBuyingCost("sales")).toBe(false);
+    expect(canSeeVendorRates("sales")).toBe(false);
+    expect(canRead("sales", "purchaseOrders")).toBe(true);
+  });
+  it("purchase sees vendor rates but no quotation estimate or profit", () => {
+    expect(canSeeVendorRates("purchase")).toBe(true);
+    expect(canSeeBuyingCost("purchase")).toBe(false);
+    expect(canRead("purchase", "reports")).toBe(false);
+  });
+});
+
+describe("v5 roles: operations and coordinator", () => {
+  it("operations reads what sales reads and approves discounts in its own tier", () => {
+    for (const m of MODULES) if (canRead("sales", m)) expect(canRead("operations", m), m).toBe(true);
+    expect(canWrite("operations", "quotations")).toBe(true);
+    expect(discountTierFor("operations")).toBe("operations");
+    expect(discountTierFor("sales")).toBe("sales");
+    expect(discountTierFor("admin")).toBe("owner");
+    expect(discountTierFor("purchase")).toBeNull();
+    expect(canSeeBuyingCost("operations")).toBe(false);
+    expect(canSeeVendorRates("operations")).toBe(false);
+  });
+  it("coordinator reads leads, quotations and follow-ups, writes follow-ups and leads, never quotations", () => {
+    expect(canRead("coordinator", "leads")).toBe(true);
+    expect(canRead("coordinator", "quotations")).toBe(true);
+    expect(canRead("coordinator", "followups")).toBe(true);
+    expect(canWrite("coordinator", "followups")).toBe(true);
+    expect(canWrite("coordinator", "leads")).toBe(true);
+    expect(canWrite("coordinator", "quotations")).toBe(false);
+    expect(canWrite("coordinator", "items")).toBe(false);
+    expect(canRead("coordinator", "purchaseOrders")).toBe(false);
+    expect(canRead("coordinator", "reports")).toBe(false);
+    expect(canSeeBuyingCost("coordinator")).toBe(false);
+    expect(canSeeVendorRates("coordinator")).toBe(false);
+  });
+  it("lost verification is never done by sales itself", () => {
+    expect(canVerifyLost("coordinator")).toBe(true);
+    expect(canVerifyLost("operations")).toBe(true);
+    expect(canVerifyLost("admin")).toBe(true);
+    expect(canVerifyLost("sales")).toBe(false);
   });
 });
 

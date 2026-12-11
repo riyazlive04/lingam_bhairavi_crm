@@ -10,6 +10,9 @@ import { FOLLOWUP_MODE_LABEL, FOLLOWUP_OUTCOME_LABEL, istDate, telLink, whatsapp
 import { Flash, LinkButton, Select, buttonClass } from "@/components/ui";
 import { FilterPills, ListEmpty, ListFilters, ListPage, Metric, MetricStrip, SectionCard, StatusPill, type FilterPillItem } from "@/components/patterns";
 import { FollowUpForm, LostForm } from "../quotations/_components/forms";
+import { followUpLogged } from "@/lib/follow-up-cadence"; // v5 follow-up and control
+import { quoteScope } from "@/lib/record-scope";
+import { CadenceQueue } from "./_components/cadence-queue";
 
 export const metadata = { title: "Follow-ups" };
 
@@ -36,8 +39,11 @@ export default async function FollowUpsPage({ searchParams }: { searchParams: Pr
 
   const conds: SQL[] = [inArray(quotations.status, ["sent", "negotiation"])];
   if (spId) conds.push(eq(quotations.preparedBy, spId));
+  const own = quoteScope(user); // v5: sales sees only its own quotations
+  if (own) conds.push(own);
 
   const monthConds: SQL[] = spId ? [eq(quotations.preparedBy, spId)] : [];
+  if (own) monthConds.push(own);
   const [rows, salespeople, closedMonth, [{ sentMonth }], [{ fuMonth }]] = await Promise.all([
     db.select({
       id: quotations.id, number: quotations.number, status: quotations.status, projectName: quotations.projectName, grandTotal: quotations.grandTotal,
@@ -54,14 +60,14 @@ export default async function FollowUpsPage({ searchParams }: { searchParams: Pr
       .from(quotations).where(and(inArray(quotations.status, ["won", "lost"]), gte(quotations.closedAt, monthStartTs), ...monthConds)).groupBy(quotations.status),
     db.select({ sentMonth: count() }).from(quotations).where(and(gte(quotations.sentAt, monthStartTs), ...monthConds)),
     db.select({ fuMonth: count() }).from(followUps).innerJoin(quotations, eq(quotations.id, followUps.quotationId))
-      .where(and(gte(followUps.date, monthStart), ...monthConds)),
+      .where(and(gte(followUps.date, monthStart), followUpLogged, ...monthConds)),
   ]);
 
   // last follow-up per quotation
   const ids = rows.map((r) => r.id);
   const fus = ids.length
     ? await db.select({ quotationId: followUps.quotationId, date: followUps.date, mode: followUps.mode, outcome: followUps.outcome, notes: followUps.notes })
-      .from(followUps).where(inArray(followUps.quotationId, ids)).orderBy(desc(followUps.date), desc(followUps.id))
+      .from(followUps).where(and(inArray(followUps.quotationId, ids), followUpLogged)).orderBy(desc(followUps.date), desc(followUps.id))
     : [];
   const last = new Map<number, LastFu>();
   const fuCount = new Map<number, number>();
@@ -225,6 +231,7 @@ export default async function FollowUpsPage({ searchParams }: { searchParams: Pr
       }
     >
       <div className="space-y-4">
+        <CadenceQueue db={db} user={user} back={back} />
         {shown.map((x) => (
           <SectionCard key={x.key} id={`bucket-${x.key}`} title={x.title} count={x.list.length} flush
             description={x.list.length ? `${moneyShort(sum(x.list))} in open quotations` : undefined}

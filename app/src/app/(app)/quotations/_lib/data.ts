@@ -10,7 +10,8 @@ export type CatalogItem = PickerItem & {
   /** latest cost (rule 1); null when the viewer may not see cost */
   cost: number | null;
   /** item default markup % (only used when the viewer can see cost) */
-  markupPct: number;
+  /** null unless the viewer may see buying cost (markup + selling rate would reveal the cost) */
+  markupPct: number | null;
   /** suggested supply rate at the quotation markup (always present) */
   supply: number;
   erectionRate: number;
@@ -35,7 +36,7 @@ export async function loadCatalog(db: DB, opts: { withCost: boolean; markupPct: 
     return {
       id: r.id, code: r.code, name: r.name, size: r.size, make: r.make, uom: r.uom, groupName: r.groupName, system: r.system,
       cost: opts.withCost ? s.costRate : null,
-      markupPct: Number(r.markupPct),
+      markupPct: opts.withCost ? Number(r.markupPct) : null,
       supply: s.supplyRate,
       erectionRate: s.erectionRate,
       lastSaleRate: r.lastSaleRate,

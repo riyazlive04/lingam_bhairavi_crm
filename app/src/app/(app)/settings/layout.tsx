@@ -4,6 +4,9 @@ import { RouteTabs } from "@/components/patterns";
 
 const SECTIONS = [
   { label: <span data-help="settings-tab-company">Company and pricing</span>, href: "/settings" },
+  { label: <span data-help="settings-tab-price-controls">Price controls</span>, href: "/settings/price-controls" },
+  { label: <span data-help="settings-tab-documents">Documents</span>, href: "/settings/documents" },
+  { label: <span data-help="settings-tab-customers">Customers and credit</span>, href: "/settings/customers" },
   { label: <span data-help="settings-tab-users">Users</span>, href: "/settings/users" },
   { label: <span data-help="settings-tab-system">System</span>, href: "/settings/system" },
   { label: <span data-help="settings-tab-audit">Audit log</span>, href: "/settings/audit" },

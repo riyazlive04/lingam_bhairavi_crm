@@ -41,6 +41,8 @@ export const auditLog = pgTable("audit_log", {
   entityType: varchar("entity_type", { length: 40 }).notNull(),
   entityId: integer("entity_id"),
   details: jsonb("details"),
+  /** v5: field-level before/after, e.g. { discountPct: [2, 4] } (details stays free-form) */
+  changes: jsonb("changes"),
   at: timestamp("at", { withTimezone: true }).defaultNow().notNull(),
 }, (t) => [index("audit_entity_idx").on(t.entityType, t.entityId)]);
 
@@ -119,6 +121,12 @@ export const items = pgTable("items", {
   reorderLevel: doublePrecision("reorder_level").default(0).notNull(),
   /** items whose prices change fast (e.g. pipes); the Stale Price Agent uses a shorter window */
   volatilePrice: boolean("volatile_price").default(false).notNull(),
+  /** v5: price category (price_categories.id); its markup and floor apply unless the item overrides them */
+  categoryId: integer("category_id"),
+  /** v5: item-level floor markup % over landed cost; null = use the category floor */
+  floorMarkupPct: doublePrecision("floor_markup_pct"),
+  /** v5: landed cost per unit (purchase rate + freight + handling + non-recoverable tax), from the latest posted bill */
+  landedCost: doublePrecision("landed_cost"),
   active: boolean("active").default(true).notNull(),
   createdAt: ts(),
 }, (t) => [uniqueIndex("items_code_uq").on(t.code), index("items_system_idx").on(t.system, t.groupName)]);
@@ -206,8 +214,32 @@ export const quotations = pgTable("quotations", {
   approvedBy: integer("approved_by"),
   approvedAt: timestamp("approved_at", { withTimezone: true }),
   approvalNote: text("approval_note"),
+  // ---- v5 (Quotation Reference Pack). The revision counter already exists as `revision` above.
+  /** fixed overhead added to the estimate before margin (default from settings pricing.defaultFixedOverhead) */
+  fixedOverheadAmount: doublePrecision("fixed_overhead_amount").default(0).notNull(),
+  /** target margin % for this quote; null = settings pricing.targetMarginPct */
+  targetMarginPct: doublePrecision("target_margin_pct"),
+  /** when the customer copy was issued (first sent / printed for the customer) */
+  issuedAt: timestamp("issued_at", { withTimezone: true }),
+  /** random token behind the QR "verify this quotation" link; null until issued */
+  verifyToken: varchar("verify_token", { length: 64 }),
+  /** brand printed on the offer, e.g. "Chakraa Fire" (null = settings company.brand) */
+  brand: varchar("brand", { length: 60 }),
+  /** standard | fire_alarm | extinguisher: which offer template prints */
+  offerType: varchar("offer_type", { length: 20 }).default("standard").notNull(),
+  /** lost verification by coordinator / operations: null (not lost) | pending | verified | exception */
+  lostVerificationStatus: varchar("lost_verification_status", { length: 12 }),
+  lostVerifiedBy: integer("lost_verified_by"),
+  lostVerifiedAt: timestamp("lost_verified_at", { withTimezone: true }),
+  lostVerificationNote: text("lost_verification_note"),
+  /** technical BOQ approval (engineer / owner) before pricing is issued: not_required | pending | approved | rejected */
+  techBoqStatus: varchar("tech_boq_status", { length: 12 }).default("not_required").notNull(),
+  techBoqApprovedBy: integer("tech_boq_approved_by"),
+  techBoqApprovedAt: timestamp("tech_boq_approved_at", { withTimezone: true }),
+  techBoqNote: text("tech_boq_note"),
   createdAt: ts(),
-}, (t) => [uniqueIndex("quotations_number_uq").on(t.number), index("quotations_status_idx").on(t.status)]);
+}, (t) => [uniqueIndex("quotations_number_uq").on(t.number), index("quotations_status_idx").on(t.status),
+  uniqueIndex("quotations_verify_token_uq").on(t.verifyToken)]);
 
 export const quotationLines = pgTable("quotation_lines", {
   id: serial("id").primaryKey(),
@@ -229,6 +261,12 @@ export const quotationLines = pgTable("quotation_lines", {
   supplyRate: doublePrecision("supply_rate").default(0).notNull(),
   erectionRate: doublePrecision("erection_rate").default(0).notNull(),
   remarks: text("remarks"),
+  /** v5: specification still to be confirmed with the customer (printed as "Spec to confirm") */
+  specToConfirm: boolean("spec_to_confirm").default(false).notNull(),
+  /** v5: lowest supply rate per unit allowed for this line (landed cost x (1 + floor markup)); snapshot at pricing */
+  lineFloor: doublePrecision("line_floor"),
+  /** v5: price category used for this line (snapshot of items.category_id, or chosen on a manual line) */
+  categoryId: integer("category_id"),
 });
 
 export const followUps = pgTable("follow_ups", {
@@ -242,6 +280,12 @@ export const followUps = pgTable("follow_ups", {
   outcome: varchar("outcome", { length: 20 }),
   nextDate: date("next_date"),
   userId: integer("user_id"),
+  /** v5: logged by the coordinator / operations independently of the salesperson */
+  independent: boolean("independent").default(false).notNull(),
+  /** v5: planned cadence slot, days after the quote was sent (1, 5, 15); null = ad hoc */
+  dayOffset: integer("day_offset"),
+  /** v5: the outcome was confirmed with the customer by an independent caller */
+  outcomeVerified: boolean("outcome_verified").default(false).notNull(),
   createdAt: ts(),
 });
 
@@ -338,6 +382,11 @@ export const purchaseInvoices = pgTable("purchase_invoices", {
   taxAmount: doublePrecision("tax_amount").default(0).notNull(),
   total: doublePrecision("total").default(0).notNull(),
   paidAmount: doublePrecision("paid_amount").default(0).notNull(),
+  /** v5: landed-cost add-ons for the whole bill, spread over lines by value when posting */
+  freightAmount: doublePrecision("freight_amount").default(0).notNull(),
+  handlingAmount: doublePrecision("handling_amount").default(0).notNull(),
+  /** GST or other tax we cannot claim back (becomes part of cost) */
+  nonRecoverableTaxAmount: doublePrecision("non_recoverable_tax_amount").default(0).notNull(),
   /** draft | posted | cancelled  (posting updates price history, vendor items, stock) */
   status: varchar("status", { length: 20 }).default("draft").notNull(),
   notes: text("notes"),
@@ -829,6 +878,11 @@ export const leads = pgTable("leads", {
   projectId: integer("project_id"),
   siteSurveyId: integer("site_survey_id"),
   lostReason: text("lost_reason"),
+  /** v5: lost verification by coordinator / operations: null (not lost) | pending | verified | exception */
+  lostVerificationStatus: varchar("lost_verification_status", { length: 12 }),
+  lostVerifiedBy: integer("lost_verified_by"),
+  lostVerifiedAt: timestamp("lost_verified_at", { withTimezone: true }),
+  lostVerificationNote: text("lost_verification_note"),
   createdBy: integer("created_by"),
   createdAt: ts(),
   closedAt: timestamp("closed_at", { withTimezone: true }),
@@ -1012,3 +1066,74 @@ export const tallySyncRuns = pgTable("tally_sync_runs", {
   errors: jsonb("errors").default([]).notNull(),
   summary: text("summary"),
 });
+
+// ================================================================ v5 (Quotation Reference Pack, Dec 2026)
+// ---------------------------------------------------------------- price categories (markup and floor per category)
+export const priceCategories = pgTable("price_categories", {
+  id: serial("id").primaryKey(),
+  name: varchar("name", { length: 120 }).notNull(),
+  /** default markup % over landed cost */
+  markupPct: doublePrecision("markup_pct").notNull(),
+  /** lowest markup % allowed after discount (the floor) */
+  floorMarkupPct: doublePrecision("floor_markup_pct").notNull(),
+  sortOrder: integer("sort_order").default(0).notNull(),
+  active: boolean("active").default(true).notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+}, (t) => [uniqueIndex("price_categories_name_uq").on(t.name)]);
+
+// ---------------------------------------------------------------- negotiation / discount requests on a quotation
+export const quotationNegotiations = pgTable("quotation_negotiations", {
+  id: serial("id").primaryKey(),
+  quotationId: integer("quotation_id").notNull().references(() => quotations.id, { onDelete: "cascade" }),
+  discountPct: doublePrecision("discount_pct").notNull(),
+  /** taxable value after the discount */
+  proposedPrice: doublePrecision("proposed_price"),
+  reason: text("reason"),
+  /** what the customer asked for, in their words */
+  customerRequest: text("customer_request"),
+  paymentTerms: text("payment_terms"),
+  requestedBy: integer("requested_by"),
+  approverId: integer("approver_id"),
+  /** sales | operations | owner: the band the request falls into (settings pricing.discountTiers) */
+  approverTier: varchar("approver_tier", { length: 12 }),
+  /** pending | approved | rejected | auto (within the requester's own band) | withdrawn */
+  status: varchar("status", { length: 12 }).default("pending").notNull(),
+  decisionNote: text("decision_note"),
+  createdAt: ts(),
+  decidedAt: timestamp("decided_at", { withTimezone: true }),
+}, (t) => [index("qneg_q_idx").on(t.quotationId, t.status)]);
+
+// ---------------------------------------------------------------- AMC options offered on a quotation (1 / 2 / 3 year)
+export const quotationAmcOptions = pgTable("quotation_amc_options", {
+  id: serial("id").primaryKey(),
+  quotationId: integer("quotation_id").notNull().references(() => quotations.id, { onDelete: "cascade" }),
+  termYears: integer("term_years").notNull(),
+  annualFee: doublePrecision("annual_fee").default(0).notNull(),
+  total: doublePrecision("total").default(0).notNull(),
+  visitsPerYear: integer("visits_per_year").default(4).notNull(),
+  reports: boolean("reports").default(true).notNull(),
+  qrRegister: boolean("qr_register").default(false).notNull(),
+  staffDemo: boolean("staff_demo").default(false).notNull(),
+  prioritySupport: boolean("priority_support").default(false).notNull(),
+  /** the option the customer chose (at most one per quotation, checked in code) */
+  selected: boolean("selected").default(false).notNull(),
+  sortOrder: integer("sort_order").default(0).notNull(),
+}, (t) => [index("qamc_q_idx").on(t.quotationId)]);
+
+// ---------------------------------------------------------------- extinguisher refill schedule on an FE offer
+/** A separate table (not a line kind) so the refill/HPT schedule prints as its own section and never mixes into the BOQ totals. */
+export const quotationRefillSchedule = pgTable("quotation_refill_schedule", {
+  id: serial("id").primaryKey(),
+  quotationId: integer("quotation_id").notNull().references(() => quotations.id, { onDelete: "cascade" }),
+  sortOrder: integer("sort_order").default(0).notNull(),
+  /** e.g. "ABC 6 kg", "CO2 4.5 kg" */
+  extinguisherType: varchar("extinguisher_type", { length: 80 }).notNull(),
+  capacity: varchar("capacity", { length: 40 }),
+  qty: doublePrecision("qty").default(1).notNull(),
+  refillRate: doublePrecision("refill_rate").default(0).notNull(),
+  /** hydraulic pressure test rate per unit */
+  hptRate: doublePrecision("hpt_rate").default(0).notNull(),
+  frequencyMonths: integer("frequency_months").default(12).notNull(),
+  nextDue: date("next_due"),
+  remarks: text("remarks"),
+}, (t) => [index("qrefill_q_idx").on(t.quotationId)]);

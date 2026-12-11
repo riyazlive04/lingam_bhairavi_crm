@@ -4,6 +4,7 @@ import { and, eq, inArray, isNotNull, lt, sql } from "drizzle-orm";
 import { customers, followUps, quotationLines, quotations } from "@/db/schema";
 import { addDays, daysBetween, fmtDate, marginPct, moneyShort, pct } from "@/lib/format";
 import { audit } from "@/lib/audit";
+import { followUpLogged } from "@/lib/follow-up-cadence";
 import { defineAgent, numericParams } from "./define";
 import { describeDue, plural, severityForLateness } from "./rules";
 import type { AlertDraft } from "./types";
@@ -31,6 +32,7 @@ export const followupAgent = defineAgent({
         last: sql<string | null>`max(${followUps.date})::text`.as("last"),
       })
       .from(followUps)
+      .where(followUpLogged) // v5: planned day 1/5/15 slots are not contact
       .groupBy(followUps.quotationId)
       .as("fu");
     const rows = await db

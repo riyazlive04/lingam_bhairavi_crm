@@ -11,6 +11,8 @@ import { audit } from "@/lib/audit";
 import { FOLLOWUP_MODES } from "@/lib/constants";
 import { todayIST } from "@/lib/format";
 import { FOLLOWUP_OUTCOMES } from "@/lib/quotations";
+import { dueOpenSlot, isIndependentRole } from "@/lib/follow-up-cadence"; // v5 independent follow-up
+import { canSeeQuote } from "@/lib/record-scope";
 
 const dateStr = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Invalid date");
 
@@ -46,18 +48,22 @@ export async function logFollowUp(form: FormData) {
     if (p.nextDate && p.nextDate < p.date) throw new Error("Next follow-up date must be after the follow-up date");
     if (!p.notes && !p.outcome) throw new Error("Add an outcome or a note about the follow-up");
     const db = await getDb();
-    const [q] = await db.select({ id: quotations.id, number: quotations.number, status: quotations.status }).from(quotations).where(eq(quotations.id, p.quotationId));
-    if (!q) throw new Error("Quotation not found");
+    const [q] = await db.select({ id: quotations.id, number: quotations.number, status: quotations.status, preparedBy: quotations.preparedBy }).from(quotations).where(eq(quotations.id, p.quotationId));
+    if (!q || !canSeeQuote(user, q)) throw new Error("Quotation not found"); // v5: sales follows up only its own quotations
     if (q.status === "draft") throw new Error("Mark the quotation as sent before logging follow-ups");
     const open = q.status === "sent" || q.status === "negotiation";
+    // v5: a coordinator / operations / owner call is independent; it fills the day 1 / 5 / 15 slot that is due, if any
+    const indep = isIndependentRole(user.role);
+    const slot = indep ? await dueOpenSlot(db, p.quotationId) : null;
     const [row] = await db.transaction(async (tx) => {
-      const r = await tx.insert(followUps).values({
-        quotationId: p.quotationId, date: p.date, mode: p.mode, outcome: p.outcome, notes: p.notes, nextDate: p.nextDate, userId: user.id,
-      }).returning({ id: followUps.id });
-      if (open) await tx.update(quotations).set({ nextFollowUpDate: p.nextDate }).where(eq(quotations.id, p.quotationId));
+      const values = { date: p.date, mode: p.mode, outcome: p.outcome, notes: p.notes, nextDate: p.nextDate, userId: user.id, independent: indep, outcomeVerified: indep && !!p.outcome };
+      const r = slot
+        ? await tx.update(followUps).set(values).where(eq(followUps.id, slot.id)).returning({ id: followUps.id })
+        : await tx.insert(followUps).values({ quotationId: p.quotationId, ...values }).returning({ id: followUps.id });
+      if (open && (!indep || p.nextDate)) await tx.update(quotations).set({ nextFollowUpDate: p.nextDate }).where(eq(quotations.id, p.quotationId));
       return r;
     });
-    await audit(db, user.id, "create", "follow_up", row.id, { quotationId: p.quotationId, mode: p.mode, outcome: p.outcome, nextDate: p.nextDate });
+    await audit(db, user.id, slot ? "update" : "create", "follow_up", row.id, { quotationId: p.quotationId, mode: p.mode, outcome: p.outcome, nextDate: p.nextDate, ...(indep ? { independent: true, dayOffset: slot?.dayOffset ?? null } : {}) });
     revalidatePath("/follow-ups");
     revalidatePath("/quotations");
     revalidatePath(`/quotations/${p.quotationId}`);

@@ -5,6 +5,7 @@ import { SubmitButton } from "@/components/submit-button";
 import { Field, Input, Select, Textarea, cx } from "@/components/ui";
 import { Callout, FormFooter, FormSection, LineItemsTable, MoneySummary, StatusPill, li } from "@/components/patterns";
 import { addDays, fmtDate, money, qty as fmtQty, round2 } from "@/lib/format";
+import { allocateLandedCost } from "@/lib/landed-cost";
 
 export type PFVendor = { id: number; name: string; paymentTermsDays: number };
 export type PFProject = { id: number; code: string; name: string };
@@ -21,6 +22,8 @@ export type PFLine = {
 };
 export type PFInitial = {
   vendorId: number | null; invoiceNo: string; invoiceDate: string; dueDate: string; projectId: number | null; notes: string; lines: PFLine[];
+  /** v5 landed-cost add-ons for the whole bill (default 0) */
+  freightAmount?: number; handlingAmount?: number; nonRecoverableTaxAmount?: number;
 };
 
 const JUMP_PCT = 5;
@@ -43,6 +46,9 @@ export function PurchaseForm({ action, vendors, projects, items, vendorRates, in
   const [dueTouched, setDueTouched] = useState(editing ?? false);
   const [lines, setLines] = useState<PFLine[]>(initial.lines);
   const [search, setSearch] = useState("");
+  const [freight, setFreight] = useState(initial.freightAmount ? String(initial.freightAmount) : "");
+  const [handling, setHandling] = useState(initial.handlingAmount ? String(initial.handlingAmount) : "");
+  const [nrTax, setNrTax] = useState(initial.nonRecoverableTaxAmount ? String(initial.nonRecoverableTaxAmount) : "");
 
   const itemById = useMemo(() => new Map(items.map((i) => [i.id, i])), [items]);
   const vendor = vendors.find((v) => String(v.id) === vendorId);
@@ -82,6 +88,9 @@ export function PurchaseForm({ action, vendors, projects, items, vendorRates, in
   }, [lines]);
 
   const validLines = lines.filter((l) => l.qty > 0);
+  // v5 landed cost preview: add-ons spread over lines by value (the same function runs when the bill is posted)
+  const landed = allocateLandedCost(validLines, { freight: Number(freight) || 0, handling: Number(handling) || 0, nonRecoverableTax: Number(nrTax) || 0 });
+  const extras = round2(landed.reduce((s, x) => s + x.allocated, 0));
   const jumps = lines.filter((l) => {
     const it = itemById.get(l.itemId);
     return it?.latestRate && l.rate && Math.abs((l.rate - it.latestRate) / it.latestRate) * 100 >= JUMP_PCT;
@@ -228,6 +237,29 @@ export function PurchaseForm({ action, vendors, projects, items, vendorRates, in
           <div data-help="pi-total"><MoneySummary className="sm:w-80" subtotal={totals.sub} tax={totals.tax} total={totals.total}
             note={`${validLines.length} line${validLines.length === 1 ? "" : "s"} · total qty ${fmtQty(validLines.reduce((s, l) => s + l.qty, 0))}`} /></div>
         </div>
+      </FormSection>
+
+      <FormSection title="Landed cost add-ons" description="Freight, handling and tax you cannot claim back on this bill. They are spread over the lines by value when the bill is posted and set each item's landed cost, which quotations use as the cost basis. They do not change the invoice total." columns={3}>
+        <Field label="Freight (₹)">
+          <Input name="freightAmount" type="number" min={0} step="0.01" inputMode="decimal" value={freight} onChange={(e) => setFreight(e.target.value)} placeholder="0" />
+        </Field>
+        <Field label="Handling / loading (₹)">
+          <Input name="handlingAmount" type="number" min={0} step="0.01" inputMode="decimal" value={handling} onChange={(e) => setHandling(e.target.value)} placeholder="0" />
+        </Field>
+        <Field label="Non-recoverable tax (₹)" hint="GST or cess that cannot be claimed as input credit">
+          <Input name="nonRecoverableTaxAmount" type="number" min={0} step="0.01" inputMode="decimal" value={nrTax} onChange={(e) => setNrTax(e.target.value)} placeholder="0" />
+        </Field>
+        {extras > 0 && validLines.length > 0 && (
+          <div className="text-caption text-ink-soft sm:col-span-2 lg:col-span-3">
+            <p className="font-medium text-ink">Landed cost per unit after posting ({money(extras)} spread over {validLines.length} line{validLines.length === 1 ? "" : "s"})</p>
+            <ul className="mt-1 space-y-0.5">
+              {validLines.map((l, i) => {
+                const it = itemById.get(l.itemId);
+                return <li key={i}>{it?.code ?? l.itemId}: {money(l.rate)} + {money(landed[i]?.allocated ?? 0)} share = <b className="text-ink">{money(landed[i]?.landedUnitCost ?? l.rate)}</b> / {it?.uom ?? "unit"}</li>;
+              })}
+            </ul>
+          </div>
+        )}
       </FormSection>
 
       <FormFooter cancelHref={po ? `/purchase-orders/${po.id}` : "/purchases"} note={`Invoice total ${money(totals.total)}`}>

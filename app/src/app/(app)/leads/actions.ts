@@ -8,6 +8,7 @@ import { getDb, type DB } from "@/db";
 import { customers, leadActivities, leads, users } from "@/db/schema";
 import { requireWrite } from "@/lib/auth";
 import { audit } from "@/lib/audit";
+import { getCustomerDefaults } from "@/lib/document-settings";
 import { canWrite } from "@/lib/rbac";
 import { nextNumber } from "@/lib/sequence";
 import { todayIST } from "@/lib/format";
@@ -17,6 +18,8 @@ import {
 import type { SessionUser } from "@/lib/session";
 import { UserError, errMsg, flashUrl, zId, zOptDate, zOptText } from "../projects/_lib/forms";
 import { LeadInput, leadValues, requireContact } from "./_lib/capture";
+import { diffFields } from "@/lib/audit-diff"; // v5 follow-up and control
+import { NOT_YOUR_LEAD, leadInScope } from "@/lib/record-scope-server";
 
 async function assertOwner(db: DB, ownerId: number | undefined) {
   if (!ownerId) return;
@@ -36,8 +39,12 @@ function parseLead(form: FormData) {
 async function loadLead(db: DB, id: number) {
   const [l] = await db.select().from(leads).where(eq(leads.id, id)).limit(1);
   if (!l) throw new UserError("Lead not found");
+  if (!(await leadInScope(l))) throw new UserError(NOT_YOUR_LEAD); // v5: sales works only its own leads
   return l;
 }
+/** v5 lost verification: a fresh loss waits for the coordinator; reopening clears the old decision. */
+const LOST_PENDING = { lostVerificationStatus: "pending", lostVerifiedBy: null, lostVerifiedAt: null, lostVerificationNote: null };
+const LOST_CLEARED = { lostVerificationStatus: null, lostVerifiedBy: null, lostVerifiedAt: null, lostVerificationNote: null };
 function revalidateLead(id?: number) {
   revalidatePath("/leads");
   if (id) revalidatePath(`/leads/${id}`);
@@ -79,8 +86,9 @@ export async function updateLead(form: FormData) {
     await assertCustomer(db, d.customerId);
     const v = leadValues(d);
     // keep an existing customer link when the form leaves it empty (it is set by "Create customer" or a quotation)
-    await db.update(leads).set({ ...v, customerId: v.customerId ?? before.customerId }).where(eq(leads.id, id));
-    await audit(db, user.id, "update", "lead", id, { fields: Object.keys(v) });
+    const next = { ...v, customerId: v.customerId ?? before.customerId };
+    await db.update(leads).set(next).where(eq(leads.id, id));
+    await audit(db, user.id, "update", "lead", id, { fields: Object.keys(v) }, diffFields(before, next, Object.keys(next) as (keyof typeof next)[]));
     target = flashUrl(`/leads/${id}`, "ok", "Lead updated");
   } catch (e) {
     target = flashUrl(`/leads/${id}/edit`, "err", errMsg(e));
@@ -141,7 +149,7 @@ export async function changeLeadStatus(form: FormData) {
     const closing = status === "won";
     await db.transaction(async (tx) => {
       await tx.update(leads).set({
-        status, closedAt: closing ? new Date() : null, lostReason: null,
+        status, closedAt: closing ? new Date() : null, lostReason: null, ...LOST_CLEARED,
         ...(closing ? { nextFollowUpDate: null } : {}),
       }).where(eq(leads.id, id));
       await tx.insert(leadActivities).values({ leadId: id, date: todayIST(), mode: "status", userId: user.id, notes: `${leadStatusLabel(lead.status)} to ${leadStatusLabel(status)}` });
@@ -166,7 +174,7 @@ export async function markLeadLost(form: FormData) {
     const lead = await loadLead(db, id);
     if (lead.status === "lost") throw new UserError("The lead is already lost");
     await db.transaction(async (tx) => {
-      await tx.update(leads).set({ status: "lost", lostReason: reason, closedAt: new Date(), nextFollowUpDate: null }).where(eq(leads.id, id));
+      await tx.update(leads).set({ status: "lost", lostReason: reason, closedAt: new Date(), nextFollowUpDate: null, ...LOST_PENDING }).where(eq(leads.id, id));
       await tx.insert(leadActivities).values({ leadId: id, date: todayIST(), mode: "status", userId: user.id, notes: `Lost: ${reason}` });
     });
     await audit(db, user.id, "update", "lead", id, { status: [lead.status, "lost"], reason });
@@ -189,7 +197,7 @@ export async function reopenLead(form: FormData) {
     if (isOpenLead(lead.status)) throw new UserError("The lead is already open");
     const next = todayIST(1);
     await db.transaction(async (tx) => {
-      await tx.update(leads).set({ status: "contacted", closedAt: null, nextFollowUpDate: next }).where(eq(leads.id, id));
+      await tx.update(leads).set({ status: "contacted", closedAt: null, nextFollowUpDate: next, ...LOST_CLEARED }).where(eq(leads.id, id));
       await tx.insert(leadActivities).values({ leadId: id, date: todayIST(), mode: "status", userId: user.id, notes: `Reopened (was ${leadStatusLabel(lead.status).toLowerCase()})` });
     });
     await audit(db, user.id, "update", "lead", id, { status: [lead.status, "contacted"], reopened: true });
@@ -212,6 +220,7 @@ async function ensureCustomer(db: DB, user: SessionUser, lead: typeof leads.$inf
     name: (lead.company || lead.name).slice(0, 200),
     contactPerson: lead.company ? lead.name.slice(0, 120) : null,
     phone: lead.phone, email: lead.email, city: lead.city, type: "customer",
+    creditLimit: (await getCustomerDefaults(db)).creditLimit, // owner's default for new customers
     notes: `Created from lead ${lead.number}${lead.source ? ` (${lead.source.replace(/_/g, " ")})` : ""}`,
   }).returning({ id: customers.id });
   await db.update(leads).set({ customerId: c.id }).where(eq(leads.id, lead.id));

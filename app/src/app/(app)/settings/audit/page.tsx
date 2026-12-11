@@ -5,6 +5,8 @@ import { requireUser } from "@/lib/auth";
 import { fmtDateTime } from "@/lib/format";
 import { Flash, Input, Select } from "@/components/ui";
 import { ListEmpty, ListFilters, ResponsiveTable, StatusPill, type Column, type StatusSemantic } from "@/components/patterns";
+import { AuditChangeList } from "@/components/record-history"; // v5 field-level diffs
+import { parseChanges } from "@/lib/audit-diff";
 
 export const metadata = { title: "Audit log" };
 
@@ -24,6 +26,7 @@ const ENTITY_LINK: Record<string, (id: number) => string> = {
   customer: (id) => `/customers/${id}`,
   vendor: (id) => `/vendors/${id}`,
   item: (id) => `/items/${id}`,
+  lead: (id) => `/leads/${id}`,
 };
 
 const label = (s: string) => { const t = s.replace(/_/g, " "); return t.charAt(0).toUpperCase() + t.slice(1); };
@@ -39,7 +42,7 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
 
   const [rows, entities, userList] = await Promise.all([
     db
-      .select({ id: auditLog.id, at: auditLog.at, action: auditLog.action, entityType: auditLog.entityType, entityId: auditLog.entityId, details: auditLog.details, userName: users.name })
+      .select({ id: auditLog.id, at: auditLog.at, action: auditLog.action, entityType: auditLog.entityType, entityId: auditLog.entityId, details: auditLog.details, changes: auditLog.changes, userName: users.name })
       .from(auditLog)
       .leftJoin(users, eq(users.id, auditLog.userId))
       .where(conds.length ? and(...conds) : undefined)
@@ -69,6 +72,7 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
     { key: "action", header: "Action", card: "badge", cell: (r) => <StatusPill semantic={ACTION_SEMANTIC[r.action] ?? "neutral"} label={label(r.action)} /> },
     { key: "at", header: "When", card: "subtitle", nowrap: true, className: "text-ink-soft", cell: (r) => fmtDateTime(r.at) },
     { key: "user", header: "User", cell: (r) => r.userName ?? <span className="text-ink-faint">System</span> },
+    { key: "changes", header: "Changes", className: "max-w-sm whitespace-normal", cell: (r) => <AuditChangeList changes={parseChanges(r.changes)} /> },
     {
       key: "details", header: "Details", className: "max-w-md whitespace-normal",
       cell: (r) => {

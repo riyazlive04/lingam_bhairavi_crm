@@ -6,6 +6,7 @@ import { APPROVAL_MODES, APPROVAL_MODE_LABEL } from "@/lib/pricing";
 import { SubmitButton } from "@/components/submit-button";
 import { savePricing, saveCompany } from "./actions";
 import { readSetting, toCompanyForm, toPricingForm } from "./_lib/settings";
+import { OfferTemplatesSettings } from "../quotations/_components/offer-templates-settings"; // v5 customer documents
 
 export const metadata = { title: "Settings" };
 
@@ -31,6 +32,8 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
             <Field label="Phone"><Input name="phone" type="tel" maxLength={60} defaultValue={c.phone} /></Field>
             <Field label="Email"><Input name="email" type="email" maxLength={160} defaultValue={c.email} /></Field>
             <Field label="Website"><Input name="website" maxLength={200} defaultValue={c.website} placeholder="https://" /></Field>
+            <Field label="Brand on offers" hint="Printed as the letterhead on quotations and offers. Blank uses Chakraa Fire."><Input data-help="settings-brand" name="brand" maxLength={60} defaultValue={c.brand} placeholder="Chakraa Fire" /></Field>
+            <Field label="Central contact" hint="Printed on every customer copy for verification and negotiation, instead of the salesperson's phone or email."><Input data-help="settings-central-contact" name="centralContact" maxLength={300} defaultValue={c.centralContact} placeholder="Central office, phone and email" /></Field>
           </FormSection>
           <FormSection title="Bank details" description="Shown on invoices so customers know where to pay.">
             <Field label="Account name"><Input data-help="settings-bank" name="bankAccountName" maxLength={120} defaultValue={c.bank.accountName} /></Field>
@@ -48,6 +51,8 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
             <SubmitButton data-help="settings-company-save" pendingText="Saving…">Save company profile</SubmitButton>
           </FormFooter>
         </form>
+
+        <OfferTemplatesSettings />
 
         <form action={savePricing} id="pricing" data-help="settings-pricing" className="scroll-mt-24 space-y-4">
           <FormSection title="Pricing defaults" description="How new quotation lines are priced and when they need approval.">

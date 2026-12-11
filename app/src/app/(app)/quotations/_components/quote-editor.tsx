@@ -251,10 +251,13 @@ export function QuoteEditor({
           <Field label="Valid until">
             <Input type="date" name="validUntil" defaultValue={header.validUntil} />
           </Field>
-          <Field label="Markup %" hint={canChangeMarkup ? "Over the latest purchase cost" : "Set by the quotation"}>
-            <Input data-help="quote-markup" type="number" inputMode="decimal" min={0} max={500} step="0.5" value={markup} disabled={!canChangeMarkup} className="text-right"
-              onChange={(e) => { const m = n(e.target.value); setMarkup(m); applyMarkup(m, false); }} />
-          </Field>
+          {/* v5: markup is a buying-cost figure, so the field is not shown to sales at all */}
+          {canChangeMarkup && (
+            <Field label="Markup %" hint="Over the latest purchase cost">
+              <Input data-help="quote-markup" type="number" inputMode="decimal" min={0} max={500} step="0.5" value={markup} className="text-right"
+                onChange={(e) => { const m = n(e.target.value); setMarkup(m); applyMarkup(m, false); }} />
+            </Field>
+          )}
           <Field label="Discount %">
             <Input data-help="quote-discount" type="number" inputMode="decimal" min={0} max={100} step="0.5" value={discount} className="text-right" onChange={(e) => setDiscount(Math.min(100, n(e.target.value)))} />
           </Field>

@@ -17,7 +17,7 @@ import { quotationLines, quotationPriceChecks, quotations } from "@/db/schema";
 import { requireWrite } from "@/lib/auth";
 import { audit } from "@/lib/audit";
 import { publicError } from "@/lib/errors";
-import { canSeeCost } from "@/lib/rbac";
+import { canSeeBuyingCost } from "@/lib/rbac";
 import { approvalAfterChange, approvalReasons, computeQuoteTotals, getPricingSettings, parseApprovalStatus, type ApprovalStatus } from "@/lib/pricing";
 import { isEditableStatus } from "@/lib/quotations";
 import { computeEstimate, getEstimateSettings, parseCheckDetails, recheckEstimate } from "@/lib/estimate";
@@ -45,7 +45,7 @@ export async function recheckPrices(form: FormData) {
   const back = `/quotations/${id}?tab=estimate`;
   let target: string;
   try {
-    if (!canSeeCost(user.role)) throw new Error("You cannot see buying prices");
+    if (!canSeeBuyingCost(user.role)) throw new Error("You cannot see buying prices");
     const db = await getDb();
     const [q] = await db.select().from(quotations).where(eq(quotations.id, id));
     if (!q) throw new Error("Quotation not found");
@@ -79,7 +79,7 @@ export async function applyPriceCheck(form: FormData) {
   const back = `/quotations/${id}?tab=estimate`;
   let target: string;
   try {
-    if (!canSeeCost(user.role)) throw new Error("You cannot see buying prices");
+    if (!canSeeBuyingCost(user.role)) throw new Error("You cannot see buying prices");
     const db = await getDb();
     const [q] = await db.select().from(quotations).where(eq(quotations.id, id));
     if (!q) throw new Error("Quotation not found");
