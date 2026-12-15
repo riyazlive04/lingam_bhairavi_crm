@@ -47,9 +47,14 @@ beforeAll(async () => {
 afterAll(async () => { await t?.close(); });
 
 describe("migration 0008_v5_pricing_controls", () => {
-  it("is the last migration and only adds (no drop, rename or type change)", () => {
+  it("only adds (no drop, rename or type change)", () => {
+    const m = MIGRATIONS.find((x) => x.name === "0008_v5_pricing_controls.sql");
+    expect(m).toBeDefined();
+    expect(m!.sql).not.toMatch(/\bDROP\b|\bRENAME\b|ALTER COLUMN/i);
+  });
+  it("0009_v5_amc_billing_periods is the last migration and only adds", () => {
     const m = MIGRATIONS[MIGRATIONS.length - 1];
-    expect(m.name).toBe("0008_v5_pricing_controls.sql");
+    expect(m.name).toBe("0009_v5_amc_billing_periods.sql");
     expect(m.sql).not.toMatch(/\bDROP\b|\bRENAME\b|ALTER COLUMN/i);
   });
 });

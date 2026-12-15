@@ -2,7 +2,8 @@ import { redirect } from "next/navigation";
 import { asc, desc, eq, ne } from "drizzle-orm";
 import { getDb } from "@/db";
 import { amcContracts, customers, items, projects, salesOrderLines, salesOrders, serviceCalls } from "@/db/schema";
-import { currentBillingPeriod } from "@/lib/amc";
+import { billingSchedule, nextBillablePeriod } from "@/lib/amc";
+import { amcPeriodInvoices } from "@/lib/amc-billing";
 import { requireUser } from "@/lib/auth";
 import { canWrite } from "@/lib/rbac";
 import { addDays, fmtDate, qty, round2, todayIST } from "@/lib/format";
@@ -15,7 +16,7 @@ import { InvoiceLineEditor, type InvEditorLine, type InvPickItem } from "../../_
 
 export const metadata = { title: "New tax invoice" };
 
-export default async function NewInvoicePage({ searchParams }: { searchParams: Promise<{ orderId?: string; customerId?: string; amcId?: string; serviceCallId?: string; err?: string }> }) {
+export default async function NewInvoicePage({ searchParams }: { searchParams: Promise<{ orderId?: string; customerId?: string; amcId?: string; amcPeriod?: string; serviceCallId?: string; err?: string }> }) {
   const user = await requireUser("billing");
   if (!canWrite(user.role, "billing")) redirect("/billing/invoices?err=" + encodeURIComponent("You do not have permission to create invoices"));
   const sp = await searchParams;
@@ -59,16 +60,29 @@ export default async function NewInvoicePage({ searchParams }: { searchParams: P
   const presetCustomer = !order ? Number(sp.customerId) || undefined : undefined;
   let serviceCallId: number | undefined;
   let amcId: number | undefined;
+  let amcPeriod: number | undefined;
   const linkNotes: string[] = [];
   if (presetCustomer && sp.amcId) {
     const [k] = await db.select().from(amcContracts).where(eq(amcContracts.id, Number(sp.amcId) || 0));
     if (!k || k.customerId !== presetCustomer) linkNotes.push("That AMC contract does not belong to this customer, so no AMC line was added.");
+    else if (k.status === "cancelled") linkNotes.push(`AMC ${k.number} is cancelled, so no AMC line was added.`);
     else {
-      const per = currentBillingPeriod(k.startDate, k.endDate, Number(k.value), k.billingFrequency, today);
-      if (!per) linkNotes.push(`AMC ${k.number} has no billing period running today, so no AMC line was added.`);
+      // one invoice per billing period: start from the earliest unbilled period that has started, or the one asked for
+      const periods = billingSchedule(k.startDate, k.endDate, Number(k.value), k.billingFrequency);
+      const billed = await amcPeriodInvoices(db, k.id);
+      const billedOn = new Map(billed.map((b) => [b.periodIndex, b.number]));
+      const asked = Number(sp.amcPeriod) || undefined;
+      const per = asked ? periods.find((p) => p.index === asked) ?? null : nextBillablePeriod(periods, new Set(billedOn.keys()), today);
+      const upcoming = periods.find((p) => !billedOn.has(p.index));
+      if (asked && !per) linkNotes.push(`AMC ${k.number} has no billing period ${asked}, so no AMC line was added.`);
+      else if (per && billedOn.has(per.index)) linkNotes.push(`AMC ${k.number}, period ${per.index} (${fmtDate(per.from)} to ${fmtDate(per.to)}) is already billed on invoice ${billedOn.get(per.index)}, so no AMC line was added.`);
+      else if (!per) linkNotes.push(upcoming
+        ? `Every period of AMC ${k.number} that has started is already invoiced. The next one (period ${upcoming.index}) starts on ${fmtDate(upcoming.from)}; bill it in advance from the contract's Billing tab if needed.`
+        : `Every billing period of AMC ${k.number} is already invoiced.`);
       else {
         amcId = k.id;
-        initial.push({ orderLineId: null, itemId: null, description: `AMC charges: ${k.number}, ${fmtDate(per.from)} to ${fmtDate(per.to)}`, uom: "Nos", qty: 1, rate: round2(per.amount), gstRate: 18 });
+        amcPeriod = per.index;
+        initial.push({ orderLineId: null, itemId: null, description: `AMC charges: ${k.number}, period ${per.index} of ${periods.length}, ${fmtDate(per.from)} to ${fmtDate(per.to)}`, uom: "Nos", qty: 1, rate: round2(per.amount), gstRate: 18 });
       }
     }
   }
@@ -105,6 +119,7 @@ export default async function NewInvoicePage({ searchParams }: { searchParams: P
       <form action={createInvoice} className="space-y-4">
         {serviceCallId && <input type="hidden" name="serviceCallId" value={serviceCallId} />}
         {amcId && <input type="hidden" name="amcId" value={amcId} />}
+        {amcId && amcPeriod && <input type="hidden" name="amcPeriod" value={amcPeriod} />}
         <FormSection title="Customer and dates" description={order ? "Billed to the customer on the order." : "Who you are billing and when payment is due."}>
           {order ? (
             <div className="sm:col-span-2">

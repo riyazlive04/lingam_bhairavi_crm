@@ -285,6 +285,17 @@ export function currentBillingPeriod(startDate: string, endDate: string, value: 
   return periods.find((p) => p.from <= today && today <= p.to) ?? null;
 }
 
+/**
+ * The period to invoice next: the earliest period not yet billed that has started by `today`
+ * (period 1 if the contract has not started yet, so it can be billed in advance as before).
+ * Returns null when every period that has started is already billed.
+ */
+export function nextBillablePeriod(periods: BillingPeriod[], billed: ReadonlySet<number>, today: string = todayIST()): BillingPeriod | null {
+  if (!periods.length) return null;
+  if (today < periods[0].from) return billed.has(periods[0].index) ? null : periods[0];
+  return periods.find((p) => p.from <= today && !billed.has(p.index)) ?? null;
+}
+
 /** Contract value per year: contracts of a year or less count at face value, longer ones are scaled to 12 months. */
 export function annualisedValue(value: number, startDate: string, endDate: string): number {
   const days = daysBetween(startDate, endDate) + 1;

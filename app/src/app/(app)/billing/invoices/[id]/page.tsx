@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { and, asc, desc, eq, sql } from "drizzle-orm";
 import { Ban, FileText, Mail, Printer, Undo2, Wallet } from "lucide-react";
 import { getDb } from "@/db";
-import { auditLog, customers, emailOutbox, paymentAllocations, payments, projects, salesInvoiceLines, salesInvoices, salesOrders, salesReturns } from "@/db/schema";
+import { amcContracts, auditLog, customers, emailOutbox, paymentAllocations, payments, projects, salesInvoiceLines, salesInvoices, salesOrders, salesReturns } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
 import { canRead, canWrite } from "@/lib/rbac";
 import { PAYMENT_MODES } from "@/lib/constants";
@@ -30,11 +30,12 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
   const db = await getDb();
   const today = todayIST();
 
-  const [row] = await db.select({ inv: salesInvoices, c: customers, orderNumber: salesOrders.number, customerPo: salesOrders.customerPoNumber, projectName: projects.name })
+  const [row] = await db.select({ inv: salesInvoices, c: customers, orderNumber: salesOrders.number, customerPo: salesOrders.customerPoNumber, projectName: projects.name, amcNumber: amcContracts.number })
     .from(salesInvoices)
     .innerJoin(customers, eq(customers.id, salesInvoices.customerId))
     .leftJoin(salesOrders, eq(salesOrders.id, salesInvoices.orderId))
     .leftJoin(projects, eq(projects.id, salesInvoices.projectId))
+    .leftJoin(amcContracts, eq(amcContracts.id, salesInvoices.amcContractId))
     .where(eq(salesInvoices.id, invoiceId));
   if (!row) notFound();
   const { inv, c } = row;
@@ -207,6 +208,7 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
             { label: "Customer e-mail", value: c.email },
             { label: "Order", value: inv.orderId && row.orderNumber ? <Link href={`/orders/${inv.orderId}`} className={lnk}>{row.orderNumber}{row.customerPo ? ` (PO ${row.customerPo})` : ""}</Link> : null },
             { label: "Project", value: row.projectName },
+            { label: "AMC billing period", value: inv.amcContractId && row.amcNumber ? <Link href={`/amc/${inv.amcContractId}?tab=billing`} className={lnk}>{row.amcNumber}, period {inv.amcPeriodIndex}</Link> : null },
             { label: "Notes", value: inv.notes },
           ]} />
         </SectionCard>

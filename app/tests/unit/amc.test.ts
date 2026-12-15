@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  annualisedValue, billingSchedule, checklistItemsFor, checklistSectionsFor, currentBillingPeriod, defaultEndDate, defaultScope,
+  annualisedValue, billingSchedule, checklistItemsFor, checklistSectionsFor, currentBillingPeriod, nextBillablePeriod, defaultEndDate, defaultScope,
   effectiveAmcStatus, expiryInfo, fmtDuration, periodAmount, renewalDates, scheduleVisits, serviceDueBy, slaState, toAmcSystem, visitCount,
 } from "@/lib/amc";
 
@@ -67,6 +67,17 @@ describe("billing period amount", () => {
     expect(p).toMatchObject({ index: 2, from: "2027-03-01", to: "2027-05-31", amount: 30000 });
     expect(currentBillingPeriod("2026-12-01", "2027-11-30", 120000, "quarterly", "2026-11-26")?.index).toBe(1);
     expect(currentBillingPeriod("2026-12-01", "2027-11-30", 120000, "quarterly", "2027-12-01")).toBeNull();
+  });
+  it("picks the earliest unbilled period that has started (one invoice per period)", () => {
+    const s = billingSchedule("2026-12-01", "2027-11-30", 120000, "quarterly");
+    expect(nextBillablePeriod(s, new Set(), "2027-04-10")?.index).toBe(1); // period 1 was never billed: arrears first
+    expect(nextBillablePeriod(s, new Set([1]), "2027-04-10")?.index).toBe(2);
+    expect(nextBillablePeriod(s, new Set([1, 2]), "2027-04-10")).toBeNull(); // period 3 has not started
+    expect(nextBillablePeriod(s, new Set(), "2026-11-26")?.index).toBe(1); // before the start: bill in advance
+    expect(nextBillablePeriod(s, new Set([1]), "2026-11-26")).toBeNull();
+    expect(nextBillablePeriod(s, new Set([1, 2]), "2027-12-15")?.index).toBe(3); // after the end: unbilled periods still show
+    expect(nextBillablePeriod(s, new Set([1, 2, 3, 4]), "2027-12-15")).toBeNull();
+    expect(nextBillablePeriod([], new Set(), "2027-01-01")).toBeNull();
   });
   it("annualises multi-year contracts only", () => {
     expect(annualisedValue(100000, "2026-01-01", "2026-12-31")).toBe(100000);
