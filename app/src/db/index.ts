@@ -141,6 +141,24 @@ async function upgradeExisting(db: DB) {
   } catch (e) {
     console.error("[db] version 5 upgrade step failed (boot continues):", e);
   }
+  try {
+    const { eq } = await import("drizzle-orm");
+    const flag = async (key: string) => (await db.select().from(schema.settings).where(eq(schema.settings.key, key)).limit(1))[0]?.value === true;
+    // AMC invoices raised before migration 0009 carry their contract and period only in the line text: link them once
+    if (!(await flag("migrations.v5_amc_invoice_links_done"))) {
+      const { linkLegacyAmcInvoices } = await import("@/lib/amc-billing");
+      const r = await linkLegacyAmcInvoices(db);
+      console.log(`[db] AMC invoice links: ${r.linked.length} linked, ${r.duplicates.length} possible double billings, ${r.unmatched.length} not matched`,
+        r.duplicates.length || r.unmatched.length ? JSON.stringify({ duplicates: r.duplicates, unmatched: r.unmatched }) : "");
+      // keep the result where the owner can read it later (settings page / support), and mark the step done
+      await db.insert(schema.settings).values({ key: "migrations.v5_amc_invoice_links_report", value: r as never })
+        .onConflictDoUpdate({ target: schema.settings.key, set: { value: r as never } });
+      await db.insert(schema.settings).values({ key: "migrations.v5_amc_invoice_links_done", value: true })
+        .onConflictDoUpdate({ target: schema.settings.key, set: { value: true } });
+    }
+  } catch (e) {
+    console.error("[db] AMC invoice link step failed (boot continues):", e);
+  }
 }
 
 async function init(): Promise<DB> {

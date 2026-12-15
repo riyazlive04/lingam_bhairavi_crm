@@ -296,6 +296,29 @@ export function nextBillablePeriod(periods: BillingPeriod[], billed: ReadonlySet
   return periods.find((p) => p.from <= today && !billed.has(p.index)) ?? null;
 }
 
+const MONTHS3 = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+/** "01 Dec 2025" / "30 Sept 2026" / "01-Dec-2025" (as fmtDate prints en-IN) to "2025-12-01"; null if it does not read as a date. */
+function parseShownDate(s: string): string | null {
+  const m = /^(\d{1,2})[\s-]+([A-Za-z]{3,9})\.?[\s-]+(\d{4})$/.exec(s.trim());
+  if (!m) return null;
+  const mon = MONTHS3.indexOf(m[2].slice(0, 3).toLowerCase());
+  const day = Number(m[1]);
+  if (mon < 0 || day < 1 || day > 31) return null;
+  return `${m[3]}-${String(mon + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+}
+
+/**
+ * Reads the line text the invoice form wrote for AMC billing before invoices were linked to a period:
+ * "AMC charges: <contract number>, <from> to <to>". Returns null for any other text (including edited lines).
+ */
+export function parseLegacyAmcChargeLine(description: string): { contractNumber: string; from: string; to: string } | null {
+  const m = /^AMC charges: ([^,\s]+), (.+?) to (.+)$/.exec(description.trim());
+  if (!m || /^period \d+ of \d+/.test(m[2])) return null;
+  const from = parseShownDate(m[2]);
+  const to = parseShownDate(m[3]);
+  return from && to ? { contractNumber: m[1], from, to } : null;
+}
+
 /** Contract value per year: contracts of a year or less count at face value, longer ones are scaled to 12 months. */
 export function annualisedValue(value: number, startDate: string, endDate: string): number {
   const days = daysBetween(startDate, endDate) + 1;
