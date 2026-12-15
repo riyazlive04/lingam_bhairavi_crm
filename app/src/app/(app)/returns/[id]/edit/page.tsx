@@ -3,13 +3,13 @@ import { and, desc, eq, ne } from "drizzle-orm";
 import { getDb } from "@/db";
 import { customers, salesInvoices, salesOrders, salesReturnLines, salesReturns } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
-import { canWrite } from "@/lib/rbac";
+import { canSeeSellingValues, canWrite } from "@/lib/rbac";
 import { fmtDate } from "@/lib/format";
 import { returnableInvoiceLines, returnableOrderLines, type ReturnableLine } from "@/lib/returns";
 import { Flash } from "@/components/ui";
 import { FormPage } from "@/components/patterns";
 import { SalesReturnForm } from "../../_components/sales-return-form";
-import { toEditorLines } from "../../_components/lines";
+import { toEditorLines, withoutRates } from "../../_components/lines";
 
 export const metadata = { title: "Edit customer return" };
 
@@ -60,7 +60,8 @@ export default async function EditCustomerReturnPage({ params, searchParams }: {
           ["Order", row.orderNo || "-"],
           ["Invoice", row.invNo ? `${row.invNo} dated ${fmtDate(row.invDate)}` : "-"],
         ]}
-        lines={toEditorLines(avail, savedMap)}
+        lines={canSeeSellingValues(user.role) ? toEditorLines(avail, savedMap) : withoutRates(toEditorLines(avail, savedMap))}
+        hidePrices={!canSeeSellingValues(user.role)}
         date={r.date}
         reason={r.reason}
         notes={r.notes}

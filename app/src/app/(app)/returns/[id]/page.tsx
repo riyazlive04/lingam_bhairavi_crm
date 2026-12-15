@@ -5,7 +5,7 @@ import { Pencil, Printer, Scale, Trash2 } from "lucide-react";
 import { getDb } from "@/db";
 import { auditLog, customers, projects, salesInvoices, salesOrders, salesReturnLines, salesReturns, users } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
-import { canRead, canSeeVendorRates, canWrite } from "@/lib/rbac";
+import { canRead, canSeeSellingValues, canSeeVendorRates, canWrite } from "@/lib/rbac";
 import { fmtDate, fmtDateTime, money, qty } from "@/lib/format";
 import { openSalesInvoices } from "@/lib/billing";
 import { maxAdjustable, noteBalance, reasonLabel } from "@/lib/returns";
@@ -42,6 +42,8 @@ export default async function CreditNotePage({ params, searchParams }: { params:
   const billingWrite = canWrite(user.role, "billing");
   const billingRead = canRead(user.role, "billing");
   const showCost = canSeeVendorRates(user.role);
+  // Store handles the goods: quantities and restock only, no credit values (prints carry prices, so no print either)
+  const vals = canSeeSellingValues(user.role);
   const balance = isPosted ? noteBalance(r.total, r.adjustedAmount) : 0;
 
   const [lines, history, open] = await Promise.all([
@@ -53,7 +55,7 @@ export default async function CreditNotePage({ params, searchParams }: { params:
   const preferred = open.find((o) => o.id === r.salesInvoiceId) ?? open[0];
 
   type Line = (typeof lines)[number];
-  const lineCols: Column<Line>[] = [
+  const allLineCols: Column<Line>[] = [
     { key: "n", header: "#", card: "hidden", className: "text-ink-soft", cell: (_l, i) => i + 1 },
     { key: "desc", header: "Description", card: "title", className: "max-w-80 whitespace-normal", cell: (l) => l.description },
     { key: "stock", header: "Stock", card: "badge",
@@ -65,6 +67,7 @@ export default async function CreditNotePage({ params, searchParams }: { params:
       cell: (l) => <>{money((Number(l.amount) * Number(l.gstRate)) / 100)} <span className="text-caption text-ink-soft">at {l.gstRate}%</span></> },
     ...(showCost && isPosted ? [{ key: "cost", header: "Cost rate", align: "right" as const, priority: 3 as const, nowrap: true, cell: (l: Line) => money(l.costRate) }] : []),
   ];
+  const lineCols = vals ? allLineCols : allLineCols.filter((c) => !["rate", "amount", "gst", "cost"].includes(c.key));
   type Hist = (typeof history)[number];
   const histCols: Column<Hist>[] = [
     { key: "inv", header: "Invoice", card: "title",
@@ -85,7 +88,7 @@ export default async function CreditNotePage({ params, searchParams }: { params:
         <SubmitButton pendingText="Posting…" confirm="Post this credit note? Order quantities and stock will be updated and the number is final." data-help="return-post-note">Post credit note</SubmitButton>
       </form>
     )
-    : isPosted
+    : isPosted && vals
       ? <LinkButton href={`/returns/${r.id}/print`} data-help="return-print"><Printer className="icon-sm" aria-hidden /> Print credit note</LinkButton>
       : null;
 
@@ -101,7 +104,7 @@ export default async function CreditNotePage({ params, searchParams }: { params:
           {row.orderNo && <MetaChip label="Order">{row.orderNo}</MetaChip>}
           {row.invNo && <MetaChip label="Invoice">{row.invNo}</MetaChip>}
           <MetaChip label="Date">{fmtDate(r.date)}</MetaChip>
-          <MetaChip label="Total">{money(r.total)}</MetaChip>
+          {vals && <MetaChip label="Total">{money(r.total)}</MetaChip>}
         </>
       }
       primaryAction={primary}
@@ -123,7 +126,7 @@ export default async function CreditNotePage({ params, searchParams }: { params:
       }
       aside={
         <>
-          <div data-help="return-summary"><SectionCard title="Summary">
+          {vals && <div data-help="return-summary"><SectionCard title="Summary">
             <SummaryRows rows={[
               ["Taxable value", money(r.subtotal)],
               ["GST", money(r.taxAmount)],
@@ -131,7 +134,7 @@ export default async function CreditNotePage({ params, searchParams }: { params:
               ["Adjusted", <span key="a" className="text-success">{money(r.adjustedAmount)}</span>],
               ["Balance credit", isPosted ? money(balance) : "-"],
             ]} />
-          </SectionCard></div>
+          </SectionCard></div>}
           {isPosted && balance > 0 && write && billingWrite ? (
             <div data-help="return-adjust"><SectionCard title="Adjust against invoice" icon={Scale}
               empty={open.length === 0 && "This customer has no open invoices right now. The credit stays on their account and reduces their net due."}>
@@ -174,19 +177,19 @@ export default async function CreditNotePage({ params, searchParams }: { params:
 
       <div data-help="return-note-lines"><SectionCard title="Lines" count={lines.length} flush empty={lines.length === 0 && "No lines on this credit note yet. Edit the draft to add the items coming back."}>
         <ResponsiveTable flush rows={lines} columns={lineCols} rowKey={(l) => l.id} caption="Credit note lines"
-          footerRows={[{
+          footerRows={vals ? [{
             label: "Totals", labelAlign: "right", className: "", labelClassName: "font-medium",
             cells: {
               amount: { value: money(r.subtotal), className: "font-semibold" },
               gst: <>{money(r.taxAmount)}<div className="text-caption font-semibold text-ink">Total {money(r.total)}</div></>,
             },
-          }]} />
+          }] : undefined} />
       </SectionCard></div>
 
-      <SectionCard title="Adjustments" count={history.length} flush
+      {vals && <SectionCard title="Adjustments" count={history.length} flush
         empty={history.length === 0 && "Not adjusted yet. Adjustments against invoices appear here."}>
         <ResponsiveTable flush rows={history} columns={histCols} rowKey={(_h, i) => i} caption="Adjustments" />
-      </SectionCard>
+      </SectionCard>}
     </DetailPage>
   );
 }

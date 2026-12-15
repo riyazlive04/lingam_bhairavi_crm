@@ -35,6 +35,8 @@ export default async function PurchaseDetailPage({ params, searchParams }: { par
   if (!row) notFound();
   const { inv, vendor } = row;
   const write = canWrite(user.role, "purchases");
+  // What we pay vendors is for Owner, Accounts and Purchase only. Store reads the bill for items and quantities.
+  const rates = canSeeVendorRates(user.role);
   const today = todayIST();
 
   const [lines, pays, poRows] = await Promise.all([
@@ -69,7 +71,7 @@ export default async function PurchaseDetailPage({ params, searchParams }: { par
   const isDraft = write && inv.status === "draft";
 
   type L = (typeof lines)[number];
-  const lineCols: Column<L>[] = [
+  const allLineCols: Column<L>[] = [
     {
       key: "item", header: "Item", card: "title", className: "max-w-80 whitespace-normal",
       cell: ({ l, code, name }) => (
@@ -107,6 +109,8 @@ export default async function PurchaseDetailPage({ params, searchParams }: { par
     { key: "gst", header: "GST", align: "right", priority: 3, cell: ({ l }) => pct(l.gstRate, 0) },
     { key: "amount", header: "Amount", align: "right", card: "amount", nowrap: true, cell: ({ l }) => money(l.amount) },
   ];
+  const PRICE_COLS = new Set(["rate", "prev", "change", "gst", "amount"]);
+  const lineCols = rates ? allLineCols : allLineCols.filter((c) => !PRICE_COLS.has(c.key));
   type P = (typeof pays)[number];
   const payCols: Column<P>[] = [
     { key: "date", header: "Date", card: "title", nowrap: true, cell: ({ p }) => fmtDate(p.date) },
@@ -152,7 +156,7 @@ export default async function PurchaseDetailPage({ params, searchParams }: { par
           <MetaChip label="Date">{fmtDate(inv.invoiceDate)}</MetaChip>
           <MetaChip label="Cost centre" href={inv.projectId && canRead(user.role, "projects") ? `/projects/${inv.projectId}` : undefined}>{row.projectCode ?? "Stock"}</MetaChip>
           {po && <MetaChip label="PO" href={canSeePo ? `/purchase-orders/${po.id}` : undefined}>{po.number}</MetaChip>}
-          <MetaChip label="Total">{money(inv.total)}</MetaChip>
+          {rates && <MetaChip label="Total">{money(inv.total)}</MetaChip>}
         </>
       }
       primaryAction={primary}
@@ -164,19 +168,19 @@ export default async function PurchaseDetailPage({ params, searchParams }: { par
           {inv.status === "draft" && (
             <Callout tone="warning" title="This invoice is a draft">
               Item prices, vendor rates{po ? ", the PO's received quantity" : ""} and stock are updated only when it is posted.
-              {jumps > 0 && <> {jumps} line{jumps === 1 ? " differs" : "s differ"} by {PRICE_JUMP_PCT}% or more from the previous purchase price.</>}
+              {rates && jumps > 0 && <> {jumps} line{jumps === 1 ? " differs" : "s differ"} by {PRICE_JUMP_PCT}% or more from the previous purchase price.</>}
             </Callout>
           )}
           {overdue && (
             <Callout tone="danger" title="Payment is overdue">
-              {money(out)} was due on {fmtDate(inv.dueDate)}.
+              {rates ? money(out) : "The balance"} was due on {fmtDate(inv.dueDate)}.
             </Callout>
           )}
         </>
       }
       aside={
         <>
-          <div data-help="pi-summary"><SectionCard title="Summary">
+          {rates && <div data-help="pi-summary"><SectionCard title="Summary">
             <SummaryRows rows={[
               ["Subtotal", money(inv.subtotal)],
               ["GST", money(inv.taxAmount)],
@@ -185,13 +189,14 @@ export default async function PurchaseDetailPage({ params, searchParams }: { par
               ["Outstanding", <span key="o" className={cx(overdue ? "text-danger" : out > 0.5 ? "text-warning" : inv.status === "posted" && "text-success")}>{inv.status === "posted" ? money(out) : "-"}</span>],
               ["Due date", fmtDate(inv.dueDate)],
               // v5 landed-cost add-ons (not part of the invoice total); vendor-rate roles only
-              ...(canSeeVendorRates(user.role) && extrasTotal({ freight: inv.freightAmount, handling: inv.handlingAmount, nonRecoverableTax: inv.nonRecoverableTaxAmount }) > 0
+              ...(extrasTotal({ freight: inv.freightAmount, handling: inv.handlingAmount, nonRecoverableTax: inv.nonRecoverableTaxAmount }) > 0
                 ? [["Landed-cost add-ons", `${money(extrasTotal({ freight: inv.freightAmount, handling: inv.handlingAmount, nonRecoverableTax: inv.nonRecoverableTaxAmount }))} (freight ${money(inv.freightAmount)} · handling ${money(inv.handlingAmount)} · tax ${money(inv.nonRecoverableTaxAmount)})`] as [string, string]]
                 : []),
             ]} />
-          </SectionCard></div>
+          </SectionCard></div>}
           <SectionCard title="Details">
             <KeyValueGrid columns={1} items={[
+              ...(rates ? [] : [{ label: "Due date", value: fmtDate(inv.dueDate) }]),
               { label: "Vendor GSTIN", value: vendor?.gstin ? <span className="font-mono">{vendor.gstin}</span> : null },
               { label: "Payment terms", value: vendor ? `${vendor.paymentTermsDays} days` : null },
               { label: "Cost centre", value: row.projectCode ? `${row.projectCode} · ${row.projectName ?? ""}` : "Received into store" },
@@ -206,17 +211,17 @@ export default async function PurchaseDetailPage({ params, searchParams }: { par
     >
       <div data-help="pi-lines-card"><SectionCard title="Lines" count={lines.length} flush empty={lines.length === 0 && "No lines on this invoice."}>
         <ResponsiveTable flush rows={lines} columns={lineCols} rowKey={(x) => x.l.id} caption="Invoice lines"
-          footerRows={[
+          footerRows={rates ? [
             { key: "sub", label: "Subtotal", labelAlign: "right", className: "", labelClassName: "text-ink-soft", cells: { amount: money(inv.subtotal) } },
             { key: "gst", label: "GST", labelAlign: "right", className: "", labelClassName: "text-ink-soft", cells: { amount: money(inv.taxAmount) } },
             { key: "total", label: "Total", labelAlign: "right", className: "", labelClassName: "font-semibold", cells: { amount: { value: money(inv.total), className: "font-semibold" } } },
-          ]} />
+          ] : undefined} />
       </SectionCard></div>
 
-      <div data-help="pi-payments"><SectionCard title="Payments" count={pays.length} icon={Wallet} flush
+      {rates && <div data-help="pi-payments"><SectionCard title="Payments" count={pays.length} icon={Wallet} flush
         empty={pays.length === 0 && (inv.status === "draft" ? "No payments yet. Payments can be recorded after the invoice is posted." : "No payments yet.")}>
         <ResponsiveTable flush rows={pays} columns={payCols} rowKey={(x) => x.p.id} caption="Payments" />
-      </SectionCard></div>
+      </SectionCard></div>}
 
       {canPay && (
         <SectionCard id="record-payment" title="Record payment to vendor" icon={Wallet} description={`Defaults to the full outstanding amount of ${money(out)}.`}>

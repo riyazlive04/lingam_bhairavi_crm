@@ -4,7 +4,7 @@ import { Plus } from "lucide-react";
 import { getDb } from "@/db";
 import { customers, purchaseInvoices, purchaseReturns, salesInvoices, salesOrders, salesReturns, vendors } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
-import { canWrite } from "@/lib/rbac";
+import { canSeeSellingValues, canSeeVendorRates, canWrite } from "@/lib/rbac";
 import { fmtDate, money, moneyShort, round2 } from "@/lib/format";
 import { noteBalance, reasonLabel } from "@/lib/returns";
 import { Flash, LinkButton, Select } from "@/components/ui";
@@ -16,6 +16,8 @@ export const metadata = { title: "Returns" };
 
 type SP = { tab?: string; q?: string; status?: string; ok?: string; err?: string };
 const STATUSES = ["draft", "posted"] as const;
+/** Money columns: debit notes need vendor-rate access, credit notes need selling-value access (Store sees neither). */
+const MONEY_KEYS = new Set(["total", "adjusted", "balance"]);
 
 export default async function ReturnsPage({ searchParams }: { searchParams: Promise<SP> }) {
   const user = await requireUser("returns");
@@ -24,6 +26,7 @@ export default async function ReturnsPage({ searchParams }: { searchParams: Prom
   const q = sp.q?.trim().slice(0, 80);
   const status = (STATUSES as readonly string[]).includes(sp.status ?? "") ? sp.status : undefined;
   const write = canWrite(user.role, "returns");
+  const money_ = tab === "vendor" ? canSeeVendorRates(user.role) : canSeeSellingValues(user.role);
   const db = await getDb();
   const filtered = !!(q || status);
   const activeCount = [q, status].filter(Boolean).length;
@@ -56,7 +59,7 @@ export default async function ReturnsPage({ searchParams }: { searchParams: Prom
     const posted = rows.filter((x) => x.r.status === "posted");
     const unadjusted = round2(posted.reduce((s, x) => s + noteBalance(x.r.total, x.r.adjustedAmount), 0));
     type Row = (typeof rows)[number];
-    const cols: Column<Row>[] = [
+    const allCols: Column<Row>[] = [
       { key: "no", header: "Debit note", card: "title", nowrap: true,
         cell: ({ r }, i) => <Link href={`/returns/vendor/${r.id}`} data-help={i === 0 ? "return-vendor-first-row" : undefined} className="rt-stretch font-medium text-brand-700 hover:underline dark:text-brand-300">{r.status === "draft" ? "Draft" : r.number}</Link> },
       { key: "vendor", header: "Vendor", card: "subtitle", className: "max-w-56 whitespace-normal", cell: ({ vendorName }) => vendorName ?? "-" },
@@ -68,14 +71,17 @@ export default async function ReturnsPage({ searchParams }: { searchParams: Prom
       { key: "balance", header: "Balance", align: "right", nowrap: true, className: "font-medium",
         cell: ({ r }) => r.status === "posted" ? money(noteBalance(r.total, r.adjustedAmount)) : "-" },
     ];
+    const cols = money_ ? allCols : allCols.filter((c) => !MONEY_KEYS.has(c.key));
     return (
       <ListPage
         {...pageProps}
         primaryAction={write && <LinkButton href="/returns/vendor/new" data-help="return-vendor-new"><Plus className="icon-sm" aria-hidden /> Return to vendor</LinkButton>}
         stats={
           <MetricStrip className="lg:grid-cols-3">
-            <Metric label="Debit notes posted" value={posted.length} hint={moneyShort(posted.reduce((s, x) => s + Number(x.r.total), 0))} />
-            <Metric label="Not yet adjusted" value={moneyShort(unadjusted)} tone={unadjusted > 0 ? "warn" : "default"} hint="Reduces what we owe the vendor" />
+            <Metric label="Debit notes posted" value={posted.length} hint={money_ ? moneyShort(posted.reduce((s, x) => s + Number(x.r.total), 0)) : undefined} />
+            {money_
+              ? <Metric label="Not yet adjusted" value={moneyShort(unadjusted)} tone={unadjusted > 0 ? "warn" : "default"} hint="Reduces what we owe the vendor" />
+              : <Metric label="Debit notes listed" value={rows.length} hint="Drafts and posted" />}
             <Metric label="Drafts" value={rows.length - posted.length} hint="Not posted yet" />
           </MetricStrip>
         }
@@ -110,7 +116,7 @@ export default async function ReturnsPage({ searchParams }: { searchParams: Prom
   const posted = rows.filter((x) => x.r.status === "posted");
   const unadjusted = round2(posted.reduce((s, x) => s + noteBalance(x.r.total, x.r.adjustedAmount), 0));
   type Row = (typeof rows)[number];
-  const cols: Column<Row>[] = [
+  const allCols: Column<Row>[] = [
     { key: "no", header: "Credit note", card: "title", nowrap: true,
       cell: ({ r }, i) => <Link href={`/returns/${r.id}`} data-help={i === 0 ? "return-first-row" : undefined} className="rt-stretch font-medium text-brand-700 hover:underline dark:text-brand-300">{r.status === "draft" ? "Draft" : r.number}</Link> },
     { key: "customer", header: "Customer", card: "subtitle", className: "max-w-56 whitespace-normal", cell: ({ customerName }) => customerName ?? "-" },
@@ -126,6 +132,7 @@ export default async function ReturnsPage({ searchParams }: { searchParams: Prom
         return bal == null ? "-" : bal > 0 ? money(bal) : <StatusPill status="adjusted" />;
       } },
   ];
+  const cols = money_ ? allCols : allCols.filter((c) => !MONEY_KEYS.has(c.key));
 
   return (
     <ListPage
@@ -133,8 +140,10 @@ export default async function ReturnsPage({ searchParams }: { searchParams: Prom
       primaryAction={write && <LinkButton href="/returns/new" data-help="return-new"><Plus className="icon-sm" aria-hidden /> Customer return</LinkButton>}
       stats={
         <MetricStrip className="lg:grid-cols-3">
-          <Metric label="Credit notes posted" value={posted.length} hint={moneyShort(posted.reduce((s, x) => s + Number(x.r.total), 0))} />
-          <Metric label="Not yet adjusted" value={moneyShort(unadjusted)} tone={unadjusted > 0 ? "warn" : "default"} hint="Reduces what customers owe" />
+          <Metric label="Credit notes posted" value={posted.length} hint={money_ ? moneyShort(posted.reduce((s, x) => s + Number(x.r.total), 0)) : undefined} />
+          {money_
+            ? <Metric label="Not yet adjusted" value={moneyShort(unadjusted)} tone={unadjusted > 0 ? "warn" : "default"} hint="Reduces what customers owe" />
+            : <Metric label="Credit notes listed" value={rows.length} hint="Drafts and posted" />}
           <Metric label="Drafts" value={rows.length - posted.length} hint="Goods not received back yet" />
         </MetricStrip>
       }

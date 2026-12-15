@@ -1,6 +1,9 @@
 import type { ReturnableLine, VendorReturnableLine } from "@/lib/returns";
 import type { ReturnEditorLine } from "./return-line-editor";
 
+/** For roles that may not see the price: the rate never reaches the browser (the server keeps the real one). */
+export const withoutRates = (lines: ReturnEditorLine[]): ReturnEditorLine[] => lines.map((l) => ({ ...l, rate: 0 }));
+
 /** Returnable customer lines to editor rows. `saved` pre-fills a draft being edited (key to values). */
 export function toEditorLines(rows: ReturnableLine[], saved?: Map<string, { qty: number; rate: number; gstRate: number; restock: boolean }>): ReturnEditorLine[] {
   return rows.map((r) => {

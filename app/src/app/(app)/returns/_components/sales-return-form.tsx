@@ -22,6 +22,8 @@ export type SalesReturnFormProps = {
   notes?: string | null;
   /** Where Cancel goes in the sticky footer. */
   cancelHref?: string;
+  /** Store: quantities only (rates are zeroed by the page and kept by the server). */
+  hidePrices?: boolean;
 };
 
 /** Customer return (credit note) form shared by "new" and "edit draft". */
@@ -55,7 +57,7 @@ export function SalesReturnForm(p: SalesReturnFormProps) {
       </FormSection>
       <FormSection title="Items coming back" columns={1}
         description="Posting reduces the delivered quantity on the order. A line that comes back in full goes back to pending, so a replacement shows up in pending deliveries.">
-        <div className="min-w-0"><ReturnLineEditor initial={p.lines} showRestock totalLabel="Credit note total" /></div>
+        <div className="min-w-0"><ReturnLineEditor initial={p.lines} showRestock totalLabel="Credit note total" hidePrices={p.hidePrices} /></div>
       </FormSection>
       {canSave && (
         <FormFooter cancelHref={p.cancelHref} note="Save a draft to finish later. Posting gives the credit note its final number.">

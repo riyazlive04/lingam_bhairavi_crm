@@ -4,6 +4,7 @@ import { asc, eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { customers, items, salesInvoices, salesOrders, salesReturnLines, salesReturns } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
+import { canSeeSellingValues } from "@/lib/rbac";
 import { fmtDate, money, qty, round2 } from "@/lib/format";
 import { amountInWords, getCompany } from "@/lib/billing";
 import { getDocPrintBranding } from "@/lib/document-settings";
@@ -18,7 +19,9 @@ import { DocNotes, DocSignature, DocTable, DocTotals, DocumentSheet, GstSummaryT
 export const metadata = { title: "Credit note" };
 
 export default async function CreditNotePrintPage({ params }: { params: Promise<{ id: string }> }) {
-  await requireUser("returns");
+  const user = await requireUser("returns");
+  // a printed credit note carries selling values: not for Store
+  if (!canSeeSellingValues(user.role)) redirect("/forbidden");
   const { id } = await params;
   const returnId = Number(id);
   if (!Number.isInteger(returnId) || returnId <= 0) notFound();

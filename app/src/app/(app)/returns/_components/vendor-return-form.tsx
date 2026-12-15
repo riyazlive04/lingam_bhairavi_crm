@@ -7,8 +7,8 @@ import { saveVendorReturn } from "../actions";
 import { ReturnLineEditor, type ReturnEditorLine } from "./return-line-editor";
 
 /** Return to vendor (debit note) form shared by "new" and "edit draft". */
-export function VendorReturnForm({ returnId, purchaseInvoiceId, details, lines, date, reason, cancelHref }: {
-  cancelHref?: string; returnId?: number; purchaseInvoiceId: number; details: [string, ReactNode][]; lines: ReturnEditorLine[]; date?: string; reason?: string | null;
+export function VendorReturnForm({ returnId, purchaseInvoiceId, details, lines, date, reason, cancelHref, hidePrices = false }: {
+  hidePrices?: boolean; cancelHref?: string; returnId?: number; purchaseInvoiceId: number; details: [string, ReactNode][]; lines: ReturnEditorLine[]; date?: string; reason?: string | null;
 }) {
   const today = todayIST();
   const canSave = lines.some((l) => l.returnable > 1e-6);
@@ -25,7 +25,7 @@ export function VendorReturnForm({ returnId, purchaseInvoiceId, details, lines, 
       </FormSection>
       <FormSection title="Items going back" columns={1}
         description="You can only send back what is in stock. Posting takes the goods out of stock and reduces what you owe this vendor.">
-        <div className="min-w-0"><ReturnLineEditor initial={lines} showRestock={false} totalLabel="Debit note total" /></div>
+        <div className="min-w-0"><ReturnLineEditor initial={lines} showRestock={false} totalLabel="Debit note total" hidePrices={hidePrices} /></div>
       </FormSection>
       {canSave && (
         <FormFooter cancelHref={cancelHref} note="Save a draft to finish later. Posting gives the debit note its final number.">

@@ -67,6 +67,11 @@ export const canSeeBuyingCost = (role: Role | undefined) => role === "admin" || 
 export const canSeeVendorRates = (role: Role | undefined) => role === "admin" || role === "accounts" || role === "purchase";
 export const canSeeSellingValues = (role: Role | undefined) =>
   role === "admin" || role === "accounts" || role === "sales" || role === "operations" || role === "purchase" || role === "coordinator";
+/**
+ * Store writes orders (deliveries, line status) but only Sales and the Owner create, close, cancel or reopen them.
+ * Also keeps Store off the New order page, which shows won quotation values and selling rates.
+ */
+export const canCreateOrders = (role: Role | undefined) => role === "admin" || role === "sales";
 /** Which discount tier a role may approve on its own (limits live in settings pricing.discountTiers). */
 export const discountTierFor = (role: Role | undefined): "owner" | "operations" | "sales" | null =>
   role === "admin" ? "owner" : role === "operations" ? "operations" : role === "sales" ? "sales" : null;

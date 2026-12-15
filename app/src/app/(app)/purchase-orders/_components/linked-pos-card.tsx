@@ -29,8 +29,9 @@ export async function LinkedPosCard({ role, salesOrderId, projectId, className, 
       .from(purchaseOrderLines).where(inArray(purchaseOrderLines.poId, pos.map((p) => p.id)))
     : [];
   const link = canRead(role, "purchaseOrders");
-  // PO totals are buying prices: hidden from roles that may not see cost (engineers on the order / project page)
-  const showTotal = link || canSeeVendorRates(role);
+  // PO totals are buying prices: only roles that may see vendor rates (Owner, Accounts, Purchase). Store, Sales,
+  // Operations and engineers can read POs for quantities and status but never their value, same as the PO list.
+  const showTotal = canSeeVendorRates(role);
 
   type Po = (typeof pos)[number];
   const columns: Column<Po>[] = [

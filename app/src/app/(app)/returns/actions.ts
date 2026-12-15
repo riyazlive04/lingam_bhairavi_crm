@@ -9,7 +9,7 @@ import {
 } from "@/db/schema";
 import { requireWrite } from "@/lib/auth";
 import { audit } from "@/lib/audit";
-import { canWrite } from "@/lib/rbac";
+import { canSeeSellingValues, canSeeVendorRates, canWrite } from "@/lib/rbac";
 import { round2, todayIST } from "@/lib/format";
 import {
   RETURN_REASON_KEYS, ReturnError, adjustCreditNote, adjustDebitNote, draftNumber, postPurchaseReturn, postSalesReturn,
@@ -67,7 +67,15 @@ const salesHeader = z.object({
 });
 
 /** Builds validated credit-note lines from server data; only qty, rate and restock come from the form. */
-function buildSalesLines(input: z.infer<typeof lineIn>[], avail: ReturnableLine[]) {
+/**
+ * Roles that may not see the price (Store on credit notes; Store, Sales and Operations on debit notes) fill in
+ * quantities only. Their form carries no rate, so the server keeps the draft's saved rate or, for a new line,
+ * the original invoice or bill rate. `rateFor` returns that rate, or null when the user's own rate is used.
+ */
+type RateFor = ((key: string, original: number) => number) | null;
+const keptRate = (saved: Map<string, number>): RateFor => (key, original) => saved.get(key) ?? original;
+
+function buildSalesLines(input: z.infer<typeof lineIn>[], avail: ReturnableLine[], rateFor: RateFor = null) {
   const byKey = new Map(avail.map((a) => [a.key, a]));
   const seen = new Set<string>();
   return input.map((l) => {
@@ -76,9 +84,10 @@ function buildSalesLines(input: z.infer<typeof lineIn>[], avail: ReturnableLine[
     if (seen.has(l.key)) throw new UserError(`"${a.description.slice(0, 60)}" is entered twice`);
     seen.add(l.key);
     if (l.qty > a.returnable + 1e-6) throw new UserError(`"${a.description.slice(0, 60)}": only ${a.returnable} ${a.uom} can be returned (entered ${l.qty})`);
-    assertPriceWithinOriginal(l, a);
+    const rate = rateFor ? rateFor(a.key, Number(a.rate)) : l.rate;
+    assertPriceWithinOriginal({ rate }, a);
     return {
-      orderLineId: a.orderLineId, itemId: a.itemId, description: a.description, qty: l.qty, rate: l.rate, gstRate: Number(a.gstRate),
+      orderLineId: a.orderLineId, itemId: a.itemId, description: a.description, qty: l.qty, rate, gstRate: Number(a.gstRate),
       restock: !!a.itemId && l.restock,
     };
   });
@@ -96,6 +105,7 @@ export async function saveSalesReturn(form: FormData) {
     const db = await getDb();
     const res = await db.transaction(async (tx) => {
       let orderId = h.orderId ?? null, invoiceId = h.salesInvoiceId ?? null;
+      const hidePrices = !canSeeSellingValues(user.role);
       if (h.returnId) {
         const [r] = await tx.select().from(salesReturns).where(eq(salesReturns.id, h.returnId)).for("update");
         if (!r) throw new UserError("Credit note not found");
@@ -124,7 +134,19 @@ export async function saveSalesReturn(form: FormData) {
         customerId = o.customerId; projectId = o.projectId ?? projectId;
         if (!fromInvoice) avail = [...(await returnableOrderLines(tx, orderId)), ...avail];
       }
-      const lines = buildSalesLines(input, avail);
+      let rateFor: RateFor = null;
+      if (hidePrices) {
+        // same matching as the edit page: by order line, else by item and description for invoice-only lines
+        const saved = h.returnId ? await tx.select().from(salesReturnLines).where(eq(salesReturnLines.returnId, h.returnId)) : [];
+        const savedRates = new Map<string, number>();
+        for (const sl of saved) {
+          const a = sl.orderLineId != null ? avail.find((x) => x.orderLineId === sl.orderLineId)
+            : avail.find((x) => x.orderLineId == null && x.itemId === sl.itemId && x.description === sl.description);
+          if (a) savedRates.set(a.key, Number(sl.rate));
+        }
+        rateFor = keptRate(savedRates);
+      }
+      const lines = buildSalesLines(input, avail, rateFor);
       const t = returnTotals(lines);
       if (!t.lines.length) throw new UserError("Enter the returned quantity for at least one line");
       const head = {
@@ -262,6 +284,11 @@ export async function saveVendorReturn(form: FormData) {
       if (pi.status !== "posted") throw new UserError(`Purchase invoice ${pi.invoiceNo} is ${pi.status}. Only posted bills can be returned against`);
       const avail = await returnablePurchaseLines(tx, piId);
       const byKey = new Map(avail.map((a) => [a.key, a]));
+      let rateFor: RateFor = null;
+      if (!canSeeVendorRates(user.role)) {
+        const saved = h.returnId ? await tx.select().from(purchaseReturnLines).where(eq(purchaseReturnLines.returnId, h.returnId)) : [];
+        rateFor = keptRate(new Map(saved.filter((sl) => sl.purchaseInvoiceLineId != null).map((sl) => [String(sl.purchaseInvoiceLineId), Number(sl.rate)])));
+      }
       const seen = new Set<string>();
       const lines = input.map((l) => {
         const a = byKey.get(l.key);
@@ -269,8 +296,9 @@ export async function saveVendorReturn(form: FormData) {
         if (seen.has(l.key)) throw new UserError(`"${a.description.slice(0, 60)}" is entered twice`);
         seen.add(l.key);
         if (l.qty > a.returnable + 1e-6) throw new UserError(`"${a.description.slice(0, 60)}": only ${a.returnable} ${a.uom} can go back (billed less returned, and what is in stock)`);
-        assertPriceWithinOriginal(l, a);
-        return { purchaseInvoiceLineId: a.purchaseInvoiceLineId, itemId: a.itemId, qty: l.qty, rate: l.rate, gstRate: Number(a.gstRate) };
+        const rate = rateFor ? rateFor(a.key, Number(a.rate)) : l.rate;
+        assertPriceWithinOriginal({ rate }, a);
+        return { purchaseInvoiceLineId: a.purchaseInvoiceLineId, itemId: a.itemId, qty: l.qty, rate, gstRate: Number(a.gstRate) };
       });
       const t = returnTotals(lines);
       if (!t.lines.length) throw new UserError("Enter the quantity going back for at least one line");

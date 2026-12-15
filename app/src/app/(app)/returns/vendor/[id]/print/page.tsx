@@ -4,6 +4,7 @@ import { asc, eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { items, purchaseInvoices, purchaseReturnLines, purchaseReturns, vendors } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
+import { canSeeVendorRates } from "@/lib/rbac";
 import { fmtDate, money, qty, round2 } from "@/lib/format";
 import { amountInWords, getCompany } from "@/lib/billing";
 import { getDocPrintBranding } from "@/lib/document-settings";
@@ -13,7 +14,9 @@ import { DocNotes, DocSignature, DocTable, DocTotals, DocumentSheet, GstSummaryT
 export const metadata = { title: "Debit note" };
 
 export default async function DebitNotePrintPage({ params }: { params: Promise<{ id: string }> }) {
-  await requireUser("returns");
+  const user = await requireUser("returns");
+  // a printed debit note carries vendor rates: Owner, Accounts and Purchase only
+  if (!canSeeVendorRates(user.role)) redirect("/forbidden");
   const { id } = await params;
   const returnId = Number(id);
   if (!Number.isInteger(returnId) || returnId <= 0) notFound();

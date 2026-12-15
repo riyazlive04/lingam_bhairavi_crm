@@ -3,13 +3,13 @@ import { eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { purchaseInvoices, purchaseReturnLines, purchaseReturns, vendors } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
-import { canWrite } from "@/lib/rbac";
+import { canSeeVendorRates, canWrite } from "@/lib/rbac";
 import { fmtDate } from "@/lib/format";
 import { returnablePurchaseLines } from "@/lib/returns";
 import { Flash } from "@/components/ui";
 import { FormPage } from "@/components/patterns";
 import { VendorReturnForm } from "../../../_components/vendor-return-form";
-import { toVendorEditorLines } from "../../../_components/lines";
+import { toVendorEditorLines, withoutRates } from "../../../_components/lines";
 
 export const metadata = { title: "Edit return to vendor" };
 
@@ -44,7 +44,8 @@ export default async function EditVendorReturnPage({ params, searchParams }: { p
         returnId={returnId}
         purchaseInvoiceId={r.purchaseInvoiceId}
         details={[["Vendor", row.vendorName], ["Vendor bill", row.billNo ? `${row.billNo} dated ${fmtDate(row.billDate)}` : "-"]]}
-        lines={toVendorEditorLines(avail, savedMap)}
+        lines={canSeeVendorRates(user.role) ? toVendorEditorLines(avail, savedMap) : withoutRates(toVendorEditorLines(avail, savedMap))}
+        hidePrices={!canSeeVendorRates(user.role)}
         date={r.date}
         reason={r.reason}
       />
