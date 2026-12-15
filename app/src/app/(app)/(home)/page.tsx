@@ -3,7 +3,7 @@
  * person does with them (today's focus, sales, money, operations), the attention list, a sales vs quotes
  * chart and the short lists. Every block only shows when the role can read that module.
  */
-import Link from "next/link";
+import Link from "@/components/link";
 import { and, desc, eq, gte, ne, notInArray, sql } from "drizzle-orm";
 import { customerOutstanding, sumAgeing } from "@/lib/billing";
 import {

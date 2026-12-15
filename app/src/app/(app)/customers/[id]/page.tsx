@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { notFound } from "next/navigation";
 import { and, desc, eq, inArray } from "drizzle-orm";
 import { FileText, FolderKanban, Pencil, Plus, ReceiptText, Tag, Truck, Wallet } from "lucide-react";

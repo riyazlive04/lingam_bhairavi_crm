@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import Link from "next/link";
+import Link from "@/components/link";
 import { notFound } from "next/navigation";
 import { and, asc, desc, eq, inArray, like, ne, or, sql } from "drizzle-orm";
 import {

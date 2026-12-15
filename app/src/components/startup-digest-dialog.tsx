@@ -1,6 +1,6 @@
 "use client";
 /** Once-per-login "Good morning" digest dialog. Dismiss clears the lbe_digest cookie set at login. */
-import Link from "next/link";
+import Link from "@/components/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AlertTriangle, ArrowRight, Bell, CheckCircle2, FireExtinguisher, PhoneCall, Receipt, Truck, Wallet, X, type LucideIcon } from "lucide-react";
 import clsx from "clsx";

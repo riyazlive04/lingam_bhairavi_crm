@@ -2,7 +2,7 @@
  * Tally sync: connection, sync now, run history with per-record errors, reconciliation, settings and setup guide.
  * Maintainer: Sirah Digital.
  */
-import Link from "next/link";
+import Link from "@/components/link";
 import { eq } from "drizzle-orm";
 import { BookOpen, Cable, Download, Eye, History, PlugZap, RefreshCw, Scale, Settings2, ShieldCheck } from "lucide-react";
 import { getDb } from "@/db";

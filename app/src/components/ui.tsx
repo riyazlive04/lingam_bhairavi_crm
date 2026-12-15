@@ -2,7 +2,7 @@
  * Shared UI primitives (server-component safe, no hooks). Maintainer: Sirah Digital.
  * Use these everywhere so the app looks consistent. Tailwind tokens come from globals.css.
  */
-import Link from "next/link";
+import Link from "@/components/link";
 import clsx from "clsx";
 import type { ComponentProps, ReactNode } from "react";
 import { ArrowLeft, Inbox, Search, TrendingDown, TrendingUp, type LucideIcon } from "lucide-react";

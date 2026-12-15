@@ -2,7 +2,7 @@
  * Item advice: vendor comparison, buying price history, and who needs this item. Maintainer: Sirah Digital.
  * Buying prices, rates and trends are shown only to roles with canSeeVendorRates.
  */
-import Link from "next/link";
+import Link from "@/components/link";
 import { notFound } from "next/navigation";
 import { eq } from "drizzle-orm";
 import { BarChart3, ClipboardList, Store, Truck } from "lucide-react";

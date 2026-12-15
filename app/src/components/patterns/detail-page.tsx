@@ -4,7 +4,7 @@
  * above the bottom tab bar: the primary action stays visible and everything else goes in "More".
  * Server-safe. Maintainer: Sirah Digital.
  */
-import Link from "next/link";
+import Link from "@/components/link";
 import { Children, Fragment, isValidElement, type ReactElement, type ReactNode } from "react";
 import { ArrowLeft } from "lucide-react";
 import { cx } from "../ui";

@@ -1,5 +1,5 @@
 /** Link-based tabs (server-safe). The selected tab lives in the URL (?tab=) so it is shareable. */
-import Link from "next/link";
+import Link from "@/components/link";
 import type { ReactNode } from "react";
 import { cx } from "../ui";
 

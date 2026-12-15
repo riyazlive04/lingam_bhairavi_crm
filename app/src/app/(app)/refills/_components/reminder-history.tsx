@@ -2,7 +2,7 @@
  * Table of customer refill / HPT reminders sent by the Refill & HPT Reminder Agent (server-safe).
  * Maintainer: Sirah Digital.
  */
-import Link from "next/link";
+import Link from "@/components/link";
 import { fmtDate, fmtDateTime } from "@/lib/format";
 import type { ReminderHistoryRow } from "@/lib/refills";
 import { KIND_LABEL, stageLabel } from "@/lib/agents/refill-ladder";

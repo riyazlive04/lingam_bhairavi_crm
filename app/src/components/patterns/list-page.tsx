@@ -2,7 +2,7 @@
  * List page scaffold and its parts: header, stat strip, filters, results, pagination, empty state.
  * Server-safe. Maintainer: Sirah Digital.
  */
-import Link from "next/link";
+import Link from "@/components/link";
 import type { ReactNode } from "react";
 import { ChevronLeft, ChevronRight, Search, X } from "lucide-react";
 import { Button, EmptyState, Input, PageHeader, cx } from "../ui";

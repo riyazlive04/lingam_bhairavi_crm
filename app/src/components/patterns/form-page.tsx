@@ -4,7 +4,7 @@
  * MoneySummary for totals. Server-safe; usable inside "use client" editors too.
  * Maintainer: Sirah Digital.
  */
-import Link from "next/link";
+import Link from "@/components/link";
 import type { ReactNode } from "react";
 import { money } from "@/lib/format";
 import { PageHeader, buttonClass, cx } from "../ui";

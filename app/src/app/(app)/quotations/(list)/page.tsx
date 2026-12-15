@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { and, asc, count, desc, eq, gte, ilike, inArray, lte, or, sql, type SQL } from "drizzle-orm";
 import { AlertTriangle, FileSpreadsheet, Plus } from "lucide-react";
 import { getDb } from "@/db";

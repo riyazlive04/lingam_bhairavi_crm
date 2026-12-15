@@ -1,6 +1,6 @@
 "use client";
 /** Fast lead capture form (walk-in counter, phone). Shows customer matches and duplicate open leads as you type. Maintainer: Sirah Digital. */
-import Link from "next/link";
+import Link from "@/components/link";
 import { useMemo, useState } from "react";
 import { AlertTriangle, Link2, UserCheck } from "lucide-react";
 import { Button, Field, Input, Select, Textarea, cx } from "@/components/ui";

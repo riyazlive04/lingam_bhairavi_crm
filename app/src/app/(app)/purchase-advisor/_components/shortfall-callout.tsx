@@ -3,7 +3,7 @@
  * Server component: <ShortfallCallout orderId={o.id} role={user.role} /> or <ShortfallCallout quotationId={q.id} role={user.role} />.
  * Renders nothing when nothing is short or the role cannot read the advisor. No buying prices are shown here.
  */
-import Link from "next/link";
+import Link from "@/components/link";
 import { PackageX } from "lucide-react";
 import { getDb } from "@/db";
 import type { Role } from "@/lib/constants";

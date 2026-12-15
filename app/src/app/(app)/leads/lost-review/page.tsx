@@ -1,5 +1,5 @@
 /** v5: lost leads and quotations waiting for an independent check (coordinator, operations, owner). */
-import Link from "next/link";
+import Link from "@/components/link";
 import { redirect } from "next/navigation";
 import { and, desc, eq, inArray } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";

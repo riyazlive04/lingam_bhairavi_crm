@@ -5,7 +5,7 @@
  * black on white, header repeated on each page for long tables (see .doc-* in globals.css).
  * Server-safe. Maintainer: Sirah Digital.
  */
-import Link from "next/link";
+import Link from "@/components/link";
 import type { ReactNode } from "react";
 import { ArrowLeft } from "lucide-react";
 import { money } from "@/lib/format";

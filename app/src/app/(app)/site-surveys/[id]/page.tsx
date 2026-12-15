@@ -1,5 +1,5 @@
 /** Site survey: the NBC recommendation, the owner's approval and the draft quotation. Maintainer: Sirah Digital. */
-import Link from "next/link";
+import Link from "@/components/link";
 import { notFound } from "next/navigation";
 import { eq, inArray } from "drizzle-orm";
 import { CheckCheck, ClipboardList, Droplets, FilePlus2, FileText, Paperclip, Pencil, Printer, RefreshCw, RotateCcw, Send, ShieldQuestion, Sparkles } from "lucide-react";

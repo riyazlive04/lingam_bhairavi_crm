@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { AGEING_LABELS, sumAgeing, type PartyOutstanding } from "@/lib/billing";
 import { money0 } from "@/lib/format";
 import { EmptyState, cx } from "@/components/ui";

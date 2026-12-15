@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { and, desc, eq, sql, type SQL } from "drizzle-orm";
 import { AlertTriangle, CheckCircle2, ExternalLink, Info, OctagonAlert } from "lucide-react";
 import { getDb } from "@/db";

@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { and, asc, desc, eq, gte, ilike, inArray, lte, or, sql, type SQL } from "drizzle-orm";
 import { CalendarClock, FileSignature, IndianRupee, Plus, RefreshCw, Wrench } from "lucide-react";
 import { getDb } from "@/db";
