@@ -6,6 +6,7 @@
 import {
   pgTable, serial, integer, text, varchar, boolean, doublePrecision, date, timestamp, jsonb, uniqueIndex, index, customType,
 } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
 
 const ts = () => timestamp("created_at", { withTimezone: true }).defaultNow().notNull();
 /** Postgres bytea. Neon (pg) returns a Buffer, PGlite a Uint8Array; both come back as Buffer. */
@@ -560,9 +561,15 @@ export const salesInvoices = pgTable("sales_invoices", {
   lastReminderAt: timestamp("last_reminder_at", { withTimezone: true }),
   reminderCount: integer("reminder_count").default(0).notNull(),
   notes: text("notes"),
+  /** AMC contract and billing period (1-based, see lib/amc billingSchedule) this invoice bills: one live invoice per period */
+  amcContractId: integer("amc_contract_id"),
+  amcPeriodIndex: integer("amc_period_index"),
   createdBy: integer("created_by"),
   createdAt: ts(),
-}, (t) => [uniqueIndex("si_number_uq").on(t.number)]);
+}, (t) => [
+  uniqueIndex("si_number_uq").on(t.number),
+  uniqueIndex("si_amc_period_uq").on(t.amcContractId, t.amcPeriodIndex).where(sql`${t.amcContractId} is not null and ${t.status} <> 'cancelled'`),
+]);
 
 export const salesInvoiceLines = pgTable("sales_invoice_lines", {
   id: serial("id").primaryKey(),

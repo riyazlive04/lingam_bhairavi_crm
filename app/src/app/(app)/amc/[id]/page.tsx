@@ -7,8 +7,10 @@ import { amcContracts, amcVisits, customers, projects, serviceCalls, users } fro
 import { requireUser } from "@/lib/auth";
 import { fmtDate, fmtDateTime, money, todayIST } from "@/lib/format";
 import {
-  BILLING_FREQUENCIES, COVERAGE, billingSchedule, checklistStats, currentBillingPeriod, effectiveAmcStatus, expiryInfo, renewalDates, slaState,
+  BILLING_FREQUENCIES, COVERAGE, billingSchedule, checklistStats, effectiveAmcStatus, expiryInfo, nextBillablePeriod, renewalDates, slaState,
+  type BillingPeriod,
 } from "@/lib/amc";
+import { amcPeriodInvoices, type AmcPeriodInvoice } from "@/lib/amc-billing";
 import { Field, Flash, Input, LinkButton, Select, Textarea } from "@/components/ui";
 import {
   Callout, ConfirmButton, DetailPage, KeyValueGrid, MenuLink, MetaChip, Metric, ResponsiveTable, SectionCard, StatusPill, Tabs, activeTab,
@@ -41,7 +43,7 @@ export default async function ContractPage({ params, searchParams }: { params: P
   const today = todayIST();
   const acc = amcAccess(user.role);
 
-  const [visits, calls, renewedAs, renewalOf, engineerList] = await Promise.all([
+  const [visits, calls, renewedAs, renewalOf, engineerList, periodInvoices] = await Promise.all([
     db.select({ v: amcVisits, engineerName: users.name }).from(amcVisits).leftJoin(users, eq(users.id, amcVisits.engineerId))
       .where(eq(amcVisits.contractId, cid)).orderBy(asc(amcVisits.scheduledDate), asc(amcVisits.id)),
     db.select({ id: serviceCalls.id, number: serviceCalls.number, status: serviceCalls.status, priority: serviceCalls.priority, description: serviceCalls.description,
@@ -50,17 +52,21 @@ export default async function ContractPage({ params, searchParams }: { params: P
     db.select({ id: amcContracts.id, number: amcContracts.number, status: amcContracts.status }).from(amcContracts).where(eq(amcContracts.renewalOf, cid)),
     c.renewalOf ? db.select({ id: amcContracts.id, number: amcContracts.number }).from(amcContracts).where(eq(amcContracts.id, c.renewalOf)) : Promise.resolve([]),
     acc.manage ? db.select({ id: users.id, name: users.name }).from(users).where(and(eq(users.role, "engineer"), eq(users.active, true))).orderBy(asc(users.name)) : Promise.resolve([]),
+    acc.money ? amcPeriodInvoices(db, cid) : Promise.resolve([] as AmcPeriodInvoice[]),
   ]);
 
   const status = effectiveAmcStatus(c.status, c.endDate, today);
   const exp = expiryInfo(c.endDate, today);
   const live = status === "active" || status === "expired";
   const periods = billingSchedule(c.startDate, c.endDate, Number(c.value), c.billingFrequency);
-  const current = currentBillingPeriod(c.startDate, c.endDate, Number(c.value), c.billingFrequency, today);
+  // one live invoice per billing period: the next one to bill is the earliest unbilled period that has started
+  const billedOn = new Map(periodInvoices.map((i) => [i.periodIndex, i]));
+  const nextPer = nextBillablePeriod(periods, new Set(billedOn.keys()), today);
+  const canBill = acc.money && acc.billing && live && Number(c.value) > 0;
   const done = visits.filter((v) => v.v.status === "done").length;
   const planned = visits.filter((v) => v.v.status !== "cancelled").length;
   const renew = renewalDates(c.endDate);
-  const invoiceHref = `/billing/invoices/new?customerId=${c.customerId}&amcId=${c.id}`;
+  const invoiceHrefFor = (index: number) => `/billing/invoices/new?customerId=${c.customerId}&amcId=${c.id}&amcPeriod=${index}`;
   const callHref = `/service-calls/new?customerId=${c.customerId}&contractId=${c.id}`;
   const now = new Date();
   const lateVisits = visits.filter(({ v }) => v.status === "scheduled" && v.scheduledDate < today);
@@ -124,6 +130,28 @@ export default async function ContractPage({ params, searchParams }: { params: P
   ];
 
   type Call = (typeof calls)[number];
+  const periodCols: Column<BillingPeriod>[] = [
+    { key: "period", header: "Period", card: "title", nowrap: true, cell: (p) => `${p.index} of ${periods.length}` },
+    { key: "dates", header: "Dates", card: "subtitle", nowrap: true, cell: (p) => `${fmtDate(p.from)} to ${fmtDate(p.to)}` },
+    { key: "amount", header: "Amount (excl. GST)", label: "Amount", align: "right", card: "amount", nowrap: true, cell: (p) => money(p.amount) },
+    {
+      key: "status", header: "Status", card: "badge", nowrap: true,
+      cell: (p) => {
+        const inv = billedOn.get(p.index);
+        if (inv) return <StatusPill semantic="success" label="Billed" />;
+        return p.from <= today ? <StatusPill semantic="warning" label="Not billed" /> : <StatusPill semantic="neutral" label="Upcoming" />;
+      },
+    },
+    {
+      key: "invoice", header: "Invoice", nowrap: true,
+      cell: (p) => {
+        const inv = billedOn.get(p.index);
+        if (inv) return <Link href={`/billing/invoices/${inv.id}`} className="font-medium text-brand-700 hover:underline dark:text-brand-300">{inv.number}</Link>;
+        return canBill ? <Link href={invoiceHrefFor(p.index)} className="text-brand-700 hover:underline dark:text-brand-300">Create invoice</Link> : <span className="text-ink-soft">-</span>;
+      },
+    },
+  ];
+
   const callCols: Column<Call>[] = [
     {
       key: "no", header: "Call", card: "title", nowrap: true,
@@ -152,8 +180,8 @@ export default async function ContractPage({ params, searchParams }: { params: P
     <>
       <LinkButton variant="secondary" href={`/amc/${c.id}/print`} data-help="amc-print-contract"><Printer className="icon-sm" aria-hidden /> Print contract</LinkButton>
       {canRecord && nextVisit && <LinkButton variant="secondary" href={callHref} data-help="amc-log-call"><Wrench className="icon-sm" aria-hidden /> Log a call</LinkButton>}
-      {acc.money && acc.billing && live && Number(c.value) > 0 && (
-        <LinkButton variant="secondary" href={invoiceHref} data-help="amc-create-invoice"><Receipt className="icon-sm" aria-hidden /> Create invoice</LinkButton>
+      {canBill && nextPer && (
+        <LinkButton variant="secondary" href={invoiceHrefFor(nextPer.index)} data-help="amc-create-invoice"><Receipt className="icon-sm" aria-hidden /> Create invoice</LinkButton>
       )}
     </>
   );
@@ -259,14 +287,19 @@ export default async function ContractPage({ params, searchParams }: { params: P
 
       {tab === "billing" && acc.money && (
         <SectionCard title="Billing" icon={Receipt}
-          actions={acc.billing && live && Number(c.value) > 0 && <LinkButton size="sm" href={invoiceHref}>Create invoice</LinkButton>}
+          actions={canBill && nextPer && <LinkButton size="sm" href={invoiceHrefFor(nextPer.index)}>Create invoice</LinkButton>}
           empty={Number(c.value) <= 0 && "No contract value set, so there is nothing to bill."}>
           <div data-help="amc-billing-due" className="grid gap-3 sm:grid-cols-3">
-            <Metric label="Due this period" value={current ? money(current.amount) : "-"}
-              hint={current ? `Period ${current.index} of ${periods.length}: ${fmtDate(current.from)} to ${fmtDate(current.to)}` : "Contract term is over"} />
+            <Metric label="Due to bill" value={nextPer ? money(nextPer.amount) : "-"}
+              hint={nextPer ? `Period ${nextPer.index} of ${periods.length}: ${fmtDate(nextPer.from)} to ${fmtDate(nextPer.to)}` : billedOn.size >= periods.length ? "Every period is billed" : "Every period so far is billed"} />
             <Metric label={`Per ${c.billingFrequency === "one_time" ? "contract" : "period"}`} value={money(periods[0]?.amount ?? 0)} hint={`${freqLabel}, excl. GST`} />
-            <Metric label="Contract value" value={money(c.value)} hint={`${periods.length} billing period${periods.length === 1 ? "" : "s"}`} />
+            <Metric label="Periods billed" value={`${billedOn.size} of ${periods.length}`} hint={`Contract value ${money(c.value)}`} />
           </div>
+          {periods.length > 0 && (
+            <div className="mt-4">
+              <ResponsiveTable rows={periods} columns={periodCols} rowKey={(p) => p.index} caption="Billing periods" />
+            </div>
+          )}
           {!acc.billing && <p className="mt-3 text-caption text-ink-soft">Accounts raises the invoice from Billing.</p>}
         </SectionCard>
       )}

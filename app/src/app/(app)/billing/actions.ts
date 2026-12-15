@@ -1,7 +1,7 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb, type DB } from "@/db";
 import {
@@ -11,7 +11,9 @@ import { requireWrite } from "@/lib/auth";
 import { audit } from "@/lib/audit";
 import { flushOutbox, queueEmail, smtpConfigured } from "@/lib/email";
 import { PAYMENT_MODES } from "@/lib/constants";
-import { addDays, round2, todayIST } from "@/lib/format";
+import { addDays, fmtDate, round2, todayIST } from "@/lib/format";
+import { billingSchedule } from "@/lib/amc";
+import { refreshNextBillingDate } from "@/lib/amc-billing";
 import { nextNumber } from "@/lib/sequence";
 import {
   BillingError, PAID_TOLERANCE, applyAdvanceToInvoice, buildReminderEmail, buildStatementEmail, customerLedger, getCompany, invoiceStatusFor,
@@ -58,8 +60,9 @@ const invHeader = z.object({
   notes: optText(4000),
   /** set when billing a chargeable service call (links service_calls.salesInvoiceId) */
   serviceCallId: optId,
-  /** set when billing an AMC period (validated against the customer, kept in the audit trail) */
+  /** set when billing an AMC contract: the invoice is tied to one billing period (amcPeriod, 1-based) so it cannot be billed twice */
   amcId: optId,
+  amcPeriod: optId,
 });
 
 export async function createInvoice(form: FormData) {
@@ -104,9 +107,18 @@ export async function createInvoice(form: FormData) {
         if (q > room + 1e-6) throw new UserError(`"${ol.description.slice(0, 60)}": only ${room} ${ol.uom} left to invoice (entered ${q})`);
       }
 
+      if (h.amcPeriod && !h.amcId) throw new UserError("A billing period was given without an AMC contract");
       if (h.amcId) {
-        const [k] = await tx.select({ customerId: amcContracts.customerId }).from(amcContracts).where(eq(amcContracts.id, h.amcId));
+        // lock the contract so two people billing the same period at once cannot both succeed
+        const [k] = await tx.select().from(amcContracts).where(eq(amcContracts.id, h.amcId)).for("update");
         if (!k || k.customerId !== h.customerId) throw new UserError("That AMC contract belongs to a different customer");
+        if (k.status === "cancelled") throw new UserError(`AMC ${k.number} is cancelled`);
+        if (!h.amcPeriod) throw new UserError(`Choose which billing period of AMC ${k.number} this invoice is for`);
+        const per = billingSchedule(k.startDate, k.endDate, Number(k.value), k.billingFrequency).find((p) => p.index === h.amcPeriod);
+        if (!per) throw new UserError(`AMC ${k.number} has no billing period ${h.amcPeriod}`);
+        const [dup] = await tx.select({ number: salesInvoices.number }).from(salesInvoices)
+          .where(and(eq(salesInvoices.amcContractId, h.amcId), eq(salesInvoices.amcPeriodIndex, per.index), ne(salesInvoices.status, "cancelled"))).limit(1);
+        if (dup) throw new UserError(`AMC ${k.number}, period ${per.index} (${fmtDate(per.from)} to ${fmtDate(per.to)}) is already billed on invoice ${dup.number}`);
       }
       if (h.serviceCallId) {
         const [sc] = await tx.select({ customerId: serviceCalls.customerId, salesInvoiceId: serviceCalls.salesInvoiceId, number: serviceCalls.number })
@@ -123,6 +135,7 @@ export async function createInvoice(form: FormData) {
       const [inv] = await tx.insert(salesInvoices).values({
         number, customerId: h.customerId, orderId: h.orderId ?? null, projectId, invoiceDate: h.invoiceDate, dueDate,
         subtotal, taxAmount, total, paidAmount: 0, status: "issued", notes: h.notes, createdBy: user.id,
+        amcContractId: h.amcId ?? null, amcPeriodIndex: h.amcId ? h.amcPeriod ?? null : null,
       }).returning({ id: salesInvoices.id });
       await tx.insert(salesInvoiceLines).values(priced.map((l) => ({
         invoiceId: inv.id, orderLineId: l.orderLineId, itemId: l.itemId, description: l.description, qty: l.qty, rate: l.rate, gstRate: l.gstRate, amount: l.amount,
@@ -140,9 +153,10 @@ export async function createInvoice(form: FormData) {
           .where(and(eq(items.id, l.itemId), sql`(${items.lastSaleDate} is null or ${items.lastSaleDate} <= ${h.invoiceDate})`));
       }
       if (h.serviceCallId) await tx.update(serviceCalls).set({ salesInvoiceId: inv.id }).where(eq(serviceCalls.id, h.serviceCallId));
+      if (h.amcId) await refreshNextBillingDate(tx, h.amcId);
       return { id: inv.id, number, total };
     });
-    await audit(db, user.id, "create", "sales_invoice", res.id, { number: res.number, total: res.total, orderId: h.orderId, lines: lines.length, amcId: h.amcId, serviceCallId: h.serviceCallId });
+    await audit(db, user.id, "create", "sales_invoice", res.id, { number: res.number, total: res.total, orderId: h.orderId, lines: lines.length, amcId: h.amcId, amcPeriod: h.amcPeriod, serviceCallId: h.serviceCallId });
     if (h.serviceCallId) revalidatePath(`/service-calls/${h.serviceCallId}`);
     if (h.amcId) revalidatePath(`/amc/${h.amcId}`);
     revalidatePath("/billing");
@@ -151,7 +165,7 @@ export async function createInvoice(form: FormData) {
     target = withMsg(`/billing/invoices/${res.id}`, "ok", `Invoice ${res.number} issued`);
   } catch (e) {
     const keep = new URLSearchParams();
-    for (const k of ["orderId", "customerId", "amcId", "serviceCallId"]) { const v = form.get(k); if (v && (k !== "customerId" || !orderIdRaw)) keep.set(k, String(v)); }
+    for (const k of ["orderId", "customerId", "amcId", "amcPeriod", "serviceCallId"]) { const v = form.get(k); if (v && (k !== "customerId" || !orderIdRaw)) keep.set(k, String(v)); }
     target = withMsg(`/billing/invoices/new${keep.toString() ? `?${keep.toString()}` : ""}`, "err", errMsg(e));
   }
   redirect(target);
@@ -268,11 +282,14 @@ export async function cancelInvoice(form: FormData) {
         await tx.update(items).set({ lastSaleRate: last?.rate ?? null, lastSaleDate: last?.date ?? null }).where(eq(items.id, itemId));
       }
       await tx.update(salesInvoices).set({ status: "cancelled" }).where(eq(salesInvoices.id, invoiceId));
-      return { number: inv.number, orderId: inv.orderId };
+      // a cancelled AMC invoice frees its billing period so it can be billed again
+      if (inv.amcContractId) await refreshNextBillingDate(tx, inv.amcContractId);
+      return { number: inv.number, orderId: inv.orderId, amcContractId: inv.amcContractId };
     });
     await audit(db, user.id, "update", "sales_invoice", invoiceId, { status: "cancelled", number: res.number });
     revalidatePath("/billing", "layout");
     if (res.orderId) revalidatePath(`/orders/${res.orderId}`);
+    if (res.amcContractId) revalidatePath(`/amc/${res.amcContractId}`);
     target = withMsg(`/billing/invoices/${invoiceId}`, "ok", `Invoice ${res.number} cancelled`);
   } catch (e) {
     target = withMsg(invoiceId ? `/billing/invoices/${invoiceId}` : "/billing/invoices", "err", errMsg(e));
