@@ -1,7 +1,7 @@
 "use client";
 /** Adds files to a record: phone photos are shrunk here, then sent one file per request (under Vercel's 4.5 MB body cap). */
 import { useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRefresh } from "@/components/use-refresh";
 import { Upload } from "lucide-react";
 import { Button } from "@/components/ui";
 import { FILE_ACCEPT, FILE_MAX_BYTES, PHOTO_MAX_SIDE } from "@/lib/attachments";
@@ -34,7 +34,7 @@ async function shrinkPhoto(f: File): Promise<File> {
 export function FileUpload({ id, action, label, dataHelp }: {
   id: number; action: (fd: FormData) => Promise<{ error?: string }>; label: string; dataHelp?: string;
 }) {
-  const router = useRouter();
+  const refresh = useRefresh();
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [errors, setErrors] = useState<string[]>([]);
@@ -60,7 +60,7 @@ export function FileUpload({ id, action, label, dataHelp }: {
     }
     setBusy(null);
     setErrors(errs);
-    router.refresh();
+    refresh();
   }
 
   return (

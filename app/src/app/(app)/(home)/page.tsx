@@ -23,6 +23,7 @@ import { projectCosts } from "@/lib/agents/hygiene";
 import { monthlyPnl } from "@/lib/reports";
 import { quoteScope } from "@/lib/record-scope"; // v5 follow-up and control
 import { ControlStrip } from "./_components/control-strip";
+import { KeepFresh } from "@/components/keep-fresh";
 import { pendingQtyOf } from "@/lib/orders";
 import { CardLink, EmptyState, buttonClass, cx } from "@/components/ui";
 import { BarChart, Metric, MetricStrip, ResponsiveTable, SectionCard, StatusPill, type Column } from "@/components/patterns";
@@ -297,6 +298,8 @@ export default async function Dashboard() {
 
   return (
     <div className="space-y-6">
+      {/* Others' changes: refresh quietly when shown with old data, and every minute while open. */}
+      <KeepFresh renderedAt={Date.now()} />
       {/* Hero: home only */}
       <section className="ui-fade-in relative overflow-hidden rounded-3xl bg-gradient-to-br from-brand-600 via-brand-700 to-brand-900 px-5 py-6 text-white shadow-md sm:px-8 sm:py-8">
         <div className="pointer-events-none absolute -right-16 -top-24 h-72 w-72 rounded-full bg-accent-400/25 blur-3xl" aria-hidden />
