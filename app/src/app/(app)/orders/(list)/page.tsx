@@ -4,7 +4,7 @@ import { Plus } from "lucide-react";
 import { getDb } from "@/db";
 import { customers, projects, salesOrders } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
-import { canWrite } from "@/lib/rbac";
+import { canCreateOrders, canSeeSellingValues, canWrite } from "@/lib/rbac";
 import { ORDER_STATUSES } from "@/lib/constants";
 import { fmtDate, money0, qty, todayIST } from "@/lib/format";
 import { LINE_STATUS_LABEL, OPEN_ORDER_STATUSES, orderProgress, pendingDeliveryLines, type PendingLine } from "@/lib/orders";
@@ -70,7 +70,8 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
   const progress = await orderProgress(db, orders.map((o) => o.id), today);
 
   const [custList, projList] = await listsP;
-  const write = canWrite(user.role, "orders");
+  const write = canWrite(user.role, "orders") && canCreateOrders(user.role); // only used for "New order" here
+  const money = canSeeSellingValues(user.role); // store and engineer see quantities, never order values
 
   const tab = activeTab(sp.tab, ["orders", "pending"] as const);
   const qs = (patch: Partial<SP>) => {
@@ -99,7 +100,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
         </>
       ) },
     { key: "status", header: "Status", card: "badge", cell: (o) => <StatusPill status={o.status} /> },
-    { key: "value", header: "Value", align: "right", card: "amount", nowrap: true, cell: (o) => money0(o.total) },
+    ...(money ? [{ key: "value", header: "Value", align: "right" as const, card: "amount" as const, nowrap: true, cell: (o: Order) => money0(o.total) }] : []),
     { key: "po", header: "Customer PO", nowrap: true,
       cell: (o) => <>{o.customerPoNumber || "-"}{o.customerPoDate && <div className="text-caption text-ink-soft">{fmtDate(o.customerPoDate)}</div>}</> },
     { key: "expected", header: "Expected", nowrap: true, priority: 3, cell: (o) => fmtDate(o.expectedDelivery) },
@@ -160,7 +161,9 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
             tone={pending.length ? "warn" : "good"} href={qs({ tab: "pending" })} />
           <Metric label="Overdue lines" value={overdueCount} hint="Expected date has passed" tone={overdueCount ? "bad" : "good"} href={qs({ tab: "pending" })} />
           <Metric label="In transit" value={inTransit} hint="Waiting for vendor supply" />
-          <Metric label="Pending value" value={money0(pending.reduce((s, l) => s + l.pendingQty * l.rate, 0))} hint="Ex-GST, yet to deliver" />
+          {money
+            ? <Metric label="Pending value" value={money0(pending.reduce((s, l) => s + l.pendingQty * l.rate, 0))} hint="Ex-GST, yet to deliver" />
+            : <Metric label="Open orders" value={pendingOrderIds.size} hint="With lines still to deliver" />}
         </MetricStrip></div>
       }
       tabs={

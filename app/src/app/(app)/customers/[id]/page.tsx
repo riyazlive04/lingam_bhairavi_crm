@@ -5,7 +5,7 @@ import { FileText, FolderKanban, Pencil, Plus, ReceiptText, Tag, Truck, Wallet }
 import { getDb } from "@/db";
 import { customers, extinguisherAssets, items, priceHistory, projects, quotationLines, quotations, salesInvoices, salesOrders } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
-import { canRead, canWrite } from "@/lib/rbac";
+import { canRead, canSeeSellingValues, canWrite } from "@/lib/rbac";
 import { fmtDate, money, qty, round2, todayIST } from "@/lib/format";
 import { Badge, Flash, LinkButton, cx } from "@/components/ui";
 import {
@@ -19,6 +19,8 @@ import { CUSTOMER_TYPES } from "../_components/customer-form";
 export const metadata = { title: "Customer" };
 
 const TABS = ["overview", "quotations", "orders", "invoices", "assets", "projects", "prices"] as const;
+/** Without selling values (Site Engineer): no dues, invoice or price tabs. */
+const PLAIN_TABS = ["overview", "quotations", "orders", "assets", "projects"] as const;
 const OPEN_SI = ["issued", "partially_paid"];
 const TYPE_TONE = { customer: "blue", consultant: "violet", builder: "amber" } as const;
 const linkCls = "font-medium text-brand-700 hover:underline dark:text-brand-300";
@@ -32,9 +34,11 @@ export default async function CustomerDetailPage({ params, searchParams }: { par
   const db = await getDb();
   const [c] = await db.select().from(customers).where(eq(customers.id, customerId));
   if (!c) notFound();
-  const tab = activeTab(sp.tab, TABS);
-  const today = todayIST();
   const r = user.role;
+  // The engineer reads customers for contacts, sites, extinguishers and projects, never values or dues
+  const vals = canSeeSellingValues(r);
+  const tab = activeTab(sp.tab, vals ? TABS : PLAIN_TABS);
+  const today = todayIST();
 
   const [quotes, orders, invoices, assets, projs, qPrices, sPrices, cns, advs] = await Promise.all([
     db.select().from(quotations).where(eq(quotations.customerId, customerId)).orderBy(desc(quotations.quoteDate), desc(quotations.id)),
@@ -83,7 +87,7 @@ export default async function CustomerDetailPage({ params, searchParams }: { par
   const prices = [...priceMap.entries()].sort((a, b) => a[1].code.localeCompare(b[1].code));
 
   const base = `/customers/${c.id}`;
-  const tabItems: TabItem[] = [
+  const allTabItems: TabItem[] = [
     { id: "overview", label: <span data-help="customer-tab-overview">Overview</span> },
     { id: "quotations", label: <span data-help="customer-tab-quotations">Quotations</span>, count: quotes.length },
     { id: "orders", label: <span data-help="customer-tab-orders">Orders</span>, count: orders.length },
@@ -92,6 +96,9 @@ export default async function CustomerDetailPage({ params, searchParams }: { par
     { id: "projects", label: <span data-help="customer-tab-projects">Projects</span>, count: projs.length },
     { id: "prices", label: <span data-help="customer-tab-prices">Price history</span>, count: prices.length },
   ];
+  const tabItems = allTabItems.filter((t) => vals || (PLAIN_TABS as readonly string[]).includes(t.id));
+  /** Drops money columns for roles without selling values. */
+  const plain = <T,>(cols: Column<T>[]) => (vals ? cols : cols.filter((col) => !["total", "value"].includes(col.key)));
 
   const L = (mod: Parameters<typeof canRead>[1], href: string, text: string, stretch = false) =>
     canRead(r, mod) ? <Link href={href} className={cx(linkCls, stretch && "rt-stretch")}>{text}</Link> : <span className="font-medium">{text}</span>;
@@ -205,16 +212,18 @@ export default async function CustomerDetailPage({ params, searchParams }: { par
       tabs={
         <div className="space-y-4">
           <div data-help="customer-metrics"><MetricStrip>
-            <Metric label="Net due" value={money(netDue)} tone={overdue > 0 ? "bad" : netDue > 0.5 ? "warn" : "default"}
-              hint={`Invoices due ${money(outstanding)}${lessText ? `, less ${lessText}` : ""}${overdue > 0 ? ` · ${money(overdue)} overdue` : ""}`} />
-            <Metric label="Quotations" value={quotes.length} hint={`${openQuotes.length} open · ${won.length} won (${money(won.reduce((s, q) => s + q.grandTotal, 0))})`} />
+            {vals
+              ? <Metric label="Net due" value={money(netDue)} tone={overdue > 0 ? "bad" : netDue > 0.5 ? "warn" : "default"}
+                hint={`Invoices due ${money(outstanding)}${lessText ? `, less ${lessText}` : ""}${overdue > 0 ? ` · ${money(overdue)} overdue` : ""}`} />
+              : <Metric label="Orders" value={orders.length} hint={`${orders.filter((o) => ["open", "partial"].includes(o.status)).length} still to deliver`} />}
+            <Metric label="Quotations" value={quotes.length} hint={`${openQuotes.length} open · ${won.length} won${vals ? ` (${money(won.reduce((s, q) => s + q.grandTotal, 0))})` : ""}`} />
             <Metric label="Extinguishers" value={qty(assetQty)} tone={dueSoon > 0 ? "warn" : "default"} hint={nextDue ? `Next refill due ${fmtDate(nextDue)}${dueSoon ? ` · ${dueSoon} due now` : ""}` : "None tracked yet"} />
             <Metric label="Projects" value={projs.length} hint={`${projs.filter((p) => p.status === "active").length} active`} />
           </MetricStrip></div>
           <Tabs label="Customer sections" basePath={base} params={{ tab: sp.tab }} active={tab} items={tabItems} />
         </div>
       }
-      aside={
+      aside={vals &&
         <div data-help="customer-receivables"><SectionCard title="Open receivables" icon={Wallet} count={openInv.length}
           empty={openInv.length === 0 && "Nothing outstanding. Unpaid invoices for this customer appear here."}>
           <SummaryRows rows={[
@@ -244,7 +253,7 @@ export default async function CustomerDetailPage({ params, searchParams }: { par
               { label: "GSTIN", value: c.gstin ? <span className="font-mono">{c.gstin}</span> : null },
               { label: "Address", value: [c.address, c.city, c.state].filter(Boolean).join(", ") || null, wide: true },
               { label: "Payment terms", value: `${c.paymentTermsDays} days` },
-              { label: "Credit limit", value: c.creditLimit > 0 ? money(c.creditLimit) : "No limit" },
+              ...(vals ? [{ label: "Credit limit", value: c.creditLimit > 0 ? money(c.creditLimit) : "No limit" }] : []),
               { label: "Automatic reminders", value: c.autoReminders ? "On" : "Off" },
               { label: "Notes", value: c.notes, wide: true },
             ]} />
@@ -252,7 +261,7 @@ export default async function CustomerDetailPage({ params, searchParams }: { par
           <SectionCard title="Recent quotations" icon={FileText} count={quotes.length} flush
             actions={quotes.length > 5 && <Link href={`${base}?tab=quotations`} className="text-sm font-medium text-brand-700 hover:underline dark:text-brand-300">View all</Link>}
             empty={quotes.length === 0 && (quoteWrite ? "No quotations yet. Use New quotation to price a BOQ for this customer." : "No quotations yet.")}>
-            <ResponsiveTable flush rows={quotes.slice(0, 5)} columns={quoteCols} rowKey={(q) => q.id} caption="Recent quotations" />
+            <ResponsiveTable flush rows={quotes.slice(0, 5)} columns={plain(quoteCols)} rowKey={(q) => q.id} caption="Recent quotations" />
           </SectionCard>
         </>
       )}
@@ -260,18 +269,18 @@ export default async function CustomerDetailPage({ params, searchParams }: { par
       {tab === "quotations" && (
         <SectionCard title="Quotations" icon={FileText} count={quotes.length} flush
           empty={quotes.length === 0 && (quoteWrite ? "No quotations yet. Use New quotation to price a BOQ for this customer." : "No quotations yet.")}>
-          <ResponsiveTable flush rows={quotes} columns={quoteCols} rowKey={(q) => q.id} caption="Quotations" />
+          <ResponsiveTable flush rows={quotes} columns={plain(quoteCols)} rowKey={(q) => q.id} caption="Quotations" />
         </SectionCard>
       )}
 
       {tab === "orders" && (
         <SectionCard title="Orders" icon={Truck} count={orders.length} flush
           empty={orders.length === 0 && "No orders yet. Orders appear here once a quotation is won."}>
-          <ResponsiveTable flush rows={orders} columns={orderCols} rowKey={(o) => o.id} caption="Orders" />
+          <ResponsiveTable flush rows={orders} columns={plain(orderCols)} rowKey={(o) => o.id} caption="Orders" />
         </SectionCard>
       )}
 
-      {tab === "invoices" && (
+      {tab === "invoices" && vals && (
         <SectionCard title="Invoices" icon={ReceiptText} count={invoices.length} flush
           description={<>Invoices due {money(outstanding)}{lessText && <> · less {lessText}</>} · <span className="font-medium text-ink">Net due {money(netDue)}</span>{overdue > 0 && <> · <span className="font-medium text-danger">{money(overdue)} overdue</span></>}</>}
           empty={invoices.length === 0 && "No invoices yet. Invoices raised from this customer's orders appear here."}>
@@ -290,11 +299,11 @@ export default async function CustomerDetailPage({ params, searchParams }: { par
       {tab === "projects" && (
         <SectionCard title="Projects" icon={FolderKanban} count={projs.length} flush
           empty={projs.length === 0 && "No projects yet. Projects for this customer appear here."}>
-          <ResponsiveTable flush rows={projs} columns={projCols} rowKey={(p) => p.id} caption="Projects" />
+          <ResponsiveTable flush rows={projs} columns={plain(projCols)} rowKey={(p) => p.id} caption="Projects" />
         </SectionCard>
       )}
 
-      {tab === "prices" && (
+      {tab === "prices" && vals && (
         <SectionCard title="Price history" icon={Tag} count={prices.length} flush
           description={`Last rate quoted and sold to ${c.name}, per item. Use this to stay consistent when quoting again.`}
           empty={prices.length === 0 && "No price history yet. Last quoted and sold rates per item appear here."}>

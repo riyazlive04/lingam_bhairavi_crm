@@ -2,7 +2,7 @@ import { and, asc, desc, eq, gt, ne } from "drizzle-orm";
 import { getDb } from "@/db";
 import { customers, items, projects, quotationLines, quotations, salesOrders } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
-import { canWrite } from "@/lib/rbac";
+import { canCreateOrders, canWrite } from "@/lib/rbac";
 import { fmtDate, money0, round2, todayIST } from "@/lib/format";
 import { Button, Field, Flash, Input, LinkButton, Select, Textarea } from "@/components/ui";
 import { Callout, FormFooter, FormPage, FormSection, SectionCard } from "@/components/patterns";
@@ -15,7 +15,9 @@ export const metadata = { title: "New customer order" };
 
 export default async function NewOrderPage({ searchParams }: { searchParams: Promise<{ quotationId?: string; err?: string }> }) {
   const user = await requireUser("orders");
-  if (!canWrite(user.role, "orders")) redirect("/orders?err=" + encodeURIComponent("You do not have permission to create orders"));
+  // Store can write orders (deliveries, line updates) but only Sales and the Owner create them (actions.ts assertCommercial).
+  // Keep Store off this page too: it lists won quotation values and item selling rates.
+  if (!canWrite(user.role, "orders") || !canCreateOrders(user.role)) redirect("/orders?err=" + encodeURIComponent("Only Sales or the Owner can create orders"));
   const sp = await searchParams;
   const db = await getDb();
   const today = todayIST();

@@ -4,7 +4,7 @@ import { Plus } from "lucide-react";
 import { getDb } from "@/db";
 import { projects, purchaseInvoices, vendors } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
-import { canRead, canWrite } from "@/lib/rbac";
+import { canRead, canSeeVendorRates, canWrite } from "@/lib/rbac";
 import { fmtDate, money, moneyShort, todayIST } from "@/lib/format";
 import { purchaseOutstanding } from "@/lib/purchasing";
 import { Badge, Flash, Input, LinkButton, Select, cx } from "@/components/ui";
@@ -28,6 +28,8 @@ export default async function PurchasesPage({ searchParams }: { searchParams: Pr
   const sp = await searchParams;
   const db = await getDb();
   const write = canWrite(user.role, "purchases");
+  // Bill amounts are what we pay vendors: Owner, Accounts and Purchase only. Store reads bills for what came in.
+  const rates = canSeeVendorRates(user.role);
   const today = todayIST();
 
   const conds: (SQL | undefined)[] = [];
@@ -59,6 +61,7 @@ export default async function PurchasesPage({ searchParams }: { searchParams: Pr
       outstanding: sql<number>`coalesce(sum(case when ${purchaseInvoices.status} = 'posted' then ${purchaseInvoices.total} - ${purchaseInvoices.paidAmount} else 0 end),0)`.mapWith(Number),
       overdue: sql<number>`coalesce(sum(case when ${purchaseInvoices.status} = 'posted' and ${purchaseInvoices.dueDate} < ${today} then ${purchaseInvoices.total} - ${purchaseInvoices.paidAmount} else 0 end),0)`.mapWith(Number),
       drafts: sql<number>`count(*) filter (where ${purchaseInvoices.status} = 'draft')`.mapWith(Number),
+      monthCount: sql<number>`count(*) filter (where ${purchaseInvoices.status} = 'posted' and ${purchaseInvoices.invoiceDate} >= ${today.slice(0, 7) + "-01"})`.mapWith(Number),
       month: sql<number>`coalesce(sum(case when ${purchaseInvoices.status} = 'posted' and ${purchaseInvoices.invoiceDate} >= ${today.slice(0, 7) + "-01"} then ${purchaseInvoices.total} else 0 end),0)`.mapWith(Number),
     }).from(purchaseInvoices),
   ]);
@@ -89,6 +92,8 @@ export default async function PurchasesPage({ searchParams }: { searchParams: Pr
         const st = inv.status === "posted" ? (out <= 0.5 ? "paid" : inv.paidAmount > 0 ? "partially_paid" : "posted") : inv.status;
         return <StatusPill status={st} />;
       } },
+  ];
+  if (rates) columns.push(
     { key: "total", header: "Total", align: "right", nowrap: true, priority: 3, cell: ({ inv }) => money(inv.total) },
     { key: "paid", header: "Paid", align: "right", nowrap: true, priority: 3, cell: ({ inv }) => inv.status === "posted" ? money(inv.paidAmount) : "-" },
     { key: "out", header: "Outstanding", align: "right", card: "amount", nowrap: true,
@@ -97,7 +102,7 @@ export default async function PurchasesPage({ searchParams }: { searchParams: Pr
         const out = purchaseOutstanding(inv);
         return out > 0.5 ? <span className="font-medium">{money(out)}</span> : <span className="text-ink-faint">-</span>;
       } },
-  ];
+  );
   const pills: FilterPillItem[] = [
     { label: "All", href: href({ status: undefined, page: undefined }), active: !status },
     ...STATUS_FILTERS.map(([k, label]) => ({
@@ -115,9 +120,11 @@ export default async function PurchasesPage({ searchParams }: { searchParams: Pr
       notices={<Flash ok={sp.ok} err={sp.err} />}
       stats={
         <MetricStrip>
-          <div data-help="pi-metric-outstanding"><Metric label="Outstanding payable" value={moneyShort(summary.outstanding)} href={href({ status: "unpaid", page: undefined })} /></div>
-          <div data-help="pi-metric-overdue"><Metric label="Overdue" value={moneyShort(summary.overdue)} tone={summary.overdue > 0.5 ? "bad" : "default"} href={href({ status: "overdue", page: undefined })} /></div>
-          <Metric label="Purchases this month" value={moneyShort(summary.month)} />
+          {rates && <div data-help="pi-metric-outstanding"><Metric label="Outstanding payable" value={moneyShort(summary.outstanding)} href={href({ status: "unpaid", page: undefined })} /></div>}
+          {rates && <div data-help="pi-metric-overdue"><Metric label="Overdue" value={moneyShort(summary.overdue)} tone={summary.overdue > 0.5 ? "bad" : "default"} href={href({ status: "overdue", page: undefined })} /></div>}
+          {rates
+            ? <Metric label="Purchases this month" value={moneyShort(summary.month)} />
+            : <Metric label="Bills posted this month" value={summary.monthCount} hint="Goods received into stock or site" />}
           <div data-help="pi-metric-drafts"><Metric label="Drafts to post" value={summary.drafts} tone={summary.drafts > 0 ? "warn" : "default"} href={href({ status: "draft", page: undefined })} hint="Prices update only after posting" /></div>
         </MetricStrip>
       }

@@ -3,13 +3,13 @@ import { and, desc, eq, inArray, ne, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { customers, projects, salesInvoices, salesOrderLines, salesOrders } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
-import { canWrite } from "@/lib/rbac";
+import { canSeeSellingValues, canWrite } from "@/lib/rbac";
 import { fmtDate } from "@/lib/format";
 import { returnableInvoiceLines, returnableOrderLines } from "@/lib/returns";
 import { Button, EmptyState, Field, Flash, Select } from "@/components/ui";
 import { FormPage, SectionCard } from "@/components/patterns";
 import { SalesReturnForm } from "../_components/sales-return-form";
-import { toEditorLines } from "../_components/lines";
+import { toEditorLines, withoutRates } from "../_components/lines";
 
 export const metadata = { title: "New customer return" };
 
@@ -18,6 +18,9 @@ export default async function NewCustomerReturnPage({ searchParams }: { searchPa
   if (!canWrite(user.role, "returns")) redirect("/returns?err=" + encodeURIComponent("You do not have permission to record returns"));
   const sp = await searchParams;
   const db = await getDb();
+  // Store records returns by quantity only; selling rates stay on the server
+  const hidePrices = !canSeeSellingValues(user.role);
+  const editorLines = (ls: Parameters<typeof toEditorLines>[0]) => (hidePrices ? withoutRates(toEditorLines(ls)) : toEditorLines(ls));
   const orderId = Number(sp.orderId) || undefined;
   const invoiceId = Number(sp.invoiceId) || undefined;
 
@@ -48,7 +51,8 @@ export default async function NewCustomerReturnPage({ searchParams }: { searchPa
                 ["Project", row.projectName || "-"],
                 ["Order date", fmtDate(row.o.orderDate)],
               ]}
-              lines={toEditorLines(lines)}
+              lines={editorLines(lines)}
+              hidePrices={hidePrices}
             />
           )}
         </FormPage>
@@ -73,7 +77,8 @@ export default async function NewCustomerReturnPage({ searchParams }: { searchPa
               ["Invoice", `${row.inv.number} dated ${fmtDate(row.inv.invoiceDate)}`],
               ["Order", row.orderNo || "-"],
             ]}
-            lines={toEditorLines(lines)}
+            lines={editorLines(lines)}
+            hidePrices={hidePrices}
           />
         </FormPage>
       );

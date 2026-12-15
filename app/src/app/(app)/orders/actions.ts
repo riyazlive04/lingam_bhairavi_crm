@@ -6,6 +6,8 @@ import { z } from "zod";
 import { getDb, type DB } from "@/db";
 import { customers, deliveries, deliveryLines, items, projects, salesInvoices, salesOrderLines, salesOrders, stockAllocations, stockMovements } from "@/db/schema";
 import { requireWrite } from "@/lib/auth";
+import { canCreateOrders } from "@/lib/rbac";
+import type { Role } from "@/lib/constants";
 import { audit } from "@/lib/audit";
 import { round2, todayIST } from "@/lib/format";
 import { nextNumber } from "@/lib/sequence";
@@ -27,7 +29,7 @@ class UserError extends Error {}
 
 /** Store has orders:write for deliveries/line status only. Creating, closing, cancelling or reopening orders is commercial (admin/sales). */
 function assertCommercial(role: string) {
-  if (role !== "admin" && role !== "sales") throw new UserError("Only Sales or the Owner can create, close, cancel or reopen orders");
+  if (!canCreateOrders(role as Role)) throw new UserError("Only Sales or the Owner can create, close, cancel or reopen orders");
 }
 
 const withMsg = (path: string, key: "ok" | "err", msg: string) => `${path}${path.includes("?") ? "&" : "?"}${key}=${encodeURIComponent(msg)}`;

@@ -5,7 +5,7 @@ import { getDb } from "@/db";
 import { customers } from "@/db/schema";
 import { customerOutstanding } from "@/lib/billing";
 import { requireUser } from "@/lib/auth";
-import { canWrite } from "@/lib/rbac";
+import { canSeeSellingValues, canWrite } from "@/lib/rbac";
 import { money, todayIST } from "@/lib/format";
 import { Badge, Flash, LinkButton, Select, cx } from "@/components/ui";
 import {
@@ -25,6 +25,9 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
   const sp = await searchParams;
   const db = await getDb();
   const write = canWrite(user.role, "customers");
+  // Site Engineer reads customers for contacts only: no dues, and no "with dues" filter that would reveal who owes
+  const vals = canSeeSellingValues(user.role);
+  const dueOnly = vals && sp.due === "1";
   const today = todayIST();
   const type = sp.type && sp.type in CUSTOMER_TYPES ? sp.type : "";
 
@@ -39,7 +42,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
     const like = `%${sp.q.trim()}%`;
     conds.push(or(ilike(customers.name, like), ilike(customers.city, like), ilike(customers.contactPerson, like), ilike(customers.phone, like), ilike(customers.gstin, like)));
   }
-  if (sp.due === "1") {
+  if (dueOnly) {
     const ids = [...recvBy.entries()].filter(([, r]) => r.outstanding > 0.5 || Math.abs(r.netDue) > 0.5).map(([id]) => id);
     conds.push(ids.length ? inArray(customers.id, ids) : sql`false`);
   }
@@ -57,7 +60,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
     const s = p.toString();
     return s ? `/customers?${s}` : "/customers";
   };
-  const activeFilters = [sp.q?.trim(), type, sp.due === "1" ? "1" : ""].filter(Boolean).length;
+  const activeFilters = [sp.q?.trim(), type, dueOnly ? "1" : ""].filter(Boolean).length;
   const filtered = activeFilters > 0 || (!!sp.status && sp.status !== "");
 
   const statusPills: FilterPillItem[] = [
@@ -67,7 +70,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
   ];
 
   type Row = (typeof list)[number];
-  const columns: Column<Row>[] = [
+  const allColumns: Column<Row>[] = [
     {
       key: "name", header: "Customer", card: "title",
       cell: (c, i) => (
@@ -116,6 +119,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
       },
     },
   ];
+  const columns = vals ? allColumns : allColumns.filter((c) => !["out", "net", "overdue"].includes(c.key));
 
   return (
     <ListPage
@@ -126,9 +130,9 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
       stats={
         <div data-help="customer-metrics"><MetricStrip>
           <Metric label="Customers" value={all.length} />
-          <Metric label="Invoices due" value={money(totalOut)} href={qs({ due: "1", page: undefined })} />
-          <Metric label="Net due" value={money(totalNet)} hint="After credit notes and advances" />
-          <Metric label="Overdue" value={money(totalOverdue)} tone={totalOverdue > 0 ? "bad" : "default"} />
+          {vals && <Metric label="Invoices due" value={money(totalOut)} href={qs({ due: "1", page: undefined })} />}
+          {vals && <Metric label="Net due" value={money(totalNet)} hint="After credit notes and advances" />}
+          {vals && <Metric label="Overdue" value={money(totalOverdue)} tone={totalOverdue > 0 ? "bad" : "default"} />}
         </MetricStrip></div>
       }
       filters={
@@ -140,9 +144,11 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
               <option value="">All types</option>
               {Object.entries(CUSTOMER_TYPES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
             </Select>
-            <label className="flex h-9.5 items-center gap-2 rounded-lg px-1 text-sm whitespace-nowrap text-ink-soft" data-help="customer-dues-only">
-              <input type="checkbox" name="due" value="1" defaultChecked={sp.due === "1"} className="icon-sm accent-brand-600" /> With dues only
-            </label>
+            {vals && (
+              <label className="flex h-9.5 items-center gap-2 rounded-lg px-1 text-sm whitespace-nowrap text-ink-soft" data-help="customer-dues-only">
+                <input type="checkbox" name="due" value="1" defaultChecked={dueOnly} className="icon-sm accent-brand-600" /> With dues only
+              </label>
+            )}
           </ListFilters></div>
         </>
       }

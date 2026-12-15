@@ -5,8 +5,8 @@ import { Ban, FileText, Lock, RotateCcw, Truck, Undo2, Wallet } from "lucide-rea
 import { getDb } from "@/db";
 import { customers, deliveries, deliveryLines, items, projects, quotations, salesInvoices, salesOrderLines, salesOrders } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
-import { canRead, canSeeVendorRates, canWrite } from "@/lib/rbac";
-import { fmtDate, money, money0, qty, todayIST } from "@/lib/format";
+import { canRead, canSeeSellingValues, canSeeVendorRates, canWrite } from "@/lib/rbac";
+import { fmtDate, money as fmtMoney, money0, qty, todayIST } from "@/lib/format";
 import { LINE_STATUS_LABEL, MANUAL_LINE_STATUSES, OPEN_ORDER_STATUSES, netDeliveredQty, pendingQtyOf } from "@/lib/orders";
 import { noteBalance, reasonLabel, returnsForOrder } from "@/lib/returns";
 import { customerAdvances, receiptNumber } from "@/lib/billing";
@@ -103,6 +103,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
   const overdue = pendingLines.filter((l) => { const e = effectiveExpected(l, o.expectedDelivery); return e && e < today; });
   const isOpen = (OPEN_ORDER_STATUSES as readonly string[]).includes(o.status);
   const write = canWrite(user.role, "orders");
+  const money = canSeeSellingValues(user.role); // store and engineer: quantities only, no rates or values
   const billingWrite = canWrite(user.role, "billing");
   const uninvoiced = active.some((l) => netDeliveredQty(l.deliveredQty, l.returnedQty) > Number(l.invoicedQty) + 1e-6);
   const delivTotalQty = new Map(delCounts.map((d) => [d.deliveryId, d]));
@@ -152,7 +153,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
         const pend = pendingQtyOf(l);
         return <span className={cx("font-medium", pend > 0 && "text-warning")}>{qty(pend)}<span className="sm:hidden"> pending</span></span>;
       } },
-    { key: "rate", header: "Rate", align: "right", priority: 3, nowrap: true, cell: (l) => money(l.rate) },
+    ...(money ? [{ key: "rate", header: "Rate", align: "right" as const, priority: 3 as const, nowrap: true, cell: (l: Line) => fmtMoney(l.rate) }] : []),
     { key: "status", header: "Status", card: "badge", cell: (l) => <StatusPill status={l.deliveryStatus} label={LINE_STATUS_LABEL[l.deliveryStatus]} /> },
     { key: "expected", header: "Expected", nowrap: true,
       cell: (l) => {
@@ -193,8 +194,8 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
       cell: (r) => <Link href={`/returns/${r.id}`} className="rt-stretch font-medium text-brand-700 hover:underline dark:text-brand-300">{r.status === "draft" ? "Draft" : r.number}</Link> },
     { key: "date", header: "Date", card: "subtitle", nowrap: true, cell: (r) => fmtDate(r.date) },
     { key: "reason", header: "Reason", cell: (r) => reasonLabel(r.reason) },
-    { key: "total", header: "Total", align: "right", card: "amount", nowrap: true,
-      cell: (r) => <>{money0(r.total)}{r.status === "posted" && noteBalance(r.total, r.adjustedAmount) > 0.005 && <div className="text-caption font-normal text-ink-soft">{money0(noteBalance(r.total, r.adjustedAmount))} unadjusted</div>}</> },
+    ...(money ? [{ key: "total", header: "Total", align: "right" as const, card: "amount" as const, nowrap: true,
+      cell: (r: Cn) => <>{money0(r.total)}{r.status === "posted" && noteBalance(r.total, r.adjustedAmount) > 0.005 && <div className="text-caption font-normal text-ink-soft">{money0(noteBalance(r.total, r.adjustedAmount))} unadjusted</div>}</> }] : []),
     { key: "status", header: "Status", card: "badge", cell: (r) => <StatusPill status={r.status} /> },
   ];
   type Adv = (typeof advances)[number];
@@ -281,7 +282,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
           {o.customerPoNumber && <MetaChip label="PO">{o.customerPoNumber}</MetaChip>}
           {order.projectName && <MetaChip label="Project">{order.projectName}</MetaChip>}
           <MetaChip label="Expected">{fmtDate(o.expectedDelivery)}</MetaChip>
-          <MetaChip label="Value">{money0(o.total)}</MetaChip>
+          {money && <MetaChip label="Value">{money0(o.total)}</MetaChip>}
         </>
       }
       primaryAction={primary}
@@ -318,7 +319,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
               { label: "Expected delivery", value: fmtDate(o.expectedDelivery) },
               { label: "Project", value: order.projectName ? `${order.projectCode} · ${order.projectName}` : null },
               { label: "Quotation", value: order.quotationNumber && o.quotationId ? (canRead(user.role, "quotations") ? <Link className="text-brand-700 hover:underline dark:text-brand-300" href={`/quotations/${o.quotationId}`}>{order.quotationNumber}</Link> : order.quotationNumber) : null },
-              { label: "Order value (ex-GST)", value: money(o.total) },
+              ...(money ? [{ label: "Order value (ex-GST)", value: fmtMoney(o.total) }] : []),
               { label: "Notes", value: o.notes },
             ]} />
           </SectionCard>

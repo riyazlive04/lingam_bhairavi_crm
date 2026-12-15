@@ -5,7 +5,7 @@ import { Pencil, Printer, Scale, Trash2 } from "lucide-react";
 import { getDb } from "@/db";
 import { auditLog, items, purchaseInvoices, purchaseReturnLines, purchaseReturns, users, vendors } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
-import { canRead, canWrite } from "@/lib/rbac";
+import { canRead, canSeeVendorRates, canWrite } from "@/lib/rbac";
 import { fmtDate, fmtDateTime, money, qty } from "@/lib/format";
 import { openPurchaseInvoices } from "@/lib/billing";
 import { maxAdjustable, noteBalance } from "@/lib/returns";
@@ -37,6 +37,8 @@ export default async function DebitNotePage({ params, searchParams }: { params: 
   const write = canWrite(user.role, "returns");
   const canAdjust = write && (canWrite(user.role, "billing") || canWrite(user.role, "purchases"));
   const balance = isPosted ? noteBalance(r.total, r.adjustedAmount) : 0;
+  // Debit note values are what we paid the vendor: Owner, Accounts and Purchase only (Store, Sales, Operations see quantities)
+  const rates = canSeeVendorRates(user.role);
 
   const [lines, history, open] = await Promise.all([
     db.select({ l: purchaseReturnLines, name: items.name, code: items.code, uom: items.uom }).from(purchaseReturnLines)
@@ -50,7 +52,7 @@ export default async function DebitNotePage({ params, searchParams }: { params: 
     ? (canRead(user.role, "purchases") ? <Link className={link} href={`/purchases/${r.purchaseInvoiceId}`}>{row.billNo}</Link> : row.billNo) : null;
 
   type Line = (typeof lines)[number];
-  const lineCols: Column<Line>[] = [
+  const allLineCols: Column<Line>[] = [
     { key: "n", header: "#", card: "hidden", className: "text-ink-soft", cell: (_x, i) => i + 1 },
     { key: "item", header: "Item", card: "title", className: "max-w-80 whitespace-normal",
       cell: ({ name, code }) => <>{name}<div className="text-caption font-normal text-ink-faint">{code}</div></> },
@@ -60,6 +62,7 @@ export default async function DebitNotePage({ params, searchParams }: { params: 
     { key: "gst", header: "GST", align: "right", nowrap: true,
       cell: ({ l }) => <>{money((Number(l.amount) * Number(l.gstRate)) / 100)} <span className="text-caption text-ink-soft">at {l.gstRate}%</span></> },
   ];
+  const lineCols = rates ? allLineCols : allLineCols.filter((c) => !["rate", "amount", "gst"].includes(c.key));
   type Hist = (typeof history)[number];
   const histCols: Column<Hist>[] = [
     { key: "bill", header: "Bill", card: "title", cell: (h) => ((h.details ?? {}) as { invoiceNo?: string }).invoiceNo ?? "-" },
@@ -76,7 +79,7 @@ export default async function DebitNotePage({ params, searchParams }: { params: 
         <SubmitButton pendingText="Posting…" confirm="Post this debit note? Stock will be reduced and the number is final." data-help="return-post-note">Post debit note</SubmitButton>
       </form>
     )
-    : isPosted
+    : isPosted && rates
       ? <LinkButton href={`/returns/vendor/${r.id}/print`} data-help="return-print"><Printer className="icon-sm" aria-hidden /> Print debit note</LinkButton>
       : null;
 
@@ -91,7 +94,7 @@ export default async function DebitNotePage({ params, searchParams }: { params: 
           <MetaChip label="Vendor">{row.vendorName}</MetaChip>
           {row.billNo && <MetaChip label="Bill">{row.billNo}</MetaChip>}
           <MetaChip label="Date">{fmtDate(r.date)}</MetaChip>
-          <MetaChip label="Total">{money(r.total)}</MetaChip>
+          {rates && <MetaChip label="Total">{money(r.total)}</MetaChip>}
         </>
       }
       primaryAction={primary}
@@ -113,7 +116,7 @@ export default async function DebitNotePage({ params, searchParams }: { params: 
       }
       aside={
         <>
-          <div data-help="return-summary"><SectionCard title="Summary">
+          {rates && <div data-help="return-summary"><SectionCard title="Summary">
             <SummaryRows rows={[
               ["Taxable value", money(r.subtotal)],
               ["GST", money(r.taxAmount)],
@@ -121,7 +124,7 @@ export default async function DebitNotePage({ params, searchParams }: { params: 
               ["Adjusted", <span key="a" className="text-success">{money(r.adjustedAmount)}</span>],
               ["Balance", isPosted ? money(balance) : "-"],
             ]} />
-          </SectionCard></div>
+          </SectionCard></div>}
           {isPosted && balance > 0 && canAdjust ? (
             <div data-help="return-adjust"><SectionCard title="Adjust against vendor bill" icon={Scale}
               empty={open.length === 0 && "No unpaid bills from this vendor right now. The debit stays on their account and reduces what you owe them."}>
@@ -160,19 +163,19 @@ export default async function DebitNotePage({ params, searchParams }: { params: 
 
       <SectionCard title="Lines" count={lines.length} flush empty={lines.length === 0 && "No lines on this debit note yet. Edit the draft to add the items going back."}>
         <ResponsiveTable flush rows={lines} columns={lineCols} rowKey={({ l }) => l.id} caption="Debit note lines"
-          footerRows={[{
+          footerRows={rates ? [{
             label: "Totals", labelAlign: "right", className: "", labelClassName: "font-medium",
             cells: {
               amount: { value: money(r.subtotal), className: "font-semibold" },
               gst: <>{money(r.taxAmount)}<div className="text-caption font-semibold text-ink">Total {money(r.total)}</div></>,
             },
-          }]} />
+          }] : undefined} />
       </SectionCard>
 
-      <SectionCard title="Adjustments" count={history.length} flush
+      {rates && <SectionCard title="Adjustments" count={history.length} flush
         empty={history.length === 0 && "Not adjusted yet. Adjustments against vendor bills appear here."}>
         <ResponsiveTable flush rows={history} columns={histCols} rowKey={(_h, i) => i} caption="Adjustments" />
-      </SectionCard>
+      </SectionCard>}
     </DetailPage>
   );
 }
