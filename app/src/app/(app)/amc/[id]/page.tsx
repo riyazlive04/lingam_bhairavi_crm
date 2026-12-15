@@ -10,7 +10,7 @@ import {
   BILLING_FREQUENCIES, COVERAGE, billingSchedule, checklistStats, effectiveAmcStatus, expiryInfo, nextBillablePeriod, renewalDates, slaState,
   type BillingPeriod,
 } from "@/lib/amc";
-import { amcPeriodInvoices, type AmcPeriodInvoice } from "@/lib/amc-billing";
+import { amcPeriodInvoices, unlinkedAmcInvoices, type AmcPeriodInvoice } from "@/lib/amc-billing";
 import { Field, Flash, Input, LinkButton, Select, Textarea } from "@/components/ui";
 import {
   Callout, ConfirmButton, DetailPage, KeyValueGrid, MenuLink, MetaChip, Metric, ResponsiveTable, SectionCard, StatusPill, Tabs, activeTab,
@@ -43,7 +43,7 @@ export default async function ContractPage({ params, searchParams }: { params: P
   const today = todayIST();
   const acc = amcAccess(user.role);
 
-  const [visits, calls, renewedAs, renewalOf, engineerList, periodInvoices] = await Promise.all([
+  const [visits, calls, renewedAs, renewalOf, engineerList, periodInvoices, unlinked] = await Promise.all([
     db.select({ v: amcVisits, engineerName: users.name }).from(amcVisits).leftJoin(users, eq(users.id, amcVisits.engineerId))
       .where(eq(amcVisits.contractId, cid)).orderBy(asc(amcVisits.scheduledDate), asc(amcVisits.id)),
     db.select({ id: serviceCalls.id, number: serviceCalls.number, status: serviceCalls.status, priority: serviceCalls.priority, description: serviceCalls.description,
@@ -53,6 +53,7 @@ export default async function ContractPage({ params, searchParams }: { params: P
     c.renewalOf ? db.select({ id: amcContracts.id, number: amcContracts.number }).from(amcContracts).where(eq(amcContracts.id, c.renewalOf)) : Promise.resolve([]),
     acc.manage ? db.select({ id: users.id, name: users.name }).from(users).where(and(eq(users.role, "engineer"), eq(users.active, true))).orderBy(asc(users.name)) : Promise.resolve([]),
     acc.money ? amcPeriodInvoices(db, cid) : Promise.resolve([] as AmcPeriodInvoice[]),
+    acc.money ? unlinkedAmcInvoices(db, cid, c.number) : Promise.resolve([] as { id: number; number: string }[]),
   ]);
 
   const status = effectiveAmcStatus(c.status, c.endDate, today);
@@ -295,6 +296,16 @@ export default async function ContractPage({ params, searchParams }: { params: P
             <Metric label={`Per ${c.billingFrequency === "one_time" ? "contract" : "period"}`} value={money(periods[0]?.amount ?? 0)} hint={`${freqLabel}, excl. GST`} />
             <Metric label="Periods billed" value={`${billedOn.size} of ${periods.length}`} hint={`Contract value ${money(c.value)}`} />
           </div>
+          {unlinked.length > 0 && (
+            <div className="mt-4">
+              <Callout tone="warning" title="Check these invoices for double billing">
+                {unlinked.length === 1 ? "This invoice names" : "These invoices name"} this contract but {unlinked.length === 1 ? "is" : "are"} not tied to a billing period,
+                usually because the period was already billed on another invoice:{" "}
+                {unlinked.map((u, i) => <span key={u.id}>{i > 0 && ", "}<Link href={`/billing/invoices/${u.id}`} className="font-medium text-brand-700 hover:underline dark:text-brand-300">{u.number}</Link></span>)}.
+                Cancel the extra invoice or raise a credit note.
+              </Callout>
+            </div>
+          )}
           {periods.length > 0 && (
             <div className="mt-4">
               <ResponsiveTable rows={periods} columns={periodCols} rowKey={(p) => p.index} caption="Billing periods" />

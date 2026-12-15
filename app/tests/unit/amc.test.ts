@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  annualisedValue, billingSchedule, checklistItemsFor, checklistSectionsFor, currentBillingPeriod, nextBillablePeriod, defaultEndDate, defaultScope,
+  annualisedValue, billingSchedule, checklistItemsFor, checklistSectionsFor, currentBillingPeriod, nextBillablePeriod, parseLegacyAmcChargeLine, defaultEndDate, defaultScope,
   effectiveAmcStatus, expiryInfo, fmtDuration, periodAmount, renewalDates, scheduleVisits, serviceDueBy, slaState, toAmcSystem, visitCount,
 } from "@/lib/amc";
 
@@ -78,6 +78,15 @@ describe("billing period amount", () => {
     expect(nextBillablePeriod(s, new Set([1, 2]), "2027-12-15")?.index).toBe(3); // after the end: unbilled periods still show
     expect(nextBillablePeriod(s, new Set([1, 2, 3, 4]), "2027-12-15")).toBeNull();
     expect(nextBillablePeriod([], new Set(), "2027-01-01")).toBeNull();
+  });
+  it("reads the AMC line text written before invoices were tied to a period", () => {
+    expect(parseLegacyAmcChargeLine("AMC charges: LBE/AMC/2026-27/0002, 01 Dec 2025 to 30 Nov 2026"))
+      .toEqual({ contractNumber: "LBE/AMC/2026-27/0002", from: "2025-12-01", to: "2026-11-30" });
+    expect(parseLegacyAmcChargeLine("AMC charges: AMC-7, 01 Jul 2026 to 30 Sept 2026")).toEqual({ contractNumber: "AMC-7", from: "2026-07-01", to: "2026-09-30" });
+    expect(parseLegacyAmcChargeLine("AMC charges: AMC-7, 1-Jan-2027 to 31-Mar-2027")).toEqual({ contractNumber: "AMC-7", from: "2027-01-01", to: "2027-03-31" });
+    expect(parseLegacyAmcChargeLine("AMC charges: AMC-7, period 1 of 4, 01 Jan 2027 to 31 Mar 2027")).toBeNull(); // new style is linked already
+    expect(parseLegacyAmcChargeLine("AMC charges for the year")).toBeNull();
+    expect(parseLegacyAmcChargeLine("AMC charges: AMC-7, sometime to later")).toBeNull();
   });
   it("annualises multi-year contracts only", () => {
     expect(annualisedValue(100000, "2026-01-01", "2026-12-31")).toBe(100000);

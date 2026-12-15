@@ -6,10 +6,10 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { eq } from "drizzle-orm";
 import * as React from "react";
-import { amcContracts, customers, salesInvoices, users } from "@/db/schema";
+import { amcContracts, customers, salesInvoiceLines, salesInvoices, users } from "@/db/schema";
 import { billingSchedule } from "@/lib/amc";
-import { amcPeriodInvoices } from "@/lib/amc-billing";
-import { addDays, addMonths, todayIST } from "@/lib/format";
+import { amcPeriodInvoices, linkLegacyAmcInvoices, unlinkedAmcInvoices } from "@/lib/amc-billing";
+import { addDays, addMonths, fmtDate, todayIST } from "@/lib/format";
 import type { SessionUser } from "@/lib/session";
 import { freshSeededDb, type TestDb } from "./helpers";
 
@@ -160,5 +160,50 @@ describe("AMC billing periods", () => {
     const f = invoiceForm({ amcId: contractId, amcPeriod: 3 });
     f.set("customerId", String(other.id));
     expect(await redirectOf(createInvoice(f))).toContain("belongs to a different customer");
+  });
+});
+
+describe("linking AMC invoices raised before periods were tracked", () => {
+  let k2: { id: number; number: string };
+  const legacy = async (number: string, description: string, status = "issued") => {
+    const [inv] = await t.db.insert(salesInvoices).values({
+      number, customerId, invoiceDate: today, dueDate: today, subtotal: 30000, taxAmount: 5400, total: 35400, status,
+    }).returning({ id: salesInvoices.id });
+    await t.db.insert(salesInvoiceLines).values({ invoiceId: inv.id, description, qty: 1, rate: 30000, gstRate: 18, amount: 30000 });
+    return inv.id;
+  };
+
+  beforeAll(async () => {
+    [k2] = await t.db.insert(amcContracts).values({
+      number: "AMC-TEST-2", customerId, startDate, endDate, value: 120000, billingFrequency: "quarterly", status: "active", nextBillingDate: startDate,
+    }).returning({ id: amcContracts.id, number: amcContracts.number });
+    const p = periods; // same dates as the first contract
+    const old = (i: number) => `AMC charges: AMC-TEST-2, ${fmtDate(p[i].from)} to ${fmtDate(p[i].to)}`;
+    await legacy("OLD-1", old(0));           // period 1
+    await legacy("OLD-2", old(0));           // period 1 again: double billing
+    await legacy("OLD-3", old(1));           // period 2
+    await legacy("OLD-4", `AMC charges: AMC-TEST-2, ${fmtDate(p[0].from)} to ${fmtDate(addDays(p[0].to, 3))}`); // dates are not a period
+    await legacy("OLD-5", old(2), "cancelled"); // cancelled: ignored
+  });
+
+  it("links exact matches, reports the double billing and the unmatched line", async () => {
+    const r = await linkLegacyAmcInvoices(t.db);
+    expect(r.linked).toEqual([{ invoice: "OLD-1", contract: "AMC-TEST-2", period: 1 }, { invoice: "OLD-3", contract: "AMC-TEST-2", period: 2 }]);
+    expect(r.duplicates).toEqual([{ invoice: "OLD-2", contract: "AMC-TEST-2", period: 1, billedOn: "OLD-1" }]);
+    expect(r.unmatched).toEqual(["OLD-4"]);
+    expect((await amcPeriodInvoices(t.db, k2.id)).map((i) => [i.number, i.periodIndex])).toEqual([["OLD-1", 1], ["OLD-3", 2]]);
+    expect((await t.db.select({ d: amcContracts.nextBillingDate }).from(amcContracts).where(eq(amcContracts.id, k2.id)))[0].d).toBe(periods[2].from);
+  });
+
+  it("the contract page lists the invoices left unlinked, and running again changes nothing", async () => {
+    expect((await unlinkedAmcInvoices(t.db, k2.id, k2.number)).map((u) => u.number).sort()).toEqual(["OLD-2", "OLD-4"]);
+    const again = await linkLegacyAmcInvoices(t.db);
+    expect(again.linked).toEqual([]);
+    expect((await amcPeriodInvoices(t.db, k2.id)).map((i) => i.number)).toEqual(["OLD-1", "OLD-3"]);
+  });
+
+  it("a new invoice for an already-linked old period is refused", async () => {
+    const url = await redirectOf(createInvoice(invoiceForm({ amcId: k2.id, amcPeriod: 2 })));
+    expect(url).toContain("is already billed on invoice OLD-3");
   });
 });
