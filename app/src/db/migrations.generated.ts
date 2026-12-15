@@ -39,5 +39,9 @@ export const MIGRATIONS: { name: string; sql: string }[] = [
   {
     "name": "0009_v5_amc_billing_periods.sql",
     "sql": "ALTER TABLE \"sales_invoices\" ADD COLUMN \"amc_contract_id\" integer;--> statement-breakpoint\nALTER TABLE \"sales_invoices\" ADD COLUMN \"amc_period_index\" integer;--> statement-breakpoint\nCREATE UNIQUE INDEX \"si_amc_period_uq\" ON \"sales_invoices\" USING btree (\"amc_contract_id\",\"amc_period_index\") WHERE \"sales_invoices\".\"amc_contract_id\" is not null and \"sales_invoices\".\"status\" <> 'cancelled';"
+  },
+  {
+    "name": "0010_v5_amc_visit_calls.sql",
+    "sql": "ALTER TABLE \"service_calls\" ADD COLUMN \"amc_visit_id\" integer;--> statement-breakpoint\nCREATE UNIQUE INDEX \"sc_amc_visit_uq\" ON \"service_calls\" USING btree (\"amc_visit_id\") WHERE \"service_calls\".\"amc_visit_id\" is not null;"
   }
 ];

@@ -140,7 +140,7 @@ export function VisitForm(p: {
       </FormSection>
 
       <FormFooter cancelHref={p.cancelHref}
-        note={allKeys.length > 0 ? `${answered.length} of ${allKeys.length} checked${notOk ? ` · ${notOk} not OK` : ""}` : undefined}>
+        note={allKeys.length > 0 ? `${answered.length} of ${allKeys.length} checked${notOk ? ` · ${notOk} not OK, a service call will be raised` : ""}` : undefined}>
         <SubmitButton data-help="amc-visit-save" size="lg" pendingText="Saving report…">Save visit report</SubmitButton>
       </FormFooter>
     </form>

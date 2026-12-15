@@ -3,12 +3,15 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { and, eq, isNull, ne, or } from "drizzle-orm";
 import { z } from "zod";
-import { getDb } from "@/db";
-import { amcContracts, amcVisits } from "@/db/schema";
+import { getDb, type DB } from "@/db";
+import { amcContracts, amcVisits, serviceCalls } from "@/db/schema";
 import { requireWrite } from "@/lib/auth";
 import { audit } from "@/lib/audit";
 import { addDays, round2, todayIST } from "@/lib/format";
-import { AMC_SYSTEM_KEYS, BILLING_FREQUENCIES, COVERAGE, defaultEndDate, renewalDates, type BillingFrequency, type Coverage } from "@/lib/amc";
+import { nextNumber } from "@/lib/sequence";
+import {
+  AMC_SYSTEM_KEYS, BILLING_FREQUENCIES, COVERAGE, OPEN_CALL_STATUSES, defaultEndDate, renewalDates, serviceDueBy, visitFollowUpText, type BillingFrequency, type Coverage,
+} from "@/lib/amc";
 import { UserError, errMsg, flashUrl, zDate, zId, zMoney, zOptDate, zOptId, zOptText } from "../projects/_lib/forms";
 import { amcAccess } from "./_lib/access";
 import { assertCustomer, assertEngineer, assertProjectOf, insertContract } from "./_lib/contracts";
@@ -224,18 +227,44 @@ export async function recordVisit(form: FormData) {
       ? d.engineerId ?? v.v.engineerId ?? null
       : v.v.engineerId ?? user.id;
     if (engineerId && engineerId !== v.v.engineerId) await assertEngineer(db, engineerId);
-    await db.update(amcVisits).set({
-      status: "done", doneDate: d.doneDate, engineerId, checklist, findings: d.findings ?? null,
-      recommendations: d.recommendations ?? null, customerSignoff: d.customerSignoff ?? null,
-    }).where(eq(amcVisits.id, visitId));
-    const notOk = checklist.filter((c) => !c.ok).length;
-    await audit(db, user.id, v.v.status === "done" ? "update" : "create", "amc_visit", visitId, { contractId, doneDate: d.doneDate, items: checklist.length, notOk });
-    target = flashUrl(`/amc/${contractId}`, "ok", `Visit report saved${notOk ? `. ${notOk} item${notOk === 1 ? "" : "s"} need attention` : ""}`);
+    const notOkItems = checklist.filter((c) => !c.ok);
+    const notOk = notOkItems.length;
+    // Not OK items become one service call per visit, so the fault is tracked to a fix under the contract's response time.
+    // Correcting the report updates that call while it is still open; a resolved or closed call is left as it is.
+    const call = await db.transaction(async (tx) => {
+      await tx.update(amcVisits).set({
+        status: "done", doneDate: d.doneDate, engineerId, checklist, findings: d.findings ?? null,
+        recommendations: d.recommendations ?? null, customerSignoff: d.customerSignoff ?? null,
+      }).where(eq(amcVisits.id, visitId));
+      if (!notOk) return null;
+      const [k] = await tx.select().from(amcContracts).where(eq(amcContracts.id, contractId)).for("update");
+      const description = visitFollowUpText(k.number, d.doneDate, notOkItems);
+      const [existing] = await tx.select({ id: serviceCalls.id, number: serviceCalls.number, status: serviceCalls.status })
+        .from(serviceCalls).where(eq(serviceCalls.amcVisitId, visitId)).limit(1);
+      if (existing) {
+        if (!(OPEN_CALL_STATUSES as readonly string[]).includes(existing.status)) return { ...existing, action: "kept" as const };
+        await tx.update(serviceCalls).set({ description }).where(eq(serviceCalls.id, existing.id));
+        return { ...existing, action: "updated" as const };
+      }
+      const raisedAt = new Date();
+      const number = await nextNumber(tx as unknown as DB, "service_call");
+      const [row] = await tx.insert(serviceCalls).values({
+        number, customerId: k.customerId, contractId: k.id, projectId: k.projectId, raisedAt, dueBy: serviceDueBy(raisedAt, k.responseHours),
+        reportedBy: "AMC visit", priority: "normal", description, status: engineerId ? "assigned" : "open", engineerId,
+        chargeable: false, amcVisitId: visitId, createdBy: user.id,
+      }).returning({ id: serviceCalls.id });
+      return { id: row.id, number, status: engineerId ? "assigned" : "open", action: "created" as const };
+    });
+    await audit(db, user.id, v.v.status === "done" ? "update" : "create", "amc_visit", visitId, { contractId, doneDate: d.doneDate, items: checklist.length, notOk, serviceCallId: call?.id });
+    if (call?.action === "created") await audit(db, user.id, "create", "service_call", call.id, { number: call.number, contractId, amcVisitId: visitId, notOk });
+    const callMsg = !call ? "" : call.action === "created" ? `: service call ${call.number} raised` : call.action === "updated" ? `: service call ${call.number} updated` : ` (service call ${call.number} is already ${call.status})`;
+    target = flashUrl(`/amc/${contractId}`, "ok", `Visit report saved${notOk ? `. ${notOk} item${notOk === 1 ? "" : "s"} need attention${callMsg}` : ""}`);
   } catch (e) {
     target = flashUrl(back, "err", errMsg(e));
   }
   revalidatePath(`/amc/${contractId}`);
   revalidatePath("/amc");
+  revalidatePath("/service-calls");
   redirect(target);
 }
 

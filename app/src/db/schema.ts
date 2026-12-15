@@ -729,9 +729,14 @@ export const serviceCalls = pgTable("service_calls", {
   chargeable: boolean("chargeable").default(false).notNull(),
   chargeAmount: doublePrecision("charge_amount").default(0).notNull(),
   salesInvoiceId: integer("sales_invoice_id"),
+  /** set when the call was raised from Not OK items on an AMC visit report: one call per visit */
+  amcVisitId: integer("amc_visit_id"),
   createdBy: integer("created_by"),
   createdAt: ts(),
-}, (t) => [uniqueIndex("sc_number_uq").on(t.number), index("sc_status_idx").on(t.status)]);
+}, (t) => [
+  uniqueIndex("sc_number_uq").on(t.number), index("sc_status_idx").on(t.status),
+  uniqueIndex("sc_amc_visit_uq").on(t.amcVisitId).where(sql`${t.amcVisitId} is not null`),
+]);
 
 // ---------------------------------------------------------------- extinguisher refill tracker
 export const extinguisherAssets = pgTable("extinguisher_assets", {
