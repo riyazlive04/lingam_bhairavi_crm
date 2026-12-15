@@ -27,7 +27,7 @@ export function SectionCard({ title, description, count, icon: Icon, actions, ch
 }) {
   const showEmpty = empty != null && empty !== false;
   return (
-    <section id={id} data-help={dataHelp} className={cx("min-w-0 scroll-mt-24 overflow-hidden rounded-2xl border border-line bg-surface shadow-sm", className)}>
+    <section id={id} data-help={dataHelp} className={cx("ui-rise min-w-0 scroll-mt-24 overflow-hidden rounded-2xl border border-line bg-surface shadow-sm", className)}>
       <header className="flex items-start justify-between gap-3 border-b border-line px-4 py-3 sm:px-5">
         <div className="flex min-w-0 items-center gap-2.5">
           {Icon && (
@@ -142,7 +142,7 @@ export function Metric({ label, value, hint, tone = "default", href, icon: Icon,
   const up = trend ? trend.value >= 0 : false;
   const good = trend ? (trend.goodWhen ?? "up") === (up ? "up" : "down") : false;
   const body = (
-    <div data-help={href ? undefined : dataHelp} className={cx("h-full rounded-2xl border border-line bg-surface p-4 shadow-sm",
+    <div data-help={href ? undefined : dataHelp} className={cx("h-full rounded-2xl border border-line bg-surface p-4 shadow-sm", !href && "ui-rise",
       href && "transition hover:-translate-y-0.5 hover:border-line-strong hover:shadow-md")}>
       <div className="flex items-start justify-between gap-3">
         <p className="min-w-0 text-[13px] font-medium text-ink-soft">{label}</p>
@@ -166,7 +166,7 @@ export function Metric({ label, value, hint, tone = "default", href, icon: Icon,
       )}
     </div>
   );
-  return href ? <Link href={href} data-help={dataHelp} className="block h-full rounded-2xl">{body}</Link> : body;
+  return href ? <Link href={href} data-help={dataHelp} className="ui-rise block h-full rounded-2xl">{body}</Link> : body;
 }
 
 /** 2 columns on phones, up to 4 on desktop. */

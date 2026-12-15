@@ -90,7 +90,7 @@ export function WelcomeDialog({ userId, userName, role }: { userId: number; user
 
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4">
-      <div className="absolute inset-0 bg-gray-950/55 backdrop-blur-[2px]" onClick={later} aria-hidden />
+      <div className="ui-fade absolute inset-0 bg-gray-950/55 backdrop-blur-[2px]" onClick={later} aria-hidden />
       <div ref={panelRef} role="dialog" aria-modal="true" aria-labelledby="welcome-title" aria-describedby="welcome-desc" data-help="welcome-panel"
         className="ui-pop relative flex max-h-[92dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-3xl border border-line bg-surface shadow-lg sm:rounded-3xl">
         <header className="relative shrink-0 overflow-hidden bg-gradient-to-br from-brand-600 via-brand-700 to-brand-900 px-5 pb-5 pt-5 text-white sm:px-6">
