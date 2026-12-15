@@ -60,7 +60,7 @@ export function StartupDigestDialog({ userName, sections, refreshed }: { userNam
 
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4">
-      <div className="absolute inset-0 bg-gray-950/55 backdrop-blur-[2px]" onClick={dismiss} aria-hidden />
+      <div className="ui-fade absolute inset-0 bg-gray-950/55 backdrop-blur-[2px]" onClick={dismiss} aria-hidden />
       <div
         ref={panelRef}
         data-help="digest-panel"

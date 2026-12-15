@@ -60,7 +60,7 @@ export function Card({ title, actions, children, className, bodyClassName, icon:
   title?: ReactNode; actions?: ReactNode; children: ReactNode; className?: string; bodyClassName?: string; icon?: LucideIcon; subtitle?: ReactNode;
 }) {
   return (
-    <section className={cx("min-w-0 rounded-2xl border border-line bg-surface shadow-sm", className)}>
+    <section className={cx("ui-rise min-w-0 rounded-2xl border border-line bg-surface shadow-sm", className)}>
       {(title || actions) && (
         <header className="flex items-center justify-between gap-3 border-b border-line px-4 py-3 sm:px-5">
           <div className="flex min-w-0 items-center gap-2.5">
@@ -133,7 +133,7 @@ export function Stat({ label, value, hint, tone, href, icon: Icon, trend }: {
 }) {
   const t: StatTone = tone ?? "default";
   const body = (
-    <div className={cx("group relative h-full overflow-hidden rounded-2xl border border-line bg-surface p-4 shadow-sm sm:p-5",
+    <div className={cx("group relative h-full overflow-hidden rounded-2xl border border-line bg-surface p-4 shadow-sm sm:p-5", !href && "ui-rise",
       href && "transition hover:-translate-y-0.5 hover:border-line-strong hover:shadow-md")}>
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 text-[13px] font-medium text-ink-soft">{label}</div>
@@ -160,7 +160,7 @@ export function Stat({ label, value, hint, tone, href, icon: Icon, trend }: {
       )}
     </div>
   );
-  return href ? <Link href={href} className="block h-full rounded-2xl">{body}</Link> : body;
+  return href ? <Link href={href} className="ui-rise block h-full rounded-2xl">{body}</Link> : body;
 }
 
 /**

@@ -237,8 +237,31 @@ body {
   background-size: 800px 100%;
   animation: ui-shimmer 1.4s linear infinite;
 }
+/*
+ * Screen motion, in the style of Sirah OS: a new screen fades in, its cards and stat tiles rise 8px one after
+ * another, and table rows fade in. CSS animations run only when an element is first added, so a refresh or a
+ * save that keeps the same screen does not replay them; only new rows or cards animate.
+ * "backwards" (not "both") so a finished animation lets go of transform, keeping hover lifts working.
+ */
+@keyframes ui-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes ui-rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes ui-drawer-in { from { transform: translateX(-100%); } to { transform: none; } }
+.ui-fade { animation: ui-fade 0.2s ease-out backwards; }
+.ui-drawer { animation: ui-drawer-in 0.28s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
+/* The whole screen only fades: a transform here would pin the phone action bar and toasts to the page while it runs. */
+#main > * { animation: ui-fade 0.2s ease-out backwards; }
+/* Skeletons appear at once so a click feels instant; the real screen then fades in over them. */
+#main > [data-skeleton] { animation: none; }
+.ui-rise { animation: ui-rise 0.32s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
+.ui-rise:nth-child(2) { animation-delay: 40ms; }
+.ui-rise:nth-child(3) { animation-delay: 80ms; }
+.ui-rise:nth-child(4) { animation-delay: 120ms; }
+.ui-rise:nth-child(5) { animation-delay: 160ms; }
+.ui-rise:nth-child(n + 6) { animation-delay: 200ms; }
+.ui-table > tbody > tr { animation: ui-fade 0.15s ease-out backwards; }
+
 @media (prefers-reduced-motion: reduce) {
-  .ui-fade-in, .ui-pop, .skeleton { animation: none; }
+  .ui-fade-in, .ui-pop, .skeleton, .ui-fade, .ui-drawer, .ui-rise, #main > *, .ui-table > tbody > tr { animation: none; }
 }
 
 /* Bottom safe area on phones with a home indicator. */

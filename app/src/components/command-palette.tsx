@@ -112,7 +112,7 @@ export function CommandPalette({ role, open, onClose }: { role: Role; open: bool
 
   return (
     <div className="fixed inset-0 z-[70] flex items-start justify-center px-3 pt-[10vh] sm:pt-[14vh]" onKeyDown={onKey}>
-      <div className="absolute inset-0 bg-gray-950/50 backdrop-blur-[2px]" onClick={onClose} aria-hidden />
+      <div className="ui-fade absolute inset-0 bg-gray-950/50 backdrop-blur-[2px]" onClick={onClose} aria-hidden />
       <div role="dialog" aria-modal="true" aria-label="Quick search" className="ui-pop relative w-full max-w-xl overflow-hidden rounded-2xl border border-line bg-surface shadow-lg">
         <div className="flex items-center gap-3 border-b border-line px-4">
           <Search className="h-5 w-5 shrink-0 text-ink-faint" aria-hidden />

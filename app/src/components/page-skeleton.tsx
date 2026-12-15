@@ -45,7 +45,7 @@ function TableBlock({ rows = 8 }: { rows?: number }) {
 /** Generic list page: header, filter bar, table. */
 export function ListSkeleton({ tiles = 0 }: { tiles?: number }) {
   return (
-    <div role="status" aria-live="polite" aria-label="Loading">
+    <div data-skeleton role="status" aria-live="polite" aria-label="Loading">
       <span className="sr-only">Loading…</span>
       <Header />
       {tiles > 0 && <div className="mb-4"><Tiles n={tiles} /></div>}
@@ -62,7 +62,7 @@ export function ListSkeleton({ tiles = 0 }: { tiles?: number }) {
 /** Dashboard: hero, KPI tiles, two cards. */
 export function DashboardSkeleton() {
   return (
-    <div role="status" aria-live="polite" aria-label="Loading">
+    <div data-skeleton role="status" aria-live="polite" aria-label="Loading">
       <span className="sr-only">Loading your dashboard…</span>
       <div className="mb-6 rounded-3xl bg-gradient-to-br from-brand-600/80 to-brand-800/80 px-6 py-8">
         <div className="h-3 w-40 rounded bg-white/25" />
@@ -81,7 +81,7 @@ export function DashboardSkeleton() {
 /** Detail page: back link, title row with actions, meta chips, main column plus sidebar. */
 export function DetailSkeleton({ aside = true }: { aside?: boolean }) {
   return (
-    <div role="status" aria-live="polite" aria-label="Loading">
+    <div data-skeleton role="status" aria-live="polite" aria-label="Loading">
       <span className="sr-only">Loading…</span>
       <Skeleton className="mb-4 h-4 w-24" />
       <div className="mb-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -109,7 +109,7 @@ export function DetailSkeleton({ aside = true }: { aside?: boolean }) {
 /** Form page: header and two titled sections. */
 export function FormSkeleton() {
   return (
-    <div role="status" aria-live="polite" aria-label="Loading" className="max-w-4xl">
+    <div data-skeleton role="status" aria-live="polite" aria-label="Loading" className="max-w-4xl">
       <span className="sr-only">Loading…</span>
       <Header />
       {[0, 1].map((s) => (
@@ -127,7 +127,7 @@ export function FormSkeleton() {
 /** Printable document: toolbar and an A4 sheet. */
 export function DocumentSkeleton() {
   return (
-    <div role="status" aria-live="polite" aria-label="Loading" className="mx-auto max-w-[210mm]">
+    <div data-skeleton role="status" aria-live="polite" aria-label="Loading" className="mx-auto max-w-[210mm]">
       <span className="sr-only">Loading…</span>
       <div className="mb-4 flex justify-between"><Skeleton className="h-5 w-32" /><Skeleton className="h-9.5 w-40" /></div>
       <div className="space-y-4 rounded-2xl border border-line bg-surface p-8 shadow-md">
