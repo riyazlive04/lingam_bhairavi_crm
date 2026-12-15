@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import { and, asc, eq } from "drizzle-orm";
 import { CalendarClock, ClipboardList, MapPin, Pencil, Printer, UserCog, XCircle } from "lucide-react";
 import { getDb } from "@/db";
-import { amcContracts, amcVisits, customers, users } from "@/db/schema";
+import { amcContracts, amcVisits, customers, serviceCalls, users } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
 import { addDays, fmtDate, todayIST } from "@/lib/format";
 import { checklistSectionsFor, checklistStats, effectiveAmcStatus } from "@/lib/amc";
@@ -35,9 +35,10 @@ export default async function VisitPage({ params, searchParams }: { params: Prom
   const { v, c } = row;
   const today = todayIST();
   const acc = amcAccess(user.role);
-  const [siblings, engineerList] = await Promise.all([
+  const [siblings, engineerList, [followUp]] = await Promise.all([
     db.select({ id: amcVisits.id }).from(amcVisits).where(eq(amcVisits.contractId, cid)).orderBy(asc(amcVisits.scheduledDate), asc(amcVisits.id)),
     db.select({ id: users.id, name: users.name }).from(users).where(and(eq(users.role, "engineer"), eq(users.active, true))).orderBy(asc(users.name)),
+    db.select({ id: serviceCalls.id, number: serviceCalls.number, status: serviceCalls.status }).from(serviceCalls).where(eq(serviceCalls.amcVisitId, vid)).limit(1),
   ]);
   const n = siblings.findIndex((s) => s.id === v.id) + 1;
   const contractStatus = effectiveAmcStatus(c.status, c.endDate, today);
@@ -125,6 +126,7 @@ export default async function VisitPage({ params, searchParams }: { params: Prom
           <MetaChip label={v.status === "done" ? "Done" : "Planned"}>{fmtDate(v.status === "done" ? v.doneDate : v.scheduledDate)}</MetaChip>
           <MetaChip label="Engineer">{row.engineerName ?? "Unassigned"}</MetaChip>
           {v.status === "done" && stats.total > 0 && <MetaChip label="Checklist">{stats.ok} OK{stats.notOk ? `, ${stats.notOk} not OK` : ""}</MetaChip>}
+          {followUp && <MetaChip label="Service call" href={`/service-calls/${followUp.id}`}>{followUp.number}</MetaChip>}
         </>
       }
       primaryAction={primary}

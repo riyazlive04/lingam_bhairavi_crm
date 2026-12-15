@@ -112,6 +112,7 @@ export default async function CallPage({ params, searchParams }: { params: Promi
         <>
           <MetaChip label="Customer">{row.customerName}</MetaChip>
           {s.contractId ? <MetaChip label="AMC" href={`/amc/${s.contractId}`}>{row.contractNumber}</MetaChip> : <MetaChip label="AMC">None, chargeable</MetaChip>}
+          {s.amcVisitId && s.contractId && <MetaChip label="Raised from" href={`/amc/${s.contractId}/visits/${s.amcVisitId}`}>AMC visit report</MetaChip>}
           <MetaChip label="Engineer">{row.engineerName ? (isMine ? "You" : row.engineerName) : "Unassigned"}</MetaChip>
           <MetaChip label="Due by">{fmtDateTime(s.dueBy)}</MetaChip>
         </>

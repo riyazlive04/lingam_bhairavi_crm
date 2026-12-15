@@ -1,0 +1,2 @@
+ALTER TABLE "service_calls" ADD COLUMN "amc_visit_id" integer;--> statement-breakpoint
+CREATE UNIQUE INDEX "sc_amc_visit_uq" ON "service_calls" USING btree ("amc_visit_id") WHERE "service_calls"."amc_visit_id" is not null;

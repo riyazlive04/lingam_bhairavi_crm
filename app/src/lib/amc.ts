@@ -11,7 +11,7 @@ import { and, eq, gte, inArray, lte, sql } from "drizzle-orm";
 import type { DB } from "@/db";
 import { amcContracts, amcVisits, serviceCalls } from "@/db/schema";
 import { SYSTEMS } from "./constants";
-import { addDays, addMonths, daysBetween, round2, todayIST } from "./format";
+import { addDays, addMonths, daysBetween, fmtDate, round2, todayIST } from "./format";
 
 type DbLike = Pick<DB, "select">;
 
@@ -172,6 +172,12 @@ export function checklistSectionsFor(systems: readonly string[]): ChecklistSecti
 /** Flat checklist item labels, "Section: item", the form stored in amc_visits.checklist[].item. */
 export function checklistItemsFor(systems: readonly string[]): string[] {
   return checklistSectionsFor(systems).flatMap((s) => s.items.map((i) => `${s.title}: ${i}`));
+}
+
+/** Service call text for the Not OK items of a visit report (one call per visit, see recordVisit). */
+export function visitFollowUpText(contractNumber: string, visitDate: string, notOk: readonly ChecklistResult[]): string {
+  const lines = notOk.map((c) => `- ${c.item}${c.remark ? `: ${c.remark}` : ""}`);
+  return `Not OK on the AMC visit of ${fmtDate(visitDate)} (${contractNumber}):\n${lines.join("\n")}`.slice(0, 4000);
 }
 
 export function checklistStats(list: readonly ChecklistResult[]): { total: number; ok: number; notOk: number } {
