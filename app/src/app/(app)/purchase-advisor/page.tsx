@@ -3,7 +3,7 @@
  * Tabs: Short now (open orders vs stock and incoming POs), Coming up (open quotes), Next 3 months (suggested stock).
  * Suggestions only: every buy is a person clicking "Raise PO", which opens the normal PO form pre-filled.
  */
-import Link from "next/link";
+import Link from "@/components/link";
 import { Lightbulb } from "lucide-react";
 import { getDb } from "@/db";
 import { requireUser } from "@/lib/auth";

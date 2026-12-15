@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { asc, desc, eq, inArray, ne } from "drizzle-orm";
 import { HandCoins, Printer } from "lucide-react";
 import { getDb } from "@/db";

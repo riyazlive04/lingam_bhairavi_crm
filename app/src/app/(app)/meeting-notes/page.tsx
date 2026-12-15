@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { desc, eq, ilike, or } from "drizzle-orm";
 import { Plus } from "lucide-react";
 import { getDb } from "@/db";

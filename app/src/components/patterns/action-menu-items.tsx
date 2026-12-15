@@ -3,7 +3,7 @@
  * lucide icons as props (a client component cannot receive a component function from the server).
  * Maintainer: Sirah Digital.
  */
-import Link from "next/link";
+import Link from "@/components/link";
 import type { ComponentProps } from "react";
 import type { LucideIcon } from "lucide-react";
 import { cx } from "../ui";

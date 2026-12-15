@@ -3,7 +3,7 @@
  * actually cost (project: rule 5, orders: rule 17). Used on the quotation page and on the project page.
  * Internal only: render it only when the viewer can see cost. Maintainer: Sirah Digital.
  */
-import Link from "next/link";
+import Link from "@/components/link";
 import { eq } from "drizzle-orm";
 import { Scale } from "lucide-react";
 import { getDb } from "@/db";

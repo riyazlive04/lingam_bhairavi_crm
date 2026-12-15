@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import Link from "next/link";
+import Link from "@/components/link";
 import { and, asc, count, eq, ilike, or, sql, type SQL } from "drizzle-orm";
 import { Download, Plus } from "lucide-react";
 import { getDb } from "@/db";

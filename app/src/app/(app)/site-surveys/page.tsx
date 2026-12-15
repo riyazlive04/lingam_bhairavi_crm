@@ -1,5 +1,5 @@
 /** Site surveys list: every survey with its NBC check status. Maintainer: Sirah Digital. */
-import Link from "next/link";
+import Link from "@/components/link";
 import { and, count, desc, eq, ilike, or, type SQL } from "drizzle-orm";
 import { BookOpen, Plus } from "lucide-react";
 import { getDb } from "@/db";

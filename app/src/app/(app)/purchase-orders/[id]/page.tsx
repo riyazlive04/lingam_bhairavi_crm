@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { notFound } from "next/navigation";
 import { and, asc, desc, eq } from "drizzle-orm";
 import { Ban, FileText, Lock, Paperclip, Pencil, Printer, Send } from "lucide-react";

@@ -1,5 +1,5 @@
 /** Status chips and link-based filter pills (server-safe). Maintainer: Sirah Digital. */
-import Link from "next/link";
+import Link from "@/components/link";
 import type { ReactNode } from "react";
 import { Badge, cx } from "../ui";
 import { SEMANTIC_TONE, statusLabel, statusSemantic, type StatusSemantic } from "./status-tones";

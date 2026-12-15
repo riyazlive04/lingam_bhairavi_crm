@@ -2,7 +2,7 @@
  * Compact project estimate for the quotation page side column: total cost, margin and how much discount is left
  * before the minimum margin. Links to the Estimate tab. Internal only (cost visible). Maintainer: Sirah Digital.
  */
-import Link from "next/link";
+import Link from "@/components/link";
 import { Calculator } from "lucide-react";
 import { getDb } from "@/db";
 import { cx } from "@/components/ui";

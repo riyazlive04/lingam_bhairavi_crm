@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import Link from "next/link";
+import Link from "@/components/link";
 import { notFound } from "next/navigation";
 import { and, asc, eq } from "drizzle-orm";
 import { CheckCircle2, Clock, FileText, Lock, Pause, Phone, Play, Receipt, RotateCcw, UserCheck, Wrench } from "lucide-react";

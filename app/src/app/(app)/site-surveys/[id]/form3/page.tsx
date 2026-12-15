@@ -3,7 +3,7 @@
  * Laid out like the TN Fire & Rescue Services form so it prints on A4 ready to sign.
  * Maintainer: Sirah Digital.
  */
-import Link from "next/link";
+import Link from "@/components/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, Pencil } from "lucide-react";
 import { getDb } from "@/db";

@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { redirect } from "next/navigation";
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { ClipboardCheck } from "lucide-react";

@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { notFound } from "next/navigation";
 import { asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { Ban, FileText, Lock, RotateCcw, Truck, Undo2, Wallet } from "lucide-react";

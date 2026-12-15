@@ -5,7 +5,7 @@
  * phones and tablets. HelpProvider (src/components/help) wraps everything so the "?" button, the
  * "?" shortcut and the command palette share one help panel and live tour.
  */
-import Link from "next/link";
+import Link from "@/components/link";
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Bell, ChevronDown, ChevronRight, ExternalLink, LogOut, Menu, Moon, Plus, Search, Sun, X } from "lucide-react";
@@ -13,6 +13,7 @@ import clsx from "clsx";
 import { ROLES, type Role } from "@/lib/constants";
 import { mobileTabsFor, navFor, navMatch, quickCreateFor } from "./nav";
 import { CommandPalette } from "./command-palette";
+import { RefreshOnFocus } from "./refresh-on-focus";
 import { ActionMenu } from "./patterns/action-menu";
 import { MenuLink } from "./patterns/action-menu-items";
 import { HelpProvider } from "./help/help-provider";
@@ -298,6 +299,7 @@ export function AppShell({ user, alertCount, demo, children }: { user: { id?: nu
       </nav>
 
       <CommandPalette role={user.role} open={palette} onClose={() => setPalette(false)} />
+      <RefreshOnFocus />
       {user.id != null && <WelcomeDialog userId={user.id} userName={user.name} role={user.role} />}
     </div>
     </HelpProvider>

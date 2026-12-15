@@ -6,7 +6,7 @@
  * guide. Deep link: /help?topic=<id>. Maintainer: Sirah Digital.
  */
 import dynamic from "next/dynamic";
-import Link from "next/link";
+import Link from "@/components/link";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { ArrowRight, Lightbulb, PlayCircle, Search, Sparkles, X } from "lucide-react";
 import clsx from "clsx";

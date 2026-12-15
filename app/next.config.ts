@@ -30,7 +30,16 @@ const nextConfig: NextConfig = {
   },
   poweredByHeader: false,
   // BOQ Excel uploads go through server actions (default limit is 1 MB).
-  experimental: { serverActions: { bodySizeLimit: "8mb" } },
+  experimental: {
+    serverActions: { bodySizeLimit: "8mb" },
+    // Screens already opened (or loaded on hover, see components/link.tsx) are kept in the browser for 5 minutes,
+    // so going back to them is instant, like Sirah OS's 5-minute query cache. Every save calls revalidatePath,
+    // which clears this cache, so your own changes always show; RefreshOnFocus brings in others' changes.
+    staleTimes: { dynamic: 300, static: 300 },
+    // Lets <Link unstable_dynamicOnHover> load the whole screen while the pointer rests on a link,
+    // so most clicks find the screen already in the browser.
+    dynamicOnHover: true,
+  },
   async headers() {
     return [{
       source: "/:path*",

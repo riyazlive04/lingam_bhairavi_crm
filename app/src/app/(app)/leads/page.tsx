@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { asc, desc, eq } from "drizzle-orm";
 import { CalendarClock, Inbox, Plus, Target, TrendingUp } from "lucide-react";
 import { getDb } from "@/db";

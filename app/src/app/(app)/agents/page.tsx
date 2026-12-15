@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { desc, eq, gte, sql } from "drizzle-orm";
 import { Bot, Clock, History, Play, Zap } from "lucide-react";
 import { getDb } from "@/db";

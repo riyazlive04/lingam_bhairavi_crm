@@ -2,7 +2,7 @@
  * "Vendor POs" card for the sales order and project pages: purchase orders raised against that order or project,
  * with status and % received. Server component. Links to the PO only when the viewer can read purchase orders.
  */
-import Link from "next/link";
+import Link from "@/components/link";
 import { desc, eq, inArray } from "drizzle-orm";
 import { ClipboardList } from "lucide-react";
 import { getDb } from "@/db";

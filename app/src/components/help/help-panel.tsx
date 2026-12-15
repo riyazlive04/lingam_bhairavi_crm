@@ -6,7 +6,7 @@
  * Loaded on demand by HelpProvider. Maintainer: Sirah Digital.
  */
 import dynamic from "next/dynamic";
-import Link from "next/link";
+import Link from "@/components/link";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { BookOpen, ChevronDown, ExternalLink, LifeBuoy, MousePointerClick, Play, Square, X, Lightbulb, Compass } from "lucide-react";
 import clsx from "clsx";

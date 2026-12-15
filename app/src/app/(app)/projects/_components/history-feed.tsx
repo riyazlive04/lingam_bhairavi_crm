@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import {
   Activity, ClipboardList, FileText, FolderKanban, History, Package, PhoneCall, Receipt, ShoppingCart, StickyNote, Truck, Undo2, Wallet, Wrench,
   type LucideIcon,

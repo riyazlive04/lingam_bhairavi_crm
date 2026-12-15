@@ -1,5 +1,5 @@
 "use client";
-import Link from "next/link";
+import Link from "@/components/link";
 import { useMemo, useState } from "react";
 import { ClipboardCopy, FileText, RefreshCw, X } from "lucide-react";
 import { Button, Field, Input, Select, Textarea, buttonClass, cx } from "@/components/ui";

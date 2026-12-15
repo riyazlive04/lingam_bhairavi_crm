@@ -2,7 +2,7 @@
  * v5: the coordinator's list of day 1 / 5 / 15 calls (late, due today, next 7 days) on open quotations.
  * Coordinators see the calls assigned to them and unassigned ones; operations and the owner see all.
  */
-import Link from "next/link";
+import Link from "@/components/link";
 import { and, asc, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { PhoneCall } from "lucide-react";
 import type { DB } from "@/db";

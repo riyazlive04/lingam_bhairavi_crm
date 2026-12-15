@@ -3,7 +3,7 @@
  * for draft quotations. Everyone with survey access can read; only the owner (admin) can change it.
  * Maintainer: Sirah Digital.
  */
-import Link from "next/link";
+import Link from "@/components/link";
 import { asc } from "drizzle-orm";
 import { Plus } from "lucide-react";
 import { getDb } from "@/db";

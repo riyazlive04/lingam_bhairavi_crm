@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import Link from "next/link";
+import Link from "@/components/link";
 import { Plus, Split, Trash2 } from "lucide-react";
 import { Button, Field, Input, Select, Textarea, buttonClass, cx } from "@/components/ui";
 import { FormFooter, FormSection } from "@/components/patterns";
