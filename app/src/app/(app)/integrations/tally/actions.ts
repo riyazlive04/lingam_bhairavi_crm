@@ -50,7 +50,7 @@ function fromForm(f: FormData, current: TallyConfig): TallyConfig {
       headerValue: secret("headerValue"),
     },
     autoSyncMinutes: ([0, 15, 30, 60, 120] as const).find((n) => String(n) === str(f, "autoSyncMinutes")) ?? 60,
-    direction: on(f, "pushToTally") ? "both" : "pull",
+    direction: str(f, "direction") === "both" ? "both" : "pull",
   };
 }
 

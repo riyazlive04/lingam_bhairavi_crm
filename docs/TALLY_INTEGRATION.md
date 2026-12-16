@@ -118,12 +118,16 @@ Sundry Debtors and Sundry Creditors must have "Maintain balances bill-by-bill" o
 
 ## 6. How to connect
 
-### Direction: Tally to CRM only by default
+### Direction: Tally to CRM sync by default, or 2-way Tally sync
 
-- **Default: read-only.** The settings checkbox **Send CRM documents to Tally** is off by default (config `direction: "pull"`). The sync then refuses every Import Data request, whatever else is ticked (`isImportRequest` in `sync.ts`).
+- **Default: read-only.** The **Sync direction** radio buttons offer **Tally to CRM sync** (the default, config `direction: "pull"`) and **2-way Tally sync** (`"both"`). The sync then refuses every Import Data request, whatever else is ticked (`isImportRequest` in `sync.ts`).
 - **The connector follows the setting.** A connector downloaded while the CRM is read-only also refuses write requests on the PC itself, so even a compromised CRM cannot change the books.
 - **Bring-in checkboxes.** "What to bring in from Tally" holds one checkbox per kind of data, so owner or accounts can stop any of them at the next sync.
-- **The client decided Tally → CRM only on 16 Dec 2026.** Planned import: customers and vendors, stock items, sales and purchase vouchers, receipts and payments, credit and debit notes, journals, orders, stock by godown, opening balances and bill-wise outstanding. It covers all history and matches CRM records by number.
+- **Avoiding duplicates is done in the CRM**, because Tally cannot be controlled.
+  - Every CRM voucher goes to Tally with a fixed REMOTEID (`LBE-CRM-<type>-<id>`), and every record has a `tally_links` row.
+  - Records that came from Tally are never pushed back, and the CRM's own vouchers are never imported as new.
+  - Invoices are also matched by number.
+- **Client decisions:** on 16 Dec 2026 the client first chose Tally → CRM only, then asked for both modes, chosen by radio button. Planned import: customers and vendors, stock items, sales and purchase vouchers, receipts and payments, credit and debit notes, journals, orders, stock by godown, opening balances and bill-wise outstanding. It covers all history and matches CRM records by number.
 
 ### Tally on an office PC (recommended): the LBE Tally Connector
 

@@ -104,7 +104,7 @@ export const DEFAULT_TALLY_CONFIG: TallyConfig = {
   push: { customers: true, vendors: true, stockItems: false, sales: true, purchases: true, receipts: true, payments: true, creditNotes: true, debitNotes: true },
   auth: { type: "none", username: "", password: "", headerName: "", headerValue: "" },
   autoSyncMinutes: 60,
-  // v6: read-only unless the owner ticks "Send CRM documents to Tally"
+  // v6: "Tally to CRM sync" (read-only) unless the owner picks "2-way Tally sync"
   direction: "pull",
 };
 

@@ -178,7 +178,7 @@ export default async function TallyPage({ searchParams }: { searchParams: Promis
             actions={<StatusPill semantic={cfg.enabled ? "success" : "neutral"} label={cfg.enabled ? "On" : "Off"} />}>
             <KeyValueGrid columns={3} items={[
               { label: "Mode", value: MODE_LABEL[cfg.mode] },
-              { label: "Direction", value: cfg.direction === "pull" ? "Tally to CRM only (read-only)" : "Both ways" },
+              { label: "Sync direction", value: cfg.direction === "pull" ? "Tally to CRM sync (read-only)" : "2-way Tally sync" },
               { label: isAgent ? "Automatic sync" : "Tally address", value: isAgent ? AUTO_LABEL[cfg.autoSyncMinutes] : cfg.mode === "demo" ? "Built in" : (cfg.url || "Not set") },
               { label: "Company in Tally", value: cfg.company || "Not set" },
               { label: "Sync documents from", value: fmtDate(cfg.startDate) },
@@ -356,8 +356,21 @@ export default async function TallyPage({ searchParams }: { searchParams: Promis
         <form action={saveTallySettingsAction} className="space-y-4" data-help="tally-settings">
           <FormSection title="Connection" description="Where the CRM finds Tally.">
             <div className="sm:col-span-2"><Check name="enabled" label="Turn on Tally sync" checked={cfg.enabled} hint="Runs every morning at 8:00 AM (and on the schedule below in connector mode) and whenever you press Sync now." help="tally-enabled" /></div>
-            <div className="sm:col-span-2"><Check name="pushToTally" label="Send CRM documents to Tally" checked={cfg.direction === "both"} help="tally-direction"
-              hint="Leave this unticked to keep Tally read-only: the CRM then only brings data in from Tally and never writes to your books. The connector file you download follows this setting." /></div>
+            <fieldset className="sm:col-span-2" data-help="tally-direction">
+              <legend className="mb-1.5 block text-sm font-medium text-ink">Sync direction</legend>
+              <div className="grid gap-2 sm:grid-cols-2">
+                {([
+                  ["pull", "Tally to CRM sync", "Data only comes into the CRM from Tally. Nothing is ever written to your Tally books."],
+                  ["both", "2-way Tally sync", "Tally to the CRM, and the CRM's documents to Tally. Each record is linked to its twin, so nothing is entered twice in either system."],
+                ] as const).map(([value, label, hint]) => (
+                  <label key={value} className="flex cursor-pointer items-start gap-2.5 rounded-lg border border-line p-3 text-sm text-ink has-[:checked]:border-brand-500 has-[:checked]:bg-brand-50 dark:has-[:checked]:bg-brand-950/40">
+                    <input type="radio" name="direction" value={value} defaultChecked={cfg.direction === value} className="mt-0.5 h-4 w-4 accent-brand-600" />
+                    <span><span className="font-medium">{label}</span><span className="block text-caption text-ink-soft">{hint}</span></span>
+                  </label>
+                ))}
+              </div>
+              <p className="mt-1.5 text-caption text-ink-soft">The connector file you download follows this choice: with Tally to CRM sync it refuses anything that would change your Tally. After switching, download a new connector file.</p>
+            </fieldset>
             <Field label="Mode" required>
               <Select name="mode" defaultValue={cfg.mode} data-help="tally-mode">
                 <option value="demo">Demo (practice Tally, nothing reaches your books)</option>
@@ -436,7 +449,7 @@ export default async function TallyPage({ searchParams }: { searchParams: Promis
             ))}
           </FormSection>
 
-          <FormSection title="What to send to Tally" description="Used only when Send CRM documents to Tally is ticked. Masters go first, then vouchers.">
+          <FormSection title="What to send to Tally" description="Used only with 2-way Tally sync. Masters go first, then vouchers. Records that came from Tally are never sent back.">
             <div className="grid gap-1 sm:col-span-2 sm:grid-cols-2" data-help="tally-what">
               <Check name="push_customers" label="Customers (Sundry Debtors)" checked={cfg.push.customers} />
               <Check name="push_vendors" label="Vendors (Sundry Creditors)" checked={cfg.push.vendors} />
@@ -450,7 +463,7 @@ export default async function TallyPage({ searchParams }: { searchParams: Promis
             </div>
           </FormSection>
 
-          <FormSection title="What to bring in from Tally" description="Tally to the CRM. Untick anything to stop it at the next sync.">
+          <FormSection title="What to bring in from Tally" description="Used with both choices. Untick anything to stop it at the next sync. Records the CRM sent to Tally are never brought back as new.">
             <div className="grid gap-1 sm:col-span-2 sm:grid-cols-2" data-help="tally-pull">
               <Check name="pullReceipts" label="Receipts entered in Tally" checked={cfg.pullReceipts} hint="Marks CRM invoices paid when the invoice number is in the bill reference or narration" />
             </div>

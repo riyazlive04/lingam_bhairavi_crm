@@ -481,17 +481,17 @@ To change an approved survey, open the **…** menu and click **Reopen**, then *
 
 ### Tally sync
 
-**What it is:** links the CRM with your Tally. By default it works **Tally to CRM only**: data comes into the CRM from Tally, and **nothing is ever written to your Tally books**.
+**What it is:** links the CRM with your Tally. By default it works as **Tally to CRM sync**: data comes into the CRM from Tally, and **nothing is ever written to your Tally books**.
 
 **Who uses it:** Accounts and Owner.
 
 **How Tally is reached:** Tally runs on a PC in your office. A small program on that PC, the **LBE Tally Connector**, links it to the CRM.
 - It only makes outgoing secure (HTTPS) calls to the CRM, and only talks to Tally on that same PC. Nothing is opened on your router, and Tally is never put on the internet.
-- While the CRM is read-only, the connector itself also refuses anything that would change your books.
+- With Tally to CRM sync, the connector itself also refuses anything that would change your books.
 
 **Settings (checkboxes, owner or accounts can change them any time)**
 - **Turn on Tally sync**: switches all syncing on or off.
-- **Send CRM documents to Tally**: unticked by default. Leave it unticked to keep Tally read-only.
+- **Sync direction** (radio buttons): **Tally to CRM sync** (default; nothing is ever written to Tally) or **2-way Tally sync** (the CRM's documents also go to Tally). Each record is linked to its twin in the other system, so nothing is entered twice: what the CRM sent is never brought back as new, and what came from Tally is never sent back.
 - **What to bring in from Tally**: tick or untick each kind of data. An unticked item stops at the next sync. Today this covers receipts entered in Tally. Customers, vendors, stock items, invoices, bills, payments and the rest are added as the Tally import is completed.
 - **Automatic sync**: every 15 minutes, 30 minutes, 1 hour (default) or 2 hours, from 7 AM to 9 PM, or daily at 8:00 AM only.
 
