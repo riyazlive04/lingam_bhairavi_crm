@@ -35,6 +35,12 @@ You can log a follow-up on any quotation: the date, how you contacted the custom
 ### Leads
 You can update leads and verify a lead or quotation that sales has marked as lost (**Leads > Lost to verify**), so a lost enquiry is checked by someone other than the person who lost it. **Home** shows the control figures: conversion, average discount, pending approvals, losses not yet verified and late follow-ups.
 
+### BOQs to price
+When the site engineer saves a BOQ, you and Sales get an alert and the **BOQs to price** tile on **Home**. Make sure Sales picks it up. The alert closes when the quote is marked as sent. **Surveys with the owner** shows surveys still waiting for the owner's decision.
+
+### Small quotations and additional quotes
+A quote under the owner's **No approval needed below** amount goes straight to the customer. On a running project, **Additional quote** adds extra items to the same project.
+
 ## 2. What you do not see
 - Buying cost, markup %, margin and the project estimate.
 - Vendor rates on purchase orders and purchase history.

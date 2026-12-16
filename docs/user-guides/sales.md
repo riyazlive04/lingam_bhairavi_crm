@@ -118,7 +118,7 @@ Use this when a building needs fire protection worked out from the National Buil
 3. Click **Save and see recommendation**. The survey lists each system as required or not, from the rule table.
 4. Add **Drawings and photos** with **Add drawings or photos** (PDF or photo, up to 4 MB each).
 5. Click **Send for owner approval**. The owner checks it and approves it, or changes it with a note.
-6. Once it is approved, click **Create draft quotation**. Use **Print for client** to give the customer a copy.
+6. Once it is approved, the site engineer builds the BOQ (or you click **Create draft quotation**). Use **Print for client** to give the customer a copy.
 
 Until the owner approves, you can still change the answers with **Edit answers**.
 
@@ -134,6 +134,35 @@ If your login can see costs, a quotation has an **Estimate** tab. It is internal
 
 ### Stock warning on quotes and orders
 If a quote, once won, would need more stock than you have, the quote shows **If this quote is won, … items will be short**. An order shows **… items on this order will be short**. Click **See what to buy** and tell purchase early.
+
+## 6. New in December 2026
+
+### When the engineer's BOQ is ready
+When the site engineer saves a BOQ, you get an alert and the **BOQs to price** tile on **Home** goes up by one. Quotes without an owner (made by the engineer) are visible to every salesperson.
+1. Click the tile, or open the alert. It takes you to the quotation.
+2. Check the rates, terms and validity, then click **Save quotation**.
+3. Send it as usual. The alert closes on its own when the quote is marked as sent.
+
+### Skipping the site survey
+For a small or repeat job you can build the BOQ yourself, without a survey or an engineer.
+1. **Quotations → New quotation**, choose the customer.
+2. Under **Master BOQ categories (no site survey needed)**, tick each system the customer needs (for example Hydrant and Fire Alarm).
+3. Click **Next: enter quantities**. Every line of the ticked categories appears. Enter the quantities, then **Save quotation**.
+
+### Small quotations go straight out
+The owner can set a limit in Settings: **No approval needed below (₹, grand total)**. A quote under that amount, with every line priced, does not wait for the owner's approval. Larger quotes, and quotes below the minimum margin, still need approval.
+
+### Terms and conditions on each quote
+The quote's **Terms and conditions** box shows exactly what prints. Change it for this customer if needed; one term per line. The owner sets the default terms in Settings. Terms print in bold.
+
+### Sketches and drawings on the quote
+The engineer's sketch or drawing goes with the quote. Open the quotation, then the **Documents** tab, card **Sketches and drawings** → **Attach sketch or drawing** (PDF or photo, up to 4 MB). The site survey's drawings and photos are shown there too.
+
+### Additional quote on a running project
+When a customer asks for extra items near the end of a project, no new survey or engineer is needed.
+1. Open the project (**Projects & site → Projects**) and click **Additional quote**. The customer, site and project are filled in.
+2. Add the items and save. It follows the usual approval rule, so a small one may go straight out.
+3. When you mark it won, its order and value join the same project. A project that was completing becomes active again. No new project is made.
 
 ## Quick help
 

@@ -88,7 +88,9 @@ Your home screen shows **Surveys ready for a BOQ** and **BOQs to approve**.
 2. The CRM loads every line of the Master BOQ categories the survey needs: pump house, hydrant, sprinkler, fire alarm and extinguishers. Each line comes in at quantity 1, marked "Quantity to be measured".
 3. In **Build the BOQ**, enter the measured quantities, change units or remarks, tick **Remove** for lines that do not apply, and use **Add a line** for anything extra.
 4. To add another category (PA, CCTV, access control, signage boards), tick it under **Add whole categories** and click **Save BOQ**.
-5. When the BOQ is right, approve it. Sales then prices it and sends the quotation. You never see prices.
+5. Attach your sketch or drawing: card **Sketches and drawings** → **Attach sketch or drawing** (PDF or photo, up to 4 MB each, up to 15). It goes with the quote.
+6. When the BOQ is right, click **Save BOQ**. Sales and Operations are told at once (tile **BOQs to price**). Sales then prices it and sends the quotation. You never see prices.
+7. If Sales flags a make, size or rating to confirm, the BOQ shows under **BOQs to approve**: check it and click **Approve technical BOQ**, or reject it with a note.
 
 ### Fire licence application (Form 3)
 The client files Form 3 (Appendix III) with the Divisional Officer, Fire & Rescue Services. The CRM fills it from the survey.

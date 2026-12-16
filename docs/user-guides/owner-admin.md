@@ -165,7 +165,35 @@ Each purchase order has a **Vendor documents** card for the vendor's quote, the 
 While a PO is draft, sent or partly received, purchase can remove files. After it is received, closed or cancelled, only you (admin) can.
 
 ### Tally sync
-**Tally sync** (under **Money**) sends invoices, bills, payments and returns from the CRM to Tally every morning, and brings back receipts entered in Tally. It takes a backup before each run. The accounts guide explains it step by step.
+**Tally sync** (under **Money**) works through the **LBE Tally Connector**, a small program on the Tally PC.
+- **Tally to CRM sync** (the default) only reads from Tally: customers, vendors, stock items, sales and purchase bills, receipts, payments, credit and debit notes, and opening balances. Nothing is ever written to your Tally books.
+- **2-way Tally sync** also sends the CRM's documents to Tally. Choose it only when you are ready.
+- It runs every hour from 7 AM to 9 PM, at 8:00 AM, and when you press **Sync now**. The Tally PC must be on, with Tally open and the company loaded.
+- The first sync brings in your whole history a few days at a time, so it takes several runs. Each run carries on where the last one stopped.
+
+The accounts guide explains it step by step.
+
+## 8. New in December 2026
+
+### Home: surveys and BOQs waiting
+- **Site surveys to approve**: surveys the engineer has sent you. Approve them, or change and approve.
+- **Surveys ready for a BOQ** and **BOQs to approve**: the engineer's next work.
+- **BOQs to price**: BOQs the engineer has saved, waiting for Sales to price and send.
+
+### Who makes the BOQ
+After you approve a survey, the site engineer creates the BOQ in **Technical BOQs**. Every line of the Master BOQ categories the survey needs is loaded at once; the engineer enters the measured quantities and can attach a sketch. Sales then prices it and sends it. For a small job, Sales can skip the survey and tick Master BOQ categories on **New quotation**.
+
+### No approval for small quotations
+**Settings & users → Company and pricing → No approval needed below (₹, grand total)**. A quote under this amount, with every line priced, goes to the customer without your approval. 0 means every quote follows the **Approval before sending** rule.
+
+### Default terms and conditions
+**Settings & users → Company and pricing → Quotation terms → Default quotation terms**. They are copied into each new quote, where Sales can still change them for one customer. Terms print in bold.
+
+### Additional quote on a running project
+On a project, **Additional quote** makes a quote for extra items without a new survey. When it is won, its order and value join the same project (a completing project becomes active again).
+
+## Quick help
+
 
 ## Quick help
 
