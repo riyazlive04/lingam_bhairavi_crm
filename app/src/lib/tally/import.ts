@@ -49,6 +49,9 @@ export type ImportState = {
   completedAt: string | null;
   /** first day the next run reads, so a run that stopped part-way carries on there (missing in states saved before 17 Dec 2026) */
   nextFrom?: string | null;
+  /** when Tally's whole stock item list could not be passed on in time (too big): later runs skip it and items are
+   *  created from the invoice lines instead (16 Dec 2026, the client's Tally) */
+  stockListSkipped?: string | null;
 };
 
 const freshState = (company: string): ImportState => ({ company: lc(company), booksFrom: null, vouchersThrough: null, completedAt: null, nextFrom: null });
@@ -220,8 +223,10 @@ export async function runImport(ctx: Ctx): Promise<void> {
         address: [m?.address, m?.pincode].filter(Boolean).join(" ").trim() || null,
       };
       if (p) {
-        if (!linkOf(kind, p.id) && p.id > 0) { await addLink({ entityType: kind, entityId: p.id, tallyName: ledger, tallyGuid: m?.guid || null, hash: "pulled:master" }); bump("matched"); }
-        if (fill && m && p.id > 0 && !dryRun) {
+        const wasLinked = !!linkOf(kind, p.id);
+        if (!wasLinked && p.id > 0) { await addLink({ entityType: kind, entityId: p.id, tallyName: ledger, tallyGuid: m?.guid || null, hash: "pulled:master" }); bump("matched"); }
+        // details are copied once, when the party is first linked: later runs skip the extra read per party
+        if (fill && m && p.id > 0 && !dryRun && !wasLinked) {
           const table = kind === "customer" ? customers : vendors;
           const [cur] = await db.select().from(table).where(eq(table.id, p.id));
           const patch: Record<string, unknown> = {};
@@ -292,8 +297,21 @@ export async function runImport(ctx: Ctx): Promise<void> {
       itemByName.set(lc(name), id);
       return id;
     };
-    if (P.items) {
-      const stock = parseStockItems(await read(stockItemsExportRequest(cfg.company), "stock items"));
+    if (P.items && !st.stockListSkipped) {
+      let stock: TallyStockItem[];
+      try {
+        stock = parseStockItems(await read(stockItemsExportRequest(cfg.company), "stock items"));
+      } catch (e) {
+        if (!(e instanceof TallyConnectionError)) throw e;
+        // too big or too slow to pass on at once: remember it (about this Tally, so a preview records it too), stop this
+        // run so the late answer cannot hold up the next one, and let the next run go straight to the entries
+        st.stockListSkipped = new Date().toISOString();
+        await saveImportState(db, st);
+        Object.assign(ctx.counts, { stoppedEarly: true, importRetry: true, importPending: !st.completedAt });
+        fail(ctx, "tally_import", null, "Tally stock items",
+          "Tally's stock item list is too big to pass on at once. Items will be created from the invoices as they come in. The next run goes straight to the entries", "warning");
+        return;
+      }
       for (const s of stock) stockByName.set(lc(s.name), s);
       for (const s of stock) await ensureItem(s.name);
     }
