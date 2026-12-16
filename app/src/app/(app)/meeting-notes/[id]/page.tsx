@@ -8,6 +8,7 @@ import { canWrite } from "@/lib/rbac";
 import { daysBetween, fmtDate, fmtDateTime, todayIST } from "@/lib/format";
 import { Badge, Flash, LinkButton, buttonClass, cx } from "@/components/ui";
 import { DetailPage, KeyValueGrid, MetaChip, SectionCard, StatusPill, StatusTimeline, type TimelineItem } from "@/components/patterns";
+import { FormPending } from "@/components/form-pending";
 import { Markdown } from "../_components/markdown";
 import { toggleActionItem } from "../actions";
 
@@ -108,9 +109,11 @@ export default async function MeetingNotePage({ params, searchParams }: { params
         <ul className="-my-2 divide-y divide-line">
           {items.map((a, i) => {
             const overdue = !a.done && a.due && daysBetween(today, a.due) < 0;
+            const text = (done: boolean) => <span className={cx("block text-sm", done ? "text-ink-faint line-through" : "text-ink")}>{a.text}</span>;
             const body = (
               <span className="min-w-0 flex-1 py-1.5">
-                <span className={cx("block text-sm", a.done ? "text-ink-faint line-through" : "text-ink")}>{a.text}</span>
+                {/* Optimistic tick (form-pending.tsx): the struck-through or plain text shows while the toggle saves. */}
+                {writable ? <><span data-opt-when="idle">{text(a.done)}</span><span data-opt-when="pending">{text(!a.done)}</span></> : text(a.done)}
                 <span className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-caption text-ink-soft">
                   {a.owner && <span>Owner: {a.owner}</span>}
                   {a.due && (overdue
@@ -122,13 +125,15 @@ export default async function MeetingNotePage({ params, searchParams }: { params
             return (
               <li key={i} className="py-2">
                 {writable ? (
-                  <form action={toggleActionItem} className="flex items-start gap-2">
+                  <form action={toggleActionItem} data-opt-scope="" className="flex items-start gap-2">
+                    <FormPending flip />
                     <input type="hidden" name="id" value={n.id} />
                     <input type="hidden" name="index" value={i} />
                     <input type="hidden" name="text" value={a.text} />
                     <input type="hidden" name="done" value={a.done ? "0" : "1"} />
                     <button type="submit" data-help={i === 0 ? "meeting-action-toggle" : undefined} className="grid h-9.5 w-9.5 shrink-0 place-items-center rounded-lg text-ink-soft hover:bg-muted hover:text-brand-700" aria-label={a.done ? `Mark “${a.text}” as open` : `Mark “${a.text}” as done`}>
-                      {a.done ? <CheckSquare className="icon-lg text-success" aria-hidden /> : <Square className="icon-lg" aria-hidden />}
+                      <span data-opt-when="idle">{a.done ? <CheckSquare className="icon-lg text-success" aria-hidden /> : <Square className="icon-lg" aria-hidden />}</span>
+                      <span data-opt-when="pending">{a.done ? <Square className="icon-lg" aria-hidden /> : <CheckSquare className="icon-lg text-success" aria-hidden />}</span>
                     </button>
                     {body}
                   </form>

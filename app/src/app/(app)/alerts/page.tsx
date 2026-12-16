@@ -63,6 +63,11 @@ export default async function AlertsPage({ searchParams }: { searchParams: Promi
   if (status !== "open") qs.set("status", status);
   const back = `/alerts${qs.size ? "?" + qs.toString() : ""}`;
   const actionable = status !== "done";
+  // Optimistic saves (form-pending.tsx): rows that a save takes off this list fold away as soon as it is pressed.
+  // Done leaves the Open and Snoozed lists; a snooze leaves the Open list (it stays on Snoozed with a new date).
+  const doneLeaves = status === "open" || status === "snoozed";
+  const snoozeLeaves = status === "open";
+  const opt = (on: boolean) => (on ? "" : undefined);
 
   const href = (patch: Partial<Record<"agent" | "severity" | "status", string | undefined>>) => {
     const p = new URLSearchParams();
@@ -122,7 +127,8 @@ export default async function AlertsPage({ searchParams }: { searchParams: Promi
           {actionable && (
             <div className="flex flex-wrap items-center gap-3 border-b border-line bg-surface-2 px-4 py-2.5 sm:px-5">
               <label data-help="alerts-select-all" className="flex min-h-9 items-center gap-2 text-sm font-medium text-ink-soft"><SelectAll /> Select all</label>
-              <SubmitButton data-help="alerts-bulk-done" size="sm" variant="secondary" formAction={bulkDoneAction} pendingText="Updating…" className="ml-auto">
+              <SubmitButton data-help="alerts-bulk-done" size="sm" variant="secondary" formAction={bulkDoneAction} pendingText="Updating…" className="ml-auto"
+                data-opt-remove-checked={opt(doneLeaves)}>
                 <CheckCircle2 className="icon-sm" aria-hidden /> Mark selected done
               </SubmitButton>
             </div>
@@ -133,7 +139,7 @@ export default async function AlertsPage({ searchParams }: { searchParams: Promi
               const snoozedActive = a.status === "snoozed" && a.snoozedUntil != null && a.snoozedUntil > today;
               const late = a.dueDate != null && a.dueDate < today && a.status !== "done";
               return (
-                <li key={a.id} data-help={h("alerts-first")} className={cx("px-4 py-3.5 sm:px-5", a.severity === "critical" && a.status !== "done" && "border-l-4 border-l-danger")}>
+                <li key={a.id} data-help={h("alerts-first")} data-opt-row="" className={cx("px-4 py-3.5 sm:px-5", a.severity === "critical" && a.status !== "done" && "border-l-4 border-l-danger")}>
                   <div className="flex gap-3">
                     {actionable && (
                       <label className="-m-1.5 grid h-8 w-8 shrink-0 cursor-pointer place-items-center rounded-lg hover:bg-muted">
@@ -160,17 +166,19 @@ export default async function AlertsPage({ searchParams }: { searchParams: Promi
                         )}
                         {a.status !== "done" ? (
                           <>
-                            <SubmitButton data-help={h("alerts-done")} size="sm" variant="success" formAction={markAlertDoneAction.bind(null, a.id)} pendingText="Saving…">Mark done</SubmitButton>
+                            <SubmitButton data-help={h("alerts-done")} size="sm" variant="success" formAction={markAlertDoneAction.bind(null, a.id)} pendingText="Saving…"
+                              data-opt-remove={opt(doneLeaves)}>Mark done</SubmitButton>
                             <span data-help={h("alerts-snooze")} className="ml-1 text-caption text-ink-soft" id={`snz-${a.id}`}>Snooze for</span>
                             {[1, 3, 7].map((d) => (
                               <SubmitButton key={d} data-help={d === 3 ? h("alerts-snooze-3") : undefined} size="sm" variant="ghost" formAction={snoozeAlertAction.bind(null, a.id, d)}
-                                pendingText="Snoozing…" aria-describedby={`snz-${a.id}`}>{d} day{d === 1 ? "" : "s"}</SubmitButton>
+                                pendingText="Snoozing…" data-opt-remove={opt(snoozeLeaves)} aria-describedby={`snz-${a.id}`}>{d} day{d === 1 ? "" : "s"}</SubmitButton>
                             ))}
                           </>
                         ) : (
                           <>
                             <span className="text-caption text-ink-soft">Resolved {fmtDateTime(a.resolvedAt)}</span>
-                            <SubmitButton data-help={h("alerts-reopen")} size="sm" variant="ghost" formAction={reopenAlertAction.bind(null, a.id)} pendingText="Reopening…">Reopen</SubmitButton>
+                            <SubmitButton data-help={h("alerts-reopen")} size="sm" variant="ghost" formAction={reopenAlertAction.bind(null, a.id)} pendingText="Reopening…"
+                              data-opt-remove={opt(status === "done")}>Reopen</SubmitButton>
                           </>
                         )}
                         <span className="ml-auto text-caption text-ink-faint">Raised {fmtDate(a.createdAt)}</span>

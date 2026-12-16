@@ -8,6 +8,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 import { z } from "zod";
+import { PHONE_MESSAGE, isValidPhone } from "@/lib/phone";
 import { getDb, type DB } from "@/db";
 import { boqTemplateLines, boqTemplates, customers, leads, nbcRules, quotationLines, quotations, settings, siteSurveys } from "@/db/schema";
 import { requireWrite } from "@/lib/auth";
@@ -36,6 +37,7 @@ import { saveForm3Details } from "./_lib/form3";
 // ---------------------------------------------------------------- helpers
 const idSchema = z.coerce.number().int().positive();
 const optId = z.union([idSchema, z.literal("")]).nullish().transform((v) => (typeof v === "number" ? v : null));
+const optPhone = z.string().trim().max(30).nullish().refine((v) => !v || isValidPhone(v), PHONE_MESSAGE).transform((v) => (v ? v : null));
 const optText = (max: number) => z.string().trim().max(max).nullish().transform((v) => (v ? v : null));
 const optNum = (max: number, label: string) => z.union([z.literal(""), z.coerce.number().min(0, `${label} cannot be negative`).max(max, `${label} looks too large`)])
   .nullish().transform((v) => (v === "" || v == null ? null : round2(v)));
@@ -80,7 +82,7 @@ const surveySchema = z.object({
   id: optId,
   customerId: optId,
   newCustomerName: optText(200),
-  newCustomerPhone: optText(30),
+  newCustomerPhone: optPhone,
   newCustomerCity: optText(80),
   leadId: optId,
   projectName: z.string({ message: "Enter the project name" }).trim().min(1, "Enter the project name").max(200),
@@ -178,7 +180,9 @@ export async function saveSurvey(form: FormData) {
     const msg = result.confidence === "clear" ? "Survey saved. The NBC check gives a clear answer" : "Survey saved. Some points need the owner's review";
     target = withMsg(`/site-surveys/${id}`, "ok", msg);
   } catch (e) {
-    target = withMsg(rawId ? `/site-surveys/${rawId}/edit` : "/site-surveys/new", "err", errMsg(e));
+    // keep the lead link on a new survey so the retry still belongs to the enquiry
+    const leadId = Number(form.get("leadId")) || 0;
+    target = withMsg(rawId ? `/site-surveys/${rawId}/edit` : leadId > 0 ? `/site-surveys/new?leadId=${leadId}` : "/site-surveys/new", "err", errMsg(e));
   }
   redirect(target);
 }

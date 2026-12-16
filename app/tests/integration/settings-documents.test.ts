@@ -225,7 +225,7 @@ describe("Form 3 divisions", () => {
 });
 
 describe("credit limits", () => {
-  it("new customers get the default credit limit when none is typed", async () => {
+  it("new customers get the default credit limit; only the owner can type a different one", async () => {
     as("admin");
     expect(await redirectOf(settingsActions.saveCustomerDefaults(fd({ creditLimit: 250000 })))).toContain("ok=Default credit limit saved");
     as("sales");
@@ -234,7 +234,12 @@ describe("credit limits", () => {
     await redirectOf(createCustomer(fd({ name: "Typed Limit Traders", type: "customer", paymentTermsDays: 30, creditLimit: 0 })));
     const made = await t.db.select({ name: customers.name, creditLimit: customers.creditLimit }).from(customers)
       .where(inArray(customers.name, ["Default Limit Traders", "Typed Limit Traders"]));
-    expect(Object.fromEntries(made.map((m) => [m.name, m.creditLimit]))).toEqual({ "Default Limit Traders": 250000, "Typed Limit Traders": 0 });
+    // a sales user cannot set the limit (0 would mean no limit), so the default applies
+    expect(Object.fromEntries(made.map((m) => [m.name, m.creditLimit]))).toEqual({ "Default Limit Traders": 250000, "Typed Limit Traders": 250000 });
+    as("admin");
+    await redirectOf(createCustomer(fd({ name: "Owner Limit Traders", type: "customer", paymentTermsDays: 30, creditLimit: 0 })));
+    const [own] = await t.db.select({ creditLimit: customers.creditLimit }).from(customers).where(inArray(customers.name, ["Owner Limit Traders"]));
+    expect(own.creditLimit).toBe(0);
   });
 
   it("bulk update: preview shows matched and unmatched rows, apply changes only the matched ones and audits each", async () => {

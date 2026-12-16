@@ -8,6 +8,7 @@ import Link from "@/components/link";
 import type { ReactNode } from "react";
 import { money } from "@/lib/format";
 import { PageHeader, buttonClass, cx } from "../ui";
+import { FormRestore } from "../form-restore";
 
 /**
  * @example
@@ -52,7 +53,9 @@ export function FormSection({ title, description, children, columns = 2, aside, 
         </div>
         {aside}
       </header>
-      <div className={cx("grid gap-4 p-4 sm:p-5", columns >= 2 && "sm:grid-cols-2", columns === 3 && "lg:grid-cols-3")}>{children}</div>
+      {/* min-w-0 on every cell: a wide line-items table then scrolls inside its own box instead of
+          stretching the grid (and on phones the whole page) to the table's width. */}
+      <div className={cx("grid grid-cols-1 gap-4 p-4 sm:p-5 [&>*]:min-w-0", columns >= 2 && "sm:grid-cols-2", columns === 3 && "lg:grid-cols-3")}>{children}</div>
     </section>
   );
 }
@@ -62,6 +65,7 @@ export function FormSection({ title, description, children, columns = 2, aside, 
  * `sticky` (default true) keeps it above the phone tab bar while the form scrolls. Pass sticky={false} when the form
  * sits inside a DetailPage, whose own action bar already owns the bottom of the phone screen.
  * `stackOnMobile` stacks the buttons full width on phones (submit first) instead of sharing one row.
+ * Also restores the form's typed values when the save comes back with ?err= (FormRestore).
  * @example <FormFooter cancelHref="/vendors"><SubmitButton>Save vendor</SubmitButton></FormFooter>
  * @example <FormFooter sticky={false} cancelHref={base}><SubmitButton>Save asset</SubmitButton></FormFooter>
  */
@@ -78,6 +82,8 @@ export function FormFooter({ cancelHref, cancelLabel = "Cancel", note, children,
       "sm:flex-row sm:items-center sm:justify-between",
       className,
     )}>
+      {/* brings typed values back when the save is refused (?err=), see form-restore.tsx */}
+      <FormRestore />
       <div className="min-w-0 text-caption text-ink-soft">{note}</div>
       <div className={cx("flex gap-2", stackOnMobile ? "max-sm:flex-col-reverse max-sm:items-stretch sm:items-center max-sm:[&>*]:w-full" : "items-center max-sm:[&>*]:flex-1")}>
         {cancelHref && <Link href={cancelHref} className={buttonClass("ghost")}>{cancelLabel}</Link>}

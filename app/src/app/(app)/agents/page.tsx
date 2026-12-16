@@ -90,11 +90,15 @@ export default async function AgentsPage({ searchParams }: { searchParams: Promi
           const last = lastBy.get(agent.key);
           const paramKeys = Object.keys(agent.defaultParams);
           return (
-            <div key={agent.key} data-help={h("agents-card")}><SectionCard
+            <div key={agent.key} data-help={h("agents-card")} data-opt-scope=""><SectionCard
               icon={Bot}
               title={agent.name}
               description={`Owned by ${ROLES[agent.ownerRole]}`}
-              actions={<StatusPill semantic={enabled ? "success" : "neutral"} label={enabled ? "On" : "Off"} />}
+              // Optimistic (form-pending.tsx): the badge shows the new state while Turn on / Turn off saves.
+              actions={<>
+                <span data-opt-when="idle"><StatusPill semantic={enabled ? "success" : "neutral"} label={enabled ? "On" : "Off"} /></span>
+                <span data-opt-when="pending"><StatusPill semantic={enabled ? "neutral" : "success"} label={enabled ? "Off" : "On"} /></span>
+              </>}
             >
               <p className="text-sm text-ink-soft">{agent.description}</p>
               <KeyValueGrid className="mt-4" columns={3} items={[
@@ -151,7 +155,7 @@ export default async function AgentsPage({ searchParams }: { searchParams: Promi
                   <form action={toggleAgentAction}>
                     <input type="hidden" name="agent" value={agent.key} />
                     <input type="hidden" name="enabled" value={enabled ? "false" : "true"} />
-                    <SubmitButton data-help={h("agents-toggle")} size="sm" variant="ghost" pendingText={enabled ? "Turning off…" : "Turning on…"} aria-pressed={enabled}>{enabled ? "Turn off" : "Turn on"}</SubmitButton>
+                    <SubmitButton data-help={h("agents-toggle")} size="sm" variant="ghost" pendingText={enabled ? "Turning off…" : "Turning on…"} aria-pressed={enabled} data-opt-flip="">{enabled ? "Turn off" : "Turn on"}</SubmitButton>
                   </form>
                 </div>
               )}

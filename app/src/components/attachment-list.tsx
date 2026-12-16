@@ -15,7 +15,7 @@ export function AttachmentList({ files, baseHref, ownerId, remove, empty }: {
       {files.map((f) => {
         const href = `${baseHref}/${f.id}`;
         return (
-          <li key={f.id} className="flex items-center gap-3 rounded-xl border border-line p-2">
+          <li key={f.id} data-opt-row="" className="flex items-center gap-3 rounded-xl border border-line p-2">
             <a href={href} target="_blank" rel="noopener" className="shrink-0" aria-label={`Open ${f.name}`}>
               {isImage(f.mime)
                 // eslint-disable-next-line @next/next/no-img-element -- auth-gated route, not a static asset
@@ -31,7 +31,7 @@ export function AttachmentList({ files, baseHref, ownerId, remove, empty }: {
                 <input type="hidden" name="id" value={ownerId} />
                 <input type="hidden" name="fileId" value={f.id} />
                 <ConfirmButton variant="ghost" size="sm" className="text-danger" confirmVariant="danger" stacked pendingText="Removing…"
-                  confirm={`Remove ${f.name}?`} confirmLabel="Yes, remove">Remove</ConfirmButton>
+                  confirm={`Remove ${f.name}?`} confirmLabel="Yes, remove" data-opt-remove="">Remove</ConfirmButton>
               </form>
             )}
           </li>

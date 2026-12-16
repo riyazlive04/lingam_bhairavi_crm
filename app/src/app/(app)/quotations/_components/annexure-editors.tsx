@@ -92,7 +92,7 @@ export async function OfferDocumentsTab({ q, lines, role }: { q: QuoteLike; line
         empty={amc.length === 0 && !can && "No AMC options on this quotation."}>
         <div className="space-y-3">
           {amc.map((o) => (
-            <div key={o.id} className={cx("rounded-xl border p-3", o.selected ? "border-brand-500 bg-brand-50/40 dark:bg-brand-800/20" : "border-line")}>
+            <div key={o.id} data-opt-row="" className={cx("rounded-xl border p-3", o.selected ? "border-brand-500 bg-brand-50/40 dark:bg-brand-800/20" : "border-line")}>
               <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                 <p className="font-semibold text-ink">{amcTierLabel(o.termYears)} <span className="font-normal text-ink-soft">· total {money0(o.total)}</span></p>
                 {o.selected && <StatusPill semantic="success" label="Selected by customer" noDot />}
@@ -122,7 +122,7 @@ export async function OfferDocumentsTab({ q, lines, role }: { q: QuoteLike; line
                   <form action={deleteAmcOption}>
                     <input type="hidden" name="id" value={q.id} />
                     <input type="hidden" name="optionId" value={o.id} />
-                    <ConfirmButton variant="ghost" size="sm" className="text-danger" confirmVariant="danger" confirm={`Remove the ${amcTierLabel(o.termYears)} option?`} confirmLabel="Yes, remove" pendingText="Removing…">
+                    <ConfirmButton variant="ghost" size="sm" className="text-danger" confirmVariant="danger" confirm={`Remove the ${amcTierLabel(o.termYears)} option?`} confirmLabel="Yes, remove" pendingText="Removing…" data-opt-remove="">
                       <Trash2 className="icon-sm" aria-hidden /> Remove
                     </ConfirmButton>
                   </form>
@@ -155,7 +155,7 @@ export async function OfferDocumentsTab({ q, lines, role }: { q: QuoteLike; line
         empty={refill.length === 0 && !can && "No refill schedule on this quotation."}>
         <div className="space-y-3">
           {refill.map((r) => (
-            <div key={r.id} className="rounded-xl border border-line p-3">
+            <div key={r.id} data-opt-row="" className="rounded-xl border border-line p-3">
               {can ? (
                 <>
                   <form action={saveRefillRow} className="space-y-3">
@@ -170,7 +170,7 @@ export async function OfferDocumentsTab({ q, lines, role }: { q: QuoteLike; line
                   <form action={deleteRefillRow} className="mt-2 flex justify-end border-t border-line pt-2">
                     <input type="hidden" name="id" value={q.id} />
                     <input type="hidden" name="rowId" value={r.id} />
-                    <ConfirmButton variant="ghost" size="sm" className="text-danger" confirmVariant="danger" confirm={`Remove ${refillLabel(r)}?`} confirmLabel="Yes, remove" pendingText="Removing…">
+                    <ConfirmButton variant="ghost" size="sm" className="text-danger" confirmVariant="danger" confirm={`Remove ${refillLabel(r)}?`} confirmLabel="Yes, remove" pendingText="Removing…" data-opt-remove="">
                       <Trash2 className="icon-sm" aria-hidden /> Remove
                     </ConfirmButton>
                   </form>

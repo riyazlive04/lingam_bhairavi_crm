@@ -2,7 +2,7 @@
 import { publicError } from "@/lib/errors";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { eq, sql } from "drizzle-orm";
+import { and, eq, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db";
 import { customers } from "@/db/schema";
@@ -18,6 +18,9 @@ const customerSchema = z.object({
   creditLimit: z.coerce.number().min(0).default(0),
 });
 
+/** Only the owner sets credit limits: an over-limit order needs the owner's confirmation, so no other role may move the limit. */
+const canSetCreditLimit = (role: string) => role === "admin";
+
 export async function createCustomer(fd: FormData) {
   const user = await requireWrite("customers");
   const p = customerSchema.safeParse(formObj(fd));
@@ -29,7 +32,7 @@ export async function createCustomer(fd: FormData) {
     if (dup.length) throw new Error(`A customer named “${p.data.name}” already exists`);
     // No limit typed: use the owner's default for new customers (Settings › Customers; 0 = no limit when not set)
     const typed = String(fd.get("creditLimit") ?? "").trim();
-    const creditLimit = typed === "" ? (await getCustomerDefaults(db)).creditLimit : p.data.creditLimit;
+    const creditLimit = typed === "" || !canSetCreditLimit(user.role) ? (await getCustomerDefaults(db)).creditLimit : p.data.creditLimit;
     const [c] = await db.insert(customers).values({ ...p.data, creditLimit, autoReminders: fd.get("autoReminders") === "on" }).returning({ id: customers.id });
     await audit(db, user.id, "create", "customer", c.id, { name: p.data.name, creditLimit, creditLimitFromDefault: typed === "" });
     target = `/customers/${c.id}?ok=` + encodeURIComponent("Customer created");
@@ -47,8 +50,11 @@ export async function updateCustomer(id: number, fd: FormData) {
   const db = await getDb();
   let target: string;
   try {
+    const dup = await db.select({ id: customers.id }).from(customers).where(and(sql`lower(${customers.name}) = lower(${p.data.name})`, ne(customers.id, id)));
+    if (dup.length) throw new Error(`A customer named “${p.data.name}” already exists`);
+    const { creditLimit, ...rest } = p.data;
     const r = await db.update(customers)
-      .set({ ...p.data, autoReminders: fd.get("autoReminders") === "on", active: fd.get("active") === "on" })
+      .set({ ...rest, ...(canSetCreditLimit(user.role) ? { creditLimit } : {}), autoReminders: fd.get("autoReminders") === "on", active: fd.get("active") === "on" })
       .where(eq(customers.id, id)).returning({ id: customers.id });
     if (!r.length) throw new Error("Customer not found");
     await audit(db, user.id, "update", "customer", id, p.data);

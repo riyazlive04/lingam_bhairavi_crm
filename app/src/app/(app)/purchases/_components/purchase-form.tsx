@@ -3,6 +3,7 @@ import { useMemo, useState } from "react";
 import { Search, Trash2 } from "lucide-react";
 import { SubmitButton } from "@/components/submit-button";
 import { Field, Input, Select, Textarea, cx } from "@/components/ui";
+import { useKeepOnError } from "@/components/form-restore";
 import { Callout, FormFooter, FormSection, LineItemsTable, MoneySummary, StatusPill, li } from "@/components/patterns";
 import { addDays, fmtDate, money, qty as fmtQty, round2 } from "@/lib/format";
 import { allocateLandedCost } from "@/lib/landed-cost";
@@ -49,6 +50,11 @@ export function PurchaseForm({ action, vendors, projects, items, vendorRates, in
   const [freight, setFreight] = useState(initial.freightAmount ? String(initial.freightAmount) : "");
   const [handling, setHandling] = useState(initial.handlingAmount ? String(initial.handlingAmount) : "");
   const [nrTax, setNrTax] = useState(initial.nonRecoverableTaxAmount ? String(initial.nonRecoverableTaxAmount) : "");
+  // A refused save (?err=) brings the bill back as it was typed (form-restore.tsx).
+  useKeepOnError("purchase-bill", { vendorId, invoiceDate, dueDate, dueTouched, lines, freight, handling, nrTax }, (s) => {
+    setVendorId(s.vendorId); setInvoiceDate(s.invoiceDate); setDueDate(s.dueDate); setDueTouched(s.dueTouched); setLines(s.lines);
+    setFreight(s.freight); setHandling(s.handling); setNrTax(s.nrTax);
+  });
 
   const itemById = useMemo(() => new Map(items.map((i) => [i.id, i])), [items]);
   const vendor = vendors.find((v) => String(v.id) === vendorId);

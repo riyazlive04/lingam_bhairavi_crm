@@ -8,6 +8,7 @@
 import { useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Check, ChevronLeft, ChevronRight, UserPlus } from "lucide-react";
 import { Field, Input, Select, Textarea, cx, buttonClass } from "@/components/ui";
+import { useKeepOnError } from "@/components/form-restore";
 import { Callout, FormFooter, FormSection, StatusPill } from "@/components/patterns";
 import { SubmitButton } from "@/components/submit-button";
 import { INDIAN_STATES, NBC_GROUPS, groupByCode, parseQuantity, recommend, toMetric, type NbcRuleLike, type SurveyFacts } from "@/lib/nbc";
@@ -102,6 +103,10 @@ export function SurveyForm({ action, initial, customers, lead, rules, setbackChe
   const [error, setError] = useState<string | null>(null);
   const [v, setV] = useState<SurveyFormValues>(initial);
   const [newCustomer, setNewCustomer] = useState(false);
+  // A refused save (?err=) brings every step back as typed, on the step the user was on (form-restore.tsx).
+  // `gen` remounts the fields so inputs that keep their own text (measurements) show the restored values.
+  const [gen, setGen] = useState(0);
+  useKeepOnError("site-survey", { v, newCustomer, step }, (s) => { setV(s.v); setNewCustomer(s.newCustomer); setStep(s.step); setGen((g) => g + 1); });
   const formRef = useRef<HTMLFormElement>(null);
   const set = <K extends keyof SurveyFormValues>(k: K, x: SurveyFormValues[K]) => setV((o) => ({ ...o, [k]: x }));
   const setSb = (k: "front" | "rear" | "left" | "right", x: number | null) =>
@@ -139,7 +144,7 @@ export function SurveyForm({ action, initial, customers, lead, rules, setbackChe
   const section = (i: number) => cx(step !== i && "hidden");
 
   return (
-    <form ref={formRef} action={action} onSubmit={onSubmit} className="scroll-mt-24 space-y-4" noValidate>
+    <form key={gen} ref={formRef} action={action} onSubmit={onSubmit} className="scroll-mt-24 space-y-4" noValidate>
       {v.id && <input type="hidden" name="id" value={v.id} />}
       {v.leadId && <input type="hidden" name="leadId" value={v.leadId} />}
 

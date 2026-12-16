@@ -18,8 +18,12 @@ export const zMoney = z.preprocess((v) => (v === "" || v == null ? 0 : v), z.coe
 export function errMsg(e: unknown, fallback = "Could not save. Please try again."): string {
   if (e instanceof z.ZodError) {
     const i = e.issues[0];
-    const field = i?.path?.length ? String(i.path[i.path.length - 1]) : "";
-    return field && !i.message.toLowerCase().includes(field.toLowerCase()) ? `${field}: ${i.message}` : i?.message ?? fallback;
+    if (!i) return fallback;
+    // Our own messages are full sentences ("Pick at least one system"): show them as they are. Only zod's generic
+    // messages ("Invalid input…", "Too small…") need the field, written in words ("end date", not "endDate").
+    if (!/^(invalid|too (small|big)|expected|required)/i.test(i.message)) return i.message;
+    const field = i.path?.length ? String(i.path[i.path.length - 1]).replace(/([a-z])([A-Z])/g, "$1 $2").replace(/_/g, " ").toLowerCase() : "";
+    return field ? `${field.charAt(0).toUpperCase()}${field.slice(1)}: ${i.message}` : i.message;
   }
   if (e instanceof UserError) return e.message;
   console.error(e);

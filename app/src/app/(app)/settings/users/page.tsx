@@ -38,7 +38,11 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
         </>
       ),
     },
-    { key: "status", header: "Status", card: "badge", cell: (u) => <StatusPill status={u.active ? "active" : "inactive"} /> },
+    { key: "status", header: "Status", card: "badge", cell: (u) => (<>
+      {/* Optimistic (form-pending.tsx): shows the new state while Activate / Deactivate saves. */}
+      <span data-opt-when="idle"><StatusPill status={u.active ? "active" : "inactive"} /></span>
+      <span data-opt-when="pending"><StatusPill status={u.active ? "inactive" : "active"} /></span>
+    </>) },
     {
       key: "role", header: "Role",
       cell: (u) => u.id === me.id ? (
@@ -74,11 +78,11 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
               <input type="hidden" name="active" value={u.active ? "0" : "1"} />
               {u.active ? (
                 <ConfirmButton data-help={h(u, "users-row-deactivate")} variant="ghost" className="text-danger" confirmVariant="danger" stacked pendingText="Deactivating…"
-                  confirm={`Deactivate ${u.name}? They will not be able to sign in.`} confirmLabel="Yes, deactivate">
+                  confirm={`Deactivate ${u.name}? They will not be able to sign in.`} confirmLabel="Yes, deactivate" data-opt-flip="">
                   Deactivate user
                 </ConfirmButton>
               ) : (
-                <SubmitButton data-help={h(u, "users-row-activate")} variant="ghost" pendingText="Activating…">Activate user</SubmitButton>
+                <SubmitButton data-help={h(u, "users-row-activate")} variant="ghost" pendingText="Activating…" data-opt-flip="">Activate user</SubmitButton>
               )}
             </form>
           )}

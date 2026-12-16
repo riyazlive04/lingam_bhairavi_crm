@@ -130,7 +130,7 @@ export async function updateCallStatus(form: FormData) {
     const patch: Partial<typeof serviceCalls.$inferInsert> = { status };
     // starting work on an unassigned call assigns it to the engineer who started it
     if (status === "in_progress" && !call.engineerId && user.role === "engineer") patch.engineerId = user.id;
-    if (status === "assigned" && !call.engineerId) throw new UserError("Assign an engineer first");
+    if ((status === "assigned" || status === "in_progress") && !call.engineerId && !patch.engineerId) throw new UserError("Assign an engineer first");
     if (status === "in_progress" && call.status === "resolved") { patch.resolvedAt = null; }
     await db.update(serviceCalls).set(patch).where(eq(serviceCalls.id, id));
     await audit(db, user.id, "update", "service_call", id, { status: [call.status, status] });

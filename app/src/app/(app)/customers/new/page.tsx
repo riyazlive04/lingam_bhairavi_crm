@@ -15,7 +15,7 @@ export default async function NewCustomerPage({ searchParams }: { searchParams: 
   const { creditLimit } = await getCustomerDefaults(await getDb());
   return (
     <FormPage title="New customer" back={{ href: "/customers", label: "Customers" }} notices={<Flash err={sp.err} />}>
-      <CustomerForm action={createCustomer} cancelHref="/customers" defaultCreditLimit={creditLimit} />
+      <CustomerForm action={createCustomer} cancelHref="/customers" defaultCreditLimit={creditLimit} canSetCreditLimit={user.role === "admin"} />
     </FormPage>
   );
 }

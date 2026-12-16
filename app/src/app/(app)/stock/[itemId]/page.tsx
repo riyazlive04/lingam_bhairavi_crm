@@ -156,7 +156,12 @@ export default async function StockItemPage({ params, searchParams }: { params: 
       notices={
         <>
           <Flash ok={sp.ok} err={sp.err} />
-          {available < 0 && (
+          {onHand < 0 && (
+            <Callout tone="danger" title="Stock on hand is below zero">
+              More went out (deliveries or issues) than was recorded coming in. Post the missing purchase bill or record a stock adjustment.
+            </Callout>
+          )}
+          {onHand >= 0 && available < 0 && (
             <Callout tone="danger" title="More is reserved than is on hand">
               Release a reservation or record the missing stock so the available quantity is not negative.
             </Callout>

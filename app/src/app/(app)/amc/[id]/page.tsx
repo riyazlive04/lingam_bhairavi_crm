@@ -1,6 +1,6 @@
 import Link from "@/components/link";
 import { notFound } from "next/navigation";
-import { and, asc, desc, eq } from "drizzle-orm";
+import { and, asc, desc, eq, ne } from "drizzle-orm";
 import { Ban, CalendarClock, ClipboardCheck, FileText, Printer, Receipt, RefreshCw, UserCog, Wrench } from "lucide-react";
 import { getDb } from "@/db";
 import { amcContracts, amcVisits, customers, projects, serviceCalls, users } from "@/db/schema";
@@ -49,7 +49,8 @@ export default async function ContractPage({ params, searchParams }: { params: P
     db.select({ id: serviceCalls.id, number: serviceCalls.number, status: serviceCalls.status, priority: serviceCalls.priority, description: serviceCalls.description,
       raisedAt: serviceCalls.raisedAt, dueBy: serviceCalls.dueBy, resolvedAt: serviceCalls.resolvedAt, chargeable: serviceCalls.chargeable, chargeAmount: serviceCalls.chargeAmount })
       .from(serviceCalls).where(eq(serviceCalls.contractId, cid)).orderBy(desc(serviceCalls.raisedAt)).limit(50),
-    db.select({ id: amcContracts.id, number: amcContracts.number, status: amcContracts.status }).from(amcContracts).where(eq(amcContracts.renewalOf, cid)),
+    // a cancelled renewal does not count: the contract can be renewed again
+    db.select({ id: amcContracts.id, number: amcContracts.number, status: amcContracts.status }).from(amcContracts).where(and(eq(amcContracts.renewalOf, cid), ne(amcContracts.status, "cancelled"))),
     c.renewalOf ? db.select({ id: amcContracts.id, number: amcContracts.number }).from(amcContracts).where(eq(amcContracts.id, c.renewalOf)) : Promise.resolve([]),
     acc.manage ? db.select({ id: users.id, name: users.name }).from(users).where(and(eq(users.role, "engineer"), eq(users.active, true))).orderBy(asc(users.name)) : Promise.resolve([]),
     acc.money ? amcPeriodInvoices(db, cid) : Promise.resolve([] as AmcPeriodInvoice[]),

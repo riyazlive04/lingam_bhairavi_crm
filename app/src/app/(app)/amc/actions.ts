@@ -128,12 +128,17 @@ export async function cancelContract(form: FormData) {
   try {
     requireManage(user.role);
     const reason = zOptText(500).parse(form.get("reason"));
-    const [c] = await db.select({ status: amcContracts.status, notes: amcContracts.notes }).from(amcContracts).where(eq(amcContracts.id, id)).limit(1);
+    const [c] = await db.select({ status: amcContracts.status, notes: amcContracts.notes, renewalOf: amcContracts.renewalOf }).from(amcContracts).where(eq(amcContracts.id, id)).limit(1);
     if (!c) throw new UserError("Contract not found");
     if (c.status === "cancelled" || c.status === "renewed") throw new UserError(`This contract is already ${c.status}`);
     const note = `Cancelled on ${todayIST()}${reason ? `: ${reason}` : ""}`;
     const visits = await db.transaction(async (tx) => {
       await tx.update(amcContracts).set({ status: "cancelled", notes: c.notes ? `${c.notes}\n${note}` : note }).where(eq(amcContracts.id, id));
+      // Cancelling a renewal gives the old contract back its own status (a lapsed one was marked "renewed"), so it can be renewed again.
+      if (c.renewalOf) {
+        const [old] = await tx.select({ status: amcContracts.status, endDate: amcContracts.endDate }).from(amcContracts).where(eq(amcContracts.id, c.renewalOf));
+        if (old?.status === "renewed") await tx.update(amcContracts).set({ status: old.endDate < todayIST() ? "expired" : "active" }).where(eq(amcContracts.id, c.renewalOf));
+      }
       return tx.update(amcVisits).set({ status: "cancelled" })
         .where(and(eq(amcVisits.contractId, id), eq(amcVisits.status, "scheduled"))).returning({ id: amcVisits.id });
     });
@@ -258,7 +263,7 @@ export async function recordVisit(form: FormData) {
     await audit(db, user.id, v.v.status === "done" ? "update" : "create", "amc_visit", visitId, { contractId, doneDate: d.doneDate, items: checklist.length, notOk, serviceCallId: call?.id });
     if (call?.action === "created") await audit(db, user.id, "create", "service_call", call.id, { number: call.number, contractId, amcVisitId: visitId, notOk });
     const callMsg = !call ? "" : call.action === "created" ? `: service call ${call.number} raised` : call.action === "updated" ? `: service call ${call.number} updated` : ` (service call ${call.number} is already ${call.status})`;
-    target = flashUrl(`/amc/${contractId}`, "ok", `Visit report saved${notOk ? `. ${notOk} item${notOk === 1 ? "" : "s"} need attention${callMsg}` : ""}`);
+    target = flashUrl(`/amc/${contractId}`, "ok", `Visit report saved${notOk ? `. ${notOk} item${notOk === 1 ? " needs" : "s need"} attention${callMsg}` : ""}`);
   } catch (e) {
     target = flashUrl(back, "err", errMsg(e));
   }

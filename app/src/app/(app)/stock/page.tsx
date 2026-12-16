@@ -122,7 +122,7 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
         cell: ({ a }: A) => a.status === "reserved" && (
           <form action={releaseAllocation.bind(null, a.id, "list")} className="relative z-[1]">
             <ConfirmButton size="sm" variant="secondary" stacked pendingText="Releasing…" confirm="Release this reservation? The quantity becomes available again."
-              confirmLabel="Yes, release">Release</ConfirmButton>
+              confirmLabel="Yes, release" data-opt-remove={st === "reserved" ? "" : undefined}>Release</ConfirmButton>
           </form>
         ) }] : []),
     ];

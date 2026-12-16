@@ -21,7 +21,7 @@ export default async function EditCustomerPage({ params, searchParams }: { param
   if (!c) notFound();
   return (
     <FormPage title={`Edit ${c.name}`} eyebrow="Customer" back={{ href: `/customers/${c.id}`, label: c.name }} notices={<Flash err={sp.err} />}>
-      <CustomerForm action={updateCustomer.bind(null, c.id)} customer={c} cancelHref={`/customers/${c.id}`} />
+      <CustomerForm action={updateCustomer.bind(null, c.id)} customer={c} cancelHref={`/customers/${c.id}`} canSetCreditLimit={user.role === "admin"} />
     </FormPage>
   );
 }

@@ -265,6 +265,48 @@ body {
   .ui-fade-in, .ui-pop, .skeleton, .ui-fade, .ui-drawer, .ui-rise, #main > *, .ui-table > tbody > tr { animation: none; }
 }
 
+/*
+ * Optimistic saves (components/form-pending.tsx): a quick save shows its result the moment it is pressed,
+ * like Sirah OS, and the server's page replaces it when the save finishes. A failed save redirects back with
+ * the real state and an error toast, so whatever was hidden or flipped here comes back by itself.
+ *
+ * Remove: a row with data-opt-row (or any table row) fades out and folds away while its data-opt-remove button
+ * is saving, or, for a bulk button with data-opt-remove-checked, every row in that form with a ticked checkbox.
+ */
+/* The height cap starts only once the row is invisible, so a tall card is never visibly cropped. */
+@keyframes ui-leave {
+  0% { opacity: 1; }
+  45% { opacity: 0; transform: translateX(8px); max-height: none; }
+  46% { opacity: 0; transform: translateX(8px); max-height: 14rem; }
+  100% { opacity: 0; transform: translateX(8px); max-height: 0; padding-top: 0; padding-bottom: 0; margin-top: 0; margin-bottom: 0; border-top-width: 0; border-bottom-width: 0; }
+}
+/* Table rows ignore max-height, so they fade and then collapse. */
+@keyframes ui-leave-row { 0% { opacity: 1; } 99% { opacity: 0; } 100% { opacity: 0; visibility: collapse; } }
+[data-opt-row]:has([data-opt-remove][data-pending]),
+form:has([data-opt-remove-checked][data-pending]) [data-opt-row]:has(input[type="checkbox"]:checked) {
+  overflow: hidden; pointer-events: none;
+  animation: ui-leave 0.3s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+tr:has([data-opt-remove][data-pending]),
+form:has([data-opt-remove-checked][data-pending]) tr:has(input[type="checkbox"]:checked) {
+  pointer-events: none;
+  animation: ui-leave-row 0.2s ease-out forwards;
+}
+/*
+ * Flip: inside a data-opt-scope (or a table row) whose data-opt-flip button is saving, the parts marked
+ * data-opt-when="idle" (today's state) hide and the parts marked "pending" (the state after the save) show.
+ * The wrappers are display: contents so the badge or icon inside keeps its own layout.
+ */
+[data-opt-when] { display: contents; }
+[data-opt-when="pending"],
+:is([data-opt-scope], tr):has([data-opt-flip][data-pending]) [data-opt-when="idle"] { display: none; }
+:is([data-opt-scope], tr):has([data-opt-flip][data-pending]) [data-opt-when="pending"] { display: contents; }
+
+@media (prefers-reduced-motion: reduce) {
+  :is([data-opt-row], tr):has([data-opt-remove][data-pending]),
+  form:has([data-opt-remove-checked][data-pending]) :is([data-opt-row], tr):has(input[type="checkbox"]:checked) { animation: none; display: none; }
+}
+
 /* Bottom safe area on phones with a home indicator. */
 .pb-safe { padding-bottom: max(1.5rem, env(safe-area-inset-bottom)); }
 

@@ -27,7 +27,7 @@ const schema = z.object({
 
 function safeBack(v: FormDataEntryValue | null, fallback: string) {
   const s = typeof v === "string" ? v : "";
-  return /^\/[a-z0-9/_\-?=&%.]*$/i.test(s) && !s.startsWith("//") ? s : fallback;
+  return /^\/[a-z0-9/_\-?=&%.+]*$/i.test(s) && !s.startsWith("//") ? s : fallback;
 }
 function withMsg(path: string, key: "ok" | "err", msg: string) {
   const clean = path.replace(/([?&])(ok|err)=[^&]*/g, "$1").replace(/[?&]+$/, "").replace(/\?&/, "?");

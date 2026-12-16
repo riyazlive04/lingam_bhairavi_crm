@@ -8,6 +8,7 @@ import { useMemo, useState } from "react";
 import { Search, Trash2 } from "lucide-react";
 import { SubmitButton } from "@/components/submit-button";
 import { Field, Input, Select, Textarea, cx } from "@/components/ui";
+import { useKeepOnError } from "@/components/form-restore";
 import { Callout, FormFooter, FormSection, LineItemsTable, MoneySummary, li } from "@/components/patterns";
 import { fmtDate, money, qty as fmtQty, round2 } from "@/lib/format";
 import type { PFItem, PFProject } from "../../purchases/_components/purchase-form";
@@ -65,6 +66,10 @@ export function PurchaseOrderForm({ action, id, vendors, projects, salesOrders, 
   const [lines, setLines] = useState<POFLine[]>(() =>
     initial.lines.map((l) => (l.rate > 0 || l.rateTouched ? l : { ...l, rate: buyRate(vendorRates, initial.vendorId ? String(initial.vendorId) : "", items.find((i) => i.id === l.itemId)) })));
   const [search, setSearch] = useState("");
+  // A refused save (?err=) brings the PO back as it was typed (form-restore.tsx).
+  useKeepOnError("vendor-po", { vendorId, poDate, salesOrderId, projectId, lines }, (s) => {
+    setVendorId(s.vendorId); setPoDate(s.poDate); setSalesOrderId(s.salesOrderId); setProjectId(s.projectId); setLines(s.lines);
+  });
   const itemById = useMemo(() => new Map(items.map((i) => [i.id, i])), [items]);
   const soLinked = lines.some((l) => l.salesOrderLineId != null);
 

@@ -11,7 +11,7 @@ describe("settingsFormFailure", () => {
   it("names the failing field and keeps the flash-style message", () => {
     const r = Schema.safeParse({ bankIfsc: "BAD" });
     const s = settingsFormFailure(SETTINGS_FORM_IDLE, r.error);
-    expect(s).toEqual({ seq: 1, error: "bankIfsc: IFSC must look like SBIN0001234", field: "bankIfsc", fieldError: "IFSC must look like SBIN0001234" });
+    expect(s).toEqual({ seq: 1, error: "IFSC must look like SBIN0001234", field: "bankIfsc", fieldError: "IFSC must look like SBIN0001234" });
   });
 
   it("increments seq on every failure, even with the same message", () => {

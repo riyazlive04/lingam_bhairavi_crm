@@ -68,6 +68,8 @@ export async function savePurchaseOrder(fd: FormData) {
     if (!lines.length) throw new PoError("Add at least one line with a quantity");
     if (h.expectedDate && h.expectedDate < h.poDate) throw new PoError("Expected delivery can't be before the PO date");
     if (h.poDate > todayIST(1)) throw new PoError("PO date can't be in the future");
+    // A draft may leave a rate blank; a PO going to the vendor needs the agreed price on every line.
+    if (h.intent === "send" && lines.some((l) => !(l.rate > 0))) throw new PoError("Enter the agreed price on every line before sending the PO");
 
     const db = await getDb();
     let existing: typeof purchaseOrders.$inferSelect | undefined;
@@ -173,6 +175,9 @@ export async function markPoSent(fd: FormData) {
     const [{ n }] = await db.select({ n: sql<number>`count(*)`.mapWith(Number) }).from(purchaseOrderLines)
       .where(and(eq(purchaseOrderLines.poId, id), sql`${purchaseOrderLines.qty} > 0`));
     if (!n) throw new PoError("This PO has no lines. Edit it and add items first");
+    const [{ unpriced }] = await db.select({ unpriced: sql<number>`count(*)`.mapWith(Number) }).from(purchaseOrderLines)
+      .where(and(eq(purchaseOrderLines.poId, id), sql`${purchaseOrderLines.qty} > 0`, sql`${purchaseOrderLines.rate} <= 0`));
+    if (unpriced) throw new PoError("Enter the agreed price on every line before sending the PO. Edit the PO first");
     const marked = await db.transaction(async (tx) => {
       const r = await tx.update(purchaseOrders).set({ status: "sent" }).where(and(eq(purchaseOrders.id, id), eq(purchaseOrders.status, "draft"))).returning({ id: purchaseOrders.id });
       if (!r.length) throw new PoError("Someone else just changed this PO. Please reload");

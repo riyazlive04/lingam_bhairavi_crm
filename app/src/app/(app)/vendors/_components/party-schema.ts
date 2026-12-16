@@ -1,17 +1,24 @@
 import { z } from "zod";
+import { PHONE_MESSAGE, isValidPhone } from "@/lib/phone";
+import { isValidGstin } from "@/lib/tally/xml";
 
 /** Shared zod pieces for vendor / customer forms. */
 export const optStr = (max: number) => z.string().trim().max(max).optional().transform((v) => (v ? v : null));
 export const optEmail = z.union([z.literal(""), z.string().trim().email("Invalid email").max(160)]).optional().transform((v) => (v ? v : null));
 export const optGstin = z.union([
   z.literal(""),
-  z.string().trim().toUpperCase().regex(/^[0-9]{2}[A-Z0-9]{10}[0-9A-Z]{3}$/, "GSTIN must be 15 characters (e.g. 33ABCDE1234F1Z5)"),
+  // Same rule Tally sync uses (lib/tally/xml.ts), so a GSTIN saved here never blocks the sync later.
+  z.string().trim().toUpperCase().refine(isValidGstin, "Enter a valid GSTIN: 15 characters, state code first (e.g. 33ABCDE1234F1Z5)"),
+]).optional().transform((v) => (v ? v : null));
+export const optPhone = z.union([
+  z.literal(""),
+  z.string().trim().max(30).refine(isValidPhone, PHONE_MESSAGE),
 ]).optional().transform((v) => (v ? v : null));
 
 export const partyBase = {
   name: z.string().trim().min(1, "Name is required").max(200),
   contactPerson: optStr(120),
-  phone: optStr(30),
+  phone: optPhone,
   email: optEmail,
   gstin: optGstin,
   address: optStr(2000),
