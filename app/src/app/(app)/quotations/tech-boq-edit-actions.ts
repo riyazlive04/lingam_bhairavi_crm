@@ -15,6 +15,7 @@ import { getSession } from "@/lib/auth";
 import { audit } from "@/lib/audit";
 import { publicError } from "@/lib/errors";
 import { round2 } from "@/lib/format";
+import { measuredRemark } from "@/lib/boq-measure";
 import { approvalAfterChange, approvalReasons, computeQuoteTotals, getPricingSettings, parseApprovalStatus } from "@/lib/pricing";
 import { isQuoteLocked } from "@/lib/price-controls";
 import { canApproveTechBoq, canWrite } from "@/lib/rbac";
@@ -51,7 +52,8 @@ export async function saveTechBoqLines(form: FormData) {
       const qty = num(form.get(`qty_${l.id}`));
       if (!Number.isFinite(qty) || qty < 0) throw new Error(`Enter a quantity of 0 or more for "${l.description.slice(0, 60)}"`);
       const description = text(form.get(`desc_${l.id}`), 2000) || l.description;
-      kept.push({ ...l, qty: round2(qty), description, uom: text(form.get(`uom_${l.id}`), 20) || l.uom, remarks: text(form.get(`rem_${l.id}`), 1000) || null });
+      const remarks = measuredRemark(text(form.get(`rem_${l.id}`), 1000) || null, Number(l.qty), round2(qty));
+      kept.push({ ...l, qty: round2(qty), description, uom: text(form.get(`uom_${l.id}`), 20) || l.uom, remarks });
     }
     // new lines: matched to the item master by name when possible (so Sales gets the item's rates)
     const names = form.getAll("new_desc").map((v) => text(v, 2000));

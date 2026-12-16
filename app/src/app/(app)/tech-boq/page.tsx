@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { ClipboardCheck, FilePlus2 } from "lucide-react";
 import { getDb } from "@/db";
-import { customers, quotationLines, quotations, siteSurveys } from "@/db/schema";
+import { customers, leads, quotationLines, quotations, siteSurveys } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
 import { canReadTechBoq, canWrite } from "@/lib/rbac";
 import { fmtDate } from "@/lib/format";
@@ -36,8 +36,10 @@ export default async function TechBoqListPage() {
   // v6: the engineer creates the BOQ from an owner-approved survey
   const canCreate = user.role === "engineer" || canWrite(user.role, "quotations");
   const ready = canCreate
-    ? await db.select({ id: siteSurveys.id, number: siteSurveys.number, projectName: siteSurveys.projectName, siteAddress: siteSurveys.siteAddress, customer: customers.name })
-        .from(siteSurveys).leftJoin(customers, eq(customers.id, siteSurveys.customerId))
+    ? await db.select({ id: siteSurveys.id, number: siteSurveys.number, projectName: siteSurveys.projectName, siteAddress: siteSurveys.siteAddress,
+        // a survey started from a lead has no customer yet: show the lead's company (or name)
+        customer: sql<string | null>`coalesce(${customers.name}, ${leads.company}, ${leads.name})` })
+        .from(siteSurveys).leftJoin(customers, eq(customers.id, siteSurveys.customerId)).leftJoin(leads, eq(leads.id, siteSurveys.leadId))
         .where(and(eq(siteSurveys.status, "approved"), isNull(siteSurveys.quotationId))).orderBy(asc(siteSurveys.id)).limit(100)
     : [];
 

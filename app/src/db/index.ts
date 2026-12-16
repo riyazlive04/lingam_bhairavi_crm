@@ -221,9 +221,10 @@ async function init(): Promise<DB> {
   if (Number(rows[0]?.n ?? 0) === 0) {
     const { seed } = await import("./seed");
     await seed(db);
-  } else {
-    await upgradeExisting(db);
   }
+  // also after a fresh seed: the steps seed() does not cover (TNFRS rows, Master BOQ, AMC links) are flag-guarded,
+  // so a new database gets them on its first boot instead of only after a restart
+  await upgradeExisting(db);
   return db;
 }
 
