@@ -131,17 +131,20 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
     { key: "status", header: "Status", card: "badge", cell: (m) => <StatusPill status={m.status} /> },
   ];
 
+  const noGst = inv.docType === "bill_of_supply";
+  const docLabel = noGst ? "Bill of supply" : "Tax invoice";
   const printBtn = (variant: "primary" | "secondary") => (
-    <LinkButton href={`${base}/print`} variant={variant} data-help="inv-print"><Printer className="icon-sm" aria-hidden /> Print tax invoice</LinkButton>
+    <LinkButton href={`${base}/print`} variant={variant} data-help="inv-print"><Printer className="icon-sm" aria-hidden /> Print {docLabel.toLowerCase()}</LinkButton>
   );
 
   return (
     <DetailPage
       back={{ href: "/billing/invoices", label: "Invoices" }}
-      eyebrow="Tax invoice"
+      eyebrow={docLabel}
       title={inv.number}
       status={<>
         <StatusPill status={inv.status} />
+        <StatusPill semantic={noGst ? "neutral" : "info"} label={noGst ? "Without GST" : "With GST"} noDot />
         {od > 0 && <StatusPill status="overdue" label={`${od} days overdue`} />}
       </>}
       meta={<>
@@ -202,6 +205,7 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
         </SectionCard></div>
         <SectionCard title="Invoice details">
           <KeyValueGrid columns={1} items={[
+            { label: "Bill type", value: noGst ? "Without GST (bill of supply)" : "With GST (tax invoice)" },
             { label: "Invoice date", value: fmtDate(inv.invoiceDate) },
             { label: "Due date", value: fmtDate(inv.dueDate) },
             { label: "Customer GSTIN", value: c.gstin },

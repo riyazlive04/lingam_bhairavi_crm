@@ -86,7 +86,7 @@ export function AppShell({ user, alertCount, demo, children }: { user: { id?: nu
   const { collapsed, toggle } = useCollapsedGroups();
   const current = navMatch(path);
   const isActive = (href: string) => current?.item.href === href;
-  // Letters only, so "Karthick (Owner)" becomes "KO", not "K(".
+  // Letters only, so "Jagan (Owner)" becomes "JO", not "K(".
   const initials = user.name.replace(/[^\p{L}\s]/gu, " ").split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join("") || "U";
 
   // Ctrl/Cmd + K anywhere opens quick search.

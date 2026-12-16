@@ -1,12 +1,12 @@
 /** Sales invoice list filters, shared by the Invoices page and its Excel download so both always match. */
 import { gte, eq, ilike, inArray, lt, lte, or, type SQL } from "drizzle-orm";
 import { customers, salesInvoices, salesOrders } from "@/db/schema";
-import { OPEN_INVOICE_STATUSES } from "@/lib/billing";
+import { OPEN_INVOICE_STATUSES, gstFilterDocType } from "@/lib/billing";
 import { addDays, addMonths } from "@/lib/format";
 
 export const INVOICE_STATUSES = ["issued", "partially_paid", "paid", "cancelled"] as const;
-export type InvoiceSearch = { q?: string; status?: string; customer?: string; overdue?: string; from?: string; to?: string; period?: string };
-export type InvoiceFilters = { q?: string; status?: string; customerId?: number; overdue: boolean; from?: string; to?: string; period?: PeriodKey };
+export type InvoiceSearch = { q?: string; status?: string; customer?: string; overdue?: string; from?: string; to?: string; period?: string; gst?: string };
+export type InvoiceFilters = { q?: string; status?: string; customerId?: number; overdue: boolean; from?: string; to?: string; period?: PeriodKey; gst?: "with" | "without" };
 
 export const PERIODS = [
   { key: "today", label: "Today" },
@@ -42,7 +42,8 @@ export function parseInvoiceFilters(sp: InvoiceSearch, today: string): InvoiceFi
   let to = isDate(sp.to) ? sp.to : undefined;
   if (period) ({ from, to } = periodRange(period, today));
   else if (from && to && from > to) [from, to] = [to, from];
-  return { q: sp.q?.trim() || undefined, status, customerId: Number(sp.customer) || undefined, overdue: sp.overdue === "1", from, to, period };
+  const gst = sp.gst === "with" || sp.gst === "without" ? sp.gst : undefined;
+  return { q: sp.q?.trim() || undefined, status, customerId: Number(sp.customer) || undefined, overdue: sp.overdue === "1", from, to, period, gst };
 }
 
 /** WHERE conditions. The query must left-join customers and salesOrders (search uses their columns). */
@@ -54,6 +55,8 @@ export function invoiceWhere(f: InvoiceFilters, today: string): SQL[] {
     where.push(inArray(salesInvoices.status, [...OPEN_INVOICE_STATUSES]));
     where.push(lt(salesInvoices.dueDate, today));
   }
+  const docType = gstFilterDocType(f.gst);
+  if (docType) where.push(eq(salesInvoices.docType, docType));
   if (f.from) where.push(gte(salesInvoices.invoiceDate, f.from));
   if (f.to) where.push(lte(salesInvoices.invoiceDate, f.to));
   if (f.q) {
@@ -67,7 +70,7 @@ export function invoiceWhere(f: InvoiceFilters, today: string): SQL[] {
 export function invoiceQuery(f: InvoiceFilters, patch: Record<string, string | undefined> = {}) {
   const base: Record<string, string | undefined> = {
     q: f.q, status: f.status, customer: f.customerId ? String(f.customerId) : undefined, overdue: f.overdue ? "1" : undefined,
-    period: f.period, from: f.period ? undefined : f.from, to: f.period ? undefined : f.to,
+    gst: f.gst, period: f.period, from: f.period ? undefined : f.from, to: f.period ? undefined : f.to,
   };
   const p = new URLSearchParams();
   for (const [k, v] of Object.entries({ ...base, ...patch })) if (v) p.set(k, v);

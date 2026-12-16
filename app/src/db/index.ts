@@ -159,6 +159,14 @@ async function upgradeExisting(db: DB) {
   } catch (e) {
     console.error("[db] AMC invoice link step failed (boot continues):", e);
   }
+  try {
+    // v6: the owner is Jagan. Rename the demo owner login once, only while it still has the old demo name
+    const { and, eq } = await import("drizzle-orm");
+    await db.update(schema.users).set({ name: "Jagan (Owner)" })
+      .where(and(eq(schema.users.email, "admin@lbe.demo"), eq(schema.users.name, "Karthick (Owner)")));
+  } catch (e) {
+    console.error("[db] owner rename step failed (boot continues):", e);
+  }
 }
 
 async function init(): Promise<DB> {

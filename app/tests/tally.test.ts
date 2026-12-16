@@ -160,6 +160,22 @@ describe("sign conventions and balance", () => {
     expect(amountOf(fallback, "Local Sales @18%")).toBe(10000);
     for (const v of [local, inter, cn, pur, fallback]) expect(voucherBalance(v)).toBe(0);
   });
+  it("a bill of supply (without GST) has no GST lines and uses the 'sales without GST' ledger when one is set", () => {
+    const bos = { subtotal: 10000, taxAmount: 0, total: 10000, noGst: true, number: "LBE/BOS/2026-27/0001" };
+    const plain = buildTradeVoucher(sale(bos), opts);
+    expect(amountOf(plain, "Sales Account")).toBe(10000);
+    for (const l of ["Output CGST", "Output SGST", "Output IGST"]) expect(amountOf(plain, l)).toBeUndefined();
+    expect(plain.narration).toMatch(/^Bill of supply LBE\/BOS/);
+    const L = { ...DEFAULT_LEDGERS, salesInterstate: "Igst Sales @18%", salesNoGst: "Exempt Sales" };
+    const own = buildTradeVoucher(sale({ ...bos, partyGstin: KA_GSTIN }), { ...opts, ledgers: L });
+    expect(amountOf(own, "Exempt Sales")).toBe(10000);
+    expect(amountOf(own, "Igst Sales @18%")).toBeUndefined();
+    const cn = buildTradeVoucher(sale({ ...bos, kind: "credit_note", reference: "LBE/BOS/2026-27/0001" }), { ...opts, ledgers: L });
+    expect(amountOf(cn, "Exempt Sales")).toBe(-10000);
+    // a normal tax invoice is untouched by the setting
+    expect(amountOf(buildTradeVoucher(sale(), { ...opts, ledgers: L }), "Sales Account")).toBe(10000);
+    for (const v of [plain, own, cn]) expect(voucherBalance(v)).toBe(0);
+  });
   it("round off takes the paise so every voucher balances", () => {
     const v = buildTradeVoucher(sale({ subtotal: 10000.4, taxAmount: 1800.07, total: 11800 }), opts);
     expect(amountOf(v, "Round Off")).toBe(-0.47);

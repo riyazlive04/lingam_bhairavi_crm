@@ -7,7 +7,7 @@ import { requireUser } from "@/lib/auth";
 import { canWrite } from "@/lib/rbac";
 import { PAYMENT_MODES } from "@/lib/constants";
 import { fmtDate, money, round2, todayIST } from "@/lib/format";
-import { openPurchaseInvoices, receiptNumber } from "@/lib/billing";
+import { gstFilterDocType, openPurchaseInvoices, receiptNumber } from "@/lib/billing";
 import { Field, Flash, Input, LinkButton, Select } from "@/components/ui";
 import {
   FilterPills, ListEmpty, ListFilters, ListPage, Metric, MetricStrip, ResponsiveTable, SectionCard, StatusPill, type Column,
@@ -19,7 +19,7 @@ import { BillingTabs } from "../_components/billing-tabs";
 export const metadata = { title: "Payments" };
 const isDate = (s?: string) => !!s && /^\d{4}-\d{2}-\d{2}$/.test(s);
 
-export default async function PaymentsPage({ searchParams }: { searchParams: Promise<{ direction?: string; mode?: string; from?: string; to?: string; ok?: string; err?: string }> }) {
+export default async function PaymentsPage({ searchParams }: { searchParams: Promise<{ direction?: string; mode?: string; from?: string; to?: string; gst?: string; ok?: string; err?: string }> }) {
   const user = await requireUser("billing");
   const sp = await searchParams;
   const db = await getDb();
@@ -28,15 +28,19 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Pro
   const mode = (PAYMENT_MODES as readonly string[]).includes(sp.mode ?? "") ? sp.mode : undefined;
   const from = isDate(sp.from) ? sp.from : undefined;
   const to = isDate(sp.to) ? sp.to : undefined;
+  // With / Without GST: customer receipts against a tax invoice or a bill of supply (advances and vendor payments drop out)
+  const gst = sp.gst === "with" || sp.gst === "without" ? sp.gst : undefined;
+  const gstDoc = gstFilterDocType(gst);
 
   const where: SQL[] = [];
+  if (gstDoc) where.push(eq(salesInvoices.docType, gstDoc));
   if (direction) where.push(eq(payments.direction, direction));
   if (mode) where.push(eq(payments.mode, mode));
   if (from) where.push(gte(payments.date, from));
   if (to) where.push(lte(payments.date, to));
   const rows = await db
     .select({
-      p: payments, customerName: customers.name, vendorName: vendors.name, siNumber: salesInvoices.number, piNumber: purchaseInvoices.invoiceNo,
+      p: payments, customerName: customers.name, vendorName: vendors.name, siNumber: salesInvoices.number, siDocType: salesInvoices.docType, piNumber: purchaseInvoices.invoiceNo,
     })
     .from(payments)
     .leftJoin(customers, eq(customers.id, payments.customerId))
@@ -50,10 +54,10 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Pro
   const totOut = round2(rows.filter((r) => r.p.direction === "out").reduce((s, r) => s + Number(r.p.amount), 0));
   const write = canWrite(user.role, "billing");
   const openPI = write ? await openPurchaseInvoices(db, { today }) : [];
-  const filtered = !!(direction || mode || from || to);
+  const filtered = !!(direction || mode || from || to || gst);
   const qs = (patch: Record<string, string | undefined>) => {
     const p = new URLSearchParams();
-    for (const [k, v] of Object.entries({ direction, mode, from, to, ...patch })) if (v) p.set(k, v);
+    for (const [k, v] of Object.entries({ direction, mode, from, to, gst, ...patch })) if (v) p.set(k, v);
     const s = p.toString();
     return s ? `/billing/payments?${s}` : "/billing/payments";
   };
@@ -76,8 +80,8 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Pro
     },
     {
       key: "against", header: "Against",
-      cell: ({ p, siNumber, piNumber }) => p.salesInvoiceId
-        ? <Link href={`/billing/invoices/${p.salesInvoiceId}`} className="text-brand-700 hover:underline dark:text-brand-300">{siNumber}</Link>
+      cell: ({ p, siNumber, siDocType, piNumber }) => p.salesInvoiceId
+        ? <><Link href={`/billing/invoices/${p.salesInvoiceId}`} className="text-brand-700 hover:underline dark:text-brand-300">{siNumber}</Link>{siDocType === "bill_of_supply" && <span className="ml-1 text-caption text-ink-soft">(without GST)</span>}</>
         : piNumber ?? (p.isAdvance ? (p.allocatedAmount ? `${money(p.allocatedAmount)} applied` : "Not applied yet") : "-"),
     },
     { key: "mode", header: "Mode", priority: 3, className: "uppercase", cell: ({ p }) => p.mode },
@@ -140,7 +144,12 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Pro
             { label: "Received", href: qs({ direction: "in" }), active: direction === "in" },
             { label: "Paid", href: qs({ direction: "out" }), active: direction === "out" },
           ]} /></div>
-          <div data-help="pmt-filters"><ListFilters searchName={false} clearHref={qs({ mode: undefined, from: undefined, to: undefined })} activeCount={activeFilters} hidden={{ direction }}>
+          <div data-help="pmt-gst"><FilterPills label="Filter by GST" items={[
+            { label: "With and without GST", href: qs({ gst: undefined }), active: !gst },
+            { label: "Against GST bills", href: qs({ gst: "with", direction: "in" }), active: gst === "with" },
+            { label: "Against bills without GST", href: qs({ gst: "without", direction: "in" }), active: gst === "without" },
+          ]} /></div>
+          <div data-help="pmt-filters"><ListFilters searchName={false} clearHref={qs({ mode: undefined, from: undefined, to: undefined })} activeCount={activeFilters} hidden={{ direction, gst }}>
             <Select name="mode" defaultValue={mode ?? ""} aria-label="Mode">
               <option value="">All modes</option>
               {PAYMENT_MODES.map((m) => <option key={m} value={m}>{m.toUpperCase()}</option>)}

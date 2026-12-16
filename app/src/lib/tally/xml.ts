@@ -141,6 +141,8 @@ export type TallyLedgerNames = {
   sales: string; purchase: string;
   /** Optional separate ledgers for inter-state (IGST) sales and purchases, e.g. "Igst Sales @18%". Blank = use sales / purchase. */
   salesInterstate: string; purchaseInterstate: string;
+  /** Optional ledger for bills of supply (sales without GST), e.g. "Exempt Sales". Blank = use the sales ledgers above. */
+  salesNoGst: string;
   cgstOutput: string; sgstOutput: string; igstOutput: string;
   cgstInput: string; sgstInput: string; igstInput: string;
   roundOff: string; cash: string; bank: string;
@@ -151,7 +153,7 @@ export type TallyVoucherTypes = {
 };
 
 export const DEFAULT_LEDGERS: TallyLedgerNames = {
-  sales: "Sales Account", purchase: "Purchase Account", salesInterstate: "", purchaseInterstate: "",
+  sales: "Sales Account", purchase: "Purchase Account", salesInterstate: "", purchaseInterstate: "", salesNoGst: "",
   cgstOutput: "Output CGST", sgstOutput: "Output SGST", igstOutput: "Output IGST",
   cgstInput: "Input CGST", sgstInput: "Input SGST", igstInput: "Input IGST",
   roundOff: "Round Off", cash: "Cash", bank: "Bank Account",
@@ -327,6 +329,8 @@ export type TradeDoc = {
   total: number;
   lines: DocLine[];
   notes?: string | null;
+  /** v6: a bill of supply (sales without GST), or a credit note against one: posts to the "sales without GST" ledger when set */
+  noGst?: boolean;
 };
 
 export type CashDoc = {
@@ -372,7 +376,7 @@ export function buildTradeVoucher(doc: TradeDoc, o: BuildOptions): VoucherModel 
   const inter = isInterState(o.companyState, { gstin: doc.partyGstin, state: doc.partyState });
   // Inter-state documents go to the IGST sales/purchase ledger when the company keeps one (e.g. "Igst Sales @18%").
   const mainLedger = output
-    ? (inter && L.salesInterstate ? L.salesInterstate : L.sales)
+    ? (doc.noGst && L.salesNoGst ? L.salesNoGst : inter && L.salesInterstate ? L.salesInterstate : L.sales)
     : (inter && L.purchaseInterstate ? L.purchaseInterstate : L.purchase);
   const total = r2(doc.total);
   const tax = r2(doc.taxAmount);
@@ -413,7 +417,7 @@ export function buildTradeVoucher(doc: TradeDoc, o: BuildOptions): VoucherModel 
 
   const typeName = { sales: o.voucherTypes.sales, purchase: o.voucherTypes.purchase, credit_note: o.voucherTypes.creditNote, debit_note: o.voucherTypes.debitNote }[doc.kind];
   const head = {
-    sales: `Sales invoice ${doc.number}`,
+    sales: `${doc.noGst ? "Bill of supply" : "Sales invoice"} ${doc.number}`,
     purchase: `Supplier bill ${doc.reference || doc.number}`,
     credit_note: `Credit note ${doc.number}${doc.reference ? ` against ${doc.reference}` : ""}`,
     debit_note: `Debit note ${doc.number}${doc.reference ? ` against ${doc.reference}` : ""}`,

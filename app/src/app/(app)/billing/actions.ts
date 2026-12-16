@@ -16,7 +16,7 @@ import { billingSchedule } from "@/lib/amc";
 import { refreshNextBillingDate } from "@/lib/amc-billing";
 import { nextNumber } from "@/lib/sequence";
 import {
-  BillingError, PAID_TOLERANCE, applyAdvanceToInvoice, buildReminderEmail, buildStatementEmail, customerLedger, getCompany, invoiceStatusFor,
+  BillingError, INVOICE_DOC_TYPES, PAID_TOLERANCE, applyAdvanceToInvoice, buildReminderEmail, buildStatementEmail, customerLedger, getCompany, invoiceStatusFor,
   openSalesInvoices, outstandingOf,
 } from "@/lib/billing";
 import { creditedQtyByOrderLine } from "@/lib/returns";
@@ -63,6 +63,8 @@ const invHeader = z.object({
   /** set when billing an AMC contract: the invoice is tied to one billing period (amcPeriod, 1-based) so it cannot be billed twice */
   amcId: optId,
   amcPeriod: optId,
+  /** v6: tax_invoice (with GST) or bill_of_supply (without GST) */
+  docType: z.preprocess((v) => (v === "" || v == null ? "tax_invoice" : v), z.enum(INVOICE_DOC_TYPES, { message: "Choose With GST or Without GST" })),
 });
 
 export async function createInvoice(form: FormData) {
@@ -71,7 +73,10 @@ export async function createInvoice(form: FormData) {
   const orderIdRaw = form.get("orderId");
   try {
     const h = invHeader.parse(Object.fromEntries(form));
-    const lines = z.array(invLine).min(1, "Add at least one line with quantity").parse(JSON.parse(String(form.get("lines") ?? "[]")));
+    const parsedLines = z.array(invLine).min(1, "Add at least one line with quantity").parse(JSON.parse(String(form.get("lines") ?? "[]")));
+    // A bill of supply carries no GST on any line, whatever the item's usual rate is.
+    const noGst = h.docType === "bill_of_supply";
+    const lines = noGst ? parsedLines.map((l) => ({ ...l, gstRate: 0 })) : parsedLines;
     const db = await getDb();
     const [cust] = await db.select().from(customers).where(eq(customers.id, h.customerId));
     if (!cust) throw new UserError("Customer not found");
@@ -131,10 +136,10 @@ export async function createInvoice(form: FormData) {
       const taxAmount = round2(priced.reduce((s, l) => s + (l.amount * l.gstRate) / 100, 0));
       const total = round2(subtotal + taxAmount);
 
-      const number = await nextNumber(tx as unknown as DB, "sales_invoice", h.invoiceDate);
+      const number = await nextNumber(tx as unknown as DB, noGst ? "bill_of_supply" : "sales_invoice", h.invoiceDate);
       const [inv] = await tx.insert(salesInvoices).values({
         number, customerId: h.customerId, orderId: h.orderId ?? null, projectId, invoiceDate: h.invoiceDate, dueDate,
-        subtotal, taxAmount, total, paidAmount: 0, status: "issued", notes: h.notes, createdBy: user.id,
+        subtotal, taxAmount, total, paidAmount: 0, status: "issued", notes: h.notes, createdBy: user.id, docType: h.docType,
         amcContractId: h.amcId ?? null, amcPeriodIndex: h.amcId ? h.amcPeriod ?? null : null,
       }).returning({ id: salesInvoices.id });
       await tx.insert(salesInvoiceLines).values(priced.map((l) => ({
@@ -156,7 +161,7 @@ export async function createInvoice(form: FormData) {
       if (h.amcId) await refreshNextBillingDate(tx, h.amcId);
       return { id: inv.id, number, total };
     });
-    await audit(db, user.id, "create", "sales_invoice", res.id, { number: res.number, total: res.total, orderId: h.orderId, lines: lines.length, amcId: h.amcId, amcPeriod: h.amcPeriod, serviceCallId: h.serviceCallId });
+    await audit(db, user.id, "create", "sales_invoice", res.id, { number: res.number, docType: h.docType, total: res.total, orderId: h.orderId, lines: lines.length, amcId: h.amcId, amcPeriod: h.amcPeriod, serviceCallId: h.serviceCallId });
     if (h.serviceCallId) revalidatePath(`/service-calls/${h.serviceCallId}`);
     if (h.amcId) revalidatePath(`/amc/${h.amcId}`);
     revalidatePath("/billing");

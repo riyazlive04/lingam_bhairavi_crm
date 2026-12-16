@@ -46,7 +46,7 @@ Tally/Vyapar stay as the statutory accounts system (see Out of scope and Q-11).
 
 | Role (system) | Persona at Linga Bhairavi | Main goals | Key screens |
 |---|---|---|---|
-| `admin` (Owner) | Proprietor and partners (Karthick, partner; Jagan sir, role to confirm) | See pipeline, margins, collections and pending deliveries; approve; control prices and markups | Home, quotation approvals, Reports & profit, Automation agents, all modules, Settings & users |
+| `admin` (Owner) | Owner: Jagan sir (proprietor); Karthick (partner) | See pipeline, margins, collections and pending deliveries; approve; control prices and markups | Home, quotation approvals, Reports & profit, Automation agents, all modules, Settings & users |
 | `sales` | Sales and estimation staff who prepare BOQs and quotations | Quote fast with correct prices; follow up; convert | Customers, BOQ templates, Quotations, Import BOQ, Follow-ups, Orders & delivery, Returns, AMC, Service calls, Refills |
 | `purchase` | Purchase staff buying each item from 3 or 4 suppliers | Record supplier invoices, keep vendor rates current, get material to sites | Purchase orders, Purchase invoices, Vendors, Item & price master, Returns (debit notes) |
 | `accounts` | Accounts staff (who also maintain Tally/Vyapar) | Raise invoices, record payments, chase outstanding, approve expenses | Billing & outstanding, Advances, Returns (credit notes), Reports & profit, Expenses |

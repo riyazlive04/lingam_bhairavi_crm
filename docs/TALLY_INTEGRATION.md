@@ -108,6 +108,7 @@ Before the first live sync, these ledgers must exist in Tally with the names typ
 
 - Sales and Purchase ledgers (with GST applicability set, if Tally is to compute GST returns from them)
 - Optional inter-state Sales and Purchase ledgers (for example "Igst Sales @18%"). Documents whose place of supply is outside Tamil Nadu post there; left blank, they use the main Sales or Purchase ledger. Credit and debit notes follow the original document's side
+- Optional **Sales without GST** ledger (for example "Sales Exempt"). Bills of supply (LBE/BOS series, no GST) post there with no tax lines; left blank, they use the Sales ledger. Credit notes against a bill of supply follow it.
 - Output CGST, Output SGST, Output IGST (Duties and Taxes, type of duty GST, tax type Central, State, Integrated)
 - Input CGST, Input SGST, Input IGST
 - Round off (Indirect Expenses or Indirect Incomes)
@@ -116,6 +117,22 @@ Before the first live sync, these ledgers must exist in Tally with the names typ
 Sundry Debtors and Sundry Creditors must have "Maintain balances bill-by-bill" on. Voucher type names can be changed in Settings if the client renamed them. For item invoices, every unit of measure (Nos, Mtr, Set and so on) must exist in Tally.
 
 ## 6. How to connect
+
+### Tally on an office PC (recommended): the LBE Tally Connector
+
+The connector is a small PowerShell program (`app/public/tally-connector.ps1`) installed on the PC that runs Tally. It only makes outgoing HTTPS calls to the CRM and only talks to Tally on `127.0.0.1:9000`, so nothing is opened on the router and Tally gets no public address.
+
+- **Protocol:** `GET /api/tally-agent/poll` returns the next XML message for Tally, or tells the connector when to check in again. `POST /api/tally-agent/reply` returns Tally's answer, and carries the next message while a sync is running. The sync engine runs unchanged on the server through `relayTransport` (`app/src/lib/tally/agent.ts`). Messages wait in `tally_agent_jobs`, and are deleted after a day.
+- **Key:** one random key per connector. It is shown once, inside the downloaded file, and stored only as a SHA-256 hash. "Download a new connector file" replaces it; "Remove connector" revokes it.
+- **When it syncs:**
+  - Sync now and Preview sync from any logged-in computer start at the connector's next check-in, every 10 seconds from 7 AM to 9 PM and every 10 minutes at night.
+  - Automatic sync runs every 15, 30, 60 (default) or 120 minutes during office hours, or daily only.
+  - The 8:00 AM cron hands the daily sync to the PC.
+  - A big first sync continues run after run while it is still sending records. Only one run happens at a time.
+- **Progress:** while a sync runs, the Tally page refreshes itself and shows how many steps Tally has answered.
+- **Install:** on Overview press Set up connector. On the Tally PC, right-click the file and choose Run with PowerShell. It copies itself to `%LOCALAPPDATA%\LBE-Tally-Connector` and registers a logon task. Its log is `connector.log` in the same folder. To remove it, run the file with `-Uninstall`.
+
+### Live mode (a Tally address the CRM calls)
 
 The same steps are on the page under **How to connect**, written for the client's IT person.
 

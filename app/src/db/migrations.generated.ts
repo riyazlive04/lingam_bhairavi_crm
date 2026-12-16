@@ -43,5 +43,13 @@ export const MIGRATIONS: { name: string; sql: string }[] = [
   {
     "name": "0010_v5_amc_visit_calls.sql",
     "sql": "ALTER TABLE \"service_calls\" ADD COLUMN \"amc_visit_id\" integer;--> statement-breakpoint\nCREATE UNIQUE INDEX \"sc_amc_visit_uq\" ON \"service_calls\" USING btree (\"amc_visit_id\") WHERE \"service_calls\".\"amc_visit_id\" is not null;"
+  },
+  {
+    "name": "0011_v6_bill_of_supply.sql",
+    "sql": "ALTER TABLE \"sales_invoices\" ADD COLUMN \"doc_type\" varchar(20) DEFAULT 'tax_invoice' NOT NULL;"
+  },
+  {
+    "name": "0012_v6_tally_connector.sql",
+    "sql": "CREATE TABLE \"tally_agent_jobs\" (\n\t\"id\" serial PRIMARY KEY NOT NULL,\n\t\"status\" varchar(12) DEFAULT 'pending' NOT NULL,\n\t\"request\" text NOT NULL,\n\t\"response\" text,\n\t\"error\" text,\n\t\"created_at\" timestamp with time zone DEFAULT now() NOT NULL,\n\t\"taken_at\" timestamp with time zone,\n\t\"done_at\" timestamp with time zone\n);\n--> statement-breakpoint\nCREATE INDEX \"tally_agent_jobs_status_idx\" ON \"tally_agent_jobs\" USING btree (\"status\",\"id\");"
   }
 ];

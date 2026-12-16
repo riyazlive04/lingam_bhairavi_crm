@@ -95,7 +95,7 @@ export async function seed(db: DB): Promise<void> {
   // ---------------------------------------------------------------- users
   const pw = hashSync("Demo@123", 10);
   const userDefs = [
-    { key: "admin", name: "Karthick (Owner)", email: "admin@lbe.demo", role: "admin", phone: "+91 9442000101" },
+    { key: "admin", name: "Jagan (Owner)", email: "admin@lbe.demo", role: "admin", phone: "+91 9442000101" },
     { key: "sales", name: "Priya Sundaram", email: "sales@lbe.demo", role: "sales", phone: "+91 9442000102" },
     { key: "purchase", name: "Ramesh Kannan", email: "purchase@lbe.demo", role: "purchase", phone: "+91 9442000103" },
     { key: "accounts", name: "Lakshmi Narayanan", email: "accounts@lbe.demo", role: "accounts", phone: "+91 9442000104" },

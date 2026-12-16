@@ -1,0 +1,1 @@
+ALTER TABLE "sales_invoices" ADD COLUMN "doc_type" varchar(20) DEFAULT 'tax_invoice' NOT NULL;

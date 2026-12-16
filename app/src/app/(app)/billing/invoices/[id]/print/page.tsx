@@ -48,20 +48,21 @@ export default async function InvoicePrintPage({ params }: { params: Promise<{ i
   });
   const tax = Number(inv.taxAmount);
   const halfA = round2(tax / 2);
+  const noGst = inv.docType === "bill_of_supply";
 
   const facts: [string, string][] = [];
   if (row.po) facts.push(["Buyer's PO", `${row.po}${row.poDate ? ` dated ${fmtDate(row.poDate)}` : ""}`]);
   if (row.projectName) facts.push(["Project", row.projectName]);
   if (row.site) facts.push(["Site", row.site]);
   // Place of supply follows the customer GSTIN, the same source as the tax type above (and as Tally), so the two always agree.
-  facts.push(["Place of supply", stateFromGstin(c.gstin) || c.state || company.state || "-"], ["Tax", intra ? "CGST + SGST" : "IGST"]);
+  facts.push(["Place of supply", stateFromGstin(c.gstin) || c.state || company.state || "-"], ["Tax", noGst ? "No GST charged" : intra ? "CGST + SGST" : "IGST"]);
   const termDays = inv.dueDate && inv.invoiceDate ? Math.max(0, daysBetween(inv.invoiceDate, inv.dueDate)) : c.paymentTermsDays;
 
   return (
     <DocumentSheet
       company={{ ...company, logo: branding.logo }}
-      title="Tax invoice"
-      numberLabel="Invoice no."
+      title={noGst ? "Bill of supply" : "Tax invoice"}
+      numberLabel={noGst ? "Bill no." : "Invoice no."}
       number={inv.number}
       date={fmtDate(inv.invoiceDate)}
       meta={[["Due date", fmtDate(inv.dueDate)]]}
@@ -73,7 +74,7 @@ export default async function InvoicePrintPage({ params }: { params: Promise<{ i
       <div data-help="inv-print-lines"><DocTable>
         <thead>
           <tr>
-            <th>#</th><th>Description</th><th>HSN/SAC</th><th className="num">Qty</th><th className="num">Rate</th><th className="num">Taxable value</th><th className="num">GST %</th>
+            <th>#</th><th>Description</th><th>HSN/SAC</th><th className="num">Qty</th><th className="num">Rate</th><th className="num">{noGst ? "Amount" : "Taxable value"}</th>{!noGst && <th className="num">GST %</th>}
           </tr>
         </thead>
         <tbody>
@@ -85,19 +86,20 @@ export default async function InvoicePrintPage({ params }: { params: Promise<{ i
               <td className="num">{qty(l.qty)} {uom ?? ""}</td>
               <td className="num">{money(l.rate)}</td>
               <td className="num">{money(l.amount)}</td>
-              <td className="num">{l.gstRate}%</td>
+              {!noGst && <td className="num">{l.gstRate}%</td>}
             </tr>
           ))}
         </tbody>
       </DocTable></div>
 
       <section data-help="inv-print-totals" className="grid gap-4 sm:grid-cols-2">
-        <GstSummaryTable intra={intra} rows={summary} />
+        {noGst
+          ? <p className="self-start rounded-md border border-line p-3 text-sm"><strong>Bill of supply.</strong> No GST is charged on this bill.</p>
+          : <GstSummaryTable intra={intra} rows={summary} />}
         <DocTotals
-          taxable={Number(inv.subtotal)}
-          {...(intra ? { cgst: halfA, sgst: round2(tax - halfA) } : { igst: tax })}
+          {...(noGst ? {} : { taxable: Number(inv.subtotal), ...(intra ? { cgst: halfA, sgst: round2(tax - halfA) } : { igst: tax }) })}
           total={Number(inv.total)}
-          totalLabel="Invoice total"
+          totalLabel={noGst ? "Bill total" : "Invoice total"}
           note={Number(inv.paidAmount) > 0 ? `Received so far: ${money(inv.paidAmount)}` : undefined}
           words={amountInWords(Number(inv.total))}
         />

@@ -3,10 +3,10 @@
  * Maintainer: Sirah Digital.
  */
 import Link from "@/components/link";
-import { eq } from "drizzle-orm";
-import { BookOpen, Cable, Download, Eye, History, PlugZap, RefreshCw, Scale, Settings2, ShieldCheck } from "lucide-react";
+import { and, eq, gte, sql } from "drizzle-orm";
+import { BookOpen, Cable, Download, Eye, History, MonitorSmartphone, PlugZap, RefreshCw, Scale, Settings2, ShieldCheck, Trash2 } from "lucide-react";
 import { getDb } from "@/db";
-import { customers, tallyLinks } from "@/db/schema";
+import { customers, tallyAgentJobs, tallyLinks } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
 import { canWrite } from "@/lib/rbac";
 import { customerOutstanding } from "@/lib/billing";
@@ -18,13 +18,20 @@ import { Field, Flash, Input, PageHeader, Select } from "@/components/ui";
 import {
   Callout, FormFooter, FormSection, KeyValueGrid, Metric, MetricStrip, ResponsiveTable, SectionCard, StatusPill, Tabs, activeTab, type Column,
 } from "@/components/patterns";
-import { previewTallySyncAction, saveTallySettingsAction, syncTallyNowAction, testTallyConnectionAction } from "./actions";
+import { agentOnline, loadAgentState, lockHeld } from "@/lib/tally/agent";
+import { previewTallySyncAction, removeConnectorAction, saveTallySettingsAction, syncTallyNowAction, testTallyConnectionAction } from "./actions";
+import { AutoRefresh } from "./_components/auto-refresh";
+import { ConnectorSetup } from "./_components/connector-setup";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Tally sync" };
+// Test connection and live-mode Sync now wait for Tally inside the request
+export const maxDuration = 60;
 
 const TABS = ["overview", "settings", "connect"] as const;
-const triggerLabel = (t: string) => (t === "cron" ? "Daily" : "Run by hand");
+const triggerLabel = (t: string) => (t === "cron" ? "Daily" : t === "auto" ? "Automatic" : "Run by hand");
+const MODE_LABEL: Record<string, string> = { demo: "Demo (practice Tally)", agent: "This office PC (LBE Tally Connector)", live: "Live (Tally address)" };
+const AUTO_LABEL: Record<number, string> = { 0: "Daily at 8:00 AM only", 15: "Every 15 minutes", 30: "Every 30 minutes", 60: "Every hour", 120: "Every 2 hours" };
 
 function Check({ name, label, checked, hint, help }: { name: string; label: string; checked: boolean; hint?: string; help?: string }) {
   return (
@@ -43,7 +50,19 @@ export default async function TallyPage({ searchParams }: { searchParams: Promis
   const tab = activeTab(sp.tab, TABS);
   const write = canWrite(user.role, "integrations");
   const db = await getDb();
-  const [cfg, runs, preview] = await Promise.all([loadTallyConfig(db), recentRuns(db, 20), latestPreview(db)]);
+  const [cfg, runs, preview, agent] = await Promise.all([loadTallyConfig(db), recentRuns(db, 20), latestPreview(db), loadAgentState(db)]);
+  const isAgent = cfg.mode === "agent";
+  const online = agentOnline(agent);
+  // a sync handed to the Tally PC is waiting or running: keep the page fresh until it is done
+  const liveRun = runs.find((r) => !r.finishedAt && Date.now() - new Date(r.startedAt).getTime() < 3 * 60_000);
+  const agentBusy = isAgent && (!!agent.requestedAt || lockHeld(agent) || !!liveRun);
+  // live progress: messages Tally has answered since the running sync started
+  const progress = isAgent && liveRun
+    ? (await db.select({
+        done: sql<number>`count(*) filter (where ${tallyAgentJobs.status} = 'done')`.mapWith(Number),
+        failed: sql<number>`count(*) filter (where ${tallyAgentJobs.status} in ('error', 'expired'))`.mapWith(Number),
+      }).from(tallyAgentJobs).where(and(gte(tallyAgentJobs.createdAt, new Date(liveRun.startedAt)))))[0]
+    : null;
   const pv = (preview?.counts ?? {}) as Partial<SyncCounts>;
   const pvPlan = (Array.isArray(pv.plan) ? pv.plan : []) as PlannedRecord[];
   const pvErrors = (Array.isArray(preview?.errors) ? preview.errors : []) as SyncRecordError[];
@@ -116,6 +135,19 @@ export default async function TallyPage({ searchParams }: { searchParams: Promis
         ) : null}
       />
       <Flash ok={sp.ok} err={sp.err} />
+      <AutoRefresh active={agentBusy} />
+      {agentBusy && (
+        <Callout tone="info" title={agent.requestedAt && !lockHeld(agent) ? "Waiting for the Tally PC to start the sync" : "The Tally PC is syncing now"}>
+          {progress && <span className="mb-1 block font-medium text-ink">{progress.done} step{progress.done === 1 ? "" : "s"} done with Tally so far{progress.failed ? `, ${progress.failed} failed` : ""}. Started {fmtDateTime(liveRun!.startedAt)}.</span>}
+          This page updates every few seconds. You can keep working elsewhere; the result appears in the run history.
+        </Callout>
+      )}
+      {isAgent && agent.tokenHash && !online && (
+        <Callout tone="warning" title="The Tally PC is offline">
+          {agent.lastSeenAt ? `Last seen ${fmtDateTime(agent.lastSeenAt)}${agent.host ? ` on ${agent.host}` : ""}. ` : "The connector has not checked in yet. "}
+          Switch on the PC, log in to Windows and open Tally. The connector starts by itself.
+        </Callout>
+      )}
       {cfg.mode === "demo" && (
         <Callout tone="info" title="Demo mode: a practice Tally is used">
           Everything is checked the way Tally checks it, but nothing reaches your real books. Switch to live mode in Settings once your IT person has opened the Tally connection.
@@ -123,7 +155,7 @@ export default async function TallyPage({ searchParams }: { searchParams: Promis
       )}
       {!cfg.enabled && (
         <Callout tone="warning" title="Tally sync is turned off">
-          {write ? "Turn it on in Settings. The daily sync runs at 8:00 AM only while it is on." : "Ask the admin or accounts team to turn it on."}
+          {write ? "Turn it on in Settings. Automatic syncs run only while it is on." : "Ask the admin or accounts team to turn it on."}
         </Callout>
       )}
 
@@ -136,7 +168,7 @@ export default async function TallyPage({ searchParams }: { searchParams: Promis
       {tab === "overview" && (
         <>
           <div data-help="tally-metrics"><MetricStrip>
-            <Metric label="Last sync" value={<span className="text-base leading-8">{last ? fmtDateTime(last.startedAt) : "Never"}</span>} hint={last ? triggerLabel(last.trigger) : "Daily at 08:00 IST"} />
+            <Metric label="Last sync" value={<span className="text-base leading-8">{last ? fmtDateTime(last.startedAt) : "Never"}</span>} hint={last ? triggerLabel(last.trigger) : isAgent ? AUTO_LABEL[cfg.autoSyncMinutes] : "Daily at 08:00 IST"} />
             <Metric label="Sent in last run" value={pushedTotal(lastCounts)} hint={`${lastCounts.skipped ?? 0} unchanged`} />
             <Metric label="Receipts from Tally" value={lastCounts.pulled?.applied ?? 0} hint={lastCounts.pulled?.amount ? money(lastCounts.pulled.amount) : "In the last run"} />
             <Metric label="Balance differences" value={balances ? diffs : "-"} tone={balances ? (diffs ? "warn" : "good") : "default"} hint={balances ? "Customers that differ" : "After the first sync"} />
@@ -145,8 +177,8 @@ export default async function TallyPage({ searchParams }: { searchParams: Promis
           <SectionCard title="Connection" icon={Cable} dataHelp="tally-connection"
             actions={<StatusPill semantic={cfg.enabled ? "success" : "neutral"} label={cfg.enabled ? "On" : "Off"} />}>
             <KeyValueGrid columns={3} items={[
-              { label: "Mode", value: cfg.mode === "demo" ? "Demo (practice Tally)" : "Live" },
-              { label: "Tally address", value: cfg.mode === "demo" ? "Built in" : (cfg.url || "Not set") },
+              { label: "Mode", value: MODE_LABEL[cfg.mode] },
+              { label: isAgent ? "Automatic sync" : "Tally address", value: isAgent ? AUTO_LABEL[cfg.autoSyncMinutes] : cfg.mode === "demo" ? "Built in" : (cfg.url || "Not set") },
               { label: "Company in Tally", value: cfg.company || "Not set" },
               { label: "Sync documents from", value: fmtDate(cfg.startDate) },
               { label: "Invoice style", value: cfg.invoiceMode === "item" ? "Item invoice (stock items)" : "Accounting invoice (items in narration)" },
@@ -161,6 +193,30 @@ export default async function TallyPage({ searchParams }: { searchParams: Promis
               </div>
             )}
           </SectionCard>
+
+          {isAgent && (
+            <SectionCard title="LBE Tally Connector" icon={MonitorSmartphone} dataHelp="tally-connector"
+              description="A small program on the PC that runs Tally. It only calls out to the CRM over HTTPS and only talks to Tally on that PC, so Tally is never open to the internet."
+              actions={<StatusPill semantic={!agent.tokenHash ? "neutral" : online ? "success" : "danger"} label={!agent.tokenHash ? "Not set up" : online ? "Online" : "Offline"} />}>
+              {agent.tokenHash && (
+                <KeyValueGrid columns={3} items={[
+                  { label: "Tally PC", value: agent.host || "Not seen yet" },
+                  { label: "Last check-in", value: agent.lastSeenAt ? fmtDateTime(agent.lastSeenAt) : "Never" },
+                  { label: "Connector key", value: `Ends in ${agent.hint}${agent.createdAt ? `, made ${fmtDate(agent.createdAt.slice(0, 10))}` : ""}` },
+                ]} />
+              )}
+              {write && (
+                <div className={agent.tokenHash ? "mt-4 flex flex-wrap items-start gap-2 border-t border-line pt-3" : "flex flex-wrap items-start gap-2"}>
+                  <ConnectorSetup hasKey={!!agent.tokenHash} />
+                  {agent.tokenHash && (
+                    <form action={removeConnectorAction}>
+                      <SubmitButton variant="ghost" size="sm" pendingText="Removing…"><Trash2 className="icon-xs" aria-hidden /> Remove connector</SubmitButton>
+                    </form>
+                  )}
+                </div>
+              )}
+            </SectionCard>
+          )}
 
           {preview && (
             <div id="tally-preview" className="scroll-mt-20">
@@ -298,14 +354,20 @@ export default async function TallyPage({ searchParams }: { searchParams: Promis
       {tab === "settings" && (write ? (
         <form action={saveTallySettingsAction} className="space-y-4" data-help="tally-settings">
           <FormSection title="Connection" description="Where the CRM finds Tally.">
-            <div className="sm:col-span-2"><Check name="enabled" label="Turn on Tally sync" checked={cfg.enabled} hint="Runs every morning at 8:00 AM and whenever you press Sync now." help="tally-enabled" /></div>
+            <div className="sm:col-span-2"><Check name="enabled" label="Turn on Tally sync" checked={cfg.enabled} hint="Runs every morning at 8:00 AM (and on the schedule below in connector mode) and whenever you press Sync now." help="tally-enabled" /></div>
             <Field label="Mode" required>
               <Select name="mode" defaultValue={cfg.mode} data-help="tally-mode">
                 <option value="demo">Demo (practice Tally, nothing reaches your books)</option>
-                <option value="live">Live (your Tally)</option>
+                <option value="agent">This office PC (LBE Tally Connector), recommended</option>
+                <option value="live">Live (a Tally address the CRM calls, advanced)</option>
               </Select>
             </Field>
-            <Field label="Tally address" hint="For live mode, for example http://203.0.113.10:9000 or https://tally.yourdomain.in">
+            <Field label="Automatic sync" hint="Connector mode: how often the Tally PC syncs by itself, 7 AM to 9 PM">
+              <Select name="autoSyncMinutes" defaultValue={String(cfg.autoSyncMinutes)} data-help="tally-auto-sync">
+                {[15, 30, 60, 120, 0].map((n) => <option key={n} value={n}>{AUTO_LABEL[n]}</option>)}
+              </Select>
+            </Field>
+            <Field label="Tally address" hint="Live mode only (not needed with the connector), for example https://tally.yourdomain.in">
               <Input name="url" defaultValue={cfg.url} placeholder="http://tally.example.com:9000" inputMode="url" data-help="tally-url" />
             </Field>
             <Field label="Company name in Tally" hint="Exactly as shown in Tally's company list">
@@ -320,7 +382,7 @@ export default async function TallyPage({ searchParams }: { searchParams: Promis
                 <option value="item">Item invoice (stock items with quantity)</option>
               </Select>
             </Field>
-            <Field label="Login to the Tally server" hint="Only if your IT person put a proxy with a password in front of Tally">
+            <Field label="Login to the Tally server" hint="Live mode only: if your IT person put a proxy with a password in front of Tally">
               <Select name="auth_type" defaultValue={cfg.auth.type}>
                 <option value="none">None (address is protected by an IP allow list)</option>
                 <option value="basic">User name and password</option>
@@ -355,6 +417,7 @@ export default async function TallyPage({ searchParams }: { searchParams: Promis
             {([
               ["salesInterstate", "Inter-state sales ledger", "For customers outside your state (IGST), for example Igst Sales @18%. Leave blank to use the sales ledger."],
               ["purchaseInterstate", "Inter-state purchase ledger", "For suppliers outside your state (IGST). Leave blank to use the purchase ledger."],
+              ["salesNoGst", "Sales without GST ledger", "For bills of supply (sales billed without GST), for example Exempt Sales. Leave blank to use the sales ledger."],
             ] as const).map(([k, label, hint]) => (
               <Field key={k} label={label} hint={hint}>
                 <Input name={`ledger_${k}`} defaultValue={cfg.ledgers[k]} maxLength={120} />
@@ -403,6 +466,16 @@ function ConnectGuide() {
   return (
     <SectionCard title="How to connect your Tally" icon={BookOpen} dataHelp="tally-guide" description="For your IT person. It takes about 30 minutes.">
       <div className="space-y-5 text-sm text-ink-soft">
+        <section className="space-y-2 rounded-lg border border-line p-3">
+          <h3 className={h3}>Tally on an office PC (recommended): the LBE Tally Connector</h3>
+          <ol className="list-decimal space-y-1 pl-5">
+            <li>Do step 1 below on the Tally PC, so Tally answers at http://localhost:9000.</li>
+            <li>Under Settings choose <span className="font-medium text-ink">This office PC (LBE Tally Connector)</span>, enter the company name exactly as in Tally, the start date and the ledger names, tick Turn on Tally sync, and save.</li>
+            <li>On Overview press <span className="font-medium text-ink">Set up connector</span>. Copy the downloaded file to the Tally PC, right-click it and choose Run with PowerShell. It installs itself and starts whenever that Windows user logs in.</li>
+            <li>The connector shows as Online within seconds. Press Test connection, then Preview sync, then Sync now. Sync now works from any computer logged in to the CRM, as long as the Tally PC is on with Tally open.</li>
+          </ol>
+          <p>Nothing needs opening on the router: the connector only calls out to the CRM over HTTPS, and only talks to Tally on its own PC. Its key is unique to that PC; press Remove connector to cut it off at once. Skip step 2 below when you use the connector.</p>
+        </section>
         <section className="space-y-2">
           <h3 className={h3}>1. Turn on Tally&apos;s connection (connection string)</h3>
           <p>It is off by default. Do this on the computer or cloud server that holds your books.</p>
@@ -422,7 +495,7 @@ function ConnectGuide() {
           <p><span className="font-medium text-ink">Check it works:</span> on that same computer, open a web browser at http://localhost:9000. It should say &quot;TallyPrime Server is Running&quot;. Tally must stay open with the company loaded for the sync to work (the daily sync runs at 8:00 AM).</p>
         </section>
         <section className="space-y-2">
-          <h3 className={h3}>2. Let the CRM reach Tally, safely</h3>
+          <h3 className={h3}>2. Live mode only: let the CRM reach Tally, safely</h3>
           <p>Tally&apos;s connection has no password of its own: anyone who can reach port 9000 can read and change your books. Never open port 9000 directly to the internet.</p>
           <ul className="list-disc space-y-1 pl-5">
             <li><span className="font-medium text-ink">Secure gateway (required):</span> ask your cloud host or IT person to put a reverse proxy (nginx or Caddy) in front of Tally that answers on https and lets a request through only with a user name and password, or a secret header we agree on. Enter the same details under Settings.</li>

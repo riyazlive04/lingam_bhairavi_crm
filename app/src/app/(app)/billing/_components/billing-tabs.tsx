@@ -7,6 +7,7 @@ const TABS = [
   { id: "payables", href: "/billing/payables", label: "Payables" },
   { id: "payments", href: "/billing/payments", label: "Payments" },
   { id: "advances", href: "/billing/advances", label: "Advances" },
+  { id: "gst", href: "/billing/gst-reports", label: "GST reports" },
 ] as const;
 
 export type BillingSection = (typeof TABS)[number]["id"];

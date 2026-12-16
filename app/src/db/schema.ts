@@ -564,6 +564,8 @@ export const salesInvoices = pgTable("sales_invoices", {
   /** AMC contract and billing period (1-based, see lib/amc billingSchedule) this invoice bills: one live invoice per period */
   amcContractId: integer("amc_contract_id"),
   amcPeriodIndex: integer("amc_period_index"),
+  /** tax_invoice (with GST, LBE/INV series) | bill_of_supply (without GST, LBE/BOS series, every line at 0%) */
+  docType: varchar("doc_type", { length: 20 }).default("tax_invoice").notNull(),
   createdBy: integer("created_by"),
   createdAt: ts(),
 }, (t) => [
@@ -822,7 +824,7 @@ export const agentRules = pgTable("agent_rules", {
 export const agentRuns = pgTable("agent_runs", {
   id: serial("id").primaryKey(),
   agent: varchar("agent", { length: 40 }).notNull(),
-  /** cron | manual */
+  /** cron | manual | preview | auto (v6: scheduled by the Tally Connector) */
   trigger: varchar("trigger", { length: 10 }).notNull(),
   startedAt: timestamp("started_at", { withTimezone: true }).defaultNow().notNull(),
   finishedAt: timestamp("finished_at", { withTimezone: true }),
@@ -1066,7 +1068,7 @@ export const tallyLinks = pgTable("tally_links", {
 
 export const tallySyncRuns = pgTable("tally_sync_runs", {
   id: serial("id").primaryKey(),
-  /** cron | manual */
+  /** cron | manual | preview | auto (v6: scheduled by the Tally Connector) */
   trigger: varchar("trigger", { length: 10 }).notNull(),
   startedAt: timestamp("started_at", { withTimezone: true }).defaultNow().notNull(),
   finishedAt: timestamp("finished_at", { withTimezone: true }),
@@ -1078,6 +1080,23 @@ export const tallySyncRuns = pgTable("tally_sync_runs", {
   errors: jsonb("errors").default([]).notNull(),
   summary: text("summary"),
 });
+
+/**
+ * v6: messages relayed through the LBE Tally Connector (a small program on the office PC that runs Tally).
+ * The sync writes the XML for Tally here; the connector collects it over HTTPS, hands it to Tally on that PC
+ * and posts Tally's reply back. Tally is never exposed to the internet.
+ */
+export const tallyAgentJobs = pgTable("tally_agent_jobs", {
+  id: serial("id").primaryKey(),
+  /** pending | taken | done | error | expired */
+  status: varchar("status", { length: 12 }).default("pending").notNull(),
+  request: text("request").notNull(),
+  response: text("response"),
+  error: text("error"),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  takenAt: timestamp("taken_at", { withTimezone: true }),
+  doneAt: timestamp("done_at", { withTimezone: true }),
+}, (t) => [index("tally_agent_jobs_status_idx").on(t.status, t.id)]);
 
 // ================================================================ v5 (Quotation Reference Pack, Dec 2026)
 // ---------------------------------------------------------------- price categories (markup and floor per category)

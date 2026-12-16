@@ -25,11 +25,29 @@ This guide is for accounts staff (system role **accounts**). You will keep using
 3. Clear the expenses waiting for approval.
 
 ### Raising a sales invoice
-1. Open **Orders & delivery**, select the delivered order and click **Create invoice**. For a manual invoice, open **Billing & outstanding** and choose **New tax invoice**.
+1. Open **Orders & delivery**, select the delivered order and click **Create invoice**. For a manual invoice, open **Billing & outstanding** and choose **New invoice** (pick **With GST** or **Without GST** under **Bill type**).
 2. Lines and quantities come from what was delivered. Supply and erection amounts are kept separate.
 3. GST is applied for you: **CGST 9 % + SGST 9 %** for Tamil Nadu customers, and **IGST 18 %** for other states. The default is 18 %, but rates can differ by item.
 4. Check the customer's GSTIN, billing address and PO reference.
 5. Save. You get a number like `LBE/INV/2026-27/0001`. Then print it (A4) or save it as PDF and send it.
+
+### Bills without GST (bill of supply)
+Some sales carry no GST (exempt or non-GST supplies). For these, issue a **bill of supply** instead of a tax invoice.
+1. In **Billing & outstanding → Invoices**, click **New invoice**. Under **Bill type**, pick **Without GST**.
+2. The GST column disappears and every line is charged at 0 %. The bill gets its own number series, like `LBE/BOS/2026-27/0001`.
+3. The print says **Bill of supply** with the line "No GST is charged on this bill".
+4. Payments, receivables, statements and reminders work the same as for a tax invoice.
+
+The **Invoices** and **Payments** tabs have **With GST** and **Without GST** filters, and the Excel download has a GST column.
+
+### GST reports
+Open **Billing & outstanding → GST reports**. It opens on this financial year. Pick a period or a From and To date, and with or without GST. There are four views:
+- **Sales register:** every bill in the period, with taxable value, GST and total, split into with and without GST.
+- **Receivables:** what is still open on each side, with ageing.
+- **Payments received:** money received against GST bills, bills without GST and advances, and by payment mode.
+- **Monthly summary:** month by month, billed and received, with and without GST.
+
+**Download Excel** gives all four as sheets in one file. Credit notes are not netted in these reports.
 
 ### Recording a customer payment
 Open the invoice and click **Record payment**. Enter the amount, date, mode (bank transfer, UPI, cheque or cash) and reference number. The outstanding updates straight away, and you can print a receipt. Money received before you invoice goes under **Advances** (see section 4).
@@ -92,7 +110,7 @@ Open **Tally sync** (under **Money**). Only admin and accounts can see it.
 | Goes to Tally | Does **not** go to Tally (enter these in Tally yourself) |
 |---|---|
 | Customers (as Sundry Debtors) and vendors (as Sundry Creditors) | Expense vouchers |
-| Sales invoices | Stock movements: material issued to site, deliveries, stock returns |
+| Sales invoices and bills of supply (no GST lines; posted to the **Sales without GST** ledger if you set one) | Stock movements: material issued to site, deliveries, stock returns |
 | Posted purchase bills | Cancelling a document that was already sent. Cancel it in Tally too |
 | Receipts and advances from customers | Applying an advance or a credit note to an invoice |
 | Payments to vendors | |
@@ -138,6 +156,13 @@ A record that was already sent and has not changed is skipped, so pressing **Syn
 
 ### Checking balances: Reconciliation
 The **Reconciliation** card compares each customer's CRM outstanding with their Tally balance. **Matches** is fine. **Differs** usually means a receipt, credit note or opening balance is in one system only, or a sale is dated before the sync start date. Find the missing entry and add it in the right place.
+
+### Tally on the office PC: the LBE Tally Connector
+If Tally runs on a PC in the office, use **Mode: This office PC (LBE Tally Connector)** in Settings.
+1. On **Overview**, press **Set up connector**. Copy the file to the Tally PC, right-click it and choose **Run with PowerShell**.
+2. The **LBE Tally Connector** card shows **Online** within a few seconds.
+3. **Sync now** works from any computer logged in to the CRM, as long as the Tally PC is on with Tally open. While it runs, the page shows how many steps are done and updates by itself.
+4. **Automatic sync** (Settings) runs every hour by default, from 7 AM to 9 PM.
 
 ### Settings (once, with your IT person)
 - The **Settings** tab holds the Tally address, the company name exactly as in Tally, the ledger names and what to sync. Ledger names must match Tally letter for letter.

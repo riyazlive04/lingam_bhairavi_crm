@@ -22,9 +22,16 @@ export type InvEditorLine = {
 const label = (i: InvPickItem) => `${i.code} · ${i.name}`;
 const GST_RATES = [0, 5, 12, 18, 28];
 
-/** Invoice line editor with live GST totals. Posts JSON in hidden input "lines". */
-export function InvoiceLineEditor({ items, initial }: { items: InvPickItem[]; initial: InvEditorLine[] }) {
+export type InvDocType = "tax_invoice" | "bill_of_supply";
+
+/**
+ * Invoice line editor with live GST totals. Posts JSON in hidden input "lines" and the bill type in "docType".
+ * Without GST (bill of supply) hides the GST column and sends every line at 0%; switching back restores each line's rate.
+ */
+export function InvoiceLineEditor({ items, initial, initialDocType = "tax_invoice" }: { items: InvPickItem[]; initial: InvEditorLine[]; initialDocType?: InvDocType }) {
   const listId = useId();
+  const [docType, setDocType] = useState<InvDocType>(initialDocType);
+  const noGst = docType === "bill_of_supply";
   const [lines, setLines] = useState<InvEditorLine[]>(
     initial.length ? initial : [{ orderLineId: null, itemId: null, description: "", uom: "Nos", qty: 1, rate: 0, gstRate: 18 }],
   );
@@ -40,14 +47,30 @@ export function InvoiceLineEditor({ items, initial }: { items: InvPickItem[]; in
 
   const valid = lines.filter((l) => l.description.trim() && l.qty > 0);
   const subtotal = round2(valid.reduce((s, l) => s + round2(l.qty * l.rate), 0));
-  const tax = round2(valid.reduce((s, l) => s + (round2(l.qty * l.rate) * l.gstRate) / 100, 0));
+  const tax = noGst ? 0 : round2(valid.reduce((s, l) => s + (round2(l.qty * l.rate) * l.gstRate) / 100, 0));
   const over = lines.some((l) => l.maxQty != null && l.qty > l.maxQty + 1e-6);
 
   return (
     <div className="space-y-3">
+      <fieldset data-help="inv-doc-type" className="rounded-xl border border-line p-3">
+        <legend className="px-1 text-sm font-semibold text-ink">Bill type</legend>
+        <input type="hidden" name="docType" value={docType} />
+        <div className="grid gap-2 sm:grid-cols-2">
+          {([
+            ["tax_invoice", "With GST", "Tax invoice, LBE/INV series. GST is added on each line."],
+            ["bill_of_supply", "Without GST", "Bill of supply, LBE/BOS series. No GST on any line."],
+          ] as const).map(([v, title, hint]) => (
+            <label key={v} className={cx("flex cursor-pointer items-start gap-2.5 rounded-lg border p-2.5 text-sm",
+              docType === v ? "border-brand-500 bg-brand-50 dark:bg-brand-950/40" : "border-line hover:bg-muted")}>
+              <input type="radio" name="docTypeChoice" value={v} checked={docType === v} onChange={() => setDocType(v)} className="mt-0.5" />
+              <span><span className="block font-semibold text-ink">{title}</span><span className="block text-caption text-ink-soft">{hint}</span></span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
       <datalist id={listId}>{items.map((i) => <option key={i.id} value={label(i)} />)}</datalist>
       <input type="hidden" name="lines" value={JSON.stringify(valid.map((l) => ({
-        orderLineId: l.orderLineId, itemId: l.itemId, description: l.description.trim(), qty: l.qty, rate: l.rate, gstRate: l.gstRate,
+        orderLineId: l.orderLineId, itemId: l.itemId, description: l.description.trim(), qty: l.qty, rate: l.rate, gstRate: noGst ? 0 : l.gstRate,
       })))} />
       <div data-help="inv-lines"><LineItemsTable minWidth={820} caption="Invoice lines">
         <thead>
@@ -56,7 +79,7 @@ export function InvoiceLineEditor({ items, initial }: { items: InvPickItem[]; in
             <th>Description</th>
             <th className={cx(li.num, "w-28")}>Qty</th>
             <th className={cx(li.num, "w-32")}>Rate (₹)</th>
-            <th className={cx(li.num, "w-24")}>GST %</th>
+            {!noGst && <th className={cx(li.num, "w-24")}>GST %</th>}
             <th className={cx(li.num, "w-32")}>Amount</th>
             <th className="w-12"><span className="sr-only">Remove</span></th>
           </tr>
@@ -90,11 +113,11 @@ export function InvoiceLineEditor({ items, initial }: { items: InvPickItem[]; in
                   <input className={li.numInput} type="number" inputMode="decimal" step="any" min={0} value={Number.isFinite(l.rate) ? l.rate : ""}
                     aria-label={`Rate, line ${idx + 1}`} onChange={(e) => set(idx, { rate: Number(e.target.value) })} />
                 </td>
-                <td>
+                {!noGst && <td>
                   <select className={li.numInput} value={l.gstRate} aria-label={`GST rate, line ${idx + 1}`} onChange={(e) => set(idx, { gstRate: Number(e.target.value) })}>
                     {[...new Set([...GST_RATES, l.gstRate])].sort((a, b) => a - b).map((g) => <option key={g} value={g}>{g}</option>)}
                   </select>
-                </td>
+                </td>}
                 <td className={cx(li.num, "pt-2.5")}>{money(amt)}</td>
                 <td>
                   <Button type="button" variant="ghost" size="sm" onClick={() => setLines((ls) => ls.filter((_, i) => i !== idx))} aria-label={`Remove line ${idx + 1}`}>
@@ -105,7 +128,7 @@ export function InvoiceLineEditor({ items, initial }: { items: InvPickItem[]; in
             );
           })}
           {lines.length === 0 && (
-            <tr><td colSpan={7} className="py-6 text-center text-ink-soft">No lines yet. Add a line to invoice.</td></tr>
+            <tr><td colSpan={noGst ? 6 : 7} className="py-6 text-center text-ink-soft">No lines yet. Add a line to invoice.</td></tr>
           )}
         </tbody>
       </LineItemsTable></div>
@@ -114,7 +137,8 @@ export function InvoiceLineEditor({ items, initial }: { items: InvPickItem[]; in
           <Plus className="icon-sm" aria-hidden /> Add line
         </Button>
         <div className="sm:w-72" aria-live="polite" data-help="inv-total">
-          <MoneySummary taxable={subtotal} tax={tax} total={round2(subtotal + tax)} totalLabel="Invoice total" note="Lines with zero quantity are not invoiced." />
+          <MoneySummary taxable={subtotal} tax={tax} total={round2(subtotal + tax)} totalLabel={noGst ? "Bill total (no GST)" : "Invoice total"}
+            note={noGst ? "Without GST: no GST is added. Lines with zero quantity are not billed." : "Lines with zero quantity are not invoiced."} />
         </div>
       </div>
       {over && <p className="text-sm text-danger" role="alert">Some quantities are more than what is left to invoice on the order.</p>}

@@ -21,6 +21,8 @@ export const ledgersSchema = z.object({
   /** optional: inter-state (IGST) sales / purchase ledgers; blank = use sales / purchase */
   salesInterstate: z.string().trim().max(120, "Inter-state sales ledger is too long").default(""),
   purchaseInterstate: z.string().trim().max(120, "Inter-state purchase ledger is too long").default(""),
+  /** optional (v6): sales ledger for bills of supply (without GST); blank = use the sales ledger */
+  salesNoGst: z.string().trim().max(120, "Sales without GST ledger is too long").default(""),
   cgstOutput: name("Output CGST ledger"), sgstOutput: name("Output SGST ledger"), igstOutput: name("Output IGST ledger"),
   cgstInput: name("Input CGST ledger"), sgstInput: name("Input SGST ledger"), igstInput: name("Input IGST ledger"),
   roundOff: name("Round off ledger"), cash: name("Cash ledger"), bank: name("Bank ledger"),
@@ -65,7 +67,8 @@ export const authSchema = z.object({
 
 export const tallyConfigSchema = z.object({
   enabled: z.boolean(),
-  mode: z.enum(["demo", "live"]),
+  /** demo (built-in practice Tally) | agent (v6: Tally on an office PC, through the LBE Tally Connector) | live (a Tally address the CRM calls) */
+  mode: z.enum(["demo", "agent", "live"]),
   url: tallyUrlSchema,
   company: z.string().trim().max(200),
   invoiceMode: z.enum(["accounting", "item"]),
@@ -75,9 +78,11 @@ export const tallyConfigSchema = z.object({
   voucherTypes: voucherTypesSchema,
   push: pushSchema,
   auth: authSchema,
+  /** v6, connector mode: minutes between automatic syncs (0 = only the daily 8:00 AM sync) */
+  autoSyncMinutes: z.union([z.literal(0), z.literal(15), z.literal(30), z.literal(60), z.literal(120)]),
 }).superRefine((c, ctx) => {
   if (c.mode === "live" && c.enabled && !c.url) ctx.addIssue({ code: "custom", path: ["url"], message: "Enter the Tally address before turning on live sync" });
-  if (c.mode === "live" && c.enabled && !c.company) ctx.addIssue({ code: "custom", path: ["company"], message: "Enter the company name exactly as it appears in Tally" });
+  if (c.mode !== "demo" && c.enabled && !c.company) ctx.addIssue({ code: "custom", path: ["company"], message: "Enter the company name exactly as it appears in Tally" });
   if (c.auth.type === "header" && !c.auth.headerName) ctx.addIssue({ code: "custom", path: ["auth", "headerName"], message: "Enter the header name your proxy checks" });
   if (c.auth.type === "basic" && !c.auth.username) ctx.addIssue({ code: "custom", path: ["auth", "username"], message: "Enter the user name for the proxy" });
 });
@@ -96,6 +101,7 @@ export const DEFAULT_TALLY_CONFIG: TallyConfig = {
   voucherTypes: { ...DEFAULT_VOUCHER_TYPES },
   push: { customers: true, vendors: true, stockItems: false, sales: true, purchases: true, receipts: true, payments: true, creditNotes: true, debitNotes: true },
   auth: { type: "none", username: "", password: "", headerName: "", headerValue: "" },
+  autoSyncMinutes: 60,
 };
 
 /** Merges a stored value over the defaults (tolerant of older or partial values). Invalid stored values fall back to defaults. */

@@ -5,7 +5,7 @@ import type { DB } from "@/db";
 import { financialYear, todayIST } from "./format";
 
 const PREFIX: Record<string, string> = {
-  quotation: "LBE/Q", sales_order: "LBE/SO", sales_invoice: "LBE/INV", delivery: "LBE/DC",
+  quotation: "LBE/Q", sales_order: "LBE/SO", sales_invoice: "LBE/INV", bill_of_supply: "LBE/BOS", delivery: "LBE/DC",
   purchase_order: "LBE/PO", sales_return: "LBE/CN", purchase_return: "LBE/DN", amc: "LBE/AMC", service_call: "LBE/SC", receipt: "LBE/RCPT", lead: "LBE/LD", site_survey: "LBE/SS",
 };
 

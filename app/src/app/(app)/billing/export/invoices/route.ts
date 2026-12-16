@@ -23,7 +23,7 @@ export async function GET(req: Request) {
   const db = await getDb();
   const [rows, company] = await Promise.all([
     db.select({
-      number: salesInvoices.number, invoiceDate: salesInvoices.invoiceDate, dueDate: salesInvoices.dueDate,
+      number: salesInvoices.number, docType: salesInvoices.docType, invoiceDate: salesInvoices.invoiceDate, dueDate: salesInvoices.dueDate,
       subtotal: salesInvoices.subtotal, taxAmount: salesInvoices.taxAmount, total: salesInvoices.total, paidAmount: salesInvoices.paidAmount,
       status: salesInvoices.status, customerName: customers.name, gstin: customers.gstin, orderNumber: salesOrders.number, poNumber: salesOrders.customerPoNumber,
     })
@@ -42,6 +42,7 @@ export async function GET(req: Request) {
   ws.columns = [
     { header: "Invoice no.", key: "number", width: 22 },
     { header: "Date", key: "date", width: 13 },
+    { header: "GST", key: "gstType", width: 13 },
     { header: "Customer", key: "customer", width: 36 },
     { header: "GSTIN", key: "gstin", width: 18 },
     { header: "Order", key: "order", width: 18 },
@@ -64,7 +65,7 @@ export async function GET(req: Request) {
     const cancelled = r.status === "cancelled";
     const o = cancelled ? 0 : outstandingOf(r.total, r.paidAmount);
     ws.addRow({
-      number: r.number, date: fmtDate(r.invoiceDate), customer: r.customerName ?? "-", gstin: r.gstin ?? "", order: r.orderNumber ?? "", po: r.poNumber ?? "",
+      number: r.number, date: fmtDate(r.invoiceDate), gstType: r.docType === "bill_of_supply" ? "Without GST" : "With GST", customer: r.customerName ?? "-", gstin: r.gstin ?? "", order: r.orderNumber ?? "", po: r.poNumber ?? "",
       subtotal: cancelled ? 0 : r.subtotal, tax: cancelled ? 0 : r.taxAmount, total: cancelled ? 0 : r.total, paid: cancelled ? 0 : r.paidAmount, out: o,
       due: fmtDate(r.dueDate), status: STATUS_LABEL[r.status] ?? r.status,
     });

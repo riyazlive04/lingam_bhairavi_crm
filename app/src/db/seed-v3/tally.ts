@@ -22,7 +22,7 @@ export async function seedTallyDemo(db: DB): Promise<void> {
       company: "Linga Bhairavi Enterprise",
       startDate: "2026-04-01",
       ledgers: {
-        sales: "Sales GST 18%", purchase: "Purchase GST 18%", salesInterstate: "", purchaseInterstate: "",
+        sales: "Sales GST 18%", purchase: "Purchase GST 18%", salesInterstate: "", purchaseInterstate: "", salesNoGst: "",
         cgstOutput: "Output CGST", sgstOutput: "Output SGST", igstOutput: "Output IGST",
         cgstInput: "Input CGST", sgstInput: "Input SGST", igstInput: "Input IGST",
         roundOff: "Round Off", cash: "Cash", bank: "HDFC Bank CA",

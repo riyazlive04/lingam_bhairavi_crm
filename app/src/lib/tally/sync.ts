@@ -35,6 +35,7 @@ import { getCompany, invoiceStatusFor, receiptNumber } from "@/lib/billing";
 import { addDays, financialYear, money, round2, todayIST } from "@/lib/format";
 import { authHeaders, loadTallyConfig, type TallyConfig } from "./config";
 import { simulateTally } from "./simulator";
+import { relayTransport } from "./agent";
 import {
   buildCashVoucher, buildTradeVoucher, companyListRequest, exportError, importEnvelope, isValidGstin, ledgerBalancesExportRequest,
   ledgerMasterXml, matchReceipt, parseCompanies, parseImportResponse, parseLedgerBalances, parseReceipts, receiptsExportRequest,
@@ -44,7 +45,8 @@ import {
 
 // ================================================================ types
 
-export type SyncTrigger = "cron" | "manual" | "preview";
+/** cron (daily 8:00) | manual (Sync now) | preview | auto (v6: scheduled by the Tally Connector) */
+export type SyncTrigger = "cron" | "manual" | "preview" | "auto";
 
 /** One entry of tally_sync_runs.errors. `level` warning does not make the run partial. */
 export type SyncRecordError = { entityType: string; entityId: number | null; label: string; message: string; level: "error" | "warning" };
@@ -168,6 +170,7 @@ export async function postXml(url: string, xml: string, headers: Record<string, 
 
 export function transportFor(db: DB, cfg: TallyConfig): Transport {
   if (cfg.mode === "demo") return (xml) => simulateTally(db, xml);
+  if (cfg.mode === "agent") return relayTransport(db);
   if (!cfg.url) return async () => { throw new TallyConnectionError("No Tally address is set"); };
   const headers = authHeaders(cfg);
   return (xml) => postXml(cfg.url, xml, headers);
@@ -489,7 +492,7 @@ async function pushAll(ctx: Ctx) {
     await pushVoucher(ctx, "sales_invoice", inv.id, inv.number, "sales", { key: linkKey("customer", inv.customerId) }, trade({
       kind: "sales", remoteId: remoteId("sales_invoice", inv.id), number: inv.number, date: inv.invoiceDate, partyLedger: customerLedger(inv.customerId),
       partyGstin: c?.gstin, partyState: c?.state, subtotal: inv.subtotal, taxAmount: inv.taxAmount, total: inv.total,
-      lines: (sLinesBy.get(inv.id) ?? []).map(docLine), notes: null,
+      lines: (sLinesBy.get(inv.id) ?? []).map(docLine), notes: null, noGst: inv.docType === "bill_of_supply",
     }));
   }
   for (const pi of pInv) {
@@ -506,14 +509,19 @@ async function pushAll(ctx: Ctx) {
     }));
   }
   const invNo = new Map<number, string>();
+  const invNoGst = new Set<number>();
   const crIds = sRet.map((r) => r.salesInvoiceId).filter((x): x is number => !!x);
-  if (crIds.length) for (const r of await db.select({ id: salesInvoices.id, number: salesInvoices.number }).from(salesInvoices).where(inArray(salesInvoices.id, crIds))) invNo.set(r.id, r.number);
+  if (crIds.length) for (const r of await db.select({ id: salesInvoices.id, number: salesInvoices.number, docType: salesInvoices.docType }).from(salesInvoices).where(inArray(salesInvoices.id, crIds))) {
+    invNo.set(r.id, r.number);
+    if (r.docType === "bill_of_supply") invNoGst.add(r.id);
+  }
   for (const r of sRet) {
     const c = custById.get(r.customerId);
     await pushVoucher(ctx, "sales_return", r.id, r.number, "credit notes", { key: linkKey("customer", r.customerId) }, trade({
       kind: "credit_note", remoteId: remoteId("sales_return", r.id), number: r.number, date: r.date, partyLedger: customerLedger(r.customerId),
       partyGstin: c?.gstin, partyState: c?.state, reference: r.salesInvoiceId ? invNo.get(r.salesInvoiceId) ?? null : null,
       subtotal: r.subtotal, taxAmount: r.taxAmount, total: r.total, lines: (srLinesBy.get(r.id) ?? []).map(docLine), notes: r.notes,
+      noGst: !!r.salesInvoiceId && invNoGst.has(r.salesInvoiceId),
     }));
   }
   const billNo = new Map<number, string>();
@@ -670,12 +678,14 @@ export async function testTallyConnection(db: DB, cfgOverride?: TallyConfig): Pr
   const cfg = cfgOverride ?? await loadTallyConfig(db);
   try {
     const t0 = Date.now();
-    const reply = await (cfg.mode === "demo" ? simulateTally(db, companyListRequest()) : postXml(cfg.url, companyListRequest(), authHeaders(cfg), { retries: 0, timeoutMs: 15_000 }));
+    const reply = await (cfg.mode === "demo" ? simulateTally(db, companyListRequest())
+      : cfg.mode === "agent" ? relayTransport(db)(companyListRequest())
+      : postXml(cfg.url, companyListRequest(), authHeaders(cfg), { retries: 0, timeoutMs: 15_000 }));
     const ms = Date.now() - t0;
     const err = exportError(reply);
     if (err) return { ok: false, message: `Tally answered with an error: ${err}`, companies: [] };
     const companies = parseCompanies(reply);
-    const where = cfg.mode === "demo" ? "the demo Tally" : "Tally";
+    const where = cfg.mode === "demo" ? "the demo Tally" : cfg.mode === "agent" ? "Tally through the connector" : "Tally";
     if (!companies.length) return { ok: false, message: `Connected to ${where} in ${ms} ms, but no company is open. Open the company in Tally`, companies };
     if (cfg.company && !companies.some((c) => lc(c) === lc(cfg.company))) {
       return { ok: false, message: `Connected to ${where} in ${ms} ms, but "${cfg.company}" is not open. Open companies: ${companies.join(", ")}`, companies };

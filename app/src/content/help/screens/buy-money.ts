@@ -994,6 +994,32 @@ export const buyMoneyScreens: HelpScreen[] = [
         ],
       },
       {
+        id: "billing-bill-without-gst",
+        title: "Make a bill without GST (bill of supply)",
+        summary: "For exempt or non-GST sales: a bill with no GST, its own LBE/BOS number series, printed as Bill of supply.",
+        roles: ["admin", "accounts"],
+        captureAs: "accounts",
+        capturePath: "/billing/invoices/new",
+        steps: [
+          { target: "inv-doc-type", text: "Under Bill type, pick Without GST. The GST column goes away and every line is at 0%.", action: { kind: "click" } },
+          { target: "inv-lines", text: "Add the lines and amounts as usual.", action: { kind: "click" } },
+          { target: "inv-total", text: "The total is the bill total with no GST. Save to get an LBE/BOS number.", action: { kind: "look" } },
+        ],
+      },
+      {
+        id: "billing-gst-reports",
+        title: "GST reports: with and without GST",
+        summary: "Sales register, receivables, payments received and a monthly summary, split into with GST and without GST.",
+        roles: ["admin", "accounts"],
+        captureAs: "accounts",
+        capturePath: "/billing/gst-reports",
+        steps: [
+          { target: "gst-period", text: "It opens on this financial year. Pick another period, or type From and To dates.", action: { kind: "click" } },
+          { target: "gst-filter", text: "Show both sides, only bills with GST, or only bills without GST.", action: { kind: "click" } },
+          { target: "gst-export", text: "Download Excel gives all four reports as sheets in one file.", action: { kind: "look" } },
+        ],
+      },
+      {
         id: "billing-invoices-overdue",
         title: "Find overdue invoices",
         summary: "List invoices past their due date to follow up.",

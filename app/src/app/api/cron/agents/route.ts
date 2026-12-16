@@ -28,7 +28,13 @@ export async function GET(req: NextRequest) {
     let tally: { status: string; summary: string } | null = null;
     try {
       const { loadTallyConfig } = await import("@/lib/tally/config");
-      if ((await loadTallyConfig(db)).enabled) {
+      const tcfg = await loadTallyConfig(db);
+      if (tcfg.enabled && tcfg.mode === "agent") {
+        // v6: Tally on an office PC. The connector runs the daily sync at its next check-in
+        const { requestAgentRun } = await import("@/lib/tally/agent");
+        await requestAgentRun(db, "cron", null);
+        tally = { status: "ok", summary: "Daily sync handed to the Tally PC" };
+      } else if (tcfg.enabled) {
         const { runTallySync } = await import("@/lib/tally/sync");
         const t = await runTallySync(db, { trigger: "cron", budgetMs: 30_000 });
         tally = { status: t.status, summary: t.summary };

@@ -28,7 +28,7 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
   const cond = where.length ? and(...where) : undefined;
   const rows = await db
     .select({
-      id: salesInvoices.id, number: salesInvoices.number, invoiceDate: salesInvoices.invoiceDate, dueDate: salesInvoices.dueDate,
+      id: salesInvoices.id, number: salesInvoices.number, docType: salesInvoices.docType, invoiceDate: salesInvoices.invoiceDate, dueDate: salesInvoices.dueDate,
       total: salesInvoices.total, paidAmount: salesInvoices.paidAmount, status: salesInvoices.status, reminderCount: salesInvoices.reminderCount,
       customerId: salesInvoices.customerId, customerName: customers.name, orderNumber: salesOrders.number, orderId: salesInvoices.orderId,
     })
@@ -55,7 +55,7 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
   const count = Number(tot?.n ?? 0);
   const custList = await db.select({ id: customers.id, name: customers.name }).from(customers).orderBy(asc(customers.name));
   const write = canWrite(user.role, "billing");
-  const filtered = !!(q || status || customerId || overdueOnly || from || to);
+  const filtered = !!(q || status || customerId || overdueOnly || from || to || f.gst);
 
   const href = (patch: Record<string, string | undefined>) => {
     const s = invoiceQuery(f, patch);
@@ -66,6 +66,11 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
     { label: "All", href: href({ status: undefined, overdue: undefined }), active: !status && !overdueOnly },
     ...INVOICE_STATUSES.map((st) => ({ label: statusLabel(st), href: href({ status: st, overdue: undefined }), active: status === st && !overdueOnly })),
     { label: "Overdue", href: href({ status: undefined, overdue: overdueOnly ? undefined : "1" }), active: overdueOnly, attention: !overdueOnly },
+  ];
+  const gstPills: FilterPillItem[] = [
+    { label: "With and without GST", href: href({ gst: undefined }), active: !f.gst },
+    { label: "With GST", href: href({ gst: "with" }), active: f.gst === "with" },
+    { label: "Without GST", href: href({ gst: "without" }), active: f.gst === "without" },
   ];
   const noDates = { period: undefined, from: undefined, to: undefined };
   const periodPills: FilterPillItem[] = [
@@ -80,7 +85,7 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
       cell: (r) => (
         <>
           <Link href={`/billing/invoices/${r.id}`} className="rt-stretch font-medium text-brand-700 hover:underline dark:text-brand-300">{r.number}</Link>
-          <div className="text-caption font-normal text-ink-soft">{fmtDate(r.invoiceDate)}{r.orderNumber ? ` · ${r.orderNumber}` : ""}</div>
+          <div className="text-caption font-normal text-ink-soft">{fmtDate(r.invoiceDate)}{r.orderNumber ? ` · ${r.orderNumber}` : ""}{r.docType === "bill_of_supply" ? " · Without GST" : ""}</div>
         </>
       ) },
     { key: "customer", header: "Customer", card: "subtitle", className: "max-w-60 truncate",
@@ -121,6 +126,7 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
       filters={
         <>
           <div data-help="inv-period"><FilterPills label="Filter by invoice date" items={periodPills} /></div>
+          <div data-help="inv-gst-filter"><FilterPills label="Filter by GST" items={gstPills} /></div>
           <div data-help="inv-status-filter"><FilterPills label="Filter by status" items={pills} /></div>
           <div data-help="inv-search"><ListFilters q={q} placeholder="Search invoice no., customer, PO" clearHref={href({ q: undefined, customer: undefined, ...noDates })}
             activeCount={[q, customerId, from || to].filter(Boolean).length} hidden={{ status, overdue: overdueOnly ? "1" : undefined }}>

@@ -14,9 +14,9 @@ import { createInvoice } from "../../actions";
 import { creditedQtyByOrderLine } from "@/lib/returns";
 import { InvoiceLineEditor, type InvEditorLine, type InvPickItem } from "../../_components/invoice-line-editor";
 
-export const metadata = { title: "New tax invoice" };
+export const metadata = { title: "New invoice" };
 
-export default async function NewInvoicePage({ searchParams }: { searchParams: Promise<{ orderId?: string; customerId?: string; amcId?: string; amcPeriod?: string; serviceCallId?: string; err?: string }> }) {
+export default async function NewInvoicePage({ searchParams }: { searchParams: Promise<{ orderId?: string; customerId?: string; amcId?: string; amcPeriod?: string; serviceCallId?: string; type?: string; err?: string }> }) {
   const user = await requireUser("billing");
   if (!canWrite(user.role, "billing")) redirect("/billing/invoices?err=" + encodeURIComponent("You do not have permission to create invoices"));
   const sp = await searchParams;
@@ -104,7 +104,7 @@ export default async function NewInvoicePage({ searchParams }: { searchParams: P
 
   return (
     <FormPage
-      title="New tax invoice"
+      title="New invoice"
       subtitle={order ? `Against order ${order.o.number}` : "Manual invoice, not linked to an order"}
       back={order ? { href: `/orders/${order.o.id}`, label: order.o.number } : { href: "/billing/invoices", label: "Invoices" }}
       width="wide"
@@ -160,10 +160,10 @@ export default async function NewInvoicePage({ searchParams }: { searchParams: P
         <FormSection title="Lines" columns={1}
           description={order && initial.length > 0 ? "Quantities default to delivered (less returns) minus already invoiced (less credit notes). Change them if you bill in advance, up to the ordered quantity." : undefined}>
           {order && initial.length === 0 && <Callout tone="info">All order lines are fully invoiced. You can still add extra lines, such as transport.</Callout>}
-          <InvoiceLineEditor items={pick} initial={initial} />
+          <InvoiceLineEditor items={pick} initial={initial} initialDocType={sp.type === "without_gst" ? "bill_of_supply" : "tax_invoice"} />
         </FormSection>
         <FormFooter cancelHref={order ? `/orders/${order.o.id}` : "/billing/invoices"} note="Issuing updates price history and the order's invoiced quantities.">
-          <SubmitButton data-help="inv-issue" pendingText="Issuing…" confirm="Issue this invoice? It will update price history and order invoiced quantities.">Issue invoice</SubmitButton>
+          <SubmitButton data-help="inv-issue" pendingText="Issuing…" confirm="Issue this invoice or bill of supply? It will update price history and order invoiced quantities.">Issue invoice</SubmitButton>
         </FormFooter>
       </form>
     </FormPage>

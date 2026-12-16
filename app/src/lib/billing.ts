@@ -20,6 +20,17 @@ type DbLike = Pick<DB, "select">;
 
 /** Invoices that still carry a receivable. */
 export const OPEN_INVOICE_STATUSES = ["issued", "partially_paid"] as const;
+
+/** v6: a sale is billed With GST (tax invoice) or Without GST (bill of supply: own number series, no GST on any line). */
+export const INVOICE_DOC_TYPES = ["tax_invoice", "bill_of_supply"] as const;
+export type InvoiceDocType = (typeof INVOICE_DOC_TYPES)[number];
+export const DOC_TYPE_LABEL: Record<InvoiceDocType, string> = { tax_invoice: "Tax invoice", bill_of_supply: "Bill of supply" };
+/** Short labels used in filters and reports */
+export const GST_LABEL: Record<InvoiceDocType, string> = { tax_invoice: "With GST", bill_of_supply: "Without GST" };
+export const isDocType = (v: unknown): v is InvoiceDocType => (INVOICE_DOC_TYPES as readonly unknown[]).includes(v);
+/** Query-string value for the With / Without GST filter: "with" | "without" */
+export const gstFilterDocType = (v: string | undefined): InvoiceDocType | undefined =>
+  v === "with" ? "tax_invoice" : v === "without" ? "bill_of_supply" : undefined;
 /** Payments are considered settled within ₹0.50 (rule 6). */
 export const PAID_TOLERANCE = 0.5;
 

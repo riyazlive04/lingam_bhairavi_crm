@@ -1,6 +1,7 @@
 "use server";
 /** Tally sync page actions: save settings, test the connection, sync now. Maintainer: Sirah Digital. */
 import { revalidatePath } from "next/cache";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getDb } from "@/db";
@@ -9,6 +10,7 @@ import { audit } from "@/lib/audit";
 import { publicError } from "@/lib/errors";
 import { loadTallyConfig, saveTallyConfig, sealSecret, tallyConfigSchema, type TallyConfig } from "@/lib/tally/config";
 import { runTallySync, testTallyConnection } from "@/lib/tally/sync";
+import { agentOnline, createAgentKey, loadAgentState, removeAgentKey, requestAgentRun } from "@/lib/tally/agent";
 
 const PAGE = "/integrations/tally";
 const back = (kind: "ok" | "err", msg: string, tab?: string) => `${PAGE}?${tab ? `tab=${tab}&` : ""}${kind}=${encodeURIComponent(msg.slice(0, 400))}`;
@@ -17,7 +19,7 @@ const errMsg = (e: unknown) => (e instanceof z.ZodError ? e.issues.map((i) => i.
 const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 const on = (f: FormData, k: string) => f.get(k) === "on" || f.get(k) === "true";
 
-const LEDGER_KEYS = ["sales", "purchase", "salesInterstate", "purchaseInterstate", "cgstOutput", "sgstOutput", "igstOutput", "cgstInput", "sgstInput", "igstInput", "roundOff", "cash", "bank"] as const;
+const LEDGER_KEYS = ["sales", "purchase", "salesInterstate", "purchaseInterstate", "salesNoGst", "cgstOutput", "sgstOutput", "igstOutput", "cgstInput", "sgstInput", "igstInput", "roundOff", "cash", "bank"] as const;
 const VTYPE_KEYS = ["sales", "purchase", "receipt", "payment", "creditNote", "debitNote"] as const;
 const PUSH_KEYS = ["customers", "vendors", "stockItems", "sales", "purchases", "receipts", "payments", "creditNotes", "debitNotes"] as const;
 
@@ -31,7 +33,7 @@ function fromForm(f: FormData, current: TallyConfig): TallyConfig {
   const authType = str(f, "auth_type");
   return {
     enabled: on(f, "enabled"),
-    mode: str(f, "mode") === "live" ? "live" : "demo",
+    mode: str(f, "mode") === "live" ? "live" : str(f, "mode") === "agent" ? "agent" : "demo",
     url: str(f, "url"),
     company: str(f, "company"),
     invoiceMode: str(f, "invoiceMode") === "item" ? "item" : "accounting",
@@ -47,6 +49,7 @@ function fromForm(f: FormData, current: TallyConfig): TallyConfig {
       headerName: str(f, "auth_headerName"),
       headerValue: secret("headerValue"),
     },
+    autoSyncMinutes: ([0, 15, 30, 60, 120] as const).find((n) => String(n) === str(f, "autoSyncMinutes")) ?? 60,
   };
 }
 
@@ -61,7 +64,7 @@ export async function saveTallySettingsAction(form: FormData) {
     // never write secrets to the audit log
     await audit(db, user.id, "update", "tally_config", null, {
       enabled: next.enabled, mode: next.mode, url: next.url, company: next.company, invoiceMode: next.invoiceMode, startDate: next.startDate,
-      push: next.push, pullReceipts: next.pullReceipts, authType: next.auth.type,
+      push: next.push, pullReceipts: next.pullReceipts, authType: next.auth.type, autoSyncMinutes: next.autoSyncMinutes,
     });
     target = back("ok", next.enabled ? "Tally settings saved. Use Test connection to check them" : "Tally settings saved. Sync is turned off", "settings");
   } catch (e) {
@@ -92,8 +95,13 @@ export async function syncTallyNowAction() {
     const db = await getDb();
     const cfg = await loadTallyConfig(db);
     if (!cfg.enabled) throw new Error("Tally sync is turned off. Turn it on in Settings first");
-    const r = await runTallySync(db, { trigger: "manual", userId: user.id });
-    target = back(r.status === "ok" ? "ok" : "err", r.status === "ok" ? `Sync finished. A backup was kept with the run. ${r.summary}` : `Sync finished with problems. ${r.summary}. See the run history below`);
+    if (cfg.mode === "agent") {
+      await requestThroughConnector(db, "manual", user.id);
+      target = back("ok", "Sync started on the Tally PC. This page updates by itself when it finishes");
+    } else {
+      const r = await runTallySync(db, { trigger: "manual", userId: user.id });
+      target = back(r.status === "ok" ? "ok" : "err", r.status === "ok" ? `Sync finished. A backup was kept with the run. ${r.summary}` : `Sync finished with problems. ${r.summary}. See the run history below`);
+    }
   } catch (e) {
     target = back("err", errMsg(e));
   }
@@ -108,11 +116,60 @@ export async function previewTallySyncAction() {
   let target: string;
   try {
     const db = await getDb();
-    const r = await runTallySync(db, { trigger: "preview", userId: user.id });
-    target = back(r.status === "error" ? "err" : "ok", r.summary);
+    if ((await loadTallyConfig(db)).mode === "agent") {
+      await requestThroughConnector(db, "preview", user.id);
+      target = back("ok", "Preview started on the Tally PC. This page updates by itself when it finishes");
+    } else {
+      const r = await runTallySync(db, { trigger: "preview", userId: user.id });
+      target = back(r.status === "error" ? "err" : "ok", r.summary);
+    }
   } catch (e) {
     target = back("err", errMsg(e));
   }
   revalidatePath(PAGE);
   redirect(`${target}#tally-preview`);
+}
+
+// ---------------------------------------------------------------- v6: LBE Tally Connector
+
+type Db = Awaited<ReturnType<typeof getDb>>;
+
+/** In connector mode the PC runs the sync at its next check-in (a few seconds); the page then refreshes itself. */
+async function requestThroughConnector(db: Db, kind: "manual" | "preview", userId: number) {
+  const st = await loadAgentState(db);
+  if (!st.tokenHash) throw new Error("Set up the LBE Tally Connector first (Overview tab)");
+  if (!agentOnline(st)) throw new Error("The Tally PC is offline. Switch on the PC, log in and open Tally, then try again");
+  await requestAgentRun(db, kind, userId);
+  await audit(db, userId, kind === "preview" ? "preview_requested" : "sync_requested", "tally_sync", null, { via: "connector" });
+}
+
+/**
+ * Makes a new connector key (replacing the old one) and returns it once, with this CRM's address,
+ * so the browser can put both into the connector file it downloads. The key is stored only as a hash.
+ */
+export async function setupConnectorAction(): Promise<{ ok: true; key: string; crmUrl: string } | { ok: false; error: string }> {
+  const user = await requireWrite("integrations");
+  try {
+    const h = await headers();
+    const host = h.get("x-forwarded-host") ?? h.get("host") ?? "";
+    const proto = h.get("x-forwarded-proto") ?? (host.startsWith("localhost") || host.startsWith("127.") ? "http" : "https");
+    if (!/^[a-z0-9.-]+(:\d+)?$/i.test(host)) throw new Error("Could not work out this CRM's address");
+    const db = await getDb();
+    const key = await createAgentKey(db);
+    await audit(db, user.id, "connector_key_created", "tally_config", null, { hint: key.slice(-4) });
+    revalidatePath(PAGE);
+    return { ok: true, key, crmUrl: `${proto}://${host}` };
+  } catch (e) {
+    return { ok: false, error: errMsg(e) };
+  }
+}
+
+/** Removes the connector key: the connector on the PC stops working at once. */
+export async function removeConnectorAction() {
+  const user = await requireWrite("integrations");
+  const db = await getDb();
+  await removeAgentKey(db);
+  await audit(db, user.id, "connector_key_removed", "tally_config", null, {});
+  revalidatePath(PAGE);
+  redirect(back("ok", "The connector was removed. The Tally PC can no longer reach the CRM until you set it up again"));
 }
