@@ -391,6 +391,8 @@ export const purchaseInvoices = pgTable("purchase_invoices", {
   /** draft | posted | cancelled  (posting updates price history, vendor items, stock) */
   status: varchar("status", { length: 20 }).default("draft").notNull(),
   notes: text("notes"),
+  /** crm = entered in the CRM; tally = brought in from Tally by the one-way sync (read-only in the CRM) */
+  source: varchar("source", { length: 10 }).default("crm").notNull(),
   createdBy: integer("created_by"),
   createdAt: ts(),
 }, (t) => [uniqueIndex("pi_vendor_no_uq").on(t.vendorId, t.invoiceNo)]);
@@ -458,6 +460,8 @@ export const purchaseReturns = pgTable("purchase_returns", {
   adjustedAmount: doublePrecision("adjusted_amount").default(0).notNull(),
   /** draft | posted | cancelled */
   status: varchar("status", { length: 20 }).default("draft").notNull(),
+  /** crm = entered in the CRM; tally = brought in from Tally by the one-way sync (read-only in the CRM) */
+  source: varchar("source", { length: 10 }).default("crm").notNull(),
   createdBy: integer("created_by"),
   createdAt: ts(),
 }, (t) => [uniqueIndex("pr_number_uq").on(t.number)]);
@@ -564,6 +568,8 @@ export const salesInvoices = pgTable("sales_invoices", {
   /** AMC contract and billing period (1-based, see lib/amc billingSchedule) this invoice bills: one live invoice per period */
   amcContractId: integer("amc_contract_id"),
   amcPeriodIndex: integer("amc_period_index"),
+  /** crm = entered in the CRM; tally = brought in from Tally by the one-way sync (read-only in the CRM) */
+  source: varchar("source", { length: 10 }).default("crm").notNull(),
   createdBy: integer("created_by"),
   createdAt: ts(),
 }, (t) => [
@@ -603,6 +609,8 @@ export const payments = pgTable("payments", {
   projectId: integer("project_id"),
   /** portion of an advance already applied to invoices (see payment_allocations) */
   allocatedAmount: doublePrecision("allocated_amount").default(0).notNull(),
+  /** crm = entered in the CRM; tally = brought in from Tally by the one-way sync (read-only in the CRM) */
+  source: varchar("source", { length: 10 }).default("crm").notNull(),
   createdBy: integer("created_by"),
   createdAt: ts(),
 });
@@ -638,6 +646,8 @@ export const salesReturns = pgTable("sales_returns", {
   adjustedAmount: doublePrecision("adjusted_amount").default(0).notNull(),
   /** draft | posted | cancelled */
   status: varchar("status", { length: 20 }).default("draft").notNull(),
+  /** crm = entered in the CRM; tally = brought in from Tally by the one-way sync (read-only in the CRM) */
+  source: varchar("source", { length: 10 }).default("crm").notNull(),
   createdBy: integer("created_by"),
   createdAt: ts(),
 }, (t) => [uniqueIndex("sr_number_uq").on(t.number)]);
@@ -1061,8 +1071,37 @@ export const tallyLinks = pgTable("tally_links", {
   tallyVoucherNo: varchar("tally_voucher_no", { length: 60 }),
   /** hash of the last pushed payload, to skip unchanged records */
   hash: varchar("hash", { length: 64 }),
+  /** v6 pull: Tally ALTERID of the master / voucher when it was last brought in (changes on every edit in Tally) */
+  alterId: varchar("alter_id", { length: 20 }),
   lastSyncedAt: timestamp("last_synced_at", { withTimezone: true }).defaultNow().notNull(),
-}, (t) => [uniqueIndex("tally_links_uq").on(t.entityType, t.entityId)]);
+}, (t) => [uniqueIndex("tally_links_uq").on(t.entityType, t.entityId), index("tally_links_guid_idx").on(t.entityType, t.tallyGuid)]);
+
+/**
+ * v6: differences between a Tally master and its CRM copy, waiting for someone to choose. The one-way sync never
+ * overwrites a CRM customer, vendor or item silently: it records the difference here and the owner picks
+ * "Use Tally" (copy the Tally value into the CRM) or "Keep CRM" (ignore this Tally value until it changes again).
+ */
+export const tallyDiffs = pgTable("tally_diffs", {
+  id: serial("id").primaryKey(),
+  /** customer | vendor | item */
+  entityType: varchar("entity_type", { length: 30 }).notNull(),
+  entityId: integer("entity_id").notNull(),
+  /** ledger / stock item name in Tally */
+  tallyName: varchar("tally_name", { length: 250 }),
+  /** CRM column name, e.g. name | gstin | address | phone | email | state | city | hsn | gstRate | uom */
+  field: varchar("field", { length: 40 }).notNull(),
+  crmValue: text("crm_value"),
+  tallyValue: text("tally_value"),
+  /** open | use_tally | keep_crm */
+  status: varchar("status", { length: 12 }).default("open").notNull(),
+  firstSeenAt: timestamp("first_seen_at", { withTimezone: true }).defaultNow().notNull(),
+  lastSeenAt: timestamp("last_seen_at", { withTimezone: true }).defaultNow().notNull(),
+  resolvedBy: integer("resolved_by"),
+  resolvedAt: timestamp("resolved_at", { withTimezone: true }),
+}, (t) => [
+  index("tally_diffs_entity_idx").on(t.entityType, t.entityId),
+  uniqueIndex("tally_diffs_open_uq").on(t.entityType, t.entityId, t.field).where(sql`${t.status} = 'open'`),
+]);
 
 export const tallySyncRuns = pgTable("tally_sync_runs", {
   id: serial("id").primaryKey(),

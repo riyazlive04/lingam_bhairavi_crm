@@ -7,8 +7,9 @@ import { PAYMENT_MODES } from "@/lib/constants";
 import { fmtDate, money, moneyShort, todayIST } from "@/lib/format";
 import { openPurchaseInvoices, sumAgeing, vendorOutstanding } from "@/lib/billing";
 import { EmptyState, Field, Flash, Input, LinkButton, Select, buttonClass } from "@/components/ui";
-import { ListPage, Metric, MetricStrip, ResponsiveTable, SectionCard, StatusPill, type Column } from "@/components/patterns";
+import { Callout, ListPage, Metric, MetricStrip, ResponsiveTable, SectionCard, StatusPill, type Column } from "@/components/patterns";
 import { SubmitButton } from "@/components/submit-button";
+import { tallyOwnsMessage } from "@/lib/tally/mode";
 import { recordVendorPayment } from "../actions";
 import { AgeingTable } from "../_components/ageing-table";
 import { BillingTabs } from "../_components/billing-tabs";
@@ -23,7 +24,9 @@ export default async function PayablesPage({ searchParams }: { searchParams: Pro
   const vendorId = Number(sp.vendor) || undefined;
   const [rows, docs] = await Promise.all([vendorOutstanding(db, today), openPurchaseInvoices(db, { vendorId, today })]);
   const t = sumAgeing(rows);
-  const write = canWrite(user.role, "billing");
+  // v6 one-way sync: when vendor payments come from Tally they are entered there, not here
+  const fromTally = await tallyOwnsMessage(db, "payments");
+  const write = canWrite(user.role, "billing") && !fromTally;
   const purchasesLink = canRead(user.role, "purchases");
   const vendorName = vendorId ? rows.find((r) => r.partyId === vendorId)?.name : undefined;
   const back = vendorId ? `/billing/payables?vendor=${vendorId}` : "/billing/payables";
@@ -55,7 +58,10 @@ export default async function PayablesPage({ searchParams }: { searchParams: Pro
       subtitle="Posted purchase invoices with a balance to pay. Net payable takes off debit notes not yet adjusted."
       secondaryActions={<a href="/billing/export/payables" className={buttonClass("secondary")} data-help="pay-export"><Download className="icon-sm" aria-hidden /> Download Excel</a>}
       tabs={<BillingTabs active="payables" />}
-      notices={<Flash ok={sp.ok} err={sp.err} />}
+      notices={<>
+        <Flash ok={sp.ok} err={sp.err} />
+        {fromTally && <Callout tone="info" title="Vendor payments come from Tally">{fromTally}.</Callout>}
+      </>}
       stats={
         <div data-help="pay-metrics"><MetricStrip>
           <Metric label="Net payable" value={moneyShort(t.netDue)} hint={t.debitNotes ? `Bills ${moneyShort(t.outstanding)} less debit notes ${moneyShort(t.debitNotes)}` : undefined} />

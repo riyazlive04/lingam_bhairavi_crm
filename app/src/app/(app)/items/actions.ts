@@ -24,7 +24,8 @@ const itemSchema = z.object({
   make: optStr(80),
   uom: z.string().trim().min(1).max(20),
   hsn: optStr(20),
-  gstRate: z.coerce.number().min(0).max(28),
+  // 40% slab exists since Sept 2025; Tally may send it (see lib/tally/pull/diffs.ts)
+  gstRate: z.coerce.number().min(0).max(40),
   markupPct: z.coerce.number().min(0).max(500),
   erectionRate: z.coerce.number().min(0).default(0),
   reorderLevel: z.coerce.number().min(0).default(0),

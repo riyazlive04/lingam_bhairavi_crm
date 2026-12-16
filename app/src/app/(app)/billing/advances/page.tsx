@@ -15,6 +15,7 @@ import {
 import { SubmitButton } from "@/components/submit-button";
 import { recordAdvance } from "../actions";
 import { BillingTabs } from "../_components/billing-tabs";
+import { tallyOwnsMessage } from "@/lib/tally/mode";
 
 export const metadata = { title: "Advances" };
 
@@ -25,7 +26,9 @@ export default async function AdvancesPage({ searchParams }: { searchParams: Pro
   const sp = await searchParams;
   const db = await getDb();
   const today = todayIST();
-  const write = canWrite(user.role, "billing");
+  // v6 one-way sync: when receipts come from Tally, advances are entered in Tally too
+  const fromTally = await tallyOwnsMessage(db, "receipts");
+  const write = canWrite(user.role, "billing") && !fromTally;
   const orderId = Number(sp.orderId) || undefined;
   const customerFilter = Number(sp.customerId) || undefined;
   const openOnly = sp.open === "1";
@@ -83,6 +86,7 @@ export default async function AdvancesPage({ searchParams }: { searchParams: Pro
       notices={
         <>
           <Flash ok={sp.ok} err={sp.err} />
+          {fromTally && <Callout tone="info" title="Receipts come from Tally">{fromTally}.</Callout>}
           {receiptId && sp.ok && (
             <Callout tone="success" title="Advance recorded"
               action={<LinkButton href={`/billing/receipts/${receiptId}`} variant="secondary" size="sm"><Printer className="icon-sm" aria-hidden /> Print receipt</LinkButton>}>

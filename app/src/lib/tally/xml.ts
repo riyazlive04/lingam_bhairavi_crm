@@ -536,7 +536,11 @@ export function importEnvelope(report: "All Masters" | "Vouchers", company: stri
   ].join("");
 }
 
-function collectionEnvelope(id: string, staticVars: Record<string, string>, collectionBody: string, extraTdl = ""): string {
+/**
+ * Export request for a TDL collection. `id` is the collection name: the simulator routes on it, so every pull module uses
+ * its own fixed id (e.g. "LBE Sales Vouchers"). `collectionBody` holds TYPE, FETCH, FILTER etc.; `extraTdl` holds SYSTEM formulae.
+ */
+export function collectionEnvelope(id: string, staticVars: Record<string, string>, collectionBody: string, extraTdl = ""): string {
   return [
     `<ENVELOPE>`,
     `<HEADER><VERSION>1</VERSION><TALLYREQUEST>Export</TALLYREQUEST><TYPE>Collection</TYPE><ID>${xmlEscape(id)}</ID></HEADER>`,

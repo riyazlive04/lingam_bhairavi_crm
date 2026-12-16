@@ -5,6 +5,7 @@ import { requireUser } from "@/lib/auth";
 import { canWrite } from "@/lib/rbac";
 import { addDays, qty, todayIST } from "@/lib/format";
 import { PO_STATUS_LABEL, RECEIVABLE_PO_STATUSES, invoicePrefillFromPo, isPoStatus } from "@/lib/purchase-orders";
+import { tallyOwnsMessage } from "@/lib/tally/mode";
 import { Flash } from "@/components/ui";
 import { FormPage } from "@/components/patterns";
 import { PurchaseForm, type PFLine } from "../_components/purchase-form";
@@ -18,6 +19,9 @@ export default async function NewPurchasePage({ searchParams }: { searchParams: 
   if (!canWrite(user.role, "purchases")) redirect("/forbidden");
   const sp = await searchParams;
   const db = await getDb();
+  // v6 one-way Tally sync: bills are entered in Tally when Tally owns them
+  const tallyLock = await tallyOwnsMessage(db, "purchases");
+  if (tallyLock) redirect("/purchases?err=" + encodeURIComponent(tallyLock));
   const today = todayIST();
 
   // Rule 16: /purchases/new?po=ID prefills the bill from a vendor purchase order (qty = ordered − received).

@@ -16,8 +16,22 @@ import {
   returnTotals, returnableInvoiceLines, returnableOrderLines, returnablePurchaseLines, type ReturnReason, type ReturnableLine,
 } from "@/lib/returns";
 import type { Tx } from "@/lib/orders";
+import { fromTallyMessage, tallyOwnsMessage } from "@/lib/tally/mode";
 
 class UserError extends Error {}
+
+/**
+ * v6 one-way Tally sync: when Tally owns credit notes / debit notes (live mode) they are entered in Tally only, and a
+ * note or document brought in from Tally (source "tally") is never changed here.
+ */
+async function assertCrmEntry(db: Awaited<ReturnType<typeof getDb>>, what: "creditNotes" | "debitNotes") {
+  const owned = await tallyOwnsMessage(db, what);
+  if (owned) throw new UserError(owned);
+}
+function assertNotFromTally(row: { source?: string | null } | null | undefined, noun: string) {
+  const locked = fromTallyMessage(row, noun);
+  if (locked) throw new UserError(locked);
+}
 function errMsg(e: unknown): string {
   if (e instanceof z.ZodError) return e.issues[0]?.message ?? "Invalid input";
   if (e instanceof UserError || e instanceof ReturnError) return e.message;
@@ -99,6 +113,7 @@ export async function saveSalesReturn(form: FormData) {
   const back = form.get("returnId") ? `/returns/${encodeURIComponent(String(form.get("returnId")))}/edit`
     : `/returns/new?${form.get("salesInvoiceId") && !form.get("orderId") ? `invoiceId=${encodeURIComponent(String(form.get("salesInvoiceId")))}` : `orderId=${encodeURIComponent(String(form.get("orderId") ?? ""))}`}`;
   try {
+    await assertCrmEntry(await getDb(), "creditNotes");
     const h = salesHeader.parse(Object.fromEntries(form));
     assertNotFuture(h.date);
     const input = parseLines(form);
@@ -109,6 +124,7 @@ export async function saveSalesReturn(form: FormData) {
       if (h.returnId) {
         const [r] = await tx.select().from(salesReturns).where(eq(salesReturns.id, h.returnId)).for("update");
         if (!r) throw new UserError("Credit note not found");
+        assertNotFromTally(r, "This credit note");
         if (r.status !== "draft") throw new UserError("Only a draft can be changed");
         // an invoice-only draft stays on its invoice (and so its customer); an order draft may pick another invoice of that order
         orderId = r.orderId; invoiceId = r.orderId ? invoiceId ?? r.salesInvoiceId : r.salesInvoiceId;
@@ -190,6 +206,9 @@ export async function postSalesReturnAction(form: FormData) {
   try {
     if (!Number.isInteger(id) || id <= 0) throw new UserError("Invalid credit note");
     const db = await getDb();
+    await assertCrmEntry(db, "creditNotes");
+    const [cur] = await db.select({ source: salesReturns.source }).from(salesReturns).where(eq(salesReturns.id, id));
+    assertNotFromTally(cur, "This credit note");
     const res = await db.transaction((tx) => postSalesReturn(tx as Tx, id, user.id));
     await audit(db, user.id, "post", "sales_return", id, { number: res.number, restocked: res.restockedLines, total: res.total });
     revalidatePath("/returns");
@@ -212,6 +231,7 @@ export async function deleteSalesReturnDraft(form: FormData) {
     const r = await db.transaction(async (tx) => {
       const [row] = await tx.select().from(salesReturns).where(eq(salesReturns.id, id)).for("update");
       if (!row) throw new UserError("Credit note not found");
+      assertNotFromTally(row, "This credit note");
       if (row.status !== "draft") throw new UserError("Only a draft can be deleted");
       await tx.delete(salesReturnLines).where(eq(salesReturnLines.returnId, id));
       await tx.delete(salesReturns).where(eq(salesReturns.id, id));
@@ -237,6 +257,11 @@ export async function adjustCreditNoteAction(form: FormData) {
     if (!canWrite(user.role, "billing")) throw new UserError("Only Accounts or the Owner can adjust a credit note against an invoice");
     const d = adjustSchema.parse(Object.fromEntries(form));
     const db = await getDb();
+    // Tally adjusts its own credit notes and invoices (bill-wise); the CRM copy follows on the next sync
+    const [note] = await db.select({ source: salesReturns.source }).from(salesReturns).where(eq(salesReturns.id, d.returnId));
+    assertNotFromTally(note, "This credit note");
+    const [inv] = await db.select({ source: salesInvoices.source, number: salesInvoices.number }).from(salesInvoices).where(eq(salesInvoices.id, d.invoiceId));
+    assertNotFromTally(inv, inv ? `Invoice ${inv.number}` : "This invoice");
     const res = await db.transaction((tx) => adjustCreditNote(tx as Tx, d.returnId, d.invoiceId, d.amount));
     await audit(db, user.id, "adjust", "sales_return", d.returnId, { invoiceId: d.invoiceId, invoiceNumber: res.invoiceNumber, amount: res.amount });
     await audit(db, user.id, "credit_adjust", "sales_invoice", d.invoiceId, { returnId: d.returnId, number: res.returnNumber, amount: res.amount, status: res.invoiceStatus });
@@ -266,6 +291,7 @@ export async function saveVendorReturn(form: FormData) {
   const back = form.get("returnId") ? `/returns/vendor/${encodeURIComponent(String(form.get("returnId")))}/edit`
     : `/returns/vendor/new?invoiceId=${encodeURIComponent(String(form.get("purchaseInvoiceId") ?? ""))}`;
   try {
+    await assertCrmEntry(await getDb(), "debitNotes");
     const h = vendorHeader.parse(Object.fromEntries(form));
     assertNotFuture(h.date);
     const input = parseLines(form);
@@ -275,6 +301,7 @@ export async function saveVendorReturn(form: FormData) {
       if (h.returnId) {
         const [r] = await tx.select().from(purchaseReturns).where(eq(purchaseReturns.id, h.returnId)).for("update");
         if (!r) throw new UserError("Debit note not found");
+        assertNotFromTally(r, "This debit note");
         if (r.status !== "draft") throw new UserError("Only a draft can be changed");
         piId = r.purchaseInvoiceId;
       }
@@ -338,6 +365,9 @@ export async function postVendorReturnAction(form: FormData) {
   try {
     if (!Number.isInteger(id) || id <= 0) throw new UserError("Invalid debit note");
     const db = await getDb();
+    await assertCrmEntry(db, "debitNotes");
+    const [cur] = await db.select({ source: purchaseReturns.source }).from(purchaseReturns).where(eq(purchaseReturns.id, id));
+    assertNotFromTally(cur, "This debit note");
     const res = await db.transaction((tx) => postPurchaseReturn(tx as Tx, id, user.id));
     await audit(db, user.id, "post", "purchase_return", id, { number: res.number, total: res.total });
     revalidatePath("/returns");
@@ -360,6 +390,7 @@ export async function deleteVendorReturnDraft(form: FormData) {
     const r = await db.transaction(async (tx) => {
       const [row] = await tx.select().from(purchaseReturns).where(eq(purchaseReturns.id, id)).for("update");
       if (!row) throw new UserError("Debit note not found");
+      assertNotFromTally(row, "This debit note");
       if (row.status !== "draft") throw new UserError("Only a draft can be deleted");
       await tx.delete(purchaseReturnLines).where(eq(purchaseReturnLines.returnId, id));
       await tx.delete(purchaseReturns).where(eq(purchaseReturns.id, id));
@@ -384,6 +415,11 @@ export async function adjustDebitNoteAction(form: FormData) {
     if (!canWrite(user.role, "billing") && !canWrite(user.role, "purchases")) throw new UserError("Only Accounts, Purchase or the Owner can adjust a debit note against a bill");
     const d = adjustDnSchema.parse(Object.fromEntries(form));
     const db = await getDb();
+    // Tally adjusts its own debit notes and bills (bill-wise); the CRM copy follows on the next sync
+    const [note] = await db.select({ source: purchaseReturns.source }).from(purchaseReturns).where(eq(purchaseReturns.id, d.returnId));
+    assertNotFromTally(note, "This debit note");
+    const [bill] = await db.select({ source: purchaseInvoices.source, invoiceNo: purchaseInvoices.invoiceNo }).from(purchaseInvoices).where(eq(purchaseInvoices.id, d.purchaseInvoiceId));
+    assertNotFromTally(bill, bill ? `Bill ${bill.invoiceNo}` : "This bill");
     const res = await db.transaction((tx) => adjustDebitNote(tx as Tx, d.returnId, d.purchaseInvoiceId, d.amount));
     await audit(db, user.id, "adjust", "purchase_return", d.returnId, { purchaseInvoiceId: d.purchaseInvoiceId, invoiceNo: res.invoiceNo, amount: res.amount });
     await audit(db, user.id, "debit_adjust", "purchase_invoice", d.purchaseInvoiceId, { returnId: d.returnId, number: res.returnNumber, amount: res.amount });

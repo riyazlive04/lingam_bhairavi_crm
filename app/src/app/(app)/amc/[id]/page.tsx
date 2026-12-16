@@ -19,6 +19,7 @@ import {
 import { SubmitButton } from "@/components/submit-button";
 import { ExpiryPill, SystemChips } from "../_components/system-chips";
 import { amcAccess } from "../_lib/access";
+import { tallyOwnsMessage } from "@/lib/tally/mode";
 import { assignContractEngineer, cancelContract, renewContract } from "../actions";
 
 export const metadata = { title: "AMC contract" };
@@ -64,7 +65,9 @@ export default async function ContractPage({ params, searchParams }: { params: P
   // one live invoice per billing period: the next one to bill is the earliest unbilled period that has started
   const billedOn = new Map(periodInvoices.map((i) => [i.periodIndex, i]));
   const nextPer = nextBillablePeriod(periods, new Set(billedOn.keys()), today);
-  const canBill = acc.money && acc.billing && live && Number(c.value) > 0;
+  // v6 one-way sync: when invoices are made in Tally, the AMC invoice is raised there and linked on the next sync
+  const fromTally = acc.money ? await tallyOwnsMessage(db, "salesInvoices") : null;
+  const canBill = acc.money && acc.billing && live && Number(c.value) > 0 && !fromTally;
   const done = visits.filter((v) => v.v.status === "done").length;
   const planned = visits.filter((v) => v.v.status !== "cancelled").length;
   const renew = renewalDates(c.endDate);
@@ -312,7 +315,9 @@ export default async function ContractPage({ params, searchParams }: { params: P
               <ResponsiveTable rows={periods} columns={periodCols} rowKey={(p) => p.index} caption="Billing periods" />
             </div>
           )}
-          {!acc.billing && <p className="mt-3 text-caption text-ink-soft">Accounts raises the invoice from Billing.</p>}
+          {fromTally
+            ? <p className="mt-3 text-caption text-ink-soft">Invoices are made in Tally. Put the contract number {c.number} in the Tally narration and the invoice is tied to the billing period it falls in on the next sync.</p>
+            : !acc.billing && <p className="mt-3 text-caption text-ink-soft">Accounts raises the invoice from Billing.</p>}
         </SectionCard>
       )}
 

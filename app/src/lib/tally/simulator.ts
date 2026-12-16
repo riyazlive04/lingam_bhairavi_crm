@@ -16,6 +16,7 @@ import { customers, salesInvoices, tallyLinks } from "@/db/schema";
 import { customerOutstanding } from "@/lib/billing";
 import { round2, todayIST } from "@/lib/format";
 import { loadTallyConfig } from "./config";
+import { PULL_SIM_HANDLERS } from "./pull/sim-registry";
 import {
   childText, findAll, findFirst, fromTallyDate, requestKind, tallyAmount, tallyDate, validateImport, xmlEscape, type XNode,
 } from "./xml";
@@ -116,16 +117,21 @@ async function balancesReply(db: DB): Promise<string> {
 export async function simulateTally(db: DB, xml: string): Promise<string> {
   try {
     const { kind, root } = requestKind(xml);
+    // the CRM never writes into Tally (v6 one-way sync); the transport refuses imports before they get here
     if (kind === "import") return importReply(xml);
     if (kind === "export") {
+      const id = childText(findFirst(root, "HEADER") ?? root, "ID");
+      const pull = PULL_SIM_HANDLERS[id];
+      if (pull) { log(`export ${id}`, true, "pull"); return await pull(db, root); }
       const type = (findAll(root, "TYPE").map((t) => t.text.trim().toLowerCase()).find((t) => t !== "collection")) ?? "";
       if (type === "company") {
         const cfg = await loadTallyConfig(db);
         log("export companies", true, "company list");
         return wrap(`<COMPANY NAME="${xmlEscape(cfg.company || "Linga Bhairavi Enterprise")}"><STARTINGFROM>20260401</STARTINGFROM></COMPANY>`);
       }
-      if (type === "voucher") return await receiptsReply(db, root);
-      if (type === "ledger") return await balancesReply(db);
+      // only the two original collections are answered here; any other id is unknown, as it would be in a real Tally
+      if (type === "voucher" && id === "LBE Receipts") return await receiptsReply(db, root);
+      if (type === "ledger" && id === "LBE Ledger Balances") return await balancesReply(db);
       log("export", false, `unknown collection ${type || childText(root, "ID")}`);
       return `<ENVELOPE><HEADER><VERSION>1</VERSION><STATUS>0</STATUS></HEADER><BODY><DATA><LINEERROR>Could not find Collection '${xmlEscape(type)}'!</LINEERROR></DATA></BODY></ENVELOPE>`;
     }

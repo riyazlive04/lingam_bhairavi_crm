@@ -25,6 +25,7 @@ export default async function SystemPage({ searchParams }: { searchParams: Promi
   const cron = !!process.env.CRON_SECRET;
   const authSecret = !!process.env.AUTH_SECRET && process.env.AUTH_SECRET.length >= 32;
   const leadHook = !!process.env.LEADS_WEBHOOK_SECRET;
+  const tallySync = !!process.env.TALLY_SYNC_SECRET;
   const ai = aiReviewConfigured();
 
   const cnt = (rows: { n: number }[]) => Number(rows[0]?.n ?? 0);
@@ -54,6 +55,7 @@ export default async function SystemPage({ searchParams }: { searchParams: Promi
               { label: "Automation cron secret", value: <Check ok={cron} yes="Set" no="Not set, so scheduled agents cannot run" /> },
               { label: "Session signing secret", value: <Check ok={authSecret} yes="Set" no="Using the development default. Set AUTH_SECRET" /> },
               { label: "Enquiry webhook secret", value: <Check ok={leadHook} yes="Set, the website can send leads" no="Not set, so the website cannot send leads. Set LEADS_WEBHOOK_SECRET" /> },
+              { label: "Tally 30-minute sync secret", value: <Check ok={tallySync} yes="Set, the Tally PC can start the sync every 30 minutes" no="Not set, so only the 8 AM sync and Sync now run. Set TALLY_SYNC_SECRET" /> },
               { label: "AI survey review", value: <Check ok={ai} yes="Configured" no="Not configured. Set ANTHROPIC_API_KEY" /> },
               { label: "Environment", value: process.env.VERCEL_ENV ?? process.env.NODE_ENV ?? "unknown" },
               {

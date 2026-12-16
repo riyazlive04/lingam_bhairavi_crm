@@ -4,6 +4,7 @@ import { getDb } from "@/db";
 import { purchaseInvoiceLines, purchaseInvoices, purchaseOrders } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
 import { canWrite } from "@/lib/rbac";
+import { fromTallyMessage, tallyOwnsMessage } from "@/lib/tally/mode";
 import { Flash } from "@/components/ui";
 import { FormPage } from "@/components/patterns";
 import { PurchaseForm } from "../../_components/purchase-form";
@@ -22,6 +23,8 @@ export default async function EditPurchasePage({ params, searchParams }: { param
   const db = await getDb();
   const [inv] = await db.select().from(purchaseInvoices).where(eq(purchaseInvoices.id, invoiceId));
   if (!inv) notFound();
+  const tallyLock = fromTallyMessage(inv, "This bill") ?? (await tallyOwnsMessage(db, "purchases"));
+  if (tallyLock) redirect(`/purchases/${inv.id}?err=` + encodeURIComponent(tallyLock));
   if (inv.status !== "draft") redirect(`/purchases/${inv.id}?err=` + encodeURIComponent("Only draft invoices can be edited"));
   const lines = await db.select().from(purchaseInvoiceLines).where(eq(purchaseInvoiceLines.invoiceId, invoiceId)).orderBy(asc(purchaseInvoiceLines.id));
   const data = await purchaseFormData(db, lines.map((l) => l.itemId));

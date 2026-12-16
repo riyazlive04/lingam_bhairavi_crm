@@ -12,6 +12,7 @@ import { Callout, FormFooter, FormPage, FormSection, KeyValueGrid } from "@/comp
 import { SubmitButton } from "@/components/submit-button";
 import { createInvoice } from "../../actions";
 import { creditedQtyByOrderLine } from "@/lib/returns";
+import { tallyOwnsMessage } from "@/lib/tally/mode";
 import { InvoiceLineEditor, type InvEditorLine, type InvPickItem } from "../../_components/invoice-line-editor";
 
 export const metadata = { title: "New tax invoice" };
@@ -22,6 +23,9 @@ export default async function NewInvoicePage({ searchParams }: { searchParams: P
   const sp = await searchParams;
   const db = await getDb();
   const today = todayIST();
+  // v6 one-way sync: invoices made in Tally are never typed in the CRM as well
+  const fromTally = await tallyOwnsMessage(db, "salesInvoices");
+  if (fromTally) redirect("/billing/invoices?err=" + encodeURIComponent(fromTally));
 
   const itemRows = await db.select({ id: items.id, code: items.code, name: items.name, uom: items.uom, gstRate: items.gstRate, lastSaleRate: items.lastSaleRate, listPrice: items.listPrice })
     .from(items).where(eq(items.active, true)).orderBy(asc(items.code));

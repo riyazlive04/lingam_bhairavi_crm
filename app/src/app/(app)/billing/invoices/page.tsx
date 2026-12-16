@@ -9,9 +9,11 @@ import { daysBetween, fmtDate, money, round2, todayIST } from "@/lib/format";
 import { OPEN_INVOICE_STATUSES, outstandingOf } from "@/lib/billing";
 import { Flash, Input, LinkButton, Select, buttonClass } from "@/components/ui";
 import {
-  FilterPills, ListEmpty, ListFilters, ListPage, Metric, MetricStrip, ResponsiveTable, StatusPill, statusLabel, type Column, type FilterPillItem,
+  Callout, FilterPills, ListEmpty, ListFilters, ListPage, Metric, MetricStrip, ResponsiveTable, StatusPill, statusLabel, type Column, type FilterPillItem,
 } from "@/components/patterns";
 import { BillingTabs } from "../_components/billing-tabs";
+import { FromTallyBadge } from "../_components/from-tally-badge";
+import { tallyOwnsMessage } from "@/lib/tally/mode";
 import { INVOICE_STATUSES, PERIODS, invoiceQuery, invoiceWhere, parseInvoiceFilters, type InvoiceSearch } from "./_lib/filters";
 
 export const metadata = { title: "Sales invoices" };
@@ -31,6 +33,7 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
       id: salesInvoices.id, number: salesInvoices.number, invoiceDate: salesInvoices.invoiceDate, dueDate: salesInvoices.dueDate,
       total: salesInvoices.total, paidAmount: salesInvoices.paidAmount, status: salesInvoices.status, reminderCount: salesInvoices.reminderCount,
       customerId: salesInvoices.customerId, customerName: customers.name, orderNumber: salesOrders.number, orderId: salesInvoices.orderId,
+      source: salesInvoices.source,
     })
     .from(salesInvoices)
     .leftJoin(customers, eq(customers.id, salesInvoices.customerId))
@@ -54,7 +57,9 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
   const received = round2(Number(tot?.received ?? 0));
   const count = Number(tot?.n ?? 0);
   const custList = await db.select({ id: customers.id, name: customers.name }).from(customers).orderBy(asc(customers.name));
-  const write = canWrite(user.role, "billing");
+  // v6: when invoices are made in Tally the CRM shows them read-only and offers no "New invoice"
+  const fromTally = await tallyOwnsMessage(db, "salesInvoices");
+  const write = canWrite(user.role, "billing") && !fromTally;
   const filtered = !!(q || status || customerId || overdueOnly || from || to);
 
   const href = (patch: Record<string, string | undefined>) => {
@@ -80,6 +85,7 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
       cell: (r) => (
         <>
           <Link href={`/billing/invoices/${r.id}`} className="rt-stretch font-medium text-brand-700 hover:underline dark:text-brand-300">{r.number}</Link>
+          <FromTallyBadge source={r.source} className="ml-1.5 align-middle" />
           <div className="text-caption font-normal text-ink-soft">{fmtDate(r.invoiceDate)}{r.orderNumber ? ` · ${r.orderNumber}` : ""}</div>
         </>
       ) },
@@ -107,7 +113,10 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
       primaryAction={write && <LinkButton href="/billing/invoices/new" data-help="inv-new"><Plus className="icon-sm" aria-hidden /> New invoice</LinkButton>}
       secondaryActions={<a href={exportHref} className={buttonClass("secondary")} data-help="inv-export"><Download className="icon-sm" aria-hidden /> Download Excel</a>}
       tabs={<BillingTabs active="invoices" />}
-      notices={<Flash ok={sp.ok} err={sp.err} />}
+      notices={<>
+        <Flash ok={sp.ok} err={sp.err} />
+        {fromTally && <Callout tone="info" title="Invoices come from Tally">{fromTally}.</Callout>}
+      </>}
       stats={
         <div data-help="inv-totals">
           <MetricStrip>

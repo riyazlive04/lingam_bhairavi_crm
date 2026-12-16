@@ -6,6 +6,7 @@ import { requireUser } from "@/lib/auth";
 import { canSeeVendorRates, canWrite } from "@/lib/rbac";
 import { fmtDate, money } from "@/lib/format";
 import { returnablePurchaseLines } from "@/lib/returns";
+import { tallyOwnsMessage } from "@/lib/tally/mode";
 import { EmptyState, Field, Flash, Select } from "@/components/ui";
 import { FormFooter, FormPage, FormSection } from "@/components/patterns";
 import { SubmitButton } from "@/components/submit-button";
@@ -19,6 +20,9 @@ export default async function NewVendorReturnPage({ searchParams }: { searchPara
   if (!canWrite(user.role, "returns")) redirect("/returns?tab=vendor&err=" + encodeURIComponent("You do not have permission to record returns"));
   const sp = await searchParams;
   const db = await getDb();
+  // v6 one-way Tally sync: debit notes are entered in Tally when Tally owns them
+  const tallyLock = await tallyOwnsMessage(db, "debitNotes");
+  if (tallyLock) redirect("/returns?tab=vendor&err=" + encodeURIComponent(tallyLock));
   // What we paid the vendor: Owner, Accounts and Purchase only. Store, Sales and Operations enter quantities.
   const rates = canSeeVendorRates(user.role);
   const invoiceId = Number(sp.invoiceId) || undefined;

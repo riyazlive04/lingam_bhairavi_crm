@@ -9,12 +9,14 @@ import { canRead, canSeeVendorRates, canWrite } from "@/lib/rbac";
 import { fmtDate, fmtDateTime, money, qty } from "@/lib/format";
 import { openPurchaseInvoices } from "@/lib/billing";
 import { maxAdjustable, noteBalance } from "@/lib/returns";
+import { fromTallyMessage, tallyOwnsMessage } from "@/lib/tally/mode";
 import { Field, Flash, Input, LinkButton, Select } from "@/components/ui";
 import {
   Callout, ConfirmButton, DetailPage, KeyValueGrid, MetaChip, ResponsiveTable, SectionCard, StatusPill, SummaryRows, type Column,
 } from "@/components/patterns";
 import { SubmitButton } from "@/components/submit-button";
 import { adjustDebitNoteAction, deleteVendorReturnDraft, postVendorReturnAction } from "../../actions";
+import { FromTallyBadge } from "../../../purchases/_components/from-tally-badge";
 
 export const metadata = { title: "Debit note" };
 
@@ -35,18 +37,30 @@ export default async function DebitNotePage({ params, searchParams }: { params: 
   const { r } = row;
   const isDraft = r.status === "draft", isPosted = r.status === "posted";
   const write = canWrite(user.role, "returns");
-  const canAdjust = write && (canWrite(user.role, "billing") || canWrite(user.role, "purchases"));
+  // v6 one-way Tally sync: a debit note from Tally is read-only (Tally adjusts it bill-wise); when Tally owns debit
+  // notes a CRM draft can still be deleted but not edited or posted
+  const fromTally = fromTallyMessage(r, "This debit note");
+  const noteLock = await tallyOwnsMessage(db, "debitNotes");
+  const canChangeDraft = isDraft && write && !fromTally && !noteLock;
+  const canDeleteDraft = isDraft && write && !fromTally;
+  const canAdjust = write && (canWrite(user.role, "billing") || canWrite(user.role, "purchases")) && !fromTally;
   const balance = isPosted ? noteBalance(r.total, r.adjustedAmount) : 0;
   // Debit note values are what we paid the vendor: Owner, Accounts and Purchase only (Store, Sales, Operations see quantities)
   const rates = canSeeVendorRates(user.role);
 
-  const [lines, history, open] = await Promise.all([
+  const [lines, history, openAll, tallyBills] = await Promise.all([
     db.select({ l: purchaseReturnLines, name: items.name, code: items.code, uom: items.uom }).from(purchaseReturnLines)
       .innerJoin(items, eq(items.id, purchaseReturnLines.itemId)).where(eq(purchaseReturnLines.returnId, returnId)).orderBy(asc(purchaseReturnLines.id)),
     db.select({ at: auditLog.at, details: auditLog.details, userName: users.name }).from(auditLog).leftJoin(users, eq(users.id, auditLog.userId))
       .where(and(eq(auditLog.entityType, "purchase_return"), eq(auditLog.entityId, returnId), eq(auditLog.action, "adjust"))).orderBy(desc(auditLog.at)),
     isPosted && balance > 0 && canAdjust ? openPurchaseInvoices(db, { vendorId: r.vendorId }) : Promise.resolve([]),
+    isPosted && balance > 0 && canAdjust
+      ? db.select({ id: purchaseInvoices.id }).from(purchaseInvoices).where(and(eq(purchaseInvoices.vendorId, r.vendorId), eq(purchaseInvoices.source, "tally")))
+      : Promise.resolve([]),
   ]);
+  // bills brought in from Tally are settled in Tally only
+  const fromTallyIds = new Set(tallyBills.map((x) => x.id));
+  const open = openAll.filter((o) => !fromTallyIds.has(o.id));
   const preferred = open.find((o) => o.id === r.purchaseInvoiceId) ?? open[0];
   const billLink = r.purchaseInvoiceId && row.billNo
     ? (canRead(user.role, "purchases") ? <Link className={link} href={`/purchases/${r.purchaseInvoiceId}`}>{row.billNo}</Link> : row.billNo) : null;
@@ -72,7 +86,7 @@ export default async function DebitNotePage({ params, searchParams }: { params: 
       cell: (h) => money(Number(((h.details ?? {}) as { amount?: number }).amount ?? 0)) },
   ];
 
-  const primary = isDraft && write
+  const primary = canChangeDraft
     ? (
       <form action={postVendorReturnAction}>
         <input type="hidden" name="returnId" value={r.id} />
@@ -88,7 +102,7 @@ export default async function DebitNotePage({ params, searchParams }: { params: 
       back={{ href: "/returns?tab=vendor", label: "Returns" }}
       eyebrow="Return to vendor"
       title={isDraft ? "Draft debit note" : r.number}
-      status={<StatusPill status={r.status} />}
+      status={<span className="inline-flex items-center gap-1.5"><StatusPill status={r.status} /><FromTallyBadge source={r.source} /></span>}
       meta={
         <>
           <MetaChip label="Vendor">{row.vendorName}</MetaChip>
@@ -98,8 +112,8 @@ export default async function DebitNotePage({ params, searchParams }: { params: 
         </>
       }
       primaryAction={primary}
-      secondaryActions={isDraft && write ? <LinkButton href={`/returns/vendor/${r.id}/edit`} variant="secondary" data-help="return-edit"><Pencil className="icon-sm" aria-hidden /> Edit draft</LinkButton> : undefined}
-      moreActions={isDraft && write ? (
+      secondaryActions={canChangeDraft ? <LinkButton href={`/returns/vendor/${r.id}/edit`} variant="secondary" data-help="return-edit"><Pencil className="icon-sm" aria-hidden /> Edit draft</LinkButton> : undefined}
+      moreActions={canDeleteDraft ? (
         <form action={deleteVendorReturnDraft}>
           <input type="hidden" name="returnId" value={r.id} />
           <ConfirmButton variant="ghost" className="text-danger" confirmVariant="danger" stacked pendingText="Deleting…" confirmLabel="Yes, delete draft"
@@ -111,7 +125,9 @@ export default async function DebitNotePage({ params, searchParams }: { params: 
       notices={
         <>
           <Flash ok={sp.ok} err={sp.err} />
-          {isDraft && <Callout tone="warning" title="This is a draft">Stock and the vendor balance change only when you post it.</Callout>}
+          {fromTally && <Callout tone="info" title="From Tally">{fromTally}.</Callout>}
+          {isDraft && noteLock && <Callout tone="warning" title="Debit notes come from Tally">This draft can no longer be posted here. Enter the debit note in Tally and delete this draft.</Callout>}
+          {isDraft && !noteLock && <Callout tone="warning" title="This is a draft">Stock and the vendor balance change only when you post it.</Callout>}
         </>
       }
       aside={
@@ -145,7 +161,9 @@ export default async function DebitNotePage({ params, searchParams }: { params: 
             <div data-help="return-settlement"><SectionCard title="Settlement">
               <p className="text-sm text-ink-soft">
                 {isDraft ? "Post the debit note first. Then it can be adjusted against the vendor's bills."
-                  : balance <= 0 ? "This debit note is fully adjusted." : "Accounts or Purchase can adjust the balance against one of the vendor's bills."}
+                  : balance <= 0 ? "This debit note is fully adjusted."
+                    : fromTally ? "Adjusted against bills in Tally. Until then it stays on the vendor's account and reduces what you owe them."
+                      : "Accounts or Purchase can adjust the balance against one of the vendor's bills."}
               </p>
             </SectionCard></div>
           )}

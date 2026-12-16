@@ -12,6 +12,7 @@ import { PAYMENT_MODES } from "@/lib/constants";
 import { round2, todayIST } from "@/lib/format";
 import { PO_STATUS_LABEL, isPoStatus } from "@/lib/purchase-orders";
 import { PurchaseError, computePurchaseTotals, duplicateInvoiceNo, lineAmount, postPurchaseInvoice, postSummary, recordPurchasePayment } from "@/lib/purchasing";
+import { fromTallyMessage, tallyOwnsMessage } from "@/lib/tally/mode";
 
 const dateStr = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Invalid date");
 const lineSchema = z.object({
@@ -41,6 +42,19 @@ const headerSchema = z.object({
 });
 
 const msg = (e: unknown, fallback: string) => publicError(e, fallback, [PurchaseError]);
+
+/**
+ * v6 one-way Tally sync: when Tally owns purchase bills (live mode), bills are entered in Tally only, and a bill
+ * brought in from Tally (source "tally") is never changed here. Throws a PurchaseError with the message to show.
+ */
+async function assertBillEditable(db: Awaited<ReturnType<typeof getDb>>, invoiceId: number | null, what: "purchases" | "payments" = "purchases") {
+  const owned = await tallyOwnsMessage(db, what);
+  if (owned) throw new PurchaseError(owned);
+  if (invoiceId == null || what === "payments") return;
+  const [row] = await db.select({ source: purchaseInvoices.source }).from(purchaseInvoices).where(eq(purchaseInvoices.id, invoiceId));
+  const locked = fromTallyMessage(row, "This bill");
+  if (locked) throw new PurchaseError(locked);
+}
 
 /** One audit entry per vendor PO whose received qty / status changed through a posted bill. */
 async function auditPoReceipts(db: Awaited<ReturnType<typeof getDb>>, userId: number, invoiceId: number, pos: { poId: number; status: string; changed: boolean }[]) {
@@ -121,6 +135,7 @@ export async function createPurchase(fd: FormData) {
   let target: string;
   let id: number | null = null;
   try {
+    await assertBillEditable(await getDb(), null);
     const { header, lines } = await parseAndValidate(fd);
     const db = await getDb();
     const totals = computePurchaseTotals(lines);
@@ -163,6 +178,7 @@ export async function updatePurchase(invoiceId: number, fd: FormData) {
   const user = await requireWrite("purchases");
   let target: string;
   try {
+    await assertBillEditable(await getDb(), invoiceId);
     const { header, lines } = await parseAndValidate(fd, invoiceId);
     const db = await getDb();
     const totals = computePurchaseTotals(lines);
@@ -206,6 +222,7 @@ export async function postPurchase(invoiceId: number) {
   const db = await getDb();
   let target: string;
   try {
+    await assertBillEditable(db, invoiceId);
     const r = await postPurchaseInvoice(db, invoiceId, user.id);
     await audit(db, user.id, "post", "purchase_invoice", invoiceId, { itemsUpdated: r.itemsUpdated, priceChanges: r.priceChanges, purchaseOrders: r.purchaseOrders });
     await auditPoReceipts(db, user.id, invoiceId, r.purchaseOrders);
@@ -226,8 +243,12 @@ export async function postPurchase(invoiceId: number) {
 export async function cancelPurchase(invoiceId: number) {
   const user = await requireWrite("purchases");
   const db = await getDb();
+  // a CRM draft may still be cancelled when Tally owns bills (clean-up); a bill brought in from Tally never
+  const [cur] = await db.select({ source: purchaseInvoices.source }).from(purchaseInvoices).where(eq(purchaseInvoices.id, invoiceId));
+  const locked = fromTallyMessage(cur, "This bill");
+  if (locked) redirect(`/purchases/${invoiceId}?err=` + encodeURIComponent(locked));
   const r = await db.update(purchaseInvoices).set({ status: "cancelled" })
-    .where(and(eq(purchaseInvoices.id, invoiceId), eq(purchaseInvoices.status, "draft"))).returning({ id: purchaseInvoices.id });
+    .where(and(eq(purchaseInvoices.id, invoiceId), eq(purchaseInvoices.status, "draft"), eq(purchaseInvoices.source, "crm"))).returning({ id: purchaseInvoices.id });
   if (r.length) await audit(db, user.id, "update", "purchase_invoice", invoiceId, { status: "cancelled" });
   revalidatePath("/purchases");
   redirect(`/purchases/${invoiceId}?` + (r.length ? "ok=" + encodeURIComponent("Draft cancelled") : "err=" + encodeURIComponent("Only draft invoices can be cancelled")));
@@ -246,9 +267,11 @@ export async function recordPayment(invoiceId: number, fd: FormData) {
   const user = await requireWrite("purchases");
   let target: string;
   try {
+    const db = await getDb();
+    // vendor payments are entered in Tally when Tally owns them (v6 one-way sync)
+    await assertBillEditable(db, invoiceId, "payments");
     const p = paymentSchema.parse({ amount: fd.get("amount"), date: fd.get("date"), mode: fd.get("mode"), reference: fd.get("reference") ?? "", notes: fd.get("notes") ?? "" });
     if (p.date > todayIST(1)) throw new PurchaseError("Payment date cannot be in the future");
-    const db = await getDb();
     const r = await recordPurchasePayment(db, { invoiceId, ...p }, user.id);
     await audit(db, user.id, "create", "payment", r.paymentId, { direction: "out", purchaseInvoiceId: invoiceId, amount: p.amount, mode: p.mode });
     target = `/purchases/${invoiceId}?ok=` + encodeURIComponent(r.outstanding <= 0.5 ? "Payment recorded. The invoice is now fully paid" : `Payment recorded. Balance ₹${r.outstanding.toLocaleString("en-IN")}`);

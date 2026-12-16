@@ -18,6 +18,8 @@ import {
 } from "@/components/patterns";
 import { SubmitButton } from "@/components/submit-button";
 import { applyAdvance, cancelInvoice, recordPayment, sendReminderNow } from "../../actions";
+import { FromTallyBadge } from "../../_components/from-tally-badge";
+import { billingLocks } from "../../_lib/tally-lock";
 
 export const metadata = { title: "Invoice" };
 
@@ -60,7 +62,11 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
   const showEmails = canRead(user.role, "emails");
   const returnsRead = canRead(user.role, "returns");
   const returnsWrite = canWrite(user.role, "returns");
-  const advances = write && isOpen ? await customerAdvances(db, { customerId: c.id, openOnly: true }) : [];
+  // v6 one-way sync: receipts / credit notes entered in Tally are not entered here; an invoice from Tally is changed in Tally
+  const locks = await billingLocks(db);
+  const fromTally = inv.source === "tally";
+  const canPay = write && isOpen && !locks.receipts;
+  const advances = canPay ? await customerAdvances(db, { customerId: c.id, openOnly: true }) : [];
   const bestAdvance = advances.find((a) => a.orderId && a.orderId === inv.orderId) ?? advances.find((a) => a.projectId && a.projectId === inv.projectId) ?? advances[0];
   const lnk = "text-brand-700 hover:underline dark:text-brand-300";
   type Receipt = { key: string; date: string; label: string; ref: ReactNode; amount: number };
@@ -90,9 +96,9 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
     { id: "payments", label: <span data-help="inv-tab-payments">Payments and credits</span>, count: receipts.length + cns.length },
     { id: "emails", label: <span data-help="inv-tab-emails">E-mails</span>, count: mails.length },
   ];
-  const canPay = write && isOpen;
-  const canReturn = returnsWrite && inv.status !== "cancelled" && inv.status !== "draft";
-  const canCancel = write && inv.status !== "cancelled" && Number(inv.paidAmount) === 0;
+  const canRemind = write && isOpen;
+  const canReturn = returnsWrite && inv.status !== "cancelled" && inv.status !== "draft" && !locks.creditNotes;
+  const canCancel = write && !fromTally && inv.status !== "cancelled" && Number(inv.paidAmount) === 0;
 
   type Line = (typeof lines)[number];
   const taxOf = (l: Line) => (Number(l.amount) * Number(l.gstRate)) / 100;
@@ -143,6 +149,7 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
       status={<>
         <StatusPill status={inv.status} />
         {od > 0 && <StatusPill status="overdue" label={`${od} days overdue`} />}
+        <FromTallyBadge source={inv.source} />
       </>}
       meta={<>
         <MetaChip label="Customer" href={`/billing/receivables/${c.id}`}>{c.name}</MetaChip>
@@ -154,11 +161,11 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
       primaryAction={canPay
         ? <LinkButton href={`${tabHref(base, tabParams, "payments", "lines")}#record-payment`} data-help="inv-record-payment"><Wallet className="icon-sm" aria-hidden /> Record payment</LinkButton>
         : printBtn("primary")}
-      secondaryActions={(canPay || canReturn) ? (
+      secondaryActions={(canPay || canReturn || canRemind) ? (
         <>
           {canPay && printBtn("secondary")}
           {canReturn && <LinkButton href={`/returns/new?invoiceId=${inv.id}`} variant="secondary" data-help="inv-return"><Undo2 className="icon-sm" aria-hidden /> Record return</LinkButton>}
-          {canPay && (
+          {canRemind && (
             <form action={sendReminderNow}>
               <input type="hidden" name="invoiceId" value={inv.id} />
               <SubmitButton data-help="inv-send-reminder" variant="secondary" pendingText="Sending…" disabled={!c.email} title={c.email ? `E-mail ${c.email}` : "Customer has no e-mail address"}
@@ -180,9 +187,14 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
       ) : undefined}
       notices={<>
         <Flash ok={sp.ok} err={sp.err} />
+        {fromTally && (
+          <Callout tone="info" title="From Tally">
+            This invoice was made in Tally. Change or cancel it in Tally; the CRM copy updates on the next sync.
+          </Callout>
+        )}
         {od > 0 && (
           <Callout tone="danger" title={`Payment is ${od} days overdue`}>
-            {money(outstanding)} was due on {fmtDate(inv.dueDate)}. Record the payment when it arrives{c.email ? ", or send a reminder" : ""}.
+            {money(outstanding)} was due on {fmtDate(inv.dueDate)}. {locks.receipts ? "The receipt comes in from Tally once it is entered there" : "Record the payment when it arrives"}{c.email ? ", or send a reminder" : ""}.
           </Callout>
         )}
         {isOpen && !c.email && (
@@ -246,7 +258,8 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
             </SectionCard>
           ) : (
             <Callout tone={inv.status === "paid" ? "success" : "info"}>
-              {inv.status === "paid" ? "This invoice is fully paid." : inv.status === "cancelled" ? "This invoice is cancelled." : "You can view payments but not record them."}
+              {inv.status === "paid" ? "This invoice is fully paid." : inv.status === "cancelled" ? "This invoice is cancelled."
+                : locks.receipts && isOpen ? `${locks.receipts}.` : "You can view payments but not record them."}
             </Callout>
           )}
 

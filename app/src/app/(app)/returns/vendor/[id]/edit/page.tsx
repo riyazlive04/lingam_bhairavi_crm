@@ -6,6 +6,7 @@ import { requireUser } from "@/lib/auth";
 import { canSeeVendorRates, canWrite } from "@/lib/rbac";
 import { fmtDate } from "@/lib/format";
 import { returnablePurchaseLines } from "@/lib/returns";
+import { fromTallyMessage, tallyOwnsMessage } from "@/lib/tally/mode";
 import { Flash } from "@/components/ui";
 import { FormPage } from "@/components/patterns";
 import { VendorReturnForm } from "../../../_components/vendor-return-form";
@@ -27,6 +28,8 @@ export default async function EditVendorReturnPage({ params, searchParams }: { p
     .where(eq(purchaseReturns.id, returnId));
   if (!row) notFound();
   const { r } = row;
+  const tallyLock = fromTallyMessage(r, "This debit note") ?? (await tallyOwnsMessage(db, "debitNotes"));
+  if (tallyLock) redirect(`/returns/vendor/${returnId}?err=` + encodeURIComponent(tallyLock));
   if (r.status !== "draft") redirect(`/returns/vendor/${returnId}?err=` + encodeURIComponent("Only a draft can be edited"));
   if (!r.purchaseInvoiceId) redirect(`/returns/vendor/${returnId}?err=` + encodeURIComponent("This draft is not linked to a bill. Delete it and start again from the bill"));
   const [avail, saved] = await Promise.all([

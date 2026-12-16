@@ -9,12 +9,14 @@ import { canRead, canSeeSellingValues, canSeeVendorRates, canWrite } from "@/lib
 import { fmtDate, fmtDateTime, money, qty } from "@/lib/format";
 import { openSalesInvoices } from "@/lib/billing";
 import { maxAdjustable, noteBalance, reasonLabel } from "@/lib/returns";
+import { fromTallyMessage, tallyOwnsMessage } from "@/lib/tally/mode";
 import { Field, Flash, Input, LinkButton, Select } from "@/components/ui";
 import {
   Callout, ConfirmButton, DetailPage, KeyValueGrid, MetaChip, ResponsiveTable, SectionCard, StatusPill, SummaryRows, type Column,
 } from "@/components/patterns";
 import { SubmitButton } from "@/components/submit-button";
 import { adjustCreditNoteAction, deleteSalesReturnDraft, postSalesReturnAction } from "../actions";
+import { FromTallyBadge } from "../../purchases/_components/from-tally-badge";
 
 export const metadata = { title: "Credit note" };
 
@@ -45,13 +47,24 @@ export default async function CreditNotePage({ params, searchParams }: { params:
   // Store handles the goods: quantities and restock only, no credit values (prints carry prices, so no print either)
   const vals = canSeeSellingValues(user.role);
   const balance = isPosted ? noteBalance(r.total, r.adjustedAmount) : 0;
+  // v6 one-way Tally sync: a credit note from Tally is read-only (Tally adjusts it bill-wise); when Tally owns credit
+  // notes a CRM draft can still be deleted but not edited or posted
+  const fromTally = fromTallyMessage(r, "This credit note");
+  const noteLock = await tallyOwnsMessage(db, "creditNotes");
+  const canChangeDraft = isDraft && write && !fromTally && !noteLock;
+  const canDeleteDraft = isDraft && write && !fromTally;
+  const canAdjust = isPosted && balance > 0 && write && billingWrite && !fromTally;
 
-  const [lines, history, open] = await Promise.all([
+  const [lines, history, openAll, tallyInvoices] = await Promise.all([
     db.select().from(salesReturnLines).where(eq(salesReturnLines.returnId, returnId)).orderBy(asc(salesReturnLines.id)),
     db.select({ at: auditLog.at, details: auditLog.details, userName: users.name }).from(auditLog).leftJoin(users, eq(users.id, auditLog.userId))
       .where(and(eq(auditLog.entityType, "sales_return"), eq(auditLog.entityId, returnId), eq(auditLog.action, "adjust"))).orderBy(desc(auditLog.at)),
-    isPosted && balance > 0 && write && billingWrite ? openSalesInvoices(db, { customerId: r.customerId }) : Promise.resolve([]),
+    canAdjust ? openSalesInvoices(db, { customerId: r.customerId }) : Promise.resolve([]),
+    canAdjust ? db.select({ id: salesInvoices.id }).from(salesInvoices).where(and(eq(salesInvoices.customerId, r.customerId), eq(salesInvoices.source, "tally"))) : Promise.resolve([]),
   ]);
+  // invoices brought in from Tally are settled in Tally only
+  const fromTallyIds = new Set(tallyInvoices.map((x) => x.id));
+  const open = openAll.filter((o) => !fromTallyIds.has(o.id));
   const preferred = open.find((o) => o.id === r.salesInvoiceId) ?? open[0];
 
   type Line = (typeof lines)[number];
@@ -81,7 +94,7 @@ export default async function CreditNotePage({ params, searchParams }: { params:
       cell: (h) => money(Number(((h.details ?? {}) as { amount?: number }).amount ?? 0)) },
   ];
 
-  const primary = isDraft && write
+  const primary = canChangeDraft
     ? (
       <form action={postSalesReturnAction}>
         <input type="hidden" name="returnId" value={r.id} />
@@ -97,7 +110,7 @@ export default async function CreditNotePage({ params, searchParams }: { params:
       back={{ href: "/returns", label: "Returns" }}
       eyebrow="Customer return"
       title={isDraft ? "Draft credit note" : r.number}
-      status={<StatusPill status={r.status} />}
+      status={<span className="inline-flex items-center gap-1.5"><StatusPill status={r.status} /><FromTallyBadge source={r.source} /></span>}
       meta={
         <>
           <MetaChip label="Customer" href={billingRead ? `/billing/receivables/${r.customerId}` : undefined}>{row.customerName}</MetaChip>
@@ -108,8 +121,8 @@ export default async function CreditNotePage({ params, searchParams }: { params:
         </>
       }
       primaryAction={primary}
-      secondaryActions={isDraft && write ? <LinkButton href={`/returns/${r.id}/edit`} variant="secondary" data-help="return-edit"><Pencil className="icon-sm" aria-hidden /> Edit draft</LinkButton> : undefined}
-      moreActions={isDraft && write ? (
+      secondaryActions={canChangeDraft ? <LinkButton href={`/returns/${r.id}/edit`} variant="secondary" data-help="return-edit"><Pencil className="icon-sm" aria-hidden /> Edit draft</LinkButton> : undefined}
+      moreActions={canDeleteDraft ? (
         <form action={deleteSalesReturnDraft}>
           <input type="hidden" name="returnId" value={r.id} />
           <ConfirmButton variant="ghost" className="text-danger" confirmVariant="danger" stacked pendingText="Deleting…" confirmLabel="Yes, delete draft"
@@ -121,7 +134,9 @@ export default async function CreditNotePage({ params, searchParams }: { params:
       notices={
         <>
           <Flash ok={sp.ok} err={sp.err} />
-          {isDraft && <Callout tone="warning" title="This is a draft">Nothing changes on the order, stock or the customer account until you post it.</Callout>}
+          {fromTally && <Callout tone="info" title="From Tally">{fromTally}.</Callout>}
+          {isDraft && noteLock && <Callout tone="warning" title="Credit notes come from Tally">This draft can no longer be posted here. Enter the credit note in Tally and delete this draft.</Callout>}
+          {isDraft && !noteLock && <Callout tone="warning" title="This is a draft">Nothing changes on the order, stock or the customer account until you post it.</Callout>}
         </>
       }
       aside={
@@ -135,7 +150,7 @@ export default async function CreditNotePage({ params, searchParams }: { params:
               ["Balance credit", isPosted ? money(balance) : "-"],
             ]} />
           </SectionCard></div>}
-          {isPosted && balance > 0 && write && billingWrite ? (
+          {canAdjust ? (
             <div data-help="return-adjust"><SectionCard title="Adjust against invoice" icon={Scale}
               empty={open.length === 0 && "This customer has no open invoices right now. The credit stays on their account and reduces their net due."}>
               <form action={adjustCreditNoteAction} className="grid gap-3">
@@ -156,6 +171,7 @@ export default async function CreditNotePage({ params, searchParams }: { params:
               <p className="text-sm text-ink-soft">
                 {isDraft ? "Post the credit note first. Then it can be adjusted against the customer's invoices."
                   : balance <= 0 ? "This credit note is fully adjusted."
+                    : fromTally ? "Adjusted against invoices in Tally. The CRM copy follows on the next sync."
                     : "Accounts can adjust the balance against one of the customer's invoices."}
               </p>
             </SectionCard></div>

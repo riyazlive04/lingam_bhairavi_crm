@@ -31,11 +31,27 @@ export const voucherTypesSchema = z.object({
   payment: name("Payment voucher type"), creditNote: name("Credit note voucher type"), debitNote: name("Debit note voucher type"),
 });
 
-export const pushSchema = z.object({
-  customers: z.boolean(), vendors: z.boolean(), stockItems: z.boolean(),
-  sales: z.boolean(), purchases: z.boolean(), receipts: z.boolean(), payments: z.boolean(),
-  creditNotes: z.boolean(), debitNotes: z.boolean(),
+/**
+ * v6 one-way sync: what the CRM brings in FROM Tally. The CRM never writes into Tally (decided 16 Dec 2026), so there
+ * is no "push" setting any more; an old stored "push" value is ignored. When a document type is pulled, Tally owns it
+ * and the CRM refuses to create or change it by hand (see lib/tally/mode.ts).
+ */
+export const pullSchema = z.object({
+  /** customer and vendor ledgers (Sundry Debtors / Sundry Creditors) */
+  parties: z.boolean(),
+  /** stock items with HSN, unit and GST rate */
+  items: z.boolean(),
+  salesInvoices: z.boolean(),
+  receipts: z.boolean(),
+  purchases: z.boolean(),
+  payments: z.boolean(),
+  creditNotes: z.boolean(),
+  debitNotes: z.boolean(),
+  /** closing stock per item */
+  stock: z.boolean(),
 });
+export type PullKey = keyof z.infer<typeof pullSchema>;
+export const PULL_KEYS: PullKey[] = ["parties", "items", "salesInvoices", "receipts", "purchases", "payments", "creditNotes", "debitNotes", "stock"];
 
 /** Hosts a live URL may never point at (this server itself, cloud metadata). */
 export function blockedHost(host: string): boolean {
@@ -70,10 +86,10 @@ export const tallyConfigSchema = z.object({
   company: z.string().trim().max(200),
   invoiceMode: z.enum(["accounting", "item"]),
   startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Start date must be a date"),
-  pullReceipts: z.boolean(),
+  pull: pullSchema,
+  /** ledger names and voucher types: kept for reference only (they were used when the CRM sent bills to Tally) */
   ledgers: ledgersSchema,
   voucherTypes: voucherTypesSchema,
-  push: pushSchema,
   auth: authSchema,
 }).superRefine((c, ctx) => {
   if (c.mode === "live" && c.enabled && !c.url) ctx.addIssue({ code: "custom", path: ["url"], message: "Enter the Tally address before turning on live sync" });
@@ -91,10 +107,9 @@ export const DEFAULT_TALLY_CONFIG: TallyConfig = {
   company: "",
   invoiceMode: "accounting",
   startDate: "2026-04-01",
-  pullReceipts: true,
+  pull: { parties: true, items: true, salesInvoices: true, receipts: true, purchases: true, payments: true, creditNotes: true, debitNotes: true, stock: true },
   ledgers: { ...DEFAULT_LEDGERS },
   voucherTypes: { ...DEFAULT_VOUCHER_TYPES },
-  push: { customers: true, vendors: true, stockItems: false, sales: true, purchases: true, receipts: true, payments: true, creditNotes: true, debitNotes: true },
   auth: { type: "none", username: "", password: "", headerName: "", headerValue: "" },
 };
 
@@ -106,7 +121,8 @@ export function normalizeConfig(raw: unknown): TallyConfig {
     ...DEFAULT_TALLY_CONFIG, ...v,
     ledgers: { ...DEFAULT_TALLY_CONFIG.ledgers, ...obj(v.ledgers) },
     voucherTypes: { ...DEFAULT_TALLY_CONFIG.voucherTypes, ...obj(v.voucherTypes) },
-    push: { ...DEFAULT_TALLY_CONFIG.push, ...obj(v.push) },
+    // older stored values had "pullReceipts" (and a "push" block, now ignored)
+    pull: { ...DEFAULT_TALLY_CONFIG.pull, ...(typeof (v as { pullReceipts?: unknown }).pullReceipts === "boolean" ? { receipts: (v as { pullReceipts: boolean }).pullReceipts } : {}), ...obj(v.pull) },
     auth: { ...DEFAULT_TALLY_CONFIG.auth, ...obj(v.auth) },
   };
   const r = tallyConfigSchema.safeParse(merged);

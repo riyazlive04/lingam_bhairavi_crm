@@ -21,6 +21,8 @@ import { CreateVendorPoButton } from "../../purchase-orders/_components/create-p
 import { LinkedPosCard } from "../../purchase-orders/_components/linked-pos-card";
 import { OrderPnlCard } from "../../reports/_components/order-pnl-card";
 import { ShortfallCallout } from "../../purchase-advisor/_components/shortfall-callout";
+import { FromTallyBadge } from "../../billing/_components/from-tally-badge";
+import { billingLocks } from "../../billing/_lib/tally-lock";
 
 /**
  * REFERENCE DETAIL PAGE (design system v2). Module teams copy this structure:
@@ -93,7 +95,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
     ? await db.select({ deliveryId: deliveryLines.deliveryId, n: sql<number>`count(*)`.mapWith(Number), q: sql<number>`coalesce(sum(${deliveryLines.qty}),0)`.mapWith(Number) })
       .from(deliveryLines).where(inArray(deliveryLines.deliveryId, dels.map((d) => d.id))).groupBy(deliveryLines.deliveryId)
     : [];
-  const invs = await db.select({ id: salesInvoices.id, number: salesInvoices.number, invoiceDate: salesInvoices.invoiceDate, total: salesInvoices.total, paidAmount: salesInvoices.paidAmount, status: salesInvoices.status })
+  const invs = await db.select({ id: salesInvoices.id, number: salesInvoices.number, invoiceDate: salesInvoices.invoiceDate, total: salesInvoices.total, paidAmount: salesInvoices.paidAmount, status: salesInvoices.status, source: salesInvoices.source })
     .from(salesInvoices).where(eq(salesInvoices.orderId, orderId)).orderBy(desc(salesInvoices.invoiceDate));
 
   const active = lines.filter((l) => l.deliveryStatus !== "cancelled");
@@ -119,7 +121,11 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
   const poWrite = canWrite(user.role, "purchaseOrders");
   const showPurchasing = canRead(user.role, "purchaseOrders") || canSeeVendorRates(user.role);
   const canDeliver = write && isOpen && pendingLines.length > 0;
-  const canInvoice = billingWrite && o.status !== "cancelled";
+  // v6 one-way sync: invoices, receipts and credit notes Tally owns are entered in Tally, not from the order
+  const locks = await billingLocks(db);
+  const canInvoice = billingWrite && o.status !== "cancelled" && !locks.invoices;
+  const canAdvance = billingWrite && o.status !== "cancelled" && o.status !== "closed" && !locks.receipts;
+  const canCreditNote = returnsWrite && canReturn && !locks.creditNotes;
 
   // ------------------------------------------------------------------ tabs (?tab=)
   const tabIds = ["lines", "deliveries", ...(billingRead ? ["billing" as const] : []), ...(returnsRead ? ["returns" as const] : []),
@@ -183,7 +189,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
   type Inv = (typeof invs)[number];
   const invCols: Column<Inv>[] = [
     { key: "no", header: "Invoice", card: "title", nowrap: true,
-      cell: (v) => billingRead ? <Link href={`/billing/invoices/${v.id}`} className="rt-stretch font-medium text-brand-700 hover:underline dark:text-brand-300">{v.number}</Link> : v.number },
+      cell: (v) => <>{billingRead ? <Link href={`/billing/invoices/${v.id}`} className="rt-stretch font-medium text-brand-700 hover:underline dark:text-brand-300">{v.number}</Link> : v.number}<FromTallyBadge source={v.source} className="ml-1.5" /></> },
     { key: "date", header: "Date", card: "subtitle", nowrap: true, cell: (v) => fmtDate(v.invoiceDate) },
     { key: "total", header: "Total", align: "right", card: "amount", nowrap: true, cell: (v) => money0(v.total) },
     { key: "status", header: "Status", card: "badge", cell: (v) => <StatusPill status={v.status} /> },
@@ -222,21 +228,21 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
   const secondary = (
     <>
       {canInvoice && !uninvoiced && invoiceBtn("secondary")}
-      {billingWrite && o.status !== "cancelled" && o.status !== "closed" && (
+      {canAdvance && (
         <LinkButton href={`/billing/advances?orderId=${o.id}&from=order`} variant="secondary" data-help="order-record-advance">
           <Wallet className="icon-sm" aria-hidden /> Record advance
         </LinkButton>
       )}
       {poWrite && isOpen && pendingLines.length > 0 && <CreateVendorPoButton salesOrderId={o.id} />}
-      {returnsWrite && canReturn && (
+      {canCreditNote && (
         <LinkButton href={`/returns/new?orderId=${o.id}`} variant="secondary" data-help="order-record-return">
           <Undo2 className="icon-sm" aria-hidden /> Record return
         </LinkButton>
       )}
     </>
   );
-  const hasSecondary = (canInvoice && !uninvoiced) || (billingWrite && o.status !== "cancelled" && o.status !== "closed")
-    || (poWrite && isOpen && pendingLines.length > 0) || (returnsWrite && canReturn);
+  const hasSecondary = (canInvoice && !uninvoiced) || canAdvance
+    || (poWrite && isOpen && pendingLines.length > 0) || canCreditNote;
   const more = write && (
     <>
       {isOpen && (
@@ -387,11 +393,13 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
       {tab === "billing" && billingRead && (
         <>
           <div data-help="order-invoices"><SectionCard title="Invoices" count={invs.length} icon={FileText} flush
-            empty={invs.length === 0 && (canInvoice ? "Not invoiced yet. Use “Create invoice” to bill delivered quantities." : "Not invoiced yet. Accounts will raise the invoice.")}>
+            empty={invs.length === 0 && (canInvoice ? "Not invoiced yet. Use “Create invoice” to bill delivered quantities."
+              : locks.invoices ? "Not invoiced yet. Invoices are made in Tally: one that names this order number or the customer's PO number links here on the next sync."
+                : "Not invoiced yet. Accounts will raise the invoice.")}>
             <ResponsiveTable flush rows={invs} columns={invCols} rowKey={(v) => v.id} caption="Invoices" />
           </SectionCard></div>
           <div data-help="order-advances"><SectionCard title="Advances received" count={advances.length} icon={Wallet} flush
-            empty={advances.length === 0 && (billingWrite && o.status !== "cancelled" ? "No advance recorded. If the customer paid an advance against this PO, use “Record advance”." : "Advances against this order appear here.")}>
+            empty={advances.length === 0 && (canAdvance ? "No advance recorded. If the customer paid an advance against this PO, use “Record advance”." : "Advances against this order appear here.")}>
             <ResponsiveTable flush rows={advances} columns={advCols} rowKey={(a) => a.id} caption="Advances" />
           </SectionCard></div>
         </>
@@ -399,7 +407,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
 
       {tab === "returns" && returnsRead && (
         <div data-help="order-credit-notes"><SectionCard title="Credit notes" count={creditNotes.length} icon={Undo2} flush
-          empty={creditNotes.length === 0 && (returnsWrite && canReturn ? "No returns on this order. If the customer sends material back, use “Record return”." : "Customer returns against this order appear here.")}>
+          empty={creditNotes.length === 0 && (canCreditNote ? "No returns on this order. If the customer sends material back, use “Record return”." : "Customer returns against this order appear here.")}>
           <ResponsiveTable flush rows={creditNotes} columns={cnCols} rowKey={(r) => r.id} caption="Credit notes" />
         </SectionCard></div>
       )}

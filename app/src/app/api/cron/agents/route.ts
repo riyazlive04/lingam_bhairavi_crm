@@ -21,16 +21,23 @@ function authorized(req: NextRequest) {
 
 export async function GET(req: NextRequest) {
   if (!authorized(req)) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const startedAt = Date.now();
   try {
     const db = await getDb();
     const result = await runAgents(db, { trigger: "cron" });
-    // Daily Tally sync (v3). Isolated so it can never change the agent result above.
+    // Daily Tally sync (v3; v6: the "full" one-way check, including deletions). Isolated so it can never change the
+    // agent result above. The 30-minute runs come from /api/integrations/tally/pull.
     let tally: { status: string; summary: string } | null = null;
     try {
       const { loadTallyConfig } = await import("@/lib/tally/config");
       if ((await loadTallyConfig(db)).enabled) {
         const { runTallySync } = await import("@/lib/tally/sync");
-        const t = await runTallySync(db, { trigger: "cron", budgetMs: 30_000 });
+        // the function stops at 60 s (maxDuration): give Tally what the agents left, up to 40 s, keeping 8 s to save
+        // the run; whatever does not fit is picked up by the next 30-minute run
+        const budgetMs = Math.min(40_000, 52_000 - (Date.now() - startedAt));
+        const t = budgetMs >= 8_000
+          ? await runTallySync(db, { trigger: "cron", budgetMs })
+          : { status: "ok", summary: "Skipped: the agents used most of the time; the next 30-minute run catches up" };
         tally = { status: t.status, summary: t.summary };
       }
     } catch (e) {

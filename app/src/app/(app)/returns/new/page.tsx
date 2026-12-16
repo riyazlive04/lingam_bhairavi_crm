@@ -6,6 +6,7 @@ import { requireUser } from "@/lib/auth";
 import { canSeeSellingValues, canWrite } from "@/lib/rbac";
 import { fmtDate } from "@/lib/format";
 import { returnableInvoiceLines, returnableOrderLines } from "@/lib/returns";
+import { tallyOwnsMessage } from "@/lib/tally/mode";
 import { Button, EmptyState, Field, Flash, Select } from "@/components/ui";
 import { FormPage, SectionCard } from "@/components/patterns";
 import { SalesReturnForm } from "../_components/sales-return-form";
@@ -18,6 +19,9 @@ export default async function NewCustomerReturnPage({ searchParams }: { searchPa
   if (!canWrite(user.role, "returns")) redirect("/returns?err=" + encodeURIComponent("You do not have permission to record returns"));
   const sp = await searchParams;
   const db = await getDb();
+  // v6 one-way Tally sync: credit notes are entered in Tally when Tally owns them
+  const tallyLock = await tallyOwnsMessage(db, "creditNotes");
+  if (tallyLock) redirect("/returns?err=" + encodeURIComponent(tallyLock));
   // Store records returns by quantity only; selling rates stay on the server
   const hidePrices = !canSeeSellingValues(user.role);
   const editorLines = (ls: Parameters<typeof toEditorLines>[0]) => (hidePrices ? withoutRates(toEditorLines(ls)) : toEditorLines(ls));

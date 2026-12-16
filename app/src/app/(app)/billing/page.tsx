@@ -5,9 +5,10 @@ import { canWrite } from "@/lib/rbac";
 import { addDays, fmtDate, money, moneyShort, todayIST } from "@/lib/format";
 import { customerOutstanding, openPurchaseInvoices, paymentTotals, sumAgeing, vendorOutstanding } from "@/lib/billing";
 import { CardLink, Flash, LinkButton, PageHeader, buttonClass } from "@/components/ui";
-import { Metric, MetricStrip, ResponsiveTable, SectionCard, StatusPill, type Column } from "@/components/patterns";
+import { Callout, Metric, MetricStrip, ResponsiveTable, SectionCard, StatusPill, type Column } from "@/components/patterns";
 import { AgeingTable } from "./_components/ageing-table";
 import { BillingTabs } from "./_components/billing-tabs";
+import { billingLocks } from "./_lib/tally-lock";
 
 export const metadata = { title: "Billing and outstanding" };
 
@@ -18,11 +19,12 @@ export default async function BillingOverview({ searchParams }: { searchParams: 
   const today = todayIST();
   const monthStart = today.slice(0, 8) + "01";
 
-  const [recv, pay, openPI, month] = await Promise.all([
+  const [recv, pay, openPI, month, locks] = await Promise.all([
     customerOutstanding(db, today),
     vendorOutstanding(db, today),
     openPurchaseInvoices(db, { today }),
     paymentTotals(db, monthStart, today),
+    billingLocks(db),
   ]);
   const rt = sumAgeing(recv), pt = sumAgeing(pay);
   const dueSoon = openPI.filter((p) => p.daysOverdue <= 0 && p.dueDate <= addDays(today, 7));
@@ -45,12 +47,17 @@ export default async function BillingOverview({ searchParams }: { searchParams: 
         subtitle="Customer receivables, vendor payables and collections."
         actions={<>
           <a href="/billing/export/receivables" className={buttonClass("secondary")} data-help="billing-export-receivables"><Download className="icon-sm" aria-hidden /> Download receivables Excel</a>
-          {write && <LinkButton href="/billing/advances" variant="secondary" data-help="billing-record-advance"><HandCoins className="icon-sm" aria-hidden /> Record advance</LinkButton>}
-          {write && <LinkButton href="/billing/invoices/new" data-help="billing-new-invoice"><Plus className="icon-sm" aria-hidden /> New invoice</LinkButton>}
+          {write && !locks.receipts && <LinkButton href="/billing/advances" variant="secondary" data-help="billing-record-advance"><HandCoins className="icon-sm" aria-hidden /> Record advance</LinkButton>}
+          {write && !locks.invoices && <LinkButton href="/billing/invoices/new" data-help="billing-new-invoice"><Plus className="icon-sm" aria-hidden /> New invoice</LinkButton>}
         </>}
       />
       <BillingTabs active="overview" />
       <Flash ok={sp.ok} err={sp.err} />
+      {(locks.invoices || locks.receipts) && (
+        <Callout tone="info" title={locks.invoices ? "Invoices come from Tally" : "Receipts come from Tally"}>
+          {[locks.invoices, locks.receipts].filter(Boolean).join(". ")}.
+        </Callout>
+      )}
 
       <div data-help="billing-receivables"><SectionCard title="Receivables from customers" icon={HandCoins} flush
         actions={recv.length > 0 && <CardLink href="/billing/receivables">{recv.length > 10 ? `View all ${recv.length} customers` : "View all"}</CardLink>}>

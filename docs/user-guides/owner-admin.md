@@ -169,7 +169,7 @@ Each purchase order has a **Vendor documents** card for the vendor's quote, the 
 While a PO is draft, sent or partly received, purchase can remove files. After it is received, closed or cancelled, only you (admin) can.
 
 ### Tally sync
-**Tally sync** (under **Money**) sends invoices, bills, payments and returns from the CRM to Tally every morning, and brings back receipts entered in Tally. It takes a backup before each run. The accounts guide explains it step by step.
+**Tally sync** (under **Money**) is one way: the CRM reads from Tally and never writes into it. Invoices, bills, receipts, payments and returns are made in Tally, and the CRM brings them in every 30 minutes (9 AM to 8 PM), with a full check every morning at 8 AM. When a customer, vendor or item differs between Tally and the CRM, nothing is overwritten: it is listed under **Differences to review** for someone to decide. Only you can use **Read everything again**, which makes the next sync read every document from the start date again. The accounts guide explains it step by step.
 
 ## Quick help
 

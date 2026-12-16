@@ -20,6 +20,7 @@ import {
   openSalesInvoices, outstandingOf,
 } from "@/lib/billing";
 import { creditedQtyByOrderLine } from "@/lib/returns";
+import { fromTallyMessage, tallyOwnsMessage } from "@/lib/tally/mode";
 import type { Tx } from "@/lib/orders";
 
 class UserError extends Error {}
@@ -70,6 +71,9 @@ export async function createInvoice(form: FormData) {
   let target: string;
   const orderIdRaw = form.get("orderId");
   try {
+    // v6 one-way sync: when invoices are made in Tally, the CRM never adds one by hand (it would exist twice)
+    const locked = await tallyOwnsMessage(await getDb(), "salesInvoices");
+    if (locked) throw new UserError(locked);
     const h = invHeader.parse(Object.fromEntries(form));
     const lines = z.array(invLine).min(1, "Add at least one line with quantity").parse(JSON.parse(String(form.get("lines") ?? "[]")));
     const db = await getDb();
@@ -186,9 +190,11 @@ export async function recordPayment(form: FormData) {
   const invoiceId = Number(form.get("invoiceId"));
   let target: string;
   try {
+    const db = await getDb();
+    const locked = await tallyOwnsMessage(db, "receipts");
+    if (locked) throw new UserError(locked);
     const d = payIn.parse(Object.fromEntries(form));
     if (d.date > todayIST(1)) throw new UserError("Payment date cannot be in the future");
-    const db = await getDb();
     const res = await db.transaction(async (tx) => {
       // row lock: two payments entered at the same moment cannot both pass the outstanding check
       const [inv] = await tx.select().from(salesInvoices).where(eq(salesInvoices.id, d.invoiceId)).for("update");
@@ -265,6 +271,8 @@ export async function cancelInvoice(form: FormData) {
     const res = await db.transaction(async (tx) => {
       const [inv] = await tx.select().from(salesInvoices).where(eq(salesInvoices.id, invoiceId));
       if (!inv) throw new UserError("Invoice not found");
+      const fromTally = fromTallyMessage(inv, `Invoice ${inv.number}`);
+      if (fromTally) throw new UserError(fromTally);
       if (inv.status === "cancelled") throw new UserError("Invoice is already cancelled");
       const [{ n }] = await tx.select({ n: sql<number>`count(*)`.mapWith(Number) }).from(payments).where(eq(payments.salesInvoiceId, invoiceId));
       if (n > 0 || Number(inv.paidAmount) > 0) throw new UserError("This invoice has payments recorded against it, so it cannot be cancelled");
@@ -347,9 +355,11 @@ export async function recordVendorPayment(form: FormData) {
   const back = safeBack(form.get("back"), "/billing/payables");
   let target: string;
   try {
+    const db = await getDb();
+    const locked = await tallyOwnsMessage(db, "payments");
+    if (locked) throw new UserError(locked);
     const d = payOut.parse(Object.fromEntries(form));
     if (d.date > todayIST(1)) throw new UserError("Payment date cannot be in the future");
-    const db = await getDb();
     const res = await db.transaction(async (tx) => {
       const [pi] = await tx.select().from(purchaseInvoices).where(eq(purchaseInvoices.id, d.purchaseInvoiceId)).for("update");
       if (!pi) throw new UserError("Purchase invoice not found");
@@ -391,9 +401,11 @@ export async function recordAdvance(form: FormData) {
   const rawOrder = Number(form.get("orderId")) || 0;
   let target: string;
   try {
+    const db = await getDb();
+    const locked = await tallyOwnsMessage(db, "receipts");
+    if (locked) throw new UserError(locked);
     const d = advanceSchema.parse(Object.fromEntries(form));
     if (d.date > todayIST(1)) throw new UserError("Payment date cannot be in the future");
-    const db = await getDb();
     const res = await db.transaction(async (tx) => {
       const [c] = await tx.select({ id: customers.id, name: customers.name }).from(customers).where(eq(customers.id, d.customerId));
       if (!c) throw new UserError("Customer not found");
@@ -439,8 +451,11 @@ export async function applyAdvance(form: FormData) {
   const invoiceId = Number(form.get("invoiceId"));
   let target: string;
   try {
-    const d = applySchema.parse(Object.fromEntries(form));
     const db = await getDb();
+    // applying an advance changes what is received against an invoice: Tally's receipts own that when they are pulled
+    const locked = await tallyOwnsMessage(db, "receipts");
+    if (locked) throw new UserError(locked);
+    const d = applySchema.parse(Object.fromEntries(form));
     const res = await db.transaction((tx) => applyAdvanceToInvoice(tx as Tx, { paymentId: d.paymentId, invoiceId: d.invoiceId, amount: d.amount, date: todayIST(), userId: user.id }));
     await audit(db, user.id, "allocate", "payment", d.paymentId, { invoiceId: d.invoiceId, invoiceNumber: res.invoiceNumber, amount: res.amount, allocationId: res.allocationId });
     revalidatePath("/billing", "layout");

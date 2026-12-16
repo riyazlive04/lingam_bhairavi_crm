@@ -7,12 +7,14 @@ import { requireUser } from "@/lib/auth";
 import { canRead, canSeeVendorRates, canWrite } from "@/lib/rbac";
 import { fmtDate, money, moneyShort, todayIST } from "@/lib/format";
 import { purchaseOutstanding } from "@/lib/purchasing";
+import { tallyOwnsMessage } from "@/lib/tally/mode";
 import { Badge, Flash, Input, LinkButton, Select, cx } from "@/components/ui";
 import {
-  FilterPills, ListEmpty, ListFilters, ListPage, Metric, MetricStrip, Pagination, ResponsiveTable, StatusPill,
+  Callout, FilterPills, ListEmpty, ListFilters, ListPage, Metric, MetricStrip, Pagination, ResponsiveTable, StatusPill,
   type Column, type FilterPillItem,
 } from "@/components/patterns";
 import { qs } from "@/lib/url";
+import { FromTallyBadge } from "./_components/from-tally-badge";
 
 export const metadata = { title: "Purchase invoices" };
 
@@ -27,7 +29,10 @@ export default async function PurchasesPage({ searchParams }: { searchParams: Pr
   const user = await requireUser("purchases");
   const sp = await searchParams;
   const db = await getDb();
+  // v6 one-way Tally sync: when Tally owns purchase bills (live mode) they are entered in Tally, not here
+  const tallyLock = await tallyOwnsMessage(db, "purchases");
   const write = canWrite(user.role, "purchases");
+  const canCreate = write && !tallyLock;
   // Bill amounts are what we pay vendors: Owner, Accounts and Purchase only. Store reads bills for what came in.
   const rates = canSeeVendorRates(user.role);
   const today = todayIST();
@@ -74,7 +79,12 @@ export default async function PurchasesPage({ searchParams }: { searchParams: Pr
   type Row = (typeof rows)[number];
   const columns: Column<Row>[] = [
     { key: "no", header: "Invoice", card: "title", nowrap: true,
-      cell: ({ inv }) => <Link href={`/purchases/${inv.id}`} className="rt-stretch font-medium text-brand-700 hover:underline dark:text-brand-300">{inv.invoiceNo}</Link> },
+      cell: ({ inv }) => (
+        <>
+          <Link href={`/purchases/${inv.id}`} className="rt-stretch font-medium text-brand-700 hover:underline dark:text-brand-300">{inv.invoiceNo}</Link>
+          <FromTallyBadge source={inv.source} className="ml-1.5" />
+        </>
+      ) },
     { key: "vendor", header: "Vendor", card: "subtitle", className: "max-w-56 truncate",
       cell: ({ inv, vendorName }) => vendorName ? (vendorRead ? <Link href={`/vendors/${inv.vendorId}`} className="relative z-[1] hover:underline">{vendorName}</Link> : vendorName) : "-" },
     { key: "date", header: "Date", nowrap: true, cell: ({ inv }) => fmtDate(inv.invoiceDate) },
@@ -116,8 +126,13 @@ export default async function PurchasesPage({ searchParams }: { searchParams: Pr
     <ListPage
       title="Purchase invoices"
       subtitle="Supplier bills. Posting an invoice updates latest item prices, the vendor master and stock automatically."
-      primaryAction={write && <LinkButton href="/purchases/new" data-help="pi-new"><Plus className="icon-sm" aria-hidden /> New invoice</LinkButton>}
-      notices={<Flash ok={sp.ok} err={sp.err} />}
+      primaryAction={canCreate && <LinkButton href="/purchases/new" data-help="pi-new"><Plus className="icon-sm" aria-hidden /> New invoice</LinkButton>}
+      notices={
+        <>
+          <Flash ok={sp.ok} err={sp.err} />
+          {tallyLock && write && <Callout tone="info" title="Bills come from Tally">Enter supplier bills in Tally. The CRM brings them in every 30 minutes and keeps prices and payables up to date.</Callout>}
+        </>
+      }
       stats={
         <MetricStrip>
           {rates && <div data-help="pi-metric-outstanding"><Metric label="Outstanding payable" value={moneyShort(summary.outstanding)} href={href({ status: "unpaid", page: undefined })} /></div>}
@@ -150,7 +165,7 @@ export default async function PurchasesPage({ searchParams }: { searchParams: Pr
       isEmpty={rows.length === 0}
       empty={
         <ListEmpty filtered={Object.values(base).some(Boolean)} noun="purchase invoices" clearHref="/purchases"
-          action={write && <LinkButton href="/purchases/new"><Plus className="icon-sm" aria-hidden /> Enter a supplier invoice</LinkButton>}>
+          action={canCreate && <LinkButton href="/purchases/new"><Plus className="icon-sm" aria-hidden /> Enter a supplier invoice</LinkButton>}>
           Every posted supplier invoice keeps the price master up to date.
         </ListEmpty>
       }

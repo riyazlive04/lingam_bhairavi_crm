@@ -1,4 +1,8 @@
-/** GET /integrations/tally/runs/:id/backup: the backup kept with one Tally sync run, as a JSON file. Maintainer: Sirah Digital. */
+/**
+ * GET /integrations/tally/runs/:id/backup: the backup kept with one Tally sync run, as a JSON file. Maintainer: Sirah Digital.
+ * Only runs from before the one-way sync (16 Dec 2026), when the CRM sent bills to Tally, carry a backup. The page no
+ * longer links here; the route stays so those old backups can still be downloaded by address.
+ */
 import { eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { tallySyncRuns } from "@/db/schema";

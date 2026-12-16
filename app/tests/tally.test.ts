@@ -1,5 +1,6 @@
 /**
- * Tally XML builders, parser and receipt matching. Maintainer: Sirah Digital.
+ * Tally XML builders and parser, GST rules, receipt matching, settings and the read-only (one-way) sync engine.
+ * Maintainer: Sirah Digital.
  * Run: npx vitest run tests/tally.test.ts
  */
 import { describe, expect, it } from "vitest";
@@ -422,13 +423,25 @@ describe("parser and responses", () => {
 describe("settings", () => {
   it("defaults are valid and partial stored values are merged", () => {
     expect(tallyConfigSchema.safeParse(DEFAULT_TALLY_CONFIG).success).toBe(true);
-    const c = normalizeConfig({ enabled: true, mode: "demo", ledgers: { sales: "Sales GST 18%" }, push: { customers: false } });
+    expect(Object.values(DEFAULT_TALLY_CONFIG.pull).every((v) => v === true)).toBe(true);
+    const c = normalizeConfig({ enabled: true, mode: "demo", ledgers: { sales: "Sales GST 18%" }, pull: { stock: false } });
     expect(c.enabled).toBe(true);
     expect(c.ledgers.sales).toBe("Sales GST 18%");
     expect(c.ledgers.bank).toBe(DEFAULT_LEDGERS.bank);
-    expect(c.push.customers).toBe(false);
-    expect(c.push.sales).toBe(true);
+    expect(c.pull.stock).toBe(false);
+    expect(c.pull.salesInvoices).toBe(true);
     expect(normalizeConfig("garbage").enabled).toBe(false);
+  });
+  it("a legacy stored pullReceipts maps to pull.receipts, and a stored push block is ignored", () => {
+    const legacy = normalizeConfig({ enabled: true, mode: "demo", pullReceipts: false, push: { customers: false, sales: true } });
+    expect(legacy.enabled).toBe(true);
+    expect(legacy.pull.receipts).toBe(false);
+    expect(legacy.pull.parties).toBe(true);
+    expect("push" in legacy).toBe(false);
+    expect("pullReceipts" in legacy).toBe(false);
+    // an explicit pull value wins over the legacy flag
+    expect(normalizeConfig({ pullReceipts: false, pull: { receipts: true } }).pull.receipts).toBe(true);
+    expect(normalizeConfig({ pullReceipts: true }).pull.receipts).toBe(true);
   });
   it("live mode needs an address and a company; bad and internal addresses are refused", () => {
     expect(tallyConfigSchema.safeParse({ ...DEFAULT_TALLY_CONFIG, enabled: true, mode: "live" }).success).toBe(false);
@@ -443,45 +456,52 @@ describe("settings", () => {
 });
 
 describe("sync engine against the demo Tally (seeded in-memory database)", () => {
-  it("pushes, pulls receipts idempotently and skips unchanged records on the next run", async () => {
+  it("reads only: pulls receipts idempotently, reads balances and never sends an import request", async () => {
     const { freshSeededDb } = await import("./integration/helpers");
     const { runTallySync } = await import("@/lib/tally/sync");
     const { loadTallyConfig } = await import("@/lib/tally/config");
+    const { simulateTally } = await import("@/lib/tally/simulator");
     const schema = await import("@/db/schema");
-    const { eq } = await import("drizzle-orm");
+    const { and, eq, like } = await import("drizzle-orm");
     const t = await freshSeededDb();
+    const kinds: string[] = [];
+    const spy = (xml: string) => { kinds.push(requestKind(xml).kind); return simulateTally(t.db, xml); };
+    // the demo receipts carry GUIDs "sim-rcpt-<invoice id>"; other pulled records have their own links
+    const receiptLinks = () => t.db.select().from(schema.tallyLinks)
+      .where(and(eq(schema.tallyLinks.entityType, "payment"), eq(schema.tallyLinks.hash, "pulled"), like(schema.tallyLinks.tallyGuid, "sim-rcpt-%")));
     try {
       const cfg = await loadTallyConfig(t.db);
       expect(cfg).toMatchObject({ enabled: true, mode: "demo" });
       const seededRuns = await t.db.select().from(schema.tallySyncRuns);
       expect(seededRuns.length).toBe(3);
       expect(seededRuns.some((r) => r.status === "partial")).toBe(true);
+      expect(seededRuns.every((r) => Object.keys((r.counts as { pushed?: object }).pushed ?? {}).length === 0)).toBe(true);
 
-      const first = await runTallySync(t.db, { trigger: "manual" });
-      const sent = Object.values(first.counts.pushed).reduce((s, n) => s + n, 0);
-      expect(sent).toBeGreaterThan(0);
-      // every failure must be one of our own data checks, never a voucher the simulator refused
-      for (const e of first.errors.filter((x) => x.level === "error")) expect(e.message).toMatch(/GSTIN|Skipped/);
+      const first = await runTallySync(t.db, { trigger: "manual", transport: spy });
+      expect(first.runId).toBeGreaterThan(0);
+      expect(kinds.length).toBeGreaterThan(0);
+      expect(kinds.every((k) => k === "export")).toBe(true);
+      expect(first.counts.pushed).toEqual({});
       expect(first.counts.balances?.rows.length ?? 0).toBeGreaterThan(0);
 
       // the simulator returns 2 part payments against the oldest open invoices (one by bill reference, one by narration)
       expect(first.counts.pulled.applied).toBe(2);
-      const pulled = await t.db.select().from(schema.tallyLinks).where(eq(schema.tallyLinks.hash, "pulled"));
+      const pulled = await receiptLinks();
       expect(pulled.length).toBe(2);
       for (const l of pulled) {
         const [p] = await t.db.select().from(schema.payments).where(eq(schema.payments.id, l.entityId));
         expect(p.direction).toBe("in");
+        expect(p.source).toBe("tally");
         const [inv] = await t.db.select().from(schema.salesInvoices).where(eq(schema.salesInvoices.id, p.salesInvoiceId!));
         expect(Number(inv.paidAmount)).toBeGreaterThanOrEqual(Number(p.amount));
         expect(["partially_paid", "paid"]).toContain(inv.status);
       }
 
-      const second = await runTallySync(t.db, { trigger: "manual" });
-      expect(Object.values(second.counts.pushed).reduce((s, n) => s + n, 0)).toBe(0);
+      const second = await runTallySync(t.db, { trigger: "manual", transport: spy });
       expect(second.counts.pulled.applied).toBe(0);
-      expect(second.counts.skipped).toBeGreaterThan(0);
-      const pulledAfter = await t.db.select().from(schema.tallyLinks).where(eq(schema.tallyLinks.hash, "pulled"));
-      expect(pulledAfter.length).toBe(pulled.length);
+      expect(second.counts.pulled.alreadyIn).toBeGreaterThanOrEqual(2);
+      expect(kinds.every((k) => k === "export")).toBe(true);
+      expect((await receiptLinks()).length).toBe(pulled.length);
     } finally {
       await t.close();
     }

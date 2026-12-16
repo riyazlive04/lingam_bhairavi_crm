@@ -10,12 +10,14 @@ import { extrasTotal } from "@/lib/landed-cost";
 import { PAYMENT_MODES } from "@/lib/constants";
 import { fmtDate, fmtDateTime, money, pct, qty, todayIST } from "@/lib/format";
 import { PRICE_JUMP_PCT, purchaseOutstanding } from "@/lib/purchasing";
+import { fromTallyMessage, tallyOwnsMessage } from "@/lib/tally/mode";
 import { Field, Flash, Input, LinkButton, Select, cx } from "@/components/ui";
 import {
   Callout, ConfirmButton, DetailPage, KeyValueGrid, MetaChip, ResponsiveTable, SectionCard, StatusPill, SummaryRows, type Column,
 } from "@/components/patterns";
 import { SubmitButton } from "@/components/submit-button";
 import { cancelPurchase, postPurchase, recordPayment } from "../actions";
+import { FromTallyBadge } from "../_components/from-tally-badge";
 
 export const metadata = { title: "Purchase invoice" };
 
@@ -38,6 +40,12 @@ export default async function PurchaseDetailPage({ params, searchParams }: { par
   // What we pay vendors is for Owner, Accounts and Purchase only. Store reads the bill for items and quantities.
   const rates = canSeeVendorRates(user.role);
   const today = todayIST();
+
+  // v6 one-way Tally sync: what Tally owns is entered there; a bill brought in from Tally is read-only here
+  const fromTally = fromTallyMessage(inv, "This bill");
+  const [billLock, payLock, returnLock] = await Promise.all([
+    tallyOwnsMessage(db, "purchases"), tallyOwnsMessage(db, "payments"), tallyOwnsMessage(db, "debitNotes"),
+  ]);
 
   const [lines, pays, poRows] = await Promise.all([
     db.select({ l: purchaseInvoiceLines, code: items.code, name: items.name, uom: items.uom, size: items.size, latest: items.lastPurchaseRate, listPrice: items.listPrice })
@@ -66,9 +74,11 @@ export default async function PurchaseDetailPage({ params, searchParams }: { par
   const overdue = out > 0.5 && inv.dueDate != null && inv.dueDate < today;
   const status = inv.status === "posted" ? (out <= 0.5 ? "paid" : inv.paidAmount > 0 ? "partially_paid" : "posted") : inv.status;
   const jumps = lines.filter((x) => { const p = prev.get(x.l.itemId); return p && Math.abs((x.l.rate - p.rate) / p.rate) * 100 >= PRICE_JUMP_PCT; }).length;
-  const canPay = write && inv.status === "posted" && out > 0.5;
-  const canReturn = inv.status === "posted" && canWrite(user.role, "returns");
-  const isDraft = write && inv.status === "draft";
+  const canPay = write && inv.status === "posted" && out > 0.5 && !payLock;
+  const canReturn = inv.status === "posted" && canWrite(user.role, "returns") && !returnLock;
+  // a CRM draft can still be cancelled when Tally owns bills, but no longer edited or posted
+  const isDraft = write && inv.status === "draft" && !fromTally;
+  const canEditDraft = isDraft && !billLock;
 
   type L = (typeof lines)[number];
   const allLineCols: Column<L>[] = [
@@ -120,7 +130,7 @@ export default async function PurchaseDetailPage({ params, searchParams }: { par
     { key: "amount", header: "Amount", align: "right", card: "amount", nowrap: true, cell: ({ p }) => money(p.amount) },
   ];
 
-  const primary = isDraft ? (
+  const primary = canEditDraft ? (
     <form action={postPurchase.bind(null, inv.id)}>
       <SubmitButton data-help="pi-post" pendingText="Posting…" confirm="Post this invoice? It will update latest prices, vendor rates and stock. This cannot be undone.">
         <CheckCircle2 className="icon-sm" aria-hidden /> Post invoice
@@ -129,9 +139,9 @@ export default async function PurchaseDetailPage({ params, searchParams }: { par
   ) : canPay ? (
     <LinkButton href="#record-payment" data-help="pi-record-payment"><Wallet className="icon-sm" aria-hidden /> Record payment</LinkButton>
   ) : null;
-  const secondary = (isDraft || canReturn) ? (
+  const secondary = (canEditDraft || canReturn) ? (
     <>
-      {isDraft && <LinkButton href={`/purchases/${inv.id}/edit`} variant="secondary" data-help="pi-edit"><Pencil className="icon-sm" aria-hidden /> Edit</LinkButton>}
+      {canEditDraft && <LinkButton href={`/purchases/${inv.id}/edit`} variant="secondary" data-help="pi-edit"><Pencil className="icon-sm" aria-hidden /> Edit</LinkButton>}
       {canReturn && <LinkButton href={`/returns/vendor/new?invoiceId=${inv.id}`} variant="secondary" data-help="pi-return"><Undo2 className="icon-sm" aria-hidden /> Return to vendor</LinkButton>}
     </>
   ) : undefined;
@@ -149,7 +159,7 @@ export default async function PurchaseDetailPage({ params, searchParams }: { par
       back={{ href: "/purchases", label: "Purchase invoices" }}
       eyebrow="Purchase invoice"
       title={inv.invoiceNo}
-      status={<StatusPill status={status} />}
+      status={<span className="inline-flex items-center gap-1.5"><StatusPill status={status} /><FromTallyBadge source={inv.source} /></span>}
       meta={
         <>
           <MetaChip label="Vendor" href={vendor && canRead(user.role, "vendors") ? `/vendors/${vendor.id}` : undefined}>{vendor ? vendor.name : "Unknown vendor"}</MetaChip>
@@ -165,7 +175,13 @@ export default async function PurchaseDetailPage({ params, searchParams }: { par
       notices={
         <>
           <Flash ok={sp.ok} err={sp.err} />
-          {inv.status === "draft" && (
+          {fromTally && <Callout tone="info" title="From Tally">{fromTally}.</Callout>}
+          {isDraft && billLock && (
+            <Callout tone="warning" title="Purchase bills come from Tally">
+              This draft can no longer be posted here. Enter the bill in Tally and cancel this draft.
+            </Callout>
+          )}
+          {inv.status === "draft" && !billLock && (
             <Callout tone="warning" title="This invoice is a draft">
               Item prices, vendor rates{po ? ", the PO's received quantity" : ""} and stock are updated only when it is posted.
               {rates && jumps > 0 && <> {jumps} line{jumps === 1 ? " differs" : "s differ"} by {PRICE_JUMP_PCT}% or more from the previous purchase price.</>}
@@ -201,7 +217,7 @@ export default async function PurchaseDetailPage({ params, searchParams }: { par
               { label: "Payment terms", value: vendor ? `${vendor.paymentTermsDays} days` : null },
               { label: "Cost centre", value: row.projectCode ? `${row.projectCode} · ${row.projectName ?? ""}` : "Received into store" },
               { label: "Purchase order", value: po ? (canSeePo ? <Link href={`/purchase-orders/${po.id}`} className="text-brand-700 hover:underline dark:text-brand-300">{po.number}</Link> : po.number) : null },
-              { label: "Entered by", value: row.createdByName },
+              { label: "Entered by", value: row.createdByName ?? (inv.source === "tally" ? "Tally sync" : null) },
               { label: "Entered at", value: fmtDateTime(inv.createdAt) },
               { label: "Notes", value: inv.notes },
             ]} />

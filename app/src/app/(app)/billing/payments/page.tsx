@@ -10,11 +10,13 @@ import { fmtDate, money, round2, todayIST } from "@/lib/format";
 import { openPurchaseInvoices, receiptNumber } from "@/lib/billing";
 import { Field, Flash, Input, LinkButton, Select } from "@/components/ui";
 import {
-  FilterPills, ListEmpty, ListFilters, ListPage, Metric, MetricStrip, ResponsiveTable, SectionCard, StatusPill, type Column,
+  Callout, FilterPills, ListEmpty, ListFilters, ListPage, Metric, MetricStrip, ResponsiveTable, SectionCard, StatusPill, type Column,
 } from "@/components/patterns";
 import { SubmitButton } from "@/components/submit-button";
 import { recordVendorPayment } from "../actions";
 import { BillingTabs } from "../_components/billing-tabs";
+import { FromTallyBadge } from "../_components/from-tally-badge";
+import { billingLocks } from "../_lib/tally-lock";
 
 export const metadata = { title: "Payments" };
 const isDate = (s?: string) => !!s && /^\d{4}-\d{2}-\d{2}$/.test(s);
@@ -49,7 +51,11 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Pro
   const totIn = round2(rows.filter((r) => r.p.direction === "in").reduce((s, r) => s + Number(r.p.amount), 0));
   const totOut = round2(rows.filter((r) => r.p.direction === "out").reduce((s, r) => s + Number(r.p.amount), 0));
   const write = canWrite(user.role, "billing");
-  const openPI = write ? await openPurchaseInvoices(db, { today }) : [];
+  // v6 one-way sync: what Tally owns is entered in Tally, not here
+  const locks = await billingLocks(db);
+  const payVendors = write && !locks.payments;
+  const takeAdvance = write && !locks.receipts;
+  const openPI = payVendors ? await openPurchaseInvoices(db, { today }) : [];
   const filtered = !!(direction || mode || from || to);
   const qs = (patch: Record<string, string | undefined>) => {
     const p = new URLSearchParams();
@@ -71,8 +77,8 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Pro
     {
       key: "type", header: "Type", card: "badge",
       cell: ({ p }) => p.direction === "in"
-        ? (p.isAdvance ? <StatusPill semantic="progress" label="Advance" /> : <StatusPill semantic="success" label="Received" />)
-        : <StatusPill semantic="info" label="Paid" />,
+        ? <>{p.isAdvance ? <StatusPill semantic="progress" label="Advance" /> : <StatusPill semantic="success" label="Received" />}<FromTallyBadge source={p.source} className="ml-1.5" /></>
+        : <><StatusPill semantic="info" label="Paid" /><FromTallyBadge source={p.source} className="ml-1.5" /></>,
     },
     {
       key: "against", header: "Against",
@@ -97,12 +103,17 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Pro
     <ListPage
       title="Payments"
       subtitle="Receipts from customers and payments to vendors."
-      secondaryActions={write && <LinkButton href="/billing/advances" variant="secondary" data-help="pmt-record-advance"><HandCoins className="icon-sm" aria-hidden /> Record advance</LinkButton>}
+      secondaryActions={takeAdvance && <LinkButton href="/billing/advances" variant="secondary" data-help="pmt-record-advance"><HandCoins className="icon-sm" aria-hidden /> Record advance</LinkButton>}
       tabs={<BillingTabs active="payments" />}
-      notices={<Flash ok={sp.ok} err={sp.err} />}
+      notices={<>
+        <Flash ok={sp.ok} err={sp.err} />
+        {(locks.receipts || locks.payments) && (
+          <Callout tone="info" title="Payments come from Tally">{[locks.receipts, locks.payments].filter(Boolean).join(". ")}.</Callout>
+        )}
+      </>}
       stats={
         <>
-          {write && (
+          {payVendors && (
             <SectionCard title="Record vendor payment" icon={Send}
               description="Customer receipts are recorded on the invoice page with Record payment. Money received before invoicing goes under Advances."
               empty={openPI.length === 0 && "No unpaid posted purchase invoices."}>

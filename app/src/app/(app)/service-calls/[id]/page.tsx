@@ -13,6 +13,7 @@ import {
   Callout, ConfirmButton, DetailPage, KeyValueGrid, MetaChip, SectionCard, StatusPill, StatusTimeline, type TimelineItem,
 } from "@/components/patterns";
 import { SubmitButton } from "@/components/submit-button";
+import { tallyOwns } from "@/lib/tally/mode";
 import { amcAccess } from "../../amc/_lib/access";
 import { SlaChip } from "../_components/sla-chip";
 import { assignCall, resolveCall, updateCallStatus, updateCharge } from "../actions";
@@ -52,7 +53,8 @@ export default async function CallPage({ params, searchParams }: { params: Promi
       <SubmitButton data-help={opts.help} variant={opts.variant ?? "secondary"} pendingText={opts.pending ?? "Saving…"}>{children}</SubmitButton>
     </form>
   );
-  const canInvoice = !openish && s.chargeable && acc.billing && !s.salesInvoiceId && Number(s.chargeAmount) > 0;
+  // invoices are made in Tally when Tally owns them (v6 one-way sync); the invoice page and action refuse too
+  const canInvoice = !openish && s.chargeable && acc.billing && !s.salesInvoiceId && Number(s.chargeAmount) > 0 && !(await tallyOwns(db, "salesInvoices"));
   const invoiceHref = `/billing/invoices/new?customerId=${s.customerId}&serviceCallId=${s.id}`;
   const priorityLabel = CALL_PRIORITIES[s.priority as CallPriority] ?? s.priority;
 

@@ -22,6 +22,7 @@ export async function middleware(req: NextRequest) {
 
 export const config = {
   // everything except login, auth API, cron API, the lead webhook (own bearer secret), the public quotation
-  // verification page (v5: /verify/<token>, no login, unguessable token), static assets
-  matcher: ["/((?!login|forbidden|api/auth|api/cron|api/leads/webhook|verify/|_next/static|_next/image|favicon.ico|robots.txt).*)"],
+  // verification page (v5: /verify/<token>, no login, unguessable token), the 30-minute Tally sync called by the
+  // office Tally PC (v6: own bearer secret TALLY_SYNC_SECRET), static assets
+  matcher: ["/((?!login|forbidden|api/auth|api/cron|api/leads/webhook|api/integrations/tally/pull|verify/|_next/static|_next/image|favicon.ico|robots.txt).*)"],
 };

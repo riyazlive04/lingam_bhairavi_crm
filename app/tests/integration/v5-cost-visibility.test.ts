@@ -57,9 +57,9 @@ describe("migration 0008_v5_pricing_controls", () => {
     expect(m).toBeDefined();
     expect(m!.sql).not.toMatch(/\bDROP\b|\bRENAME\b|ALTER COLUMN/i);
   });
-  it("0010_v5_amc_visit_calls is the last migration and only adds", () => {
+  it("0011_v6_tally_pull is the last migration and only adds", () => {
     const m = MIGRATIONS[MIGRATIONS.length - 1];
-    expect(m.name).toBe("0010_v5_amc_visit_calls.sql");
+    expect(m.name).toBe("0011_v6_tally_pull.sql");
     expect(m.sql).not.toMatch(/\bDROP\b|\bRENAME\b|ALTER COLUMN/i);
   });
 });

@@ -6,6 +6,7 @@ import { requireUser } from "@/lib/auth";
 import { canSeeSellingValues, canWrite } from "@/lib/rbac";
 import { fmtDate } from "@/lib/format";
 import { returnableInvoiceLines, returnableOrderLines, type ReturnableLine } from "@/lib/returns";
+import { fromTallyMessage, tallyOwnsMessage } from "@/lib/tally/mode";
 import { Flash } from "@/components/ui";
 import { FormPage } from "@/components/patterns";
 import { SalesReturnForm } from "../../_components/sales-return-form";
@@ -27,6 +28,8 @@ export default async function EditCustomerReturnPage({ params, searchParams }: {
     .where(eq(salesReturns.id, returnId));
   if (!row) notFound();
   const { r } = row;
+  const tallyLock = fromTallyMessage(r, "This credit note") ?? (await tallyOwnsMessage(db, "creditNotes"));
+  if (tallyLock) redirect(`/returns/${returnId}?err=` + encodeURIComponent(tallyLock));
   if (r.status !== "draft") redirect(`/returns/${returnId}?err=` + encodeURIComponent("Only a draft can be edited"));
 
   const saved = await db.select().from(salesReturnLines).where(eq(salesReturnLines.returnId, returnId));

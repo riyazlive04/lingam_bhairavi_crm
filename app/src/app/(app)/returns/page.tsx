@@ -7,10 +7,12 @@ import { requireUser } from "@/lib/auth";
 import { canSeeSellingValues, canSeeVendorRates, canWrite } from "@/lib/rbac";
 import { fmtDate, money, moneyShort, round2 } from "@/lib/format";
 import { noteBalance, reasonLabel } from "@/lib/returns";
+import { tallyOwnsMessage } from "@/lib/tally/mode";
 import { Flash, LinkButton, Select } from "@/components/ui";
 import {
-  ListEmpty, ListFilters, ListPage, Metric, MetricStrip, ResponsiveTable, StatusPill, Tabs, statusLabel, type Column,
+  Callout, ListEmpty, ListFilters, ListPage, Metric, MetricStrip, ResponsiveTable, StatusPill, Tabs, statusLabel, type Column,
 } from "@/components/patterns";
+import { FromTallyBadge } from "../purchases/_components/from-tally-badge";
 
 export const metadata = { title: "Returns" };
 
@@ -28,6 +30,9 @@ export default async function ReturnsPage({ searchParams }: { searchParams: Prom
   const write = canWrite(user.role, "returns");
   const money_ = tab === "vendor" ? canSeeVendorRates(user.role) : canSeeSellingValues(user.role);
   const db = await getDb();
+  // v6 one-way Tally sync: when Tally owns credit / debit notes (live mode) they are entered in Tally, not here
+  const tallyLock = await tallyOwnsMessage(db, tab === "vendor" ? "debitNotes" : "creditNotes");
+  const canCreate = write && !tallyLock;
   const filtered = !!(q || status);
   const activeCount = [q, status].filter(Boolean).length;
   const clearHref = tab === "vendor" ? "/returns?tab=vendor" : "/returns";
@@ -41,7 +46,16 @@ export default async function ReturnsPage({ searchParams }: { searchParams: Prom
   const pageProps = {
     title: "Returns",
     subtitle: "Goods coming back from customers and goods going back to vendors.",
-    notices: <Flash ok={sp.ok} err={sp.err} />,
+    notices: (
+      <>
+        <Flash ok={sp.ok} err={sp.err} />
+        {tallyLock && write && (
+          <Callout tone="info" title={tab === "vendor" ? "Debit notes come from Tally" : "Credit notes come from Tally"}>
+            Enter {tab === "vendor" ? "returns to vendors (debit notes)" : "customer returns (credit notes)"} in Tally. The CRM brings them in every 30 minutes.
+          </Callout>
+        )}
+      </>
+    ),
   };
 
   if (tab === "vendor") {
@@ -61,7 +75,12 @@ export default async function ReturnsPage({ searchParams }: { searchParams: Prom
     type Row = (typeof rows)[number];
     const allCols: Column<Row>[] = [
       { key: "no", header: "Debit note", card: "title", nowrap: true,
-        cell: ({ r }, i) => <Link href={`/returns/vendor/${r.id}`} data-help={i === 0 ? "return-vendor-first-row" : undefined} className="rt-stretch font-medium text-brand-700 hover:underline dark:text-brand-300">{r.status === "draft" ? "Draft" : r.number}</Link> },
+        cell: ({ r }, i) => (
+          <>
+            <Link href={`/returns/vendor/${r.id}`} data-help={i === 0 ? "return-vendor-first-row" : undefined} className="rt-stretch font-medium text-brand-700 hover:underline dark:text-brand-300">{r.status === "draft" ? "Draft" : r.number}</Link>
+            <FromTallyBadge source={r.source} className="ml-1.5" />
+          </>
+        ) },
       { key: "vendor", header: "Vendor", card: "subtitle", className: "max-w-56 whitespace-normal", cell: ({ vendorName }) => vendorName ?? "-" },
       { key: "status", header: "Status", card: "badge", cell: ({ r }) => <StatusPill status={r.status} /> },
       { key: "total", header: "Total", align: "right", card: "amount", nowrap: true, cell: ({ r }) => money(r.total) },
@@ -75,7 +94,7 @@ export default async function ReturnsPage({ searchParams }: { searchParams: Prom
     return (
       <ListPage
         {...pageProps}
-        primaryAction={write && <LinkButton href="/returns/vendor/new" data-help="return-vendor-new"><Plus className="icon-sm" aria-hidden /> Return to vendor</LinkButton>}
+        primaryAction={canCreate && <LinkButton href="/returns/vendor/new" data-help="return-vendor-new"><Plus className="icon-sm" aria-hidden /> Return to vendor</LinkButton>}
         stats={
           <MetricStrip className="lg:grid-cols-3">
             <Metric label="Debit notes posted" value={posted.length} hint={money_ ? moneyShort(posted.reduce((s, x) => s + Number(x.r.total), 0)) : undefined} />
@@ -90,7 +109,7 @@ export default async function ReturnsPage({ searchParams }: { searchParams: Prom
         isEmpty={rows.length === 0}
         empty={
           <ListEmpty filtered={filtered} noun="debit notes" clearHref={clearHref} title={filtered ? undefined : "No returns to vendors yet"}
-            action={write && <LinkButton href="/returns/vendor/new"><Plus className="icon-sm" aria-hidden /> Return to vendor</LinkButton>}>
+            action={canCreate && <LinkButton href="/returns/vendor/new"><Plus className="icon-sm" aria-hidden /> Return to vendor</LinkButton>}>
             Send faulty or excess material back to the supplier against their bill. Posting takes it out of stock and reduces what you owe.
           </ListEmpty>
         }
@@ -118,7 +137,12 @@ export default async function ReturnsPage({ searchParams }: { searchParams: Prom
   type Row = (typeof rows)[number];
   const allCols: Column<Row>[] = [
     { key: "no", header: "Credit note", card: "title", nowrap: true,
-      cell: ({ r }, i) => <Link href={`/returns/${r.id}`} data-help={i === 0 ? "return-first-row" : undefined} className="rt-stretch font-medium text-brand-700 hover:underline dark:text-brand-300">{r.status === "draft" ? "Draft" : r.number}</Link> },
+      cell: ({ r }, i) => (
+        <>
+          <Link href={`/returns/${r.id}`} data-help={i === 0 ? "return-first-row" : undefined} className="rt-stretch font-medium text-brand-700 hover:underline dark:text-brand-300">{r.status === "draft" ? "Draft" : r.number}</Link>
+          <FromTallyBadge source={r.source} className="ml-1.5" />
+        </>
+      ) },
     { key: "customer", header: "Customer", card: "subtitle", className: "max-w-56 whitespace-normal", cell: ({ customerName }) => customerName ?? "-" },
     { key: "status", header: "Status", card: "badge", cell: ({ r }) => <StatusPill status={r.status} /> },
     { key: "total", header: "Total", align: "right", card: "amount", nowrap: true, cell: ({ r }) => money(r.total) },
@@ -137,7 +161,7 @@ export default async function ReturnsPage({ searchParams }: { searchParams: Prom
   return (
     <ListPage
       {...pageProps}
-      primaryAction={write && <LinkButton href="/returns/new" data-help="return-new"><Plus className="icon-sm" aria-hidden /> Customer return</LinkButton>}
+      primaryAction={canCreate && <LinkButton href="/returns/new" data-help="return-new"><Plus className="icon-sm" aria-hidden /> Customer return</LinkButton>}
       stats={
         <MetricStrip className="lg:grid-cols-3">
           <Metric label="Credit notes posted" value={posted.length} hint={money_ ? moneyShort(posted.reduce((s, x) => s + Number(x.r.total), 0)) : undefined} />
@@ -152,7 +176,7 @@ export default async function ReturnsPage({ searchParams }: { searchParams: Prom
       isEmpty={rows.length === 0}
       empty={
         <ListEmpty filtered={filtered} noun="credit notes" clearHref={clearHref} title={filtered ? undefined : "No customer returns yet"}
-          action={write && <LinkButton href="/returns/new"><Plus className="icon-sm" aria-hidden /> Customer return</LinkButton>}>
+          action={canCreate && <LinkButton href="/returns/new"><Plus className="icon-sm" aria-hidden /> Customer return</LinkButton>}>
           When a customer sends delivered material back (damaged, excess or the wrong item), record it here. Posting gives a credit note and can put the goods back in stock.
         </ListEmpty>
       }

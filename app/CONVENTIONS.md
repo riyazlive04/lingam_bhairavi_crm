@@ -57,7 +57,7 @@ If you need a shared helper that doesn't exist yet, create it inside **your** mo
 23. **Estimate.** Materials = sum qty x costRate; labour = erection charged x `pricing.labourCostPctOfErection`; overheads = quoted x `pricing.overheadPct`; lowest acceptable price = (materials + labour) / (1 - overhead% - min margin%) (`src/lib/estimate.ts`).
 24. **Refill reminders.** One email per customer + kind + due date + stage, recorded in `refill_reminders` before the email is queued; only the latest applicable stage is sent; expired notice is stage -1.
 25. **NBC recommendations** come only from rows in `nbc_rules`. Anything the table does not decide goes to "Owner review". Never hard-code code requirements.
-26. **Tally** sync is idempotent through `tally_links` (hash for pushes, Tally GUID for pulled receipts). See docs/TALLY_INTEGRATION.md.
+26. **Tally** sync is ONE-WAY, Tally → CRM (decided 16 Dec 2026): the CRM never writes into Tally (`assertReadOnly` in `lib/tally/sync.ts` refuses any import request). Pulled records are matched through `tally_links` (Tally GUID, ALTERID watermarks in `lib/tally/pull/state.ts`), carry `source = "tally"` and are read-only in the CRM; in live mode `lib/tally/mode.ts` refuses CRM entry of document types Tally owns. Master differences go to `tally_diffs` for review, never overwritten. See docs/TALLY_INTEGRATION.md.
 
 ## Commands
 - Type-check: `npx tsc --noEmit -p .` (ignore errors in files you don't own, since other developers may be working on them at the same time).
