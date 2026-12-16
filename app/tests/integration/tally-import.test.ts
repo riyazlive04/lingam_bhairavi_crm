@@ -6,11 +6,13 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq, like } from "drizzle-orm";
 import * as schema from "@/db/schema";
+import { addDays, todayIST } from "@/lib/format";
+import { autoRunDue } from "@/lib/tally/agent";
 import { loadTallyConfig, saveTallyConfig, type TallyConfig } from "@/lib/tally/config";
-import { gstSlab, loadImportState, voucherWindows } from "@/lib/tally/import";
+import { IMPORT_STATE_KEY, gstSlab, loadImportState, loadWindowDays, saveWindowDays, voucherWindows } from "@/lib/tally/import";
 import { simulateTally } from "@/lib/tally/simulator";
-import { runTallySync } from "@/lib/tally/sync";
-import { leadingNumber, requestKind } from "@/lib/tally/xml";
+import { lc, runTallySync, TallyConnectionError } from "@/lib/tally/sync";
+import { fromTallyDate, leadingNumber, requestKind } from "@/lib/tally/xml";
 import { freshSeededDb, type TestDb } from "./helpers";
 
 let t: TestDb;
@@ -123,4 +125,94 @@ describe("Tally to CRM import", () => {
       await t2.close();
     }
   }, 300_000);
+});
+
+// Through the LBE Tally Connector an answer must come back within 25 s and under about 2 MB (Vercel's limits). A busy
+// company's half month of entries did not, and every run stopped with "The Tally PC did not answer in time".
+describe("voucher windows adapt to what Tally can pass on", () => {
+  let t3: TestDb;
+  let today: string;
+  let booksFrom: string;
+  const log: { from: string; to: string; ok: boolean }[] = [];
+  /** the demo Tally, but it cannot pass on more than maxDays of entries in one answer */
+  const limited = (maxDays: number) => async (xml: string) => {
+    if (xml.includes("<ID>LBE Import Vouchers</ID>")) {
+      const from = fromTallyDate(/<SVFROMDATE>(\d{8})<\/SVFROMDATE>/.exec(xml)?.[1])!;
+      const to = fromTallyDate(/<SVTODATE>(\d{8})<\/SVTODATE>/.exec(xml)?.[1])!;
+      const ok = Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000) + 1 <= maxDays;
+      log.push({ from, to, ok });
+      if (!ok) throw new TallyConnectionError("The Tally PC did not answer in time");
+    }
+    return simulateTally(t3.db, xml);
+  };
+
+  beforeAll(async () => {
+    t3 = await freshSeededDb();
+    const c3 = { ...(await loadTallyConfig(t3.db)), enabled: true, mode: "demo" as const, direction: "pull" as const };
+    await saveTallyConfig(t3.db, c3);
+    today = todayIST();
+    booksFrom = addDays(today, -20);
+    // books that start 20 days ago keep the walk short
+    await t3.db.insert(schema.settings).values({ key: IMPORT_STATE_KEY, value: { company: lc(c3.company), booksFrom, vouchersThrough: null, completedAt: null } });
+  }, 120_000);
+  afterAll(async () => { await t3?.close(); });
+
+  it("halves the window when Tally does not answer in time, then carries on from the same day without skipping one", async () => {
+    const send = limited(3);
+    const first = await runTallySync(t3.db, { trigger: "manual", transport: send });
+    expect(first.status).not.toBe("error");
+    expect(first.counts).toMatchObject({ importRetry: true, importWindowDays: 3, stoppedEarly: true });
+    expect(first.summary).toMatch(/next run asks for 3 days at a time/);
+    expect(first.errors.some((e) => e.level === "warning" && /did not pass on 7 days of entries in time/.test(e.message))).toBe(true);
+    expect(first.counts.balances ?? null).toBeNull(); // skipped, so the run ends inside Vercel's 60 s
+    expect(await loadWindowDays(t3.db)).toBe(3);
+    expect(log).toEqual([{ from: booksFrom, to: addDays(booksFrom, 6), ok: false }]);
+
+    for (let i = 0; i < 15 && !(await loadImportState(t3.db))?.completedAt; i++) {
+      const r = await runTallySync(t3.db, { trigger: "manual", transport: send });
+      expect(r.errors.filter((e) => e.level === "error")).toEqual([]);
+    }
+    const st = await loadImportState(t3.db);
+    expect(st?.completedAt).toBeTruthy();
+    expect(st?.vouchersThrough).toBe(today);
+    // every day from the start of the books to today was read, in order, with no gap
+    const read = log.filter((w) => w.ok);
+    expect(read[0].from).toBe(booksFrom);
+    for (let i = 1; i < read.length; i++) expect(read[i].from).toBe(addDays(read[i - 1].to, 1));
+    expect(read.at(-1)!.to).toBe(today);
+  }, 300_000);
+
+  it("grows the window again while Tally's answers stay small", async () => {
+    log.length = 0;
+    await saveWindowDays(t3.db, 2);
+    await runTallySync(t3.db, { trigger: "manual", transport: limited(15) });
+    const spans = log.map((w) => Math.round((Date.parse(w.to) - Date.parse(w.from)) / 86_400_000) + 1);
+    expect(spans[0]).toBe(2);
+    expect(spans[1]).toBe(4);
+    expect(await loadWindowDays(t3.db)).toBeGreaterThan(2);
+  }, 300_000);
+
+  it("says so plainly when Tally cannot pass on even one day", async () => {
+    await saveWindowDays(t3.db, 1);
+    const r = await runTallySync(t3.db, { trigger: "manual", transport: limited(0) });
+    expect(r.status).not.toBe("ok");
+    expect(r.errors.some((e) => e.level === "error" && /even one day at a time/.test(e.message))).toBe(true);
+    expect(r.summary).toMatch(/even one day at a time/);
+    expect(await loadWindowDays(t3.db)).toBe(1);
+  }, 300_000);
+
+  it("the next automatic run starts straight away while the import moves forward, and waits for the schedule otherwise", async () => {
+    const noon = Date.parse("2026-12-10T06:30:00Z"); // 12:00 IST, office hours
+    const agentCfg: TallyConfig = { ...(await loadTallyConfig(t3.db)), enabled: true, mode: "agent", autoSyncMinutes: 60 };
+    const lastRun = (counts: object) => t3.db.insert(schema.tallySyncRuns)
+      .values({ trigger: "auto", status: "ok", counts, errors: [], summary: "test", startedAt: new Date(noon), finishedAt: new Date(noon + 20_000) });
+    await lastRun({ pushed: {}, stoppedEarly: true, importRetry: true });
+    expect(await autoRunDue(t3.db, agentCfg, noon + 60_000)).toBe(true);
+    await lastRun({ pushed: {}, stoppedEarly: true, importAdvanced: true });
+    expect(await autoRunDue(t3.db, agentCfg, noon + 60_000)).toBe(true);
+    await lastRun({ pushed: {}, stoppedEarly: true });
+    expect(await autoRunDue(t3.db, agentCfg, noon + 60_000)).toBe(false);
+    await lastRun({ pushed: {}, importAdvanced: true }); // reached today: wait for the schedule
+    expect(await autoRunDue(t3.db, agentCfg, noon + 60_000)).toBe(false);
+  }, 60_000);
 });

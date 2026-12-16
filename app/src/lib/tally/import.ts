@@ -6,9 +6,10 @@
  *      Sundry Debtors become customers, Sundry Creditors become vendors. A ledger is matched to a CRM record by its
  *      Tally link, then GSTIN, then name; a match only fills fields that are blank in the CRM.
  *   2. Opening balances at the books-from date: what a party owed (or had paid in advance) before the first voucher.
- *   3. Vouchers, half a month at a time from the books-from date: sales, purchases, credit notes, debit notes,
- *      receipts and payments. The first import walks the whole history over as many runs as it needs (the cursor is
- *      kept in settings "tally.import"); after that every run looks at the last 45 days again for new or edited entries.
+ *   3. Vouchers, a few days at a time from the books-from date (the window adapts, see WINDOW_START_DAYS): sales,
+ *      purchases, credit notes, debit notes, receipts and payments. The first import walks the whole history over as
+ *      many runs as it needs (the cursor is kept in settings "tally.import"); after that each pass looks at the last
+ *      45 days again for new or edited entries. A run that stops part-way carries on where it stopped (nextFrom).
  *
  * No duplicates:
  *   - every record that came from Tally has a tally_links row whose hash starts with "pulled" and holds its Tally GUID;
@@ -27,7 +28,7 @@ import {
 import { audit } from "@/lib/audit";
 import { invoiceStatusFor } from "@/lib/billing";
 import { addDays, financialYear, round2, todayIST } from "@/lib/format";
-import { applyReceipts, fail, isPulledLink, lc, planned, type Ctx, type Link } from "./sync";
+import { applyReceipts, fail, isPulledLink, lc, planned, TallyConnectionError, type Ctx, type Link } from "./sync";
 import {
   companyListRequest, exportError, groupsExportRequest, isValidGstin, ledgersExportRequest, parseCompanyInfo, parseLedgerMasters,
   parseNamedParents, parseStockItems, parseVouchers, receiptFromNode, stateFromGstin, stockItemsExportRequest, voucherTypesExportRequest,
@@ -46,9 +47,36 @@ export type ImportState = {
   vouchersThrough: string | null;
   /** when the first full walk through history reached today */
   completedAt: string | null;
+  /** first day the next run reads, so a run that stopped part-way carries on there (missing in states saved before 17 Dec 2026) */
+  nextFrom?: string | null;
 };
 
-const freshState = (company: string): ImportState => ({ company: lc(company), booksFrom: null, vouchersThrough: null, completedAt: null });
+const freshState = (company: string): ImportState => ({ company: lc(company), booksFrom: null, vouchersThrough: null, completedAt: null, nextFrom: null });
+
+/**
+ * Voucher window, in days. Each window is one request to Tally. Through the LBE Tally Connector its answer must come
+ * back within RELAY_WAIT_MS (25 s, because Vercel stops a function after 60 s) and stay under about 2 MB of XML
+ * (Vercel refuses requests over 4.5 MB, and Windows PowerShell 5.1's ConvertTo-Json roughly doubles XML by escaping
+ * every < and >). Half a month was too much for a busy company, so the window starts at a week, halves whenever Tally
+ * does not answer in time, and doubles again while answers stay small. The size is kept apart from the import cursor,
+ * so a preview tunes it too (it is about this Tally, not about the CRM's data).
+ */
+export const WINDOW_KEY = "tally.importWindow";
+export const WINDOW_START_DAYS = 7;
+export const WINDOW_MAX_DAYS = 15;
+/** an answer shorter than this (characters of XML) doubles the next window */
+export const WINDOW_GROW_BELOW = 400_000;
+
+export async function loadWindowDays(db: Pick<DB, "select">): Promise<number> {
+  const [row] = await db.select({ value: settings.value }).from(settings).where(eq(settings.key, WINDOW_KEY));
+  const n = Number((row?.value as { days?: unknown } | null | undefined)?.days);
+  return Number.isInteger(n) && n >= 1 ? Math.min(n, WINDOW_MAX_DAYS) : WINDOW_START_DAYS;
+}
+export async function saveWindowDays(db: DB, days: number) {
+  const value = { days: Math.max(1, Math.min(WINDOW_MAX_DAYS, Math.round(days))) };
+  await db.insert(settings).values({ key: WINDOW_KEY, value }).onConflictDoUpdate({ target: settings.key, set: { value } });
+}
+const dayText = (n: number) => `${n} day${n === 1 ? "" : "s"}`;
 
 export async function loadImportState(db: Pick<DB, "select">): Promise<ImportState | null> {
   const [row] = await db.select({ value: settings.value }).from(settings).where(eq(settings.key, IMPORT_STATE_KEY));
@@ -327,13 +355,37 @@ export async function runImport(ctx: Ctx): Promise<void> {
       return "other";
     };
 
+    // First day this run reads: where the last run stopped (nextFrom), else the day after the newest window read
+    // (states saved before nextFrom existed), else the start of the books. A pass ends at today and the next pass
+    // starts RESCAN_DAYS back, so entries added or edited late in Tally are read again.
+    const back = addDays(today, -RESCAN_DAYS);
+    const rescan = back < st.booksFrom! ? st.booksFrom! : back;
     const resume = st.vouchersThrough ? addDays(st.vouchersThrough, 1) : st.booksFrom!;
-    const rescan = addDays(today, -RESCAN_DAYS);
-    let from = resume < rescan ? resume : rescan;
+    let from = st.nextFrom || (resume < rescan ? resume : rescan);
     if (from < st.booksFrom!) from = st.booksFrom!;
-    for (const w of voucherWindows(from, today)) {
+    if (from > today) from = rescan;
+    let days = await loadWindowDays(db);
+    while (from <= today) {
       if (Date.now() > ctx.deadline) { ctx.counts.stoppedEarly = true; ctx.counts.importPending = !st.completedAt; break; }
-      const list = parseVouchers(await read(vouchersExportRequest(cfg.company, w.from, w.to), `vouchers ${w.from} to ${w.to}`))
+      const end = addDays(from, days - 1);
+      const w = { from, to: end < today ? end : today };
+      let reply: string;
+      try {
+        reply = await read(vouchersExportRequest(cfg.company, w.from, w.to), `vouchers ${w.from} to ${w.to}`);
+      } catch (e) {
+        if (!(e instanceof TallyConnectionError)) throw e;
+        if (days <= 1) throw new TallyConnectionError(`Tally could not pass on its entries of ${w.from} in time, even one day at a time. ${e.message}`);
+        // too slow, or too big to pass on: ask for fewer days. Stop this run here, so a late answer to this request
+        // cannot hold up the next one; the next run starts straight away (autoRunDue) from the same day.
+        const was = days;
+        days = Math.max(1, Math.floor(days / 2));
+        await saveWindowDays(db, days);
+        Object.assign(ctx.counts, { stoppedEarly: true, importRetry: true, importWindowDays: days, importPending: !st.completedAt });
+        fail(ctx, "tally_import", null, `Tally entries ${w.from} to ${w.to}`,
+          `Tally did not pass on ${dayText(was)} of entries in time (too slow, or too big to send at once). The next run asks for ${dayText(days)} at a time`, "warning");
+        return;
+      }
+      const list = parseVouchers(reply)
         .filter((v) => v.date && v.date >= w.from && v.date <= w.to)
         .sort((a, b) => (a.date! < b.date! ? -1 : a.date! > b.date! ? 1 : a.alterId - b.alterId));
       const receipts: TallyReceipt[] = [];
@@ -368,8 +420,16 @@ export async function runImport(ctx: Ctx): Promise<void> {
       if (!dryRun) {
         st.vouchersThrough = !st.vouchersThrough || w.to > st.vouchersThrough ? w.to : st.vouchersThrough;
         if (w.to >= today && !st.completedAt) st.completedAt = new Date().toISOString();
+        st.nextFrom = w.to >= today ? rescan : addDays(w.to, 1);
         await saveImportState(db, st);
+        ctx.counts.importAdvanced = true;
       }
+      // a small answer: ask for more days next time (up to half a month)
+      if (reply.length < WINDOW_GROW_BELOW && days < WINDOW_MAX_DAYS) {
+        days = Math.min(WINDOW_MAX_DAYS, days * 2);
+        await saveWindowDays(db, days);
+      }
+      from = addDays(w.to, 1);
     }
 
     // ---------------------------------------------------------------- helpers that need the indexes above

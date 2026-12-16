@@ -132,9 +132,11 @@ export async function autoRunDue(db: DB, cfg: TallyConfig, now = Date.now()): Pr
   const [last] = await db.select({ startedAt: tallySyncRuns.startedAt, finishedAt: tallySyncRuns.finishedAt, counts: tallySyncRuns.counts })
     .from(tallySyncRuns).where(ne(tallySyncRuns.trigger, "preview")).orderBy(desc(tallySyncRuns.id)).limit(1);
   if (!last) return cfg.autoSyncMinutes > 0;
-  const c = (last.counts ?? {}) as { stoppedEarly?: boolean; pushed?: Record<string, number> };
-  const progressed = Object.values(c.pushed ?? {}).some((n) => Number(n) > 0);
-  // a big first sync continues straight away, a few runs in a row, while it is still sending records
+  const c = (last.counts ?? {}) as { stoppedEarly?: boolean; pushed?: Record<string, number>; importAdvanced?: boolean; importRetry?: boolean };
+  // progress: records sent (2-way), voucher windows read from Tally, or a smaller window to try next. Each of these
+  // ends by itself: sending and reading run out of records, and the window cannot shrink below one day.
+  const progressed = Object.values(c.pushed ?? {}).some((n) => Number(n) > 0) || !!c.importAdvanced || !!c.importRetry;
+  // a big first sync continues straight away, a few runs in a row, while it is still moving forward
   if (c.stoppedEarly && progressed && last.finishedAt && now - new Date(last.finishedAt).getTime() < 10 * 60_000) return true;
   if (cfg.autoSyncMinutes === 0) return false;
   return now - new Date(last.startedAt).getTime() >= cfg.autoSyncMinutes * 60_000;
