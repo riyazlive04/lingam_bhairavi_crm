@@ -3,7 +3,7 @@ import { closeBoqReady } from "../tech-boq/_lib/boq-ready";
 import { publicError } from "@/lib/errors";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { and, asc, eq, inArray, like, or } from "drizzle-orm";
+import { and, asc, eq, inArray, like, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { PHONE_MESSAGE, isValidPhone } from "@/lib/phone";
 import { getDb } from "@/db";
@@ -169,6 +169,8 @@ export async function startQuotation(form: FormData) {
     // Leads (v3): carry the optional lead link (hidden leadId on step 1) through to step 2.
     const leadId = Number(form.get("leadId"));
     if (Number.isInteger(leadId) && leadId > 0) qs.set("leadId", String(leadId));
+    const projectId = Number(form.get("projectId"));
+    if (Number.isInteger(projectId) && projectId > 0) qs.set("projectId", String(projectId));
     target = `/quotations/new?${qs.toString()}`;
   } catch (e) {
     target = `/quotations/new?err=${encodeURIComponent(errMsg(e))}`;
@@ -328,6 +330,17 @@ export async function saveQuotation(form: FormData) {
       // Leads (v3): link the new quotation to the lead it came from. Step 2 has leadId in its hidden "back" URL
       // (built from the page query), so no change to the shared quote editor is needed. Sets leads.quotationId
       // and moves a new or contacted lead to quoted. Never fails the save.
+      // v6: an additional quotation for a running project (from the project's "Additional quote" button)
+      const projRaw = form.get("projectId") ?? new URLSearchParams(String(form.get("back") ?? "").split("?")[1] ?? "").get("projectId");
+      const projId = Number(projRaw);
+      if (Number.isInteger(projId) && projId > 0) {
+        const [pr] = await db.select({ id: projects.id, customerId: projects.customerId }).from(projects).where(eq(projects.id, projId));
+        if (pr && pr.customerId === header.customerId) {
+          await db.update(quotations).set({ projectId: pr.id }).where(eq(quotations.id, qid));
+          await audit(db, user.id, "update", "quotation", qid, { projectId: pr.id, additional: true });
+          revalidatePath(`/projects/${pr.id}`);
+        }
+      }
       const leadRaw = form.get("leadId") ?? new URLSearchParams(String(form.get("back") ?? "").split("?")[1] ?? "").get("leadId");
       const leadId = Number(leadRaw);
       if (Number.isInteger(leadId) && leadId > 0 && (await linkQuotationToLead(db, leadId, qid, user.id))) {
@@ -454,7 +467,9 @@ export async function markWon(form: FormData) {
     }
     const factor = 1 - (q.discountPct || 0) / 100;
     const soNumber = await nextNumber(db, "sales_order", today);
-    const projectCode = p.createProject ? await nextNumber(db, "project", today) : null;
+    // v6: an additional quotation joins its project instead of creating a new one
+    const [joinProject] = q.projectId ? await db.select({ id: projects.id, status: projects.status }).from(projects).where(eq(projects.id, q.projectId)) : [];
+    const projectCode = p.createProject && !joinProject ? await nextNumber(db, "project", today) : null;
 
     const result = await db.transaction(async (tx) => {
       const upd = await tx.update(quotations)
@@ -463,7 +478,16 @@ export async function markWon(form: FormData) {
         .returning({ id: quotations.id });
       if (!upd.length) throw new Error("Quotation was already closed by someone else");
       let projectId: number | null = null;
-      if (projectCode) {
+      if (joinProject) {
+        const budgetAdd = round2(t.cost + t.erection * factor);
+        await tx.update(projects).set({
+          contractValue: sql`${projects.contractValue} + ${t.taxable}`,
+          budget: sql`${projects.budget} + ${canSeeBuyingCost(user.role) && typeof p.budget === "number" ? p.budget : budgetAdd}`,
+          // extra work reopens a project that was finishing
+          ...(joinProject.status === "completed" || joinProject.status === "closed" ? { status: "active" } : {}),
+        }).where(eq(projects.id, joinProject.id));
+        projectId = joinProject.id;
+      } else if (projectCode) {
         // v5: a typed budget is a cost figure, accepted only from buying-cost roles
         const budget = typeof p.budget === "number" && canSeeBuyingCost(user.role) ? p.budget : round2(t.cost + t.erection * factor);
         const [pr] = await tx.insert(projects).values({
@@ -496,7 +520,8 @@ export async function markWon(form: FormData) {
     });
     await audit(db, user.id, "update", "quotation", id, { status: "won", salesOrderId: result.soId, projectId: result.projectId });
     await audit(db, user.id, "create", "sales_order", result.soId, { number: soNumber, fromQuotation: id });
-    if (result.projectId) await audit(db, user.id, "create", "project", result.projectId, { code: projectCode, fromQuotation: id });
+    if (result.projectId && projectCode) await audit(db, user.id, "create", "project", result.projectId, { code: projectCode, fromQuotation: id });
+    if (joinProject) await audit(db, user.id, "update", "project", joinProject.id, { additionalQuotation: id, contractValueAdded: t.taxable });
     revalidateQuote(id);
     revalidatePath("/orders");
     revalidatePath("/projects");
@@ -539,6 +564,8 @@ async function copyQuotation(userId: number, srcId: number, mode: "revise" | "du
       grandTotal: q.grandTotal, terms: q.terms,
       // v5 customer documents: same offer template; a revision keeps the engineer decision on the identical technical BOQ
       offerType: q.offerType, brand: q.brand,
+      // v6: a revision of an additional quotation stays with its project
+      ...(mode === "revise" ? { projectId: q.projectId } : {}),
       ...(mode === "revise"
         ? { techBoqStatus: q.techBoqStatus, techBoqApprovedBy: q.techBoqApprovedBy, techBoqApprovedAt: q.techBoqApprovedAt, techBoqNote: q.techBoqNote }
         : { techBoqStatus: lines.some((l) => l.qty > 0 && l.specToConfirm) ? "pending" : "not_required" }),

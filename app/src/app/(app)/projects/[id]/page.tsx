@@ -1,10 +1,12 @@
 import Link from "@/components/link";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
-import { Download, FileText, History, Package, Pencil, Printer, Receipt, Scale, StickyNote, Truck, Wallet } from "lucide-react";
+import { Download, FilePlus2, FileText, History, Package, Pencil, Printer, Receipt, Scale, StickyNote, Truck, Wallet } from "lucide-react";
 import { getDb } from "@/db";
 import { requireUser } from "@/lib/auth";
-import { canApproveExpenses, canRead } from "@/lib/rbac";
+import { canApproveExpenses, canRead, canWrite } from "@/lib/rbac";
+import { asc, eq } from "drizzle-orm";
+import { quotations } from "@/db/schema";
 import { EXPENSE_CATEGORIES, PROJECT_STATUSES } from "@/lib/constants";
 import { fmtDate, money, money0, pct, qty } from "@/lib/format";
 import { CardLink, Field, Flash, LinkButton, Select, Textarea, buttonClass, cx } from "@/components/ui";
@@ -47,6 +49,12 @@ export default async function ProjectSheetPage({ params, searchParams }: { param
   const canReturns = canRead(user.role, "returns");
   const canOpenExpense = (ownerId: number | null) => canApproveExpenses(user.role) || ownerId === user.id;
   const remainingBudget = round(c.budget - c.actualCost);
+  // v6: additional quotations raised for this project (extra items near closure)
+  const canAddQuote = canWrite(user.role, "quotations");
+  const extraQuotes = canQuotes
+    ? await db.select({ id: quotations.id, number: quotations.number, status: quotations.status }).from(quotations).where(eq(quotations.projectId, pid)).orderBy(asc(quotations.id))
+    : [];
+  const addQuoteHref = `/quotations/new?${new URLSearchParams({ customerId: String(p.customerId), projectId: String(p.id), projectName: `${p.name}: additional items`.slice(0, 200), ...(p.siteAddress ? { site: p.siteAddress.slice(0, 200) } : {}) }).toString()}`;
 
   // ------------------------------------------------------------------ tabs (?tab=)
   const tabIds = acc.spend
@@ -166,9 +174,10 @@ export default async function ProjectSheetPage({ params, searchParams }: { param
     <LinkButton variant={variant} href={`/projects/${p.id}/edit`} data-help="project-edit"><Pencil className="icon-sm" aria-hidden /> Edit project</LinkButton>
   );
   const primary = acc.spend ? expenseBtn("primary") : acc.edit ? editBtn("primary") : null;
-  const hasSecondary = (acc.spend && acc.edit) || acc.full;
+  const hasSecondary = (acc.spend && acc.edit) || acc.full || canAddQuote;
   const secondary = (
     <>
+      {canAddQuote && <LinkButton variant="secondary" href={addQuoteHref} data-help="project-additional-quote"><FilePlus2 className="icon-sm" aria-hidden /> Additional quote</LinkButton>}
       {acc.spend && acc.edit && editBtn("secondary")}
       {acc.full && (
         <a className={buttonClass("secondary")} href={`/projects/${p.id}/export`} data-help="project-export">
@@ -184,6 +193,7 @@ export default async function ProjectSheetPage({ params, searchParams }: { param
       { label: "Customer", value: s.customerName },
       { label: "Site engineer", value: s.engineerName ?? "Unassigned" },
       { label: "Quotation", value: s.quotationNumber && p.quotationId ? (canQuotes ? <Link className={link} href={`/quotations/${p.quotationId}`}>{s.quotationNumber}</Link> : s.quotationNumber) : null },
+      ...(extraQuotes.length ? [{ label: "Additional quotes", value: <span className="flex flex-wrap gap-x-2">{extraQuotes.map((x) => <Link key={x.id} className={link} href={`/quotations/${x.id}`}>{x.number} ({x.status})</Link>)}</span> }] : []),
       { label: "Start", value: fmtDate(p.startDate) },
       { label: "End", value: fmtDate(p.endDate) },
       { label: "Site address", value: p.siteAddress },

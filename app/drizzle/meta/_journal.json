@@ -106,6 +106,13 @@
       "when": 1797427416383,
       "tag": "0014_v6_quotation_files",
       "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1797427798519,
+      "tag": "0015_v6_quotation_project",
+      "breakpoints": true
     }
   ]
 }

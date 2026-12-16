@@ -238,7 +238,9 @@ export default async function QuotationDetailPage({ params, searchParams }: { pa
               <Input type="number" name="budget" min={0} step="0.01" inputMode="decimal" className="text-right" />
             </Field>
           )}
-          <label className="flex items-center gap-2 self-end pb-2 text-sm text-ink" data-help="quote-won-create-project"><input type="checkbox" name="createProject" defaultChecked /> Also create a project</label>
+          {q.projectId
+            ? <p className="self-end pb-2 text-sm text-ink" data-help="quote-won-create-project">Additional quotation: the order and its value join the existing project.</p>
+            : <label className="flex items-center gap-2 self-end pb-2 text-sm text-ink" data-help="quote-won-create-project"><input type="checkbox" name="createProject" defaultChecked /> Also create a project</label>}
         </div>
         {credit?.over && (
           <Callout tone="danger" title="Over the customer's credit limit">

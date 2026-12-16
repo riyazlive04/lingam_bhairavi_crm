@@ -237,6 +237,8 @@ export const quotations = pgTable("quotations", {
   lostVerificationNote: text("lost_verification_note"),
   /** technical BOQ approval (engineer / owner) before pricing is issued: not_required | pending | approved | rejected */
   techBoqStatus: varchar("tech_boq_status", { length: 12 }).default("not_required").notNull(),
+  /** v6: an additional quotation for a running project (extra items near closure); when won, its order joins this project */
+  projectId: integer("project_id"),
   techBoqApprovedBy: integer("tech_boq_approved_by"),
   techBoqApprovedAt: timestamp("tech_boq_approved_at", { withTimezone: true }),
   techBoqNote: text("tech_boq_note"),

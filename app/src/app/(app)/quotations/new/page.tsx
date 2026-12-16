@@ -24,6 +24,8 @@ type SP = {
   projectName?: string; site?: string; err?: string; ok?: string; source?: string; assetIds?: string;
   /** Leads (v3): set by "Create quotation" on a lead; carried to step 2 and read by saveQuotation to link the new quotation. */
   leadId?: string;
+  /** v6: additional quotation for a running project */
+  projectId?: string;
 };
 
 const posInt = (v: string | undefined) => {
@@ -71,7 +73,7 @@ export default async function NewQuotationPage({ searchParams }: { searchParams:
     const catNames = catIds.length ? (await db.select({ name: boqTemplates.name }).from(boqTemplates).where(inArray(boqTemplates.id, catIds))).map((c) => c.name.replace(/^Master BOQ: /, "")) : [];
     const today = todayIST();
     const back = `/quotations/new?${new URLSearchParams(Object.entries(sp).filter(([k, v]) => k !== "err" && k !== "ok" && typeof v === "string") as [string, string][]).toString()}`;
-    const step1 = `/quotations/new?${new URLSearchParams({ customerId: String(cust.id), ...(templateId ? { templateId: String(templateId) } : {}), ...(catIds.length ? { cats: catIds.join(",") } : {}), ...(posInt(sp.leadId) ? { leadId: String(posInt(sp.leadId)) } : {}) }).toString()}`;
+    const step1 = `/quotations/new?${new URLSearchParams({ customerId: String(cust.id), ...(templateId ? { templateId: String(templateId) } : {}), ...(catIds.length ? { cats: catIds.join(",") } : {}), ...(posInt(sp.leadId) ? { leadId: String(posInt(sp.leadId)) } : {}), ...(posInt(sp.projectId) ? { projectId: String(posInt(sp.projectId)) } : {}) }).toString()}`;
     return (
       <FormPage
         width="wide"
@@ -134,6 +136,7 @@ export default async function NewQuotationPage({ searchParams }: { searchParams:
       <form action={startQuotation} className="space-y-4">
         {/* Leads (v3): optional link back to the lead this quotation is for. */}
         {posInt(sp.leadId) && <input type="hidden" name="leadId" value={posInt(sp.leadId)!} />}
+        {posInt(sp.projectId) && <input type="hidden" name="projectId" value={posInt(sp.projectId)!} />}
         <FormSection title="Customer" description="Pick an existing customer, or add a new one here.">
           <Field label="Existing customer" className="sm:col-span-2" hint="Or leave this empty and add a new customer below">
             <Select name="customerId" defaultValue={customerId ?? ""} data-help="quote-customer-select">
