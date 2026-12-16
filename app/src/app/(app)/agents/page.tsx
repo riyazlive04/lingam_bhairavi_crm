@@ -4,7 +4,7 @@ import { Bot, Clock, History, Play, Zap } from "lucide-react";
 import { getDb } from "@/db";
 import { agentRuns, alerts } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
-import { canRead, canWrite } from "@/lib/rbac";
+import { canRead, canSeeSellingValues, canWrite } from "@/lib/rbac";
 import { ROLES } from "@/lib/constants";
 import { fmtDateTime, qty, todayIST } from "@/lib/format";
 import { loadAgentRules } from "@/lib/agents";
@@ -18,6 +18,8 @@ export const dynamic = "force-dynamic";
 export const metadata = { title: "Automation agents" };
 
 const hours = (min: number) => (min >= 60 ? `${qty(Math.round((min / 60) * 10) / 10)} h` : `${Math.round(min)} min`);
+/** Rupee amounts in a run summary, for roles that may not see money (site engineer, store). */
+const hideAmounts = (s: string) => s.replace(/(?:₹|Rs\.?|INR)\s?-?[\d,]+(?:\.\d+)?(?:\s?(?:L|Cr|K|lakh|crore)\b)?/gi, "(amount hidden)");
 const triggerLabel = (t: string) => (t === "cron" ? "Scheduled" : t === "manual" ? "Run by hand" : t.charAt(0).toUpperCase() + t.slice(1));
 
 export default async function AgentsPage({ searchParams }: { searchParams: Promise<{ ok?: string; err?: string }> }) {
@@ -25,6 +27,9 @@ export default async function AgentsPage({ searchParams }: { searchParams: Promi
   const sp = await searchParams;
   const db = await getDb();
   const admin = canWrite(user.role, "agents");
+  // receivables, payables and margin figures appear in run summaries: only for roles that may see money
+  const seeMoney = canRead(user.role, "billing") || canSeeSellingValues(user.role);
+  const summaryText = (s: string | null) => (s ? (seeMoney ? s : hideAmounts(s)) : "");
   const today = todayIST();
   const monthFrom = istDayStart(monthStart(today));
 
@@ -55,7 +60,7 @@ export default async function AgentsPage({ searchParams }: { searchParams: Promi
     { key: "resolved", header: "Resolved", align: "right", cell: (r) => r.alertsResolved },
     { key: "emails", header: "Emails", align: "right", priority: 3, cell: (r) => r.emailsQueued },
     { key: "saved", header: "Saved", align: "right", card: "amount", nowrap: true, cell: (r) => hours(r.minutesSaved) },
-    { key: "summary", header: "Summary", priority: 3, className: "max-w-md whitespace-normal text-caption text-ink-soft", cell: (r) => r.summary || "-" },
+    { key: "summary", header: "Summary", priority: 3, className: "max-w-md whitespace-normal text-caption text-ink-soft", cell: (r) => summaryText(r.summary) || "-" },
   ];
 
   return (
@@ -109,7 +114,7 @@ export default async function AgentsPage({ searchParams }: { searchParams: Promi
               <div className="mt-4 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg bg-muted px-3 py-2 text-caption text-ink-soft">
                 <Clock className="icon-xs" aria-hidden />
                 {last
-                  ? <>Last run {fmtDateTime(last.startedAt)} ({triggerLabel(last.trigger).toLowerCase()}) <StatusPill status={last.status} /> <span className="min-w-0">{last.summary}</span></>
+                  ? <>Last run {fmtDateTime(last.startedAt)} ({triggerLabel(last.trigger).toLowerCase()}) <StatusPill status={last.status} /> <span className="min-w-0">{summaryText(last.summary)}</span></>
                   : "Not run yet"}
               </div>
 

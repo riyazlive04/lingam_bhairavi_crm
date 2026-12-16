@@ -16,10 +16,12 @@ const INR = '"₹"#,##,##0.00';
 const catLabel = (k: string) => EXPENSE_CATEGORIES[k as keyof typeof EXPENSE_CATEGORIES] ?? k;
 
 /** GET /projects/:id/export → project costing sheet (.xlsx). Management only (contains buying rates & margin). */
-export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
+export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const user = await getSession();
-  if (!user) return new Response("Not signed in", { status: 401 });
-  if (!canRead(user.role, "projects")) return new Response("Forbidden", { status: 403 });
+  // a person who opens the link sees the normal sign-in or "not allowed" page, not a bare error
+  const to = (path: string) => Response.redirect(new URL(path, req.url), 303);
+  if (!user) return to("/login");
+  if (!canRead(user.role, "projects")) return to("/forbidden");
   const { id } = await params;
   const pid = Number(id);
   if (!Number.isInteger(pid) || pid <= 0) return new Response("Not found", { status: 404 });
@@ -27,7 +29,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   const db = await getDb();
   const s = await loadCostingSheet(db, pid);
   if (!s) return new Response("Not found", { status: 404 });
-  if (!projectAccess(user, s.project).full) return new Response("Forbidden", { status: 403 });
+  if (!projectAccess(user, s.project).full) return to("/forbidden");
   const { project: p, cost: c } = s;
 
   const wb = new ExcelJS.Workbook();

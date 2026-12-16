@@ -3,7 +3,7 @@ import { and, asc, eq, ilike, or, type SQL } from "drizzle-orm";
 import { getDb } from "@/db";
 import { items, vendors } from "@/db/schema";
 import { getSession } from "@/lib/auth";
-import { canRead, canSeeVendorRates } from "@/lib/rbac";
+import { canRead, canSeeBuyingCost, canSeeSellingValues, canSeeVendorRates } from "@/lib/rbac";
 import { SYSTEMS } from "@/lib/constants";
 import { todayIST } from "@/lib/format";
 import { NB_SIZES, isPriceStale, latestCostOf, normaliseNB, priceAgeDays, suggestedSupplyRate } from "@/lib/items";
@@ -16,6 +16,9 @@ export async function GET(req: Request) {
   if (!user) return new Response("Not signed in", { status: 401 });
   if (!canRead(user.role, "items")) return new Response("Forbidden", { status: 403 });
   const seeCost = canSeeVendorRates(user.role);
+  // same rules as the items page: no selling rates for site engineers and store, markup % for admin and accounts only
+  const seeSell = canSeeSellingValues(user.role);
+  const seeMarkup = canSeeBuyingCost(user.role);
   const url = new URL(req.url);
   const system = url.searchParams.get("system") ?? "";
   const group = url.searchParams.get("group") ?? "";
@@ -47,6 +50,7 @@ export async function GET(req: Request) {
 
   // Sheet 1: size matrix
   const basisLabel = seeCost ? "Latest cost" : "Suggested selling rate";
+  // (purchase sees cost; sales and others see the selling rate)
   const matrix = new Map<string, { group: string; make: string | null; system: string; cells: Map<string, number | null> }>();
   const used = new Set<string>();
   for (const { it } of rows) {
@@ -59,6 +63,8 @@ export async function GET(req: Request) {
     used.add(nb);
   }
   const sizes = NB_SIZES.filter((s) => used.has(s));
+  // the size matrix is prices only: left out for roles that may see neither cost nor selling rates
+  if (seeCost || seeSell) {
   const ws1 = wb.addWorksheet("Price Master");
   ws1.columns = [
     { header: `Group (${basisLabel})`, key: "group", width: 34 },
@@ -72,6 +78,7 @@ export async function GET(req: Request) {
     ws1.addRow(rec);
   }
   header(ws1);
+  }
 
   // Sheet 2: item list
   const ws2 = wb.addWorksheet("Item Price List");
@@ -93,12 +100,14 @@ export async function GET(req: Request) {
       { header: "Price age (days)", key: "age", width: 14 },
       { header: "Stale", key: "stale", width: 8 },
       { header: "List price", key: "list", width: 14, style: { numFmt: moneyFmt } },
-      { header: "Markup %", key: "markup", width: 10 },
     ] : []),
-    { header: "Suggested sell", key: "sell", width: 14, style: { numFmt: moneyFmt } },
-    { header: "Erection rate", key: "erection", width: 14, style: { numFmt: moneyFmt } },
-    { header: "Last sale rate", key: "sale", width: 14, style: { numFmt: moneyFmt } },
-    { header: "Last sale date", key: "saleDate", width: 14 },
+    ...(seeMarkup ? [{ header: "Markup %", key: "markup", width: 10 }] : []),
+    ...(seeSell ? [
+      { header: "Suggested sell", key: "sell", width: 14, style: { numFmt: moneyFmt } },
+      { header: "Erection rate", key: "erection", width: 14, style: { numFmt: moneyFmt } },
+      { header: "Last sale rate", key: "sale", width: 14, style: { numFmt: moneyFmt } },
+      { header: "Last sale date", key: "saleDate", width: 14 },
+    ] : []),
   ];
   for (const { it, vendorName } of rows) {
     const c = latestCostOf(it);

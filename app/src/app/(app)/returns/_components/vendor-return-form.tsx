@@ -13,7 +13,7 @@ export function VendorReturnForm({ returnId, purchaseInvoiceId, details, lines, 
   const today = todayIST();
   const canSave = lines.some((l) => l.returnable > 1e-6);
   return (
-    <form action={saveVendorReturn} className="space-y-4">
+    <form action={saveVendorReturn} className="space-y-4 [&_input]:scroll-mb-40 [&_select]:scroll-mb-40">
       {returnId && <input type="hidden" name="returnId" value={returnId} />}
       <input type="hidden" name="purchaseInvoiceId" value={purchaseInvoiceId} />
       <FormSection title="Return details" description="When the goods went back and why.">

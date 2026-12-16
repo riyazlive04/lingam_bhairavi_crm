@@ -1,17 +1,17 @@
 import "server-only";
-import { asc, ne } from "drizzle-orm";
+import { asc, inArray } from "drizzle-orm";
 import type { DB } from "@/db";
 import { projects } from "@/db/schema";
 import { EXPENSE_CATEGORIES } from "@/lib/constants";
 
 export const categoryLabel = (k: string) => EXPENSE_CATEGORIES[k as keyof typeof EXPENSE_CATEGORIES] ?? k;
 
-/** Projects that can still receive expenses (everything except closed). */
+/** Projects offered on the expense form: those still running (planning, active, on hold). Completed and closed ones are left out of the list. */
 export function bookableProjects(db: DB) {
   return db
     .select({ id: projects.id, code: projects.code, name: projects.name })
     .from(projects)
-    .where(ne(projects.status, "closed"))
+    .where(inArray(projects.status, ["planning", "active", "on_hold"]))
     .orderBy(asc(projects.code));
 }
 

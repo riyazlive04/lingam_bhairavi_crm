@@ -7,12 +7,14 @@ import type { items } from "@/db/schema";
 type Item = typeof items.$inferSelect;
 
 /** Create / edit item form (server component). `action` is a bound server action. */
-export function ItemForm({ action, item, groups, makes, cancelHref }: {
+export function ItemForm({ action, item, groups, makes, cancelHref, showMarkup = true }: {
   action: (fd: FormData) => Promise<void>;
   item?: Item;
   groups: string[];
   makes: string[];
   cancelHref: string;
+  /** markup % is our margin: shown to admin and accounts only (rbac canSeeBuyingCost) */
+  showMarkup?: boolean;
 }) {
   return (
     <form action={action} className="space-y-4">
@@ -57,9 +59,11 @@ export function ItemForm({ action, item, groups, makes, cancelHref }: {
           <Field label="List price (₹)" hint={item ? "Use Update list price on the item page so the change is kept in the history" : "Used until the first purchase invoice is posted"}>
             <Input name="listPrice" data-help="item-list-price" type="number" step="0.01" min={0} defaultValue={item?.listPrice ?? ""} disabled={!!item} />
           </Field>
-          <Field label="Default markup %" required>
-            <Input name="markupPct" data-help="item-markup" type="number" step="0.01" min={0} max={500} required defaultValue={item?.markupPct ?? 40} />
-          </Field>
+          {showMarkup && (
+            <Field label="Default markup %" required>
+              <Input name="markupPct" data-help="item-markup" type="number" step="0.01" min={0} max={500} required defaultValue={item?.markupPct ?? 40} />
+            </Field>
+          )}
           <Field label="Erection rate (₹/unit)">
             <Input name="erectionRate" type="number" step="0.01" min={0} defaultValue={item?.erectionRate ?? 0} />
           </Field>

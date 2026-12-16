@@ -36,9 +36,9 @@ What changes for you: you **no longer need to call suppliers for every price**. 
    - Pendant Sprinkler: 140
 
    Leave everything else at **0**. The editor tells you how many lines have a quantity, and only those are saved.
-5. Check each line. The supply rate is filled in for you (latest purchase rate plus markup), and the erection rate comes from the item master. Beside each line you see the cost, its date and the supplier.
-   - A **stale** mark means the price is old (more than 7 days for pipes and other fast-moving items, more than 90 days for the rest). Ask purchase to confirm it.
-   - A **red margin** means the quote is below the minimum margin. It will need the owner's approval (see section 4).
+5. Check each line. The supply rate is filled in for you, and the erection rate comes from the item master. Buying costs, suppliers and margins are shown only to the owner and accounts, so you will not see them.
+   - If a price looks wrong or old, ask purchase to confirm it. Purchase is alerted about old prices automatically.
+   - A discount above your limit, or a price below the floor, sends the quote for approval (see section 4).
 6. Add remarks, validity (30 days by default) and terms, then click **Save quotation**.
 7. Click **Export Excel** (your usual format: BOQ Ref | Description | Qty | UOM | Supply Rate/Amount | Erection Rate/Amount | Remarks) or **Print**, and send it to the customer.
 8. Mark the quotation as sent and set the **next follow-up date**.
@@ -71,7 +71,7 @@ Click **Mark lost** and give a reason (price, competitor, project dropped or oth
 | Pending Delivery | Lines on customer orders you entered that are overdue, have no delivery date, or are due in the next 3 days |
 | Data Hygiene | Won quotations with no customer order after 3 days, and quotes with no next follow-up date and no contact for 7 days |
 
-Old prices and low margins are not sent to you as alerts. You see them right on the quotation (the **stale** mark and the margin figure), while the Stale Price agent alerts purchase and the Margin Guard agent alerts the owner.
+Old prices and low margins are not sent to you as alerts. The Stale Price agent alerts purchase and the Margin Guard agent alerts the owner.
 
 ## 3. What you need to enter so the system works
 
@@ -95,7 +95,7 @@ Got the BOQ as an Excel file? Open **Import BOQ** (in the **Sell** menu or the *
 3. Click **Create quotation**. A draft quotation opens with the consultant's quantities filled in. Lines with zero quantity are left out.
 
 ### Price date on every line
-Each quotation line now shows where its cost came from, for example "₹1,250 · 12 Nov 2026 · Vendor name". If the date is old, ask purchase to reconfirm the price before you send.
+The owner and accounts see where each line's cost came from, for example "₹1,250 · 12 Nov 2026 · Vendor name". You do not see costs. If a price looks old, ask purchase to reconfirm it before you send.
 
 ### Quote approval
 Some quotes need the owner's approval before they go out (for example when a line is below the minimum margin or below cost). On such a quote, **Mark sent** and **Email** stay locked. Click **Request approval**. The owner approves or rejects it with a note, and you can send it once it is approved. If you edit an approved quote and it still needs approval, it goes back for approval.

@@ -26,7 +26,7 @@ A **pop-up lists all undelivered PO lines**: customer, PO number, item (for exam
 1. Open **Orders & delivery**, select the customer order and click **Record delivery**.
 2. All pending lines are listed, with the pending quantity already filled in.
 3. Change the quantity actually sent on each line. It can be less than pending (a partial delivery).
-4. Enter the date, the DC number (filled in for you, like `LBE/DC/2026-27/0001`) and the vehicle or transporter.
+4. Enter the challan date and the vehicle number. The DC number (like `LBE/DC/2026-27/0001`) is given automatically when you save.
 5. **Save**, and print the delivery challan if needed.
 
 The line status updates by itself: **Pending**, then **Partial**, then **Delivered**.

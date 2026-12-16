@@ -79,12 +79,12 @@ function MeasureField({ name, label, kind, value, onChange, hint, dataHelp, onRa
   );
 }
 
-function CountField({ name, label, value, onChange, hint, dataHelp, max = 100000 }: {
-  name: string; label: string; value: number | null; onChange: (v: number | null) => void; hint?: ReactNode; dataHelp?: string; max?: number;
+function CountField({ name, label, value, onChange, hint, dataHelp, max = 100000, placeholder }: {
+  name: string; label: string; value: number | null; onChange: (v: number | null) => void; hint?: ReactNode; dataHelp?: string; max?: number; placeholder?: string;
 }) {
   return (
     <Field label={label} hint={hint}>
-      <Input name={name} type="number" inputMode="numeric" min={0} max={max} step={1} className="text-right" data-help={dataHelp}
+      <Input name={name} type="number" inputMode="numeric" min={0} max={max} step={1} className="text-right" data-help={dataHelp} placeholder={placeholder}
         value={value == null ? "" : String(value)} onChange={(e) => onChange(e.target.value === "" ? null : Math.max(0, Math.round(Number(e.target.value))))} />
     </Field>
   );
@@ -247,7 +247,7 @@ export function SurveyForm({ action, initial, customers, lead, rules, setbackChe
           <MeasureField name="heightM" label="Building height" kind="length" value={v.heightM} onChange={(x) => set("heightM", x)} dataHelp="survey-height"
             hint="From the ground level to the terrace floor (the top floor people use), not the parapet or water tank." />
           <CountField name="floorsAbove" label="Floors above ground" value={v.floorsAbove} onChange={(x) => set("floorsAbove", x)} max={300} hint="Ground floor counts as 1" />
-          <CountField name="basements" label="Basements" value={v.basements} onChange={(x) => set("basements", x)} max={20} hint="0 if there is none" />
+          <CountField name="basements" label="Basements" value={v.basements} onChange={(x) => set("basements", x)} max={20} placeholder="0" hint="Leave empty if there is none" />
           {v.groupCode === "A" && (
             <CountField name="rooms" label="Rooms for lodging" value={v.rooms} onChange={(x) => set("rooms", x)} dataHelp="survey-rooms"
               hint="Lodges, hostels and hotels: rooms let out to guests" />
@@ -309,7 +309,7 @@ export function SurveyForm({ action, initial, customers, lead, rules, setbackChe
         )}
       </div>
 
-      <FormFooter cancelHref={cancelHref} note={!last ? "Your answers stay on this page until you save." : undefined}>
+      <FormFooter cancelHref={cancelHref} stackOnMobile={last} note={!last ? "Your answers stay on this page until you save." : undefined}>
         {step > 0 && (
           <button type="button" className={buttonClass("secondary")} onClick={() => go(step - 1)}>
             <ChevronLeft className="icon-sm" aria-hidden /> Back

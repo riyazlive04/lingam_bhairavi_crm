@@ -167,7 +167,7 @@ export async function createInvoice(form: FormData) {
     revalidatePath("/billing");
     revalidatePath("/billing/invoices");
     if (h.orderId) revalidatePath(`/orders/${h.orderId}`);
-    target = withMsg(`/billing/invoices/${res.id}`, "ok", `Invoice ${res.number} issued`);
+    target = withMsg(`/billing/invoices/${res.id}`, "ok", `${h.docType === "bill_of_supply" ? "Bill of supply" : "Invoice"} ${res.number} issued`);
   } catch (e) {
     const keep = new URLSearchParams();
     for (const k of ["orderId", "customerId", "amcId", "amcPeriod", "serviceCallId"]) { const v = form.get(k); if (v && (k !== "customerId" || !orderIdRaw)) keep.set(k, String(v)); }
@@ -290,13 +290,13 @@ export async function cancelInvoice(form: FormData) {
       await tx.update(salesInvoices).set({ status: "cancelled" }).where(eq(salesInvoices.id, invoiceId));
       // a cancelled AMC invoice frees its billing period so it can be billed again
       if (inv.amcContractId) await refreshNextBillingDate(tx, inv.amcContractId);
-      return { number: inv.number, orderId: inv.orderId, amcContractId: inv.amcContractId };
+      return { number: inv.number, orderId: inv.orderId, amcContractId: inv.amcContractId, docType: inv.docType };
     });
     await audit(db, user.id, "update", "sales_invoice", invoiceId, { status: "cancelled", number: res.number });
     revalidatePath("/billing", "layout");
     if (res.orderId) revalidatePath(`/orders/${res.orderId}`);
     if (res.amcContractId) revalidatePath(`/amc/${res.amcContractId}`);
-    target = withMsg(`/billing/invoices/${invoiceId}`, "ok", `Invoice ${res.number} cancelled`);
+    target = withMsg(`/billing/invoices/${invoiceId}`, "ok", `${res.docType === "bill_of_supply" ? "Bill of supply" : "Invoice"} ${res.number} cancelled`);
   } catch (e) {
     target = withMsg(invoiceId ? `/billing/invoices/${invoiceId}` : "/billing/invoices", "err", errMsg(e));
   }

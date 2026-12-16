@@ -14,7 +14,8 @@ import { canRead, canWrite, type Module } from "@/lib/rbac";
 import type { Role } from "@/lib/constants";
 
 /** module null = open to every signed-in user. */
-export type NavItem = { href: string; label: string; icon: LucideIcon; module: Module | null; keywords?: string };
+/** write: shown only to roles that can change the module (a page that only offers "you can't" is left out); hideFor: roles that never need it */
+export type NavItem = { href: string; label: string; icon: LucideIcon; module: Module | null; keywords?: string; write?: boolean; hideFor?: Role[] };
 /** `id` is stable (used as the localStorage key for the collapsed state); `group` is the visible label. */
 export type NavGroup = { id: string; group: string; items: NavItem[] };
 
@@ -27,7 +28,7 @@ export const NAV: NavGroup[] = [
     { href: "/site-surveys", label: "Site survey & NBC", icon: Ruler, module: "surveys", keywords: "nbc national building code recommendation occupancy form 3" },
     { href: "/tech-boq", label: "Technical BOQs", icon: ClipboardCheck, module: "surveys", keywords: "spec to confirm engineer approval technical" },
     { href: "/quotations", label: "Quotations", icon: FileText, module: "quotations", keywords: "quote estimate offer approval" },
-    { href: "/boq-import", label: "Import BOQ", icon: FileSpreadsheet, module: "quotations", keywords: "excel consultant upload boq" },
+    { href: "/boq-import", label: "Import BOQ", icon: FileSpreadsheet, module: "quotations", keywords: "excel consultant upload boq", write: true },
     { href: "/follow-ups", label: "Follow-ups", icon: PhoneCall, module: "followups", keywords: "call reminder" },
     { href: "/customers", label: "Customers", icon: Users, module: "customers", keywords: "clients" },
     { href: "/boq-templates", label: "BOQ templates", icon: ListChecks, module: "boq", keywords: "bill of quantities standard" },
@@ -62,7 +63,7 @@ export const NAV: NavGroup[] = [
   ] },
   { id: "automation", group: "Automation", items: [
     { href: "/alerts", label: "Alerts", icon: Bell, module: "agents", keywords: "notifications attention" },
-    { href: "/agents", label: "Automation agents", icon: Bot, module: "agents", keywords: "rules automation" },
+    { href: "/agents", label: "Automation agents", icon: Bot, module: "agents", keywords: "rules automation", hideFor: ["coordinator"] },
   ] },
   { id: "admin", group: "Admin", items: [
     { href: "/meeting-notes", label: "Meeting notes", icon: NotebookPen, module: "meetings", keywords: "minutes" },
@@ -72,7 +73,8 @@ export const NAV: NavGroup[] = [
   ] },
 ];
 
-export const canSee = (role: Role, i: NavItem) => i.module == null || canRead(role, i.module);
+export const canSee = (role: Role, i: NavItem) =>
+  !i.hideFor?.includes(role) && (i.module == null || (i.write ? canWrite(role, i.module) : canRead(role, i.module)));
 
 export function navFor(role: Role): NavGroup[] {
   return NAV.map((g) => ({ ...g, items: g.items.filter((i) => canSee(role, i)) })).filter((g) => g.items.length);

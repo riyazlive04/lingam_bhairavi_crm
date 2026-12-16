@@ -142,13 +142,13 @@ export function Metric({ label, value, hint, tone = "default", href, icon: Icon,
   const up = trend ? trend.value >= 0 : false;
   const good = trend ? (trend.goodWhen ?? "up") === (up ? "up" : "down") : false;
   const body = (
-    <div data-help={href ? undefined : dataHelp} className={cx("h-full rounded-2xl border border-line bg-surface p-4 shadow-sm", !href && "ui-rise",
+    <div data-help={href ? undefined : dataHelp} className={cx("h-full min-w-0 rounded-2xl border border-line bg-surface p-4 shadow-sm", !href && "ui-rise",
       href && "transition hover:-translate-y-0.5 hover:border-line-strong hover:shadow-md")}>
       <div className="flex items-start justify-between gap-3">
         <p className="min-w-0 text-[13px] font-medium text-ink-soft">{label}</p>
         {Icon && <Icon className="icon-md text-ink-faint" aria-hidden />}
       </div>
-      <p className={cx("mt-1 font-display text-[1.5rem] font-bold leading-8 tracking-tight tabular-nums",
+      <p className={cx("mt-1 break-words font-display text-xl font-bold leading-8 tracking-tight tabular-nums sm:text-[1.5rem]",
         tone === "good" ? "text-success" : tone === "warn" ? "text-warning" : tone === "bad" ? "text-danger" : "text-ink")}>{value}</p>
       {(hint || trend) && (
         <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-caption text-ink-soft">

@@ -26,7 +26,7 @@ export function OrderLineEditor({ items, initial, defaultExpected }: { items: Pi
   };
 
   const valid = lines.filter((l) => l.description.trim() && l.qty > 0);
-  const total = round2(valid.reduce((s, l) => s + l.qty * l.rate, 0));
+  const total = round2(valid.reduce((s, l) => s + round2(l.qty * l.rate), 0));
 
   return (
     <div className="space-y-3">

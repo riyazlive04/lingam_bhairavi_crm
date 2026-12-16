@@ -5,7 +5,7 @@ import { Download, Plus } from "lucide-react";
 import { getDb } from "@/db";
 import { items, vendors } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
-import { canSeeVendorRates, canWrite } from "@/lib/rbac";
+import { canSeeBuyingCost, canSeeSellingValues, canSeeVendorRates, canWrite } from "@/lib/rbac";
 import { SYSTEMS } from "@/lib/constants";
 import { fmtDate, money, money0, pct, todayIST, addDays } from "@/lib/format";
 import { NB_SIZES, STALE_DAYS_DEFAULT, STALE_DAYS_VOLATILE, isPriceStale, latestCostOf, normaliseNB, priceAgeDays, suggestedSupplyRate } from "@/lib/items";
@@ -33,9 +33,13 @@ export default async function ItemsPage({ searchParams }: { searchParams: Promis
   const sp = await searchParams;
   const db = await getDb();
   const seeCost = canSeeVendorRates(user.role);
+  // selling rates are hidden from site engineers and store; markup % is our margin (admin and accounts only)
+  const seeSell = canSeeSellingValues(user.role);
+  const seeMarkup = canSeeBuyingCost(user.role);
   const write = canWrite(user.role, "items");
   const today = todayIST();
-  const view = sp.view === "matrix" ? "matrix" : "list";
+  // the price matrix shows prices only, so roles that may see neither cost nor selling rates get the list
+  const view = sp.view === "matrix" && (seeCost || seeSell) ? "matrix" : "list";
   const system = sp.system && sp.system in SYSTEMS ? sp.system : "";
 
   const conds: (SQL | undefined)[] = [eq(items.active, true)];
@@ -64,7 +68,7 @@ export default async function ItemsPage({ searchParams }: { searchParams: Promis
   const tabs = (
     <Tabs label="Item views" active={view} items={[
       { id: "list", label: <span data-help="item-tab-list">Item list</span>, href: itemsHref({ ...base }) },
-      { id: "matrix", label: <span data-help="item-tab-matrix">Price master (size matrix)</span>, href: itemsHref({ ...base, view: "matrix" }) },
+      ...(seeCost || seeSell ? [{ id: "matrix", label: <span data-help="item-tab-matrix">Price master (size matrix)</span>, href: itemsHref({ ...base, view: "matrix" }) }] : []),
     ]} />
   );
   const filters = (
@@ -108,7 +112,7 @@ export default async function ItemsPage({ searchParams }: { searchParams: Promis
   };
 
   if (view === "matrix") {
-    return <PriceMatrix header={header} where={where} seeCost={seeCost} basis={seeCost && sp.basis !== "sell" ? "cost" : "sell"} base={base} />;
+    return <PriceMatrix header={header} where={where} seeCost={seeCost && seeSell} basis={seeCost && (!seeSell || sp.basis !== "sell") ? "cost" : "sell"} base={base} />;
   }
 
   // ------------------------------------------------------------------ item list
@@ -157,11 +161,11 @@ export default async function ItemsPage({ searchParams }: { searchParams: Promis
           return <StatusPill semantic={stale ? (it.volatilePrice ? "danger" : "warning") : "success"} label={`${age}d${stale ? " · stale" : ""}`} />;
         } },
     ] : []),
-    { key: "lastSale", header: "Last sale", align: "right", nowrap: true, priority: 3,
-      cell: ({ it }) => it.lastSaleRate != null ? <span title={fmtDate(it.lastSaleDate)}>{money(it.lastSaleRate)}</span> : "-" },
-    ...(seeCost ? [{ key: "markup", header: "Markup", align: "right" as const, priority: 3 as const, cell: ({ it }: Row) => pct(it.markupPct, 0) }] : []),
-    { key: "sell", header: <span data-help="item-col-sell">Suggested sell</span>, label: "Suggested sell", align: "right", card: "amount", nowrap: true, className: "font-medium",
-      cell: ({ it }) => money0(suggestedSupplyRate(latestCostOf(it).rate, it.markupPct)) },
+    ...(seeSell ? [{ key: "lastSale", header: "Last sale", align: "right" as const, nowrap: true, priority: 3 as const,
+      cell: ({ it }: Row) => it.lastSaleRate != null ? <span title={fmtDate(it.lastSaleDate)}>{money(it.lastSaleRate)}</span> : "-" }] : []),
+    ...(seeMarkup ? [{ key: "markup", header: "Markup", align: "right" as const, priority: 3 as const, cell: ({ it }: Row) => pct(it.markupPct, 0) }] : []),
+    ...(seeSell ? [{ key: "sell", header: <span data-help="item-col-sell">Suggested sell</span>, label: "Suggested sell", align: "right" as const, card: "amount" as const, nowrap: true, className: "font-medium",
+      cell: ({ it }: Row) => money0(suggestedSupplyRate(latestCostOf(it).rate, it.markupPct)) }] : []),
   ];
 
   return (

@@ -92,6 +92,13 @@
       "when": 1797417775563,
       "tag": "0012_v6_tally_connector",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797422394790,
+      "tag": "0013_v6_session_version",
+      "breakpoints": true
     }
   ]
 }

@@ -27,6 +27,8 @@ export const users = pgTable("users", {
   phone: varchar("phone", { length: 20 }),
   active: boolean("active").default(true).notNull(),
   lastLoginAt: timestamp("last_login_at", { withTimezone: true }),
+  /** v6: bumped on sign out (and password change); tokens signed with an older version stop working */
+  sessionVersion: integer("session_version").default(0).notNull(),
   createdAt: ts(),
 }, (t) => [uniqueIndex("users_email_uq").on(t.email)]);
 

@@ -1,7 +1,7 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb, type DB } from "@/db";
 import { customers, deliveries, deliveryLines, items, projects, quotations, salesInvoices, salesOrderLines, salesOrders, stockAllocations, stockMovements } from "@/db/schema";
@@ -14,6 +14,7 @@ import { audit } from "@/lib/audit";
 import { round2, todayIST } from "@/lib/format";
 import { nextNumber } from "@/lib/sequence";
 import { MANUAL_LINE_STATUSES, OPEN_ORDER_STATUSES, lineStatusFor, netDeliveredQty, pendingQtyOf, recomputeOrderStatus, recomputeOrderTotal } from "@/lib/orders";
+import { stockOnHand } from "@/lib/stock";
 
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Invalid date");
 const optDate = z.preprocess((v) => (v === "" || v == null ? undefined : v), isoDate.optional());
@@ -79,7 +80,7 @@ export async function createOrder(form: FormData) {
       if (!p) throw new UserError("Project not found");
       if (p.customerId != null && p.customerId !== h.customerId) throw new UserError("That project belongs to another customer");
     }
-    const total = round2(lines.reduce((s, l) => s + l.qty * l.rate, 0));
+    const total = round2(lines.reduce((s, l) => s + round2(l.qty * l.rate), 0));
     // Same credit rule as Mark won: over the limit only the owner may go ahead (order value here is before GST).
     const credit = await customerCredit(db, h.customerId, Number(cust.creditLimit ?? 0), total);
     if (credit.over) {
@@ -188,6 +189,28 @@ export async function recordDelivery(form: FormData) {
         if (l.deliveryStatus === "cancelled") throw new UserError(`"${l.description}" is cancelled`);
         const pending = pendingQtyOf(l);
         if (q.qty > pending + 1e-6) throw new UserError(`"${l.description.slice(0, 60)}": only ${pending} ${l.uom} pending (entered ${q.qty})`);
+      }
+      // supply-only orders ship from stock: never more than is on hand, less what is reserved for other orders
+      if (!o.projectId) {
+        const perItem = new Map<number, number>();
+        for (const q of qtys) { const itemId = byId.get(q.lineId)!.itemId; if (itemId) perItem.set(itemId, (perItem.get(itemId) ?? 0) + q.qty); }
+        if (perItem.size) {
+          const ids = [...perItem.keys()];
+          const onHand = await stockOnHand(tx as unknown as DB, ids);
+          const others = await tx.select({ itemId: stockAllocations.itemId, qty: sql<number>`coalesce(sum(${stockAllocations.qty}),0)`.mapWith(Number) })
+            .from(stockAllocations)
+            .where(and(eq(stockAllocations.status, "reserved"), inArray(stockAllocations.itemId, ids), ne(stockAllocations.orderId, h.orderId)))
+            .groupBy(stockAllocations.itemId);
+          const reservedElsewhere = new Map(others.map((r) => [r.itemId, Number(r.qty)]));
+          for (const [itemId, want] of perItem) {
+            const usable = round2((onHand.get(itemId) ?? 0) - (reservedElsewhere.get(itemId) ?? 0));
+            if (want > usable + 1e-6) {
+              const l = lines.find((x) => x.itemId === itemId)!;
+              const held = round2(reservedElsewhere.get(itemId) ?? 0);
+              throw new UserError(`"${l.description.slice(0, 60)}": only ${Math.max(0, usable)} ${l.uom} free in stock${held > 0 ? ` (${held} more is kept for older orders)` : ""}. Receive the stock first, then record this delivery`);
+            }
+          }
+        }
       }
       const number = await nextNumber(tx as unknown as DB, "delivery", h.date);
       const [dl] = await tx.insert(deliveries).values({

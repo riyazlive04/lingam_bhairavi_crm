@@ -101,10 +101,13 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
     { key: "desc", header: "Description", card: "title", className: "max-w-80 whitespace-normal", cell: (l) => l.description },
     { key: "qty", header: "Qty", align: "right", nowrap: true, cell: (l) => qty(l.qty) },
     { key: "rate", header: "Rate", align: "right", nowrap: true, cell: (l) => money(l.rate) },
-    { key: "taxable", header: "Taxable", align: "right", nowrap: true, priority: 3, cell: (l) => money(l.amount) },
-    { key: "gst", header: "GST", align: "right", nowrap: true, priority: 3,
-      cell: (l) => <>{money(taxOf(l))} <span className="text-caption text-ink-soft">@{l.gstRate}%</span></> },
-    { key: "total", header: "Total", align: "right", card: "amount", nowrap: true, cell: (l) => money(Number(l.amount) + taxOf(l)) },
+    // a bill of supply has no GST: no taxable or GST columns
+    ...(inv.docType === "bill_of_supply" ? [] : [
+      { key: "taxable", header: "Taxable", align: "right", nowrap: true, priority: 3, cell: (l) => money(l.amount) },
+      { key: "gst", header: "GST", align: "right", nowrap: true, priority: 3,
+        cell: (l) => <>{money(taxOf(l))} <span className="text-caption text-ink-soft">@{l.gstRate}%</span></> },
+    ] as Column<Line>[]),
+    { key: "total", header: inv.docType === "bill_of_supply" ? "Amount" : "Total", align: "right", card: "amount", nowrap: true, cell: (l) => money(Number(l.amount) + taxOf(l)) },
   ];
   const recCols: Column<Receipt>[] = [
     { key: "type", header: "Type", card: "title", cell: (p) => p.label },
@@ -220,10 +223,10 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
     >
       {tab === "lines" && (
         <SectionCard title="Invoice lines" count={lines.length} flush={lines.length > 0} empty={lines.length === 0 && "This invoice has no lines."}>
-          <ResponsiveTable flush rows={lines} columns={lineCols} rowKey={(l) => l.id} caption="Invoice lines"
+          <ResponsiveTable flush rows={lines} columns={lineCols} rowKey={(l) => l.id} caption={inv.docType === "bill_of_supply" ? "Bill lines" : "Invoice lines"}
             footerRows={[{
               label: "Totals", labelAlign: "right", className: "", labelClassName: "font-medium",
-              cells: { taxable: money(inv.subtotal), gst: money(inv.taxAmount), total: { value: money(inv.total), className: "font-semibold" } },
+              cells: { ...(inv.docType === "bill_of_supply" ? {} : { taxable: money(inv.subtotal), gst: money(inv.taxAmount) }), total: { value: money(inv.total), className: "font-semibold" } },
             }]} />
         </SectionCard>
       )}

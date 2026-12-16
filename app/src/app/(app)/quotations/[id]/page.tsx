@@ -8,7 +8,7 @@ import {
 import { getDb } from "@/db";
 import { auditLog, boqTemplates, customers, followUps, items, projects, quotationLines, quotations, salesOrders, users, vendors } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
-import { canRead, canSeeBuyingCost, canWrite } from "@/lib/rbac";
+import { canRead, canSeeBuyingCost, canSeeVendorRates, canWrite } from "@/lib/rbac";
 import { SYSTEMS, type SystemKey } from "@/lib/constants";
 import { addDays, daysBetween, fmtDate, fmtDateTime, money, money0, pct, todayIST } from "@/lib/format";
 import { approvalBlocks, approvalReasons, computeQuoteTotals, getPricingSettings, linePriceWarning, parseCostSource } from "@/lib/pricing";
@@ -33,6 +33,7 @@ import { EstimateSummaryCard } from "../_components/estimate-summary";
 import { NegotiationCard } from "../_components/negotiation-card"; // v5 price controls
 import { negotiationCardData, wonCredit } from "../_lib/price-controls-data";
 import { isQuoteLocked } from "@/lib/price-controls";
+import { techBoqBlocksIssue } from "@/lib/offer-templates";
 import { ShortfallCallout } from "../../purchase-advisor/_components/shortfall-callout";
 import { OfferDocumentsTab } from "../_components/annexure-editors"; // v5 customer documents
 import { isPlannedFollowUp } from "@/lib/follow-up-cadence"; // v5 follow-up and control
@@ -99,6 +100,8 @@ export default async function QuotationDetailPage({ params, searchParams }: { pa
   const fuWritable = canWrite(user.role, "followups");
   // v5: cost, margin, markup and the estimate are for admin and accounts only (not sales, not purchase)
   const showCost = canSeeBuyingCost(user.role);
+  // supplier names and purchase dates are for roles that buy (admin, accounts, purchase), not sales or operations
+  const showCostMeta = canSeeVendorRates(user.role);
   const totals = computeQuoteTotals(lines, q.discountPct, q.gstPct);
   // v5: never hand cost figures to components for roles without buying-cost access (dev-mode debug info serialises server props).
   const shownLines = showCost ? lines : lines.map((l) => ({ ...l, costRate: 0, costDate: null, costVendorId: null, lineFloor: null }));
@@ -113,7 +116,9 @@ export default async function QuotationDetailPage({ params, searchParams }: { pa
   const reasons = isEditableStatus(q.status)
     ? approvalReasons(lines, { mode: pricing.approvalMode, minMarginPct: pricing.minMarginPct, discountPct: q.discountPct, gstPct: q.gstPct })
     : [];
-  const sendBlocked = approvalBlocks(reasons.length > 0, q.approvalStatus);
+  const approvalBlocked = approvalBlocks(reasons.length > 0, q.approvalStatus);
+  // a technical BOQ waiting for (or rejected by) the site engineer also blocks sending, emailing and winning
+  const sendBlocked = approvalBlocked || (isEditableStatus(q.status) && techBoqBlocksIssue(q));
   const waText = `Dear ${cust?.contactPerson || cust?.name || "Sir/Madam"}, this is regarding our quotation ${q.number}${q.projectName ? ` for ${q.projectName}` : ""} (₹${Math.round(q.grandTotal).toLocaleString("en-IN")}). Please let us know if you need any clarification. Regards, ${user.name}, Linga Bhairavi Enterprise`;
   const wa = whatsappLink(cust?.phone, waText);
   const tel = telLink(cust?.phone);
@@ -315,7 +320,7 @@ export default async function QuotationDetailPage({ params, searchParams }: { pa
               Some lines have specifications to confirm. Sending, emailing and issuing unlock once the engineer approves.
             </Callout>
           )}
-          {writable && sendBlocked && (
+          {writable && approvalBlocked && (
             <Callout tone="warning" title={q.approvalStatus === "pending" ? "Waiting for approval" : "Needs approval before sending"}
               action={<LinkButton href="#approval" variant="secondary" size="sm" data-help="quote-review-approval">Review approval</LinkButton>}>
               Mark as sent, email and mark won unlock once an admin approves this quotation.
@@ -392,11 +397,11 @@ export default async function QuotationDetailPage({ params, searchParams }: { pa
         ) : (
           <div data-help="quote-lines" className="space-y-4">
             <QuoteLinesTable lines={shownLines} totals={shownTotals} discountPct={q.discountPct} gstPct={q.gstPct}
-              renderMeta={(l) => (l.itemId != null || l.costSource ? (
+              renderMeta={(l) => (showCostMeta && (l.itemId != null || l.costSource) ? (
                 <CostMeta cost={showCost ? l.costRate : null} costDate={l.costDate} vendorName={l.costVendorId ? vendorName.get(l.costVendorId) ?? null : null}
                   source={parseCostSource(l.costSource) ?? (l.itemId == null ? "manual" : null)} volatile={l.itemId != null ? volatileItem.get(l.itemId) ?? false : false} today={today} />
               ) : null)} />
-            <p className="text-caption text-ink-faint">Cost dates and suppliers are for internal use only. They are not printed or exported to the customer.</p>
+            {showCostMeta && <p className="text-caption text-ink-faint">Cost dates and suppliers are for internal use only. They are not printed or exported to the customer.</p>}
           </div>
         )
       )}

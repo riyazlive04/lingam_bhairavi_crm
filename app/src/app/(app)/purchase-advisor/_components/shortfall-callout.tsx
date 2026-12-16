@@ -53,7 +53,7 @@ export async function ShortfallCallout({ orderId, quotationId, role }: { orderId
               <li key={r.key} className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:justify-between">
                 <span className="text-ink">{r.text}</span>
                 {canPo && (
-                  <Link data-help="shortfall-raise-po" href={poPrefillHref(top?.vendorId, [{ itemId: r.itemId, qty: r.short }])}
+                  <Link data-help="shortfall-raise-po" href={poPrefillHref(top?.vendorId, [{ itemId: r.itemId, qty: r.short }], orderId)}
                     className="shrink-0 text-[13px] font-medium text-brand-700 hover:underline dark:text-brand-300">
                     {top ? `Raise PO with ${top.vendorName} for ${qty(r.short)}` : `Raise PO for ${qty(r.short)}`}
                   </Link>

@@ -112,7 +112,8 @@ export default async function PurchaseAdvisorPage({ searchParams }: { searchPara
       { key: "vendor", header: "Suggested vendor", className: "min-w-64 max-w-96 whitespace-normal",
         cell: (r) => <VendorPick advice={advice.get(r.item.id)} showCost={seeCost} dataHelp="advisor-vendor" /> },
       ...(canPo ? [{ key: "act", header: <span className="sr-only">Actions</span>, label: "Actions", card: "actions" as const,
-        cell: (r: R) => <RaisePoButton advice={advice.get(r.item.id)} itemId={r.item.id} qty={r.alloc.short} dataHelp="advisor-raise-po" /> }] : []),
+        cell: (r: R) => <RaisePoButton advice={advice.get(r.item.id)} itemId={r.item.id} qty={r.alloc.short} dataHelp="advisor-raise-po"
+          salesOrderId={(() => { const ids = [...new Set(r.alloc.lines.filter((l) => l.short > 0).map((l) => l.orderId))]; return ids.length === 1 ? ids[0] : null; })()} /> }] : []),
     ];
     return (
       <ListPage {...common}

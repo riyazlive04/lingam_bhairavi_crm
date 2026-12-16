@@ -160,7 +160,7 @@ export const controlAgent = defineAgent({
         severity: late > 7 ? "critical" : "warning",
         title: `Day ${s.dayOffset} follow-up call on ${s.number} · ${s.customer} is ${plural(late, "day")} late`,
         message: `Due ${fmtDate(s.date)}. Call the customer, confirm they received the quotation and record what they said.`,
-        link: "/follow-ups?bucket=independent", entityType: "quotation", entityId: s.quotationId, assignedRole: "coordinator", assignedUserId: s.userId ?? null, dueDate: s.date,
+        link: "/follow-ups#bucket-independent", entityType: "quotation", entityId: s.quotationId, assignedRole: "coordinator", assignedUserId: s.userId ?? null, dueDate: s.date,
       });
     }
 

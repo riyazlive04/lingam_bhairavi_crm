@@ -4,7 +4,7 @@ import { Archive, CalendarClock, History, Phone, RefreshCw, RotateCcw } from "lu
 import { getDb } from "@/db";
 import { customers, extinguisherAssets, refillServices, users } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
-import { canWrite } from "@/lib/rbac";
+import { canSeeSellingValues, canWrite } from "@/lib/rbac";
 import { daysBetween, fmtDate, fmtDateTime, money, todayIST } from "@/lib/format";
 import { BUCKET_LABELS, REFILL_KINDS, refillBucket } from "@/lib/refills";
 import { Field, Flash, Input, LinkButton, Select, Textarea } from "@/components/ui";
@@ -37,6 +37,8 @@ export default async function AssetPage({ params, searchParams }: { params: Prom
   const a = row.a;
   const today = todayIST();
   const writable = canWrite(user.role, "refills");
+  // service charges are selling values: hidden from site engineers and store
+  const seeAmounts = canSeeSellingValues(user.role);
   const [history, customerList] = await Promise.all([
     db
       .select({ id: refillServices.id, date: refillServices.date, kind: refillServices.kind, amount: refillServices.amount, notes: refillServices.notes, userName: users.name, createdAt: refillServices.createdAt })
@@ -126,7 +128,7 @@ export default async function AssetPage({ params, searchParams }: { params: Prom
                       {Object.entries(REFILL_KINDS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
                     </Select>
                   </Field>
-                  <Field label="Amount (₹)"><Input data-help="refill-amount" type="number" name="amount" min={0} step="0.01" inputMode="decimal" className="text-right" /></Field>
+                  {seeAmounts && <Field label="Amount (₹)"><Input data-help="refill-amount" type="number" name="amount" min={0} step="0.01" inputMode="decimal" className="text-right" /></Field>}
                   <Field label="Next HPT due" hint="Optional. Defaults to 5 years after an HPT."><Input type="date" name="hptDueDate" /></Field>
                   <Field label="Notes" className="sm:col-span-2"><Textarea data-help="refill-notes" name="notes" rows={2} maxLength={1000} /></Field>
                 </div>
@@ -141,7 +143,7 @@ export default async function AssetPage({ params, searchParams }: { params: Prom
             empty={history.length === 0 && (writable && active ? "No refills recorded yet. Record one above after the next visit." : "No refills recorded yet.")}>
             <StatusTimeline items={history.map((h) => ({
               id: h.id,
-              title: <>{REFILL_KINDS[h.kind as keyof typeof REFILL_KINDS] ?? h.kind}{h.amount != null && <span className="font-normal text-ink-soft"> · {money(h.amount)}</span>}</>,
+              title: <>{REFILL_KINDS[h.kind as keyof typeof REFILL_KINDS] ?? h.kind}{seeAmounts && h.amount != null && <span className="font-normal text-ink-soft"> · {money(h.amount)}</span>}</>,
               at: fmtDate(h.date),
               by: h.userName ? `By ${h.userName} · logged ${fmtDateTime(h.createdAt)}` : undefined,
               semantic: KIND_SEMANTIC[h.kind] ?? "neutral",

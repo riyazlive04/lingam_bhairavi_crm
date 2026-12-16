@@ -27,7 +27,7 @@ vi.mock("next/navigation", () => ({
   notFound: () => { throw new Error("NOT_FOUND"); },
 }));
 
-const { saveQuotation } = await import("@/app/(app)/quotations/actions");
+const { saveQuotation, startQuotation } = await import("@/app/(app)/quotations/actions");
 const { recheckPrices } = await import("@/app/(app)/quotations/estimate-actions");
 const { loadCatalog } = await import("@/app/(app)/quotations/_lib/data");
 const { quotationGridLines } = await import("@/app/(app)/quotations/_lib/grid");
@@ -57,13 +57,13 @@ describe("migration 0008_v5_pricing_controls", () => {
     expect(m).toBeDefined();
     expect(m!.sql).not.toMatch(/\bDROP\b|\bRENAME\b|ALTER COLUMN/i);
   });
-  it("0010_v5_amc_visit_calls, 0011_v6_bill_of_supply and 0012_v6_tally_connector only add", () => {
-    for (const name of ["0010_v5_amc_visit_calls.sql", "0011_v6_bill_of_supply.sql", "0012_v6_tally_connector.sql"]) {
+  it("0010_v5_amc_visit_calls, 0011_v6_bill_of_supply 0012_v6_tally_connector and 0013_v6_session_version only add", () => {
+    for (const name of ["0010_v5_amc_visit_calls.sql", "0011_v6_bill_of_supply.sql", "0012_v6_tally_connector.sql", "0013_v6_session_version.sql"]) {
       const m = MIGRATIONS.find((x) => x.name === name)!;
       expect(m).toBeTruthy();
       expect(m.sql).not.toMatch(/\bDROP\b|\bRENAME\b|ALTER COLUMN/i);
     }
-    expect(MIGRATIONS[MIGRATIONS.length - 1].name).toBe("0012_v6_tally_connector.sql");
+    expect(MIGRATIONS[MIGRATIONS.length - 1].name).toBe("0013_v6_session_version.sql");
   });
 });
 
@@ -132,6 +132,31 @@ describe("sales gets no buying cost", () => {
     for (const h of ["Latest cost", "Last vendor", "List price", "Markup %"]) expect(sales).not.toContain(h);
     const purchase = await headersFor("purchase");
     expect(purchase).toContain("Latest cost");
+    // markup % is our margin: admin and accounts only
+    expect(purchase).not.toContain("Markup %");
+    expect(await headersFor("admin")).toContain("Markup %");
+    // site engineers see no selling rates either, and get no price matrix sheet
+    const engineer = await headersFor("engineer");
+    for (const h of ["Suggested sell", "Last sale rate", "Erection rate", "Latest cost", "Markup %"]) expect(engineer).not.toContain(h);
+    as("engineer");
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load(await (await exportItems(new Request("http://x/items/export"))).arrayBuffer());
+    expect(wb.worksheets.map((w) => w.name)).toEqual(["Item Price List"]);
+  });
+
+  it("starting a quotation never puts the markup in the address for sales; the owner's choice is kept", async () => {
+    const [cust] = await t.db.select({ id: customers.id }).from(customers).limit(1);
+    const start = (markup?: string) => {
+      const f = new FormData();
+      f.set("customerId", String(cust.id)); f.set("validityDays", "30");
+      if (markup !== undefined) f.set("markupPct", markup);
+      return redirectOf(startQuotation(f));
+    };
+    as("sales");
+    expect(await start()).not.toMatch(/markup/);
+    expect(await start("250")).not.toMatch(/markup/);
+    as("admin");
+    expect(await start("35")).toMatch(/markup=35/);
   });
 
   it("a cost typed by sales on a manual line and a changed markup are ignored by the server", async () => {

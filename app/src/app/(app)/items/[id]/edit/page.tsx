@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { items } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
-import { canWrite } from "@/lib/rbac";
+import { canSeeBuyingCost, canWrite } from "@/lib/rbac";
 import { Flash } from "@/components/ui";
 import { FormPage } from "@/components/patterns";
 import { ItemForm } from "../../_components/item-form";
@@ -23,7 +23,7 @@ export default async function EditItemPage({ params, searchParams }: { params: P
   const { groups, makes } = await itemLookups(db);
   return (
     <FormPage title={`Edit ${item.code}`} subtitle={item.name} back={{ href: `/items/${item.id}`, label: item.name }} notices={<Flash err={sp.err} />}>
-      <ItemForm action={updateItem.bind(null, item.id)} item={item} groups={groups} makes={makes} cancelHref={`/items/${item.id}`} />
+      <ItemForm action={updateItem.bind(null, item.id)} item={item} groups={groups} makes={makes} cancelHref={`/items/${item.id}`} showMarkup={canSeeBuyingCost(user.role)} />
     </FormPage>
   );
 }

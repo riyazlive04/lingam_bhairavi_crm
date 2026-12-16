@@ -50,14 +50,16 @@ export function VendorPick({ advice, showCost, dataHelp }: { advice: VendorAdvic
 }
 
 /** "Raise PO with <vendor>" that opens the new PO form with the vendor and qty filled in. */
-export function RaisePoButton({ advice, itemId, qty, variant = "primary", dataHelp }: {
+export function RaisePoButton({ advice, itemId, qty, variant = "primary", dataHelp, salesOrderId }: {
   advice: VendorAdvice | undefined; itemId: number; qty: number; variant?: "primary" | "secondary"; dataHelp?: string;
+  /** links the new PO to this customer order (when the shortage is for one order) */
+  salesOrderId?: number | null;
 }) {
   if (!(qty > 0)) return null;
   const top = advice?.options[0];
   return (
     <span data-help={dataHelp} className="relative z-[1] inline-flex">
-      <LinkButton size="sm" variant={variant} href={poPrefillHref(top?.vendorId, [{ itemId, qty }])}>
+      <LinkButton size="sm" variant={variant} href={poPrefillHref(top?.vendorId, [{ itemId, qty }], salesOrderId)}>
         <ShoppingCart className="icon-sm" aria-hidden />
         {top ? `Raise PO with ${top.vendorName.length > 28 ? `${top.vendorName.slice(0, 26)}…` : top.vendorName}` : "Raise PO"}
       </LinkButton>

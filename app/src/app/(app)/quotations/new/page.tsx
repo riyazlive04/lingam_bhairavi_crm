@@ -178,7 +178,7 @@ export default async function NewQuotationPage({ searchParams }: { searchParams:
             <Field label="Markup % over latest cost" hint={`Default ${pricing.defaultMarkupPct}% from pricing settings`} required>
               <Input name="markupPct" data-help="quote-markup-start" type="number" inputMode="decimal" min={0} max={500} step="0.5" defaultValue={markup} required className="text-right" />
             </Field>
-          ) : <input type="hidden" name="markupPct" value={markup} />}
+          ) : null}
           <Field label="Validity (days)" required>
             <Input name="validityDays" data-help="quote-validity" type="number" inputMode="numeric" min={1} max={365} step={1} defaultValue={validity} required className="text-right" />
           </Field>

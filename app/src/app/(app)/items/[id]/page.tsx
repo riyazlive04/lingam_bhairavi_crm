@@ -5,7 +5,7 @@ import { History, LineChart, Pencil, Tag, Users, Warehouse } from "lucide-react"
 import { getDb } from "@/db";
 import { customers, items, priceHistory, purchaseInvoices, quotationLines, quotations, vendorItems, vendors } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
-import { canRead, canSeeSellingValues, canSeeVendorRates, canWrite } from "@/lib/rbac";
+import { canRead, canSeeBuyingCost, canSeeSellingValues, canSeeVendorRates, canWrite } from "@/lib/rbac";
 import { SYSTEMS } from "@/lib/constants";
 import { fmtDate, marginPct, money, money0, pct, qty, todayIST } from "@/lib/format";
 import {
@@ -41,6 +41,8 @@ export default async function ItemDetailPage({ params, searchParams }: { params:
   const seeCost = canSeeVendorRates(user.role);
   // Store and site engineers see neither buying nor selling prices (rbac.ts canSeeSellingValues): no customer rates either.
   const seeSell = canSeeSellingValues(user.role);
+  // markup % and margins are our profit: admin and accounts only (purchase sees vendor rates, not margins)
+  const seeMarkup = canSeeBuyingCost(user.role);
   const write = canWrite(user.role, "items");
   // only render links the viewer can open (avoid landing on /forbidden)
   const can = {
@@ -196,7 +198,7 @@ export default async function ItemDetailPage({ params, searchParams }: { params:
       cell: (c) => c.lastQuote ? <>{money(c.lastQuote.rate)}<div className="text-caption text-ink-faint">{fmtDate(c.lastQuote.date)}</div></> : "-" },
     { key: "sold", header: "Last sold", align: "right", card: "amount",
       cell: (c) => c.lastSale ? <>{money(c.lastSale.rate)}<div className="text-caption text-ink-faint">{fmtDate(c.lastSale.date)}</div></> : "-" },
-    ...(seeCost ? [{ key: "margin", header: "Margin (sold)", align: "right" as const,
+    ...(seeMarkup ? [{ key: "margin", header: "Margin (sold)", align: "right" as const,
       cell: (c: CRow) => (c.lastSale && cost.rate ? pct(marginPct(c.lastSale.rate, cost.rate)) : "-") }] : []),
   ];
   type SRow = (typeof salesPoints)[number];
@@ -213,7 +215,7 @@ export default async function ItemDetailPage({ params, searchParams }: { params:
     { key: "doc", header: "Document", nowrap: true, cell: (p) => (p.href ? <Link href={p.href} className={linkCls}>{p.doc}</Link> : p.doc) },
     { key: "qty", header: "Qty", align: "right", cell: (p) => qty(p.qty) },
     { key: "rate", header: "Rate", align: "right", card: "amount", cell: (p) => money(p.rate) },
-    ...(seeCost ? [{ key: "margin", header: "Margin vs latest cost", align: "right" as const,
+    ...(seeMarkup ? [{ key: "margin", header: "Margin vs latest cost", align: "right" as const,
       cell: (p: SRow) => { const m = cost.rate ? marginPct(p.rate, cost.rate) : null; return <span className={cx(m != null && m < 10 && "text-danger")}>{m == null ? "-" : pct(m)}</span>; } }] : []),
   ];
 
@@ -282,9 +284,9 @@ export default async function ItemDetailPage({ params, searchParams }: { params:
             {seeCost && it.landedCost != null && (
               <Metric label="Landed cost" value={money(it.landedCost)} hint="Rate plus freight, handling and non-recoverable tax. Quotations use this as cost" />
             )}
-            {seeSell && <Metric label="Suggested sell" value={money(sell)} hint={seeCost ? `Cost plus ${pct(it.markupPct, 0)} markup` : `Per ${it.uom}`} />}
+            {seeSell && <Metric label="Suggested sell" value={money(sell)} hint={seeMarkup ? `Cost plus ${pct(it.markupPct, 0)} markup` : `Per ${it.uom}`} />}
             {seeSell && <Metric label="Last sale rate" value={money(it.lastSaleRate)}
-              hint={it.lastSaleRate != null ? <>{fmtDate(it.lastSaleDate)}{seeCost && cost.rate ? ` · margin ${pct(marginPct(it.lastSaleRate, cost.rate))}` : ""}</> : "Not sold yet"} />}
+              hint={it.lastSaleRate != null ? <>{fmtDate(it.lastSaleDate)}{seeMarkup && cost.rate ? ` · margin ${pct(marginPct(it.lastSaleRate, cost.rate))}` : ""}</> : "Not sold yet"} />}
             <Metric label="Stock available" value={`${qty(stock.available)} ${it.uom}`} href={can.stock ? `/stock/${it.id}` : undefined}
               tone={lowStock ? "bad" : "default"}
               hint={`On hand ${qty(stock.onHand)} · reserved ${qty(stock.reserved)}${it.reorderLevel > 0 ? ` · reorder at ${qty(it.reorderLevel)}` : ""}`} />
@@ -293,7 +295,8 @@ export default async function ItemDetailPage({ params, searchParams }: { params:
             <KeyValueGrid columns={3} items={[
               ["Size", it.size], ["Make", it.make], ["UOM", it.uom], ["HSN", it.hsn], ["GST", pct(it.gstRate, 0)],
               ["Erection rate", seeSell && (seeCost || it.erectionRate) ? money(it.erectionRate) : null],
-              ...(seeCost ? [["List price", money(it.listPrice)] as [string, string], ["Default markup", pct(it.markupPct, 0)] as [string, string]] : []),
+              ...(seeCost ? [["List price", money(it.listPrice)] as [string, string]] : []),
+              ...(seeMarkup ? [["Default markup", pct(it.markupPct, 0)] as [string, string]] : []),
               ["Volatile price", it.volatilePrice ? `Yes, stale after ${STALE_DAYS_VOLATILE} days` : `No, stale after ${STALE_DAYS_DEFAULT} days`],
               { label: "Description", value: it.description, wide: true },
             ]} />
@@ -332,7 +335,7 @@ export default async function ItemDetailPage({ params, searchParams }: { params:
       {tab === "sales" && seeSell && (
         <>
           <div data-help="item-customer-prices"><SectionCard title="Last price by customer" icon={Users} count={customerRows.length} flush
-            description={`Quoted and invoiced selling rates, kept separate from purchase prices.${seeCost ? " Margin is against today's latest cost." : ""}`}
+            description={`Quoted and invoiced selling rates, kept separate from purchase prices.${seeMarkup ? " Margin is against today's latest cost." : ""}`}
             empty={salesPoints.length === 0 && "Not quoted or sold yet. Selling rates appear here once this item is used in a quotation or sales invoice."}>
             <ResponsiveTable flush rows={customerRows} columns={customerCols} rowKey={(c) => String(c.customerId)} caption="Last price by customer" />
           </SectionCard></div>

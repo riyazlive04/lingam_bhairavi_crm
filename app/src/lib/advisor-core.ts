@@ -381,10 +381,11 @@ export function stockPlan(input: { used: number; onHand: number; incoming: numbe
   return { monthly, needHorizon, free, suggest };
 }
 
-/** "/purchase-orders/new?vendor=3&lines=12:4,15:2" (lines with qty > 0 only). */
-export function poPrefillHref(vendorId: number | null | undefined, lines: readonly { itemId: number; qty: number }[]): string {
+/** "/purchase-orders/new?vendor=3&lines=12:4,15:2&so=7" (lines with qty > 0 only; `so` links the PO to that customer order). */
+export function poPrefillHref(vendorId: number | null | undefined, lines: readonly { itemId: number; qty: number }[], salesOrderId?: number | null): string {
   const p = new URLSearchParams();
   if (vendorId) p.set("vendor", String(vendorId));
+  if (salesOrderId) p.set("so", String(salesOrderId));
   const ls = lines.filter((l) => l.qty > EPS).map((l) => `${l.itemId}:${round2(l.qty)}`);
   if (ls.length) p.set("lines", ls.join(","));
   const s = p.toString();

@@ -318,7 +318,7 @@ export type LedgerEntry = {
 /** Customer statement: issued invoices (debit); receipts, advances and posted credit notes (credit) with running balance. */
 export async function customerLedger(db: DbLike, customerId: number, opts: { from?: string; to?: string } = {}) {
   const inv = await db
-    .select({ id: salesInvoices.id, number: salesInvoices.number, date: salesInvoices.invoiceDate, dueDate: salesInvoices.dueDate, total: salesInvoices.total })
+    .select({ id: salesInvoices.id, number: salesInvoices.number, date: salesInvoices.invoiceDate, dueDate: salesInvoices.dueDate, total: salesInvoices.total, docType: salesInvoices.docType })
     .from(salesInvoices)
     .where(and(eq(salesInvoices.customerId, customerId), ne(salesInvoices.status, "cancelled"), ne(salesInvoices.status, "draft")));
   const pay = await db
@@ -339,7 +339,7 @@ export async function customerLedger(db: DbLike, customerId: number, opts: { fro
 
   type Raw = Omit<LedgerEntry, "balance">;
   const raw: Raw[] = [
-    ...inv.map((i): Raw => ({ date: i.date, kind: "invoice", ref: i.number, refId: i.id, description: `Invoice (due ${fmtDate(i.dueDate)})`, debit: Number(i.total), credit: 0 })),
+    ...inv.map((i): Raw => ({ date: i.date, kind: "invoice", ref: i.number, refId: i.id, description: `${i.docType === "bill_of_supply" ? "Bill of supply" : "Invoice"} (due ${fmtDate(i.dueDate)})`, debit: Number(i.total), credit: 0 })),
     ...pay.map((p): Raw => (p.isAdvance
       ? {
         date: p.date, kind: "advance", ref: p.reference || receiptNumber(p), refId: p.id,

@@ -31,8 +31,8 @@ export default async function NewSurveyPage({ searchParams }: { searchParams: Pr
   const customerId = posInt(sp.customerId) ?? lead?.customerId ?? null;
   const initial: SurveyFormValues = {
     id: null, customerId, leadId: lead?.id ?? null,
-    projectName: lead ? (lead.company || lead.name) + (lead.requirement ? `: ${lead.requirement.slice(0, 120)}` : "") : "",
-    siteAddress: lead?.city ?? "", state: HOME_STATE, groupCode: "", subdivision: "", heightM: null, floorsAbove: null, basements: 0,
+    projectName: lead ? (lead.company || lead.name) + (lead.requirement?.trim() ? `: ${lead.requirement.trim().split(/\r?\n/)[0].trim().slice(0, 120)}` : "") : "",
+    siteAddress: lead?.city ?? "", state: HOME_STATE, groupCode: "", subdivision: "", heightM: null, floorsAbove: null, basements: null,
     plotAreaSqm: null, builtUpAreaSqm: null, rooms: null, setbacks: {}, approachRoadM: null, supply: "", notes: "", areaAsTold: "",
   };
   return (

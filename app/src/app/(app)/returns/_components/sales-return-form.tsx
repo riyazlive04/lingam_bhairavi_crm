@@ -31,7 +31,7 @@ export function SalesReturnForm(p: SalesReturnFormProps) {
   const today = todayIST();
   const canSave = p.lines.some((l) => l.returnable > 1e-6);
   return (
-    <form action={saveSalesReturn} className="space-y-4">
+    <form action={saveSalesReturn} className="space-y-4 [&_input]:scroll-mb-40 [&_select]:scroll-mb-40">
       {p.returnId && <input type="hidden" name="returnId" value={p.returnId} />}
       {p.orderId && <input type="hidden" name="orderId" value={p.orderId} />}
       {p.invoiceId && <input type="hidden" name="salesInvoiceId" value={p.invoiceId} />}

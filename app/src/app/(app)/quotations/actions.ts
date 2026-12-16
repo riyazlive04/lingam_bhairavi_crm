@@ -124,7 +124,8 @@ const startSchema = z.object({
   projectName: optText(200),
   siteLocation: optText(200),
   templateId: z.union([idSchema, z.literal("")]).nullish(),
-  markupPct: z.coerce.number().min(0, "Markup cannot be negative").max(500),
+  // only buying-cost roles send it; for everyone else the default markup is applied on the server
+  markupPct: z.preprocess((v) => (v === "" || v == null ? undefined : v), z.coerce.number().min(0, "Markup cannot be negative").max(500).optional()),
   validityDays: z.coerce.number().int().min(1).max(365),
 });
 
@@ -135,7 +136,8 @@ export async function startQuotation(form: FormData) {
     const p = startSchema.parse(Object.fromEntries(form));
     const db = await getDb();
     // v5: markup is a buying-cost figure; other roles always start at the default markup
-    if (!canSeeBuyingCost(user.role)) p.markupPct = (await getPricingSettings(db)).defaultMarkupPct;
+    const seeMarkup = canSeeBuyingCost(user.role);
+    if (!seeMarkup || p.markupPct === undefined) p.markupPct = (await getPricingSettings(db)).defaultMarkupPct;
     let customerId = typeof p.customerId === "number" ? p.customerId : null;
     if (p.newName) {
       const [c] = await db.insert(customers).values({
@@ -154,8 +156,10 @@ export async function startQuotation(form: FormData) {
       if (!t) throw new Error("BOQ template not found");
     }
     const qs = new URLSearchParams({
-      step: "2", customerId: String(customerId), markup: String(p.markupPct), validity: String(p.validityDays),
+      step: "2", customerId: String(customerId), validity: String(p.validityDays),
     });
+    // markup is a buying-cost figure: never put it in the address for other roles (step 2 uses the default)
+    if (seeMarkup) qs.set("markup", String(p.markupPct));
     if (typeof p.templateId === "number") qs.set("templateId", String(p.templateId));
     if (p.projectName) qs.set("projectName", p.projectName);
     if (p.siteLocation) qs.set("site", p.siteLocation);
@@ -525,7 +529,8 @@ async function copyQuotation(userId: number, srcId: number, mode: "revise" | "du
     const [n] = await tx.insert(quotations).values({
       number, revision, customerId: q.customerId, projectName: q.projectName, siteLocation: q.siteLocation, system: q.system,
       templateId: q.templateId, status: "draft", quoteDate: today, validUntil: addDays(today, pricing.quoteValidityDays),
-      preparedBy: userId, markupPct: q.markupPct, discountPct: q.discountPct, gstPct: q.gstPct,
+      // a copy for another customer or job does not inherit the discount approved on the original: ask again if needed
+      preparedBy: userId, markupPct: q.markupPct, discountPct: mode === "duplicate" ? 0 : q.discountPct, gstPct: q.gstPct,
       subtotalSupply: q.subtotalSupply, subtotalErection: q.subtotalErection, costTotal: q.costTotal, taxAmount: q.taxAmount,
       grandTotal: q.grandTotal, terms: q.terms,
       // v5 customer documents: same offer template; a revision keeps the engineer decision on the identical technical BOQ
@@ -561,7 +566,10 @@ async function copyQuotation(userId: number, srcId: number, mode: "revise" | "du
   });
   await audit(db, userId, "create", "quotation", newId, { number, [mode === "revise" ? "revisionOf" : "duplicateOf"]: srcId });
   if (mode === "revise") await carryNegotiations(db, srcId, newId); // v5: approved discount reaches the customer via the revision
-  else await refreshLineFloors(db, newId);
+  else {
+    await refreshLineFloors(db, newId);
+    if (Number(q.discountPct) > 0) await recalcQuotation(db, newId); // totals without the dropped discount
+  }
   return { newId, number };
 }
 
@@ -586,7 +594,7 @@ export async function duplicateQuotation(form: FormData) {
   try {
     const r = await copyQuotation(user.id, id, "duplicate");
     revalidatePath("/quotations");
-    target = `/quotations/${r.newId}/edit?ok=${encodeURIComponent(`Copied to new draft ${r.number}. Use “Refresh prices” for today's costs`)}`;
+    target = `/quotations/${r.newId}/edit?ok=${encodeURIComponent(`Copied to new draft ${r.number}. Use “Refresh prices” for today's costs. Any discount was not copied: add it again and it goes for approval`)}`;
   } catch (e) {
     target = withMsg(`/quotations/${id}`, "err", errMsg(e));
   }

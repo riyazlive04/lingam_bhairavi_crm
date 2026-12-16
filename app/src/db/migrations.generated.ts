@@ -51,5 +51,9 @@ export const MIGRATIONS: { name: string; sql: string }[] = [
   {
     "name": "0012_v6_tally_connector.sql",
     "sql": "CREATE TABLE \"tally_agent_jobs\" (\n\t\"id\" serial PRIMARY KEY NOT NULL,\n\t\"status\" varchar(12) DEFAULT 'pending' NOT NULL,\n\t\"request\" text NOT NULL,\n\t\"response\" text,\n\t\"error\" text,\n\t\"created_at\" timestamp with time zone DEFAULT now() NOT NULL,\n\t\"taken_at\" timestamp with time zone,\n\t\"done_at\" timestamp with time zone\n);\n--> statement-breakpoint\nCREATE INDEX \"tally_agent_jobs_status_idx\" ON \"tally_agent_jobs\" USING btree (\"status\",\"id\");"
+  },
+  {
+    "name": "0013_v6_session_version.sql",
+    "sql": "ALTER TABLE \"users\" ADD COLUMN \"session_version\" integer DEFAULT 0 NOT NULL;"
   }
 ];

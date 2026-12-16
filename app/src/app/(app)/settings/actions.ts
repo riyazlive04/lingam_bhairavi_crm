@@ -192,7 +192,7 @@ export async function resetPassword(form: FormData) {
     const password = zPassword.parse(form.get("password"));
     const [u] = await db.select({ id: users.id, name: users.name }).from(users).where(eq(users.id, id)).limit(1);
     if (!u) throw new UserError("User not found");
-    await db.update(users).set({ passwordHash: await bcrypt.hash(password, 10) }).where(eq(users.id, id));
+    await db.update(users).set({ passwordHash: await bcrypt.hash(password, 10), sessionVersion: sql`${users.sessionVersion} + 1` }).where(eq(users.id, id));
     await audit(db, user.id, "update", "user", id, { passwordReset: true });
     target = flashUrl("/settings/users", "ok", `Password reset for ${u.name}`);
   } catch (e) {

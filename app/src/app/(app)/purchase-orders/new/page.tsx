@@ -13,7 +13,7 @@ import { savePurchaseOrder } from "../actions";
 
 export const metadata = { title: "New purchase order" };
 
-export default async function NewPurchaseOrderPage({ searchParams }: { searchParams: Promise<{ salesOrderId?: string; vendor?: string; project?: string; lines?: string; err?: string }> }) {
+export default async function NewPurchaseOrderPage({ searchParams }: { searchParams: Promise<{ salesOrderId?: string; so?: string; vendor?: string; project?: string; lines?: string; err?: string }> }) {
   const user = await requireUser("purchaseOrders");
   if (!canWrite(user.role, "purchaseOrders")) redirect("/forbidden");
   const sp = await searchParams;
@@ -24,16 +24,20 @@ export default async function NewPurchaseOrderPage({ searchParams }: { searchPar
   const soId = Number(sp.salesOrderId);
   const pre = Number.isInteger(soId) && soId > 0 ? await soPrefill(db, soId) : null;
   if (sp.salesOrderId && !pre) redirect("/purchase-orders/new?err=" + encodeURIComponent("Customer order not found"));
+  // ?so=X with ?lines= (from What to buy or a shortfall on the order): the advised lines, linked to that customer order
+  const linkSoId = !pre && sp.lines ? Number(sp.so) : NaN;
+  const linked = Number.isInteger(linkSoId) && linkSoId > 0 ? await soPrefill(db, linkSoId) : null;
 
   const [data, terms] = await Promise.all([
-    poFormData(db, { includeItemIds: pre?.lines.map((l) => l.itemId) ?? [], includeSalesOrderId: pre?.so.id ?? null }),
+    poFormData(db, { includeItemIds: pre?.lines.map((l) => l.itemId) ?? [], includeSalesOrderId: pre?.so.id ?? linked?.so.id ?? null }),
     getPoTerms(db),
   ]);
   const vendor = data.vendors.find((v) => v.active && String(v.id) === sp.vendor);
   // ?lines=itemId:qty,... from the purchase advisor (What to buy); rate 0 = the form fills this vendor's last rate
   const advised: POFLine[] = pre ? [] : parsePrefillLines(sp.lines).flatMap((l, i) => {
     const it = data.items.find((x) => x.id === l.itemId);
-    return it ? [{ key: `adv${it.id}-${i}`, itemId: it.id, description: "", qty: l.qty, rate: 0, gstRate: it.gstRate, salesOrderLineId: null, soInfo: "Suggested by What to buy" }] : [];
+    const soLine = linked?.lines.find((x) => x.itemId === it?.id);
+    return it ? [{ key: `adv${it.id}-${i}`, itemId: it.id, description: "", qty: l.qty, rate: 0, gstRate: it.gstRate, salesOrderLineId: soLine?.salesOrderLineId ?? null, soInfo: linked ? `Short on ${linked.so.number}` : "Suggested by What to buy" }] : [];
   });
   const lines: POFLine[] = advised.length ? advised : (pre?.lines ?? []).map((l, i) => ({
     key: `so${l.salesOrderLineId}-${i}`, itemId: l.itemId, description: "", qty: l.toOrder, rate: 0, gstRate: l.gstRate,
@@ -75,8 +79,8 @@ export default async function NewPurchaseOrderPage({ searchParams }: { searchPar
         items={data.items}
         vendorRates={data.vendorRates}
         initial={{
-          vendorId: vendor?.id ?? null, poDate: today, expectedDate: addDays(today, 7), salesOrderId: so?.id ?? null,
-          projectId: so?.projectId ?? (Number(sp.project) || null), terms, notes: "", lines,
+          vendorId: vendor?.id ?? null, poDate: today, expectedDate: addDays(today, 7), salesOrderId: so?.id ?? linked?.so.id ?? null,
+          projectId: so?.projectId ?? linked?.so.projectId ?? (Number(sp.project) || null), terms, notes: "", lines,
         }}
       />
     </FormPage>

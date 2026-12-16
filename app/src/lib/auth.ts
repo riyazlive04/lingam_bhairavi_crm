@@ -16,13 +16,14 @@ import { canRead, canWrite, type Module } from "./rbac";
  * change applies on the next request because the role/name are taken from the DB row, not the token.
  * The edge middleware still only checks the signature (edge-safe, no DB); pages/actions/routes are authoritative.
  */
-const loadActiveUser = cache(async (id: number): Promise<SessionUser | null> => {
+const loadActiveUser = cache(async (id: number, sv: number): Promise<SessionUser | null> => {
   if (!Number.isInteger(id) || id <= 0) return null;
   const db = await getDb();
   const [u] = await db
-    .select({ id: users.id, name: users.name, email: users.email, role: users.role, active: users.active })
+    .select({ id: users.id, name: users.name, email: users.email, role: users.role, active: users.active, sv: users.sessionVersion })
     .from(users).where(eq(users.id, id)).limit(1);
-  if (!u || !u.active || !(u.role in ROLES)) return null;
+  // v6: a token from before the last sign out no longer works
+  if (!u || !u.active || !(u.role in ROLES) || u.sv !== sv) return null;
   return { id: u.id, name: u.name, email: u.email, role: u.role as Role };
 });
 
@@ -30,7 +31,7 @@ export async function getSession(): Promise<SessionUser | null> {
   const c = await cookies();
   const token = await verifySession(c.get(SESSION_COOKIE)?.value);
   if (!token) return null;
-  return loadActiveUser(token.id);
+  return loadActiveUser(token.id, token.sv);
 }
 
 /** Call at the top of every page: redirects to /login or /forbidden. */

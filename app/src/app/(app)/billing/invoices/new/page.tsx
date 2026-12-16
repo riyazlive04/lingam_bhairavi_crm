@@ -163,7 +163,7 @@ export default async function NewInvoicePage({ searchParams }: { searchParams: P
           <InvoiceLineEditor items={pick} initial={initial} initialDocType={sp.type === "without_gst" ? "bill_of_supply" : "tax_invoice"} />
         </FormSection>
         <FormFooter cancelHref={order ? `/orders/${order.o.id}` : "/billing/invoices"} note="Issuing updates price history and the order's invoiced quantities.">
-          <SubmitButton data-help="inv-issue" pendingText="Issuing…" confirm="Issue this invoice or bill of supply? It will update price history and order invoiced quantities.">Issue invoice</SubmitButton>
+          <SubmitButton data-help="inv-issue" pendingText="Issuing…" confirm="Issue this invoice or bill of supply? It will update price history and order invoiced quantities.">Issue bill</SubmitButton>
         </FormFooter>
       </form>
     </FormPage>

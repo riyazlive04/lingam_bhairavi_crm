@@ -7,9 +7,10 @@ import { ClipboardCheck } from "lucide-react";
 import { Field, Textarea } from "@/components/ui";
 import { SectionCard, StatusPill, type StatusSemantic } from "@/components/patterns";
 import { SubmitButton } from "@/components/submit-button";
-import { fmtDateTime, qty } from "@/lib/format";
+import { fmtDateTime } from "@/lib/format";
 import { TECH_BOQ_STATUS_LABEL, type TechBoqStatus } from "@/lib/offer-templates";
 import { decideTechBoq, saveSpecFlags } from "../document-actions";
+import { SpecFlagList } from "./spec-flag-list";
 
 const SEMANTIC: Record<TechBoqStatus, StatusSemantic> = { not_required: "neutral", pending: "warning", approved: "success", rejected: "danger" };
 
@@ -40,23 +41,7 @@ export function OfferTechBoqPanel({ quotationId, lines, status, note, decidedByN
           <form action={saveSpecFlags} className="space-y-3">
             <input type="hidden" name="id" value={quotationId} />
             <input type="hidden" name="back" value={from} />
-            <ul className="divide-y divide-line rounded-xl border border-line">
-              {live.map((l) => (
-                <li key={l.id}>
-                  <label className="flex items-start gap-3 px-3 py-2 text-sm">
-                    <input type="checkbox" name="spec" value={l.id} defaultChecked={l.specToConfirm} className="mt-1" />
-                    <span className="min-w-0 flex-1">
-                      <span className="text-ink">{l.boqRef ? <span className="mr-1.5 text-caption text-ink-faint">{l.boqRef}</span> : null}{l.description}</span>
-                      <span className="block text-caption text-ink-soft">{qty(l.qty)} {l.uom}{l.remarks ? ` · ${l.remarks}` : ""}</span>
-                    </span>
-                  </label>
-                </li>
-              ))}
-            </ul>
-            <p className="text-caption text-ink-soft">Write what to confirm (diameter, grade, make, rating) in the line remarks; it prints in the technical BOQ.</p>
-            <div className="flex justify-end">
-              <SubmitButton variant="secondary" pendingText="Saving…">Save spec flags ({flaggedCount} flagged)</SubmitButton>
-            </div>
+            <SpecFlagList lines={live} />
           </form>
         ) : (
           <p className="text-sm text-ink-soft">{flaggedCount} of {live.length} lines flagged as spec to confirm.</p>

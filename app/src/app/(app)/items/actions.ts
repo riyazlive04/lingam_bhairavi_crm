@@ -8,7 +8,8 @@ import { getDb } from "@/db";
 import { items, priceHistory } from "@/db/schema";
 import { requireWrite } from "@/lib/auth";
 import { audit } from "@/lib/audit";
-import { SYSTEMS } from "@/lib/constants";
+import { SYSTEMS, type Role } from "@/lib/constants";
+import { canSeeBuyingCost } from "@/lib/rbac";
 import { fmtDate, round2, todayIST } from "@/lib/format";
 import { recordLatestCost } from "@/lib/items";
 
@@ -25,21 +26,25 @@ const itemSchema = z.object({
   uom: z.string().trim().min(1).max(20),
   hsn: optStr(20),
   gstRate: z.coerce.number().min(0).max(28),
-  markupPct: z.coerce.number().min(0).max(500),
+  // optional: the field is shown only to roles that may see markup (canSeeBuyingCost)
+  markupPct: z.preprocess((v) => (v === undefined || v === "" ? undefined : v), z.coerce.number().min(0).max(500).optional()),
   erectionRate: z.coerce.number().min(0).default(0),
   reorderLevel: z.coerce.number().min(0).default(0),
   description: optStr(4000),
 });
 
-function parse(fd: FormData) {
+function parse(fd: FormData, role?: Role) {
   const raw = Object.fromEntries(fd.entries());
-  return itemSchema.safeParse(raw);
+  const r = itemSchema.safeParse(raw);
+  // a role that cannot see markup cannot set it either: create uses the default, update keeps the current value
+  if (r.success && (!canSeeBuyingCost(role) || r.data.markupPct === undefined)) delete r.data.markupPct;
+  return r;
 }
 const firstErr = (e: z.ZodError) => e.issues[0]?.message ?? "Invalid input";
 
 export async function createItem(fd: FormData) {
   const user = await requireWrite("items");
-  const p = parse(fd);
+  const p = parse(fd, user.role);
   if (!p.success) redirect("/items/new?err=" + encodeURIComponent(firstErr(p.error)));
   const listPrice = optNum.safeParse(fd.get("listPrice") ?? "");
   const db = await getDb();
@@ -63,7 +68,7 @@ export async function createItem(fd: FormData) {
 
 export async function updateItem(id: number, fd: FormData) {
   const user = await requireWrite("items");
-  const p = parse(fd);
+  const p = parse(fd, user.role);
   if (!p.success) redirect(`/items/${id}/edit?err=` + encodeURIComponent(firstErr(p.error)));
   const db = await getDb();
   let target: string;

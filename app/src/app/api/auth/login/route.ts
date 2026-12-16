@@ -53,9 +53,13 @@ function pruneAttempts(now: number) {
 
 export async function POST(req: NextRequest) {
   if (!sameOrigin(req)) return new NextResponse("Forbidden", { status: 403 });
-  const form = await req.formData();
+  // a JSON or empty body is a bad request, not a server error
+  const form = await req.formData().catch(() => null);
+  if (!form) return new NextResponse("Send the sign-in form (email and password)", { status: 400 });
   const parsed = Body.safeParse({ email: form.get("email"), password: form.get("password"), next: form.get("next") ?? undefined });
-  const back = (msg: string) => NextResponse.redirect(new URL(`/login?err=${encodeURIComponent(msg)}`, req.url), 303);
+  // keep "next" so the user lands where they were going after a wrong password
+  const nextPath = safeNext(typeof form.get("next") === "string" ? String(form.get("next")) : undefined, req.url);
+  const back = (msg: string) => NextResponse.redirect(new URL(`/login?err=${encodeURIComponent(msg)}${nextPath !== "/" ? `&next=${encodeURIComponent(nextPath)}` : ""}`, req.url), 303);
   if (!parsed.success) return back("Enter a valid email and password");
   const { email, password } = parsed.data;
 
@@ -75,7 +79,7 @@ export async function POST(req: NextRequest) {
   }
   attempts.delete(key);
 
-  const token = await signSession({ id: u.id, name: u.name, email: u.email, role: u.role as Role });
+  const token = await signSession({ id: u.id, name: u.name, email: u.email, role: u.role as Role }, u.sessionVersion);
   await db.update(users).set({ lastLoginAt: new Date() }).where(eq(users.id, u.id));
   await audit(db, u.id, "login", "user", u.id, { ip });
 

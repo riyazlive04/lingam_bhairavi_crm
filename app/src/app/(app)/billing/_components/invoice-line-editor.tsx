@@ -46,8 +46,8 @@ export function InvoiceLineEditor({ items, initial, initialDocType = "tax_invoic
   };
 
   const valid = lines.filter((l) => l.description.trim() && l.qty > 0);
-  const subtotal = round2(valid.reduce((s, l) => s + round2(l.qty * l.rate), 0));
-  const tax = noGst ? 0 : round2(valid.reduce((s, l) => s + (round2(l.qty * l.rate) * l.gstRate) / 100, 0));
+  const subtotal = round2(valid.reduce((s, l) => s + round2(l.qty * (l.rate || 0)), 0));
+  const tax = noGst ? 0 : round2(valid.reduce((s, l) => s + (round2(l.qty * (l.rate || 0)) * l.gstRate) / 100, 0));
   const over = lines.some((l) => l.maxQty != null && l.qty > l.maxQty + 1e-6);
 
   return (
@@ -70,7 +70,7 @@ export function InvoiceLineEditor({ items, initial, initialDocType = "tax_invoic
       </fieldset>
       <datalist id={listId}>{items.map((i) => <option key={i.id} value={label(i)} />)}</datalist>
       <input type="hidden" name="lines" value={JSON.stringify(valid.map((l) => ({
-        orderLineId: l.orderLineId, itemId: l.itemId, description: l.description.trim(), qty: l.qty, rate: l.rate, gstRate: noGst ? 0 : l.gstRate,
+        orderLineId: l.orderLineId, itemId: l.itemId, description: l.description.trim(), qty: l.qty, rate: l.rate || 0, gstRate: noGst ? 0 : l.gstRate,
       })))} />
       <div data-help="inv-lines"><LineItemsTable minWidth={820} caption="Invoice lines">
         <thead>
@@ -104,14 +104,14 @@ export function InvoiceLineEditor({ items, initial, initialDocType = "tax_invoic
                 </td>
                 <td>
                   <input className={li.numInput} type="number" inputMode="decimal" step="any" min={0} max={l.maxQty} value={Number.isFinite(l.qty) ? l.qty : ""}
-                    aria-label={`Quantity in ${l.uom}, line ${idx + 1}`} aria-invalid={tooMuch || undefined} onChange={(e) => set(idx, { qty: Number(e.target.value) })} />
+                    aria-label={`Quantity in ${l.uom}, line ${idx + 1}`} aria-invalid={tooMuch || undefined} onChange={(e) => set(idx, { qty: e.target.value === "" ? NaN : Number(e.target.value) })} />
                   <span className={cx("mt-0.5 block px-2 text-right text-caption", tooMuch ? "text-danger" : "text-ink-faint")} role={tooMuch ? "alert" : undefined}>
                     {tooMuch ? `Max ${fmtQty(l.maxQty)}` : l.uom}
                   </span>
                 </td>
                 <td>
                   <input className={li.numInput} type="number" inputMode="decimal" step="any" min={0} value={Number.isFinite(l.rate) ? l.rate : ""}
-                    aria-label={`Rate, line ${idx + 1}`} onChange={(e) => set(idx, { rate: Number(e.target.value) })} />
+                    aria-label={`Rate, line ${idx + 1}`} onChange={(e) => set(idx, { rate: e.target.value === "" ? NaN : Number(e.target.value) })} />
                 </td>
                 {!noGst && <td>
                   <select className={li.numInput} value={l.gstRate} aria-label={`GST rate, line ${idx + 1}`} onChange={(e) => set(idx, { gstRate: Number(e.target.value) })}>

@@ -154,7 +154,8 @@ export default async function Dashboard() {
     projects: canRead(role, "projects"),
     stale: ["admin", "purchase", "sales"].includes(role),
     lowStock: ["admin", "purchase", "store"].includes(role),
-    chart: money && canRead(role, "quotations"),
+    // invoiced figures are billing data: only roles that can read billing see the invoiced tile and the chart
+    chart: money && canRead(role, "quotations") && canRead(role, "billing"),
     profit: money && canRead(role, "reports"),
     approval: role === "admin",
     amc: ["admin", "sales", "engineer"].includes(role),
@@ -288,8 +289,13 @@ export default async function Dashboard() {
     info: { icon: Info, cls: "bg-info-soft text-info", label: "Info" },
   };
 
+  // work waiting in the focus tiles (follow-ups, approvals, visits, deliveries) also counts, not only alerts
+  const waiting = (show.approval && approvals ? approvals : 0) + (show.followups && qk ? qk.fuOverdue + qk.fuToday : 0)
+    + (show.amc && amc ? amc.overdue : 0) + (show.deliveries && pd ? pd.overdue : 0);
   const summary = attention.length === 0
-    ? "Nothing urgent today, nice and calm."
+    ? waiting > 0
+      ? `${waiting} item${waiting === 1 ? "" : "s"} waiting on your list today. Start with the tiles below.`
+      : "Nothing urgent today, nice and calm."
     : critical > 0
       ? `${critical} critical item${critical === 1 ? "" : "s"} first, then the rest of your list below.`
       : `${attention.length} item${attention.length === 1 ? "" : "s"} could use your attention today.`;

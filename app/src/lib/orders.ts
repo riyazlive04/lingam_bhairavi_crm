@@ -77,7 +77,7 @@ export async function recomputeOrderTotal(db: DbOrTx, orderId: number): Promise<
     .select({ qty: salesOrderLines.qty, rate: salesOrderLines.rate, st: salesOrderLines.deliveryStatus })
     .from(salesOrderLines)
     .where(eq(salesOrderLines.orderId, orderId));
-  const total = round2(lines.filter((l) => l.st !== "cancelled").reduce((s, l) => s + Number(l.qty) * Number(l.rate), 0));
+  const total = round2(lines.filter((l) => l.st !== "cancelled").reduce((s, l) => s + round2(Number(l.qty) * Number(l.rate)), 0));
   await db.update(salesOrders).set({ total }).where(eq(salesOrders.id, orderId));
   return total;
 }
