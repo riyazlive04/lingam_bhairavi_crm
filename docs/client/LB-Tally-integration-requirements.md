@@ -28,8 +28,10 @@ The CRM posts to these ledgers. Write your exact name next to each one. If a led
 
 | Used for | Name the CRM uses now | Your ledger name |
 |---|---|---|
-| Sales | Sales Account | |
-| Purchase | Purchase Account | |
+| Sales (within Tamil Nadu) | Sales Account | |
+| Inter-state sales (IGST), optional | Same as Sales if left blank | |
+| Purchase (within Tamil Nadu) | Purchase Account | |
+| Inter-state purchase (IGST), optional | Same as Purchase if left blank | |
 | Output CGST / SGST / IGST (sales tax) | Output CGST, Output SGST, Output IGST | |
 | Input CGST / SGST / IGST (purchase tax) | Input CGST, Input SGST, Input IGST | |
 | Round off | Round Off | |

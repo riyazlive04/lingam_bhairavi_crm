@@ -107,6 +107,7 @@ The party in Tally must be the invoice's customer. Receipts that cannot be match
 Before the first live sync, these ledgers must exist in Tally with the names typed in **Settings > Ledger names**:
 
 - Sales and Purchase ledgers (with GST applicability set, if Tally is to compute GST returns from them)
+- Optional inter-state Sales and Purchase ledgers (for example "Igst Sales @18%"). Documents whose place of supply is outside Tamil Nadu post there; left blank, they use the main Sales or Purchase ledger. Credit and debit notes follow the original document's side
 - Output CGST, Output SGST, Output IGST (Duties and Taxes, type of duty GST, tax type Central, State, Integrated)
 - Input CGST, Input SGST, Input IGST
 - Round off (Indirect Expenses or Indirect Incomes)
@@ -168,7 +169,7 @@ Sent to LBE as a PDF built from [client/LB-Tally-integration-requirements.md](cl
 - Tally edition and release (TallyPrime 4, 5, or ERP 9), and the cloud host.
 - The address and port we can reach, and how it will be protected (proxy with password, secret header, or IP allow list).
 - The company name exactly as Tally shows it, and the financial year to start from.
-- Ledger names for sales, purchase, CGST, SGST, IGST (output and input), round off, cash and bank, and whether they use one ledger per GST rate.
+- Ledger names for sales and purchase (local and, if kept separately, inter-state IGST), CGST, SGST, IGST (output and input), round off, cash and bank, and whether they use one ledger per GST rate.
 - Whether they keep stock in Tally (item invoices) or only accounts.
 - Voucher type names and numbering method.
 - A copy of their Tally company (or a test company) to run the first sync against before touching the live books.
