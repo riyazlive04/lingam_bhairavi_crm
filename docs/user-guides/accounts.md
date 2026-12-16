@@ -165,6 +165,17 @@ If Tally runs on a PC in the office, use **Mode: This office PC (LBE Tally Conne
 4. **Automatic sync** (Settings) runs every hour by default, from 7 AM to 9 PM.
 5. **Sync direction:** **Tally to CRM sync** (the default) never writes to your books. **2-way Tally sync** also sends CRM documents to Tally, without duplicates. Under **What to bring in from Tally**, untick anything you want to stop.
 
+### What comes in from Tally
+Each kind has its own tick box in **Settings → What to bring in from Tally**: customers (Sundry Debtors), vendors (Sundry Creditors), stock items, sales invoices and bills, purchase bills, receipts, payments to vendors, credit notes, debit notes and opening balances.
+- **First sync:** everything from the start of your books, half a month at a time. A long history takes a few syncs. The line under the tick boxes shows how far it has got.
+- **After that:** each sync looks at the last 45 days again, so late entries and edits come in too.
+- **No duplicates:** every record is matched by its Tally ID. A bill whose number is already in the CRM in the same financial year is matched to it, not copied. A customer already in the CRM (same name or GSTIN) is matched, and only its blank details are filled in.
+- **Receipts:** settle the bills named in the bill-wise details or narration. With no reference, the customer's oldest open bills are settled first, and any extra is kept as an advance you can apply in Billing.
+- **Opening balances:** what each party owed at the start of your books comes in as one opening bill (or an advance) dated the day before.
+- **Edits and cancellations** made later in Tally are copied for sales and purchase bills.
+- **Read all of Tally again** goes through the whole history once more. Nothing is copied twice.
+- Not brought in yet: journals, contra entries and stock quantities.
+
 ### Settings (once, with your IT person)
 - The **Settings** tab holds the Tally address, the company name exactly as in Tally, the ledger names and what to sync. Ledger names must match Tally letter for letter.
 - **Test connection** on the **Overview** tab checks that the CRM can reach Tally.

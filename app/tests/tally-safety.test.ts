@@ -37,7 +37,7 @@ describe("Tally preview (dry run)", () => {
       expect(p.summary).toMatch(/^Preview only, nothing was sent to Tally/);
       const plan = p.counts.plan ?? [];
       expect(plan.length).toBeGreaterThan(0);
-      expect(plan.every((r) => ["create", "alter", "apply_receipt"].includes(r.action))).toBe(true);
+      expect(plan.every((r) => ["create", "alter", "apply_receipt", "import"].includes(r.action))).toBe(true);
       // the simulator holds 2 receipts that match open invoices: the preview shows them but does not record them
       expect(p.counts.pulled.applied).toBe(2);
       expect(plan.filter((r) => r.action === "apply_receipt").length).toBeGreaterThanOrEqual(2);

@@ -492,7 +492,13 @@ To change an approved survey, open the **…** menu and click **Reopen**, then *
 **Settings (checkboxes, owner or accounts can change them any time)**
 - **Turn on Tally sync**: switches all syncing on or off.
 - **Sync direction** (radio buttons): **Tally to CRM sync** (default; nothing is ever written to Tally) or **2-way Tally sync** (the CRM's documents also go to Tally). Each record is linked to its twin in the other system, so nothing is entered twice: what the CRM sent is never brought back as new, and what came from Tally is never sent back.
-- **What to bring in from Tally**: tick or untick each kind of data. An unticked item stops at the next sync. Today this covers receipts entered in Tally. Customers, vendors, stock items, invoices, bills, payments and the rest are added as the Tally import is completed.
+- **What to bring in from Tally**: one tick box each for customers, vendors, stock items, sales invoices and bills, purchase bills, receipts, payments to vendors, credit notes, debit notes and opening balances. An unticked item stops at the next sync.
+  - The first sync reads everything in Tally from the start of your books. A long history takes a few syncs; the page shows how far it has got.
+  - After that, each sync looks at the last 45 days again for new or changed entries.
+  - Nothing comes in twice. Every record is matched by its Tally ID, and a bill whose number is already in the CRM (same financial year) is matched, not copied.
+  - Receipts settle the bills they name. A receipt with no bill reference settles that customer's oldest bills first, and any extra is kept as an advance.
+  - **Read all of Tally again** (under the tick boxes) goes through the whole history once more, for example after old entries were changed in Tally.
+  - Not brought in yet: journals, contra entries and stock quantities.
 - **Automatic sync**: every 15 minutes, 30 minutes, 1 hour (default) or 2 hours, from 7 AM to 9 PM, or daily at 8:00 AM only.
 
 **How to use it**

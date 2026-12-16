@@ -12,14 +12,15 @@ import { canWrite } from "@/lib/rbac";
 import { customerOutstanding } from "@/lib/billing";
 import { fmtDate, fmtDateTime, money, round2 } from "@/lib/format";
 import { loadTallyConfig, maskSecret } from "@/lib/tally/config";
-import { ENTITY_LABEL, entityHref, latestPreview, recentRuns, type PlannedRecord, type SyncCounts, type SyncRecordError } from "@/lib/tally/sync";
+import { ENTITY_LABEL, entityHref, importedText, latestPreview, recentRuns, type PlannedRecord, type SyncCounts, type SyncRecordError } from "@/lib/tally/sync";
 import { SubmitButton } from "@/components/submit-button";
 import { Field, Flash, Input, PageHeader, Select } from "@/components/ui";
 import {
   Callout, FormFooter, FormSection, KeyValueGrid, Metric, MetricStrip, ResponsiveTable, SectionCard, StatusPill, Tabs, activeTab, type Column,
 } from "@/components/patterns";
 import { agentOnline, loadAgentState, lockHeld } from "@/lib/tally/agent";
-import { previewTallySyncAction, removeConnectorAction, saveTallySettingsAction, syncTallyNowAction, testTallyConnectionAction } from "./actions";
+import { loadImportState } from "@/lib/tally/import";
+import { previewTallySyncAction, removeConnectorAction, restartTallyImportAction, saveTallySettingsAction, syncTallyNowAction, testTallyConnectionAction } from "./actions";
 import { AutoRefresh } from "./_components/auto-refresh";
 import { ConnectorSetup } from "./_components/connector-setup";
 
@@ -50,7 +51,7 @@ export default async function TallyPage({ searchParams }: { searchParams: Promis
   const tab = activeTab(sp.tab, TABS);
   const write = canWrite(user.role, "integrations");
   const db = await getDb();
-  const [cfg, runs, preview, agent] = await Promise.all([loadTallyConfig(db), recentRuns(db, 20), latestPreview(db), loadAgentState(db)]);
+  const [cfg, runs, preview, agent, importState] = await Promise.all([loadTallyConfig(db), recentRuns(db, 20), latestPreview(db), loadAgentState(db), loadImportState(db)]);
   const isAgent = cfg.mode === "agent";
   const online = agentOnline(agent);
   // a sync handed to the Tally PC is waiting or running: keep the page fresh until it is done
@@ -236,7 +237,7 @@ export default async function TallyPage({ searchParams }: { searchParams: Promis
                   <ul className="divide-y divide-line border-t border-line">
                     {pvPlan.map((p, k) => {
                       const href = entityHref(p.entityType, p.entityId);
-                      const pill = p.action === "create" ? { s: "progress" as const, l: "New in Tally" } : p.action === "alter" ? { s: "warning" as const, l: "Changes in Tally" } : { s: "success" as const, l: "Receipt from Tally" };
+                      const pill = p.action === "create" ? { s: "progress" as const, l: "New in Tally" } : p.action === "alter" ? { s: "warning" as const, l: "Changes in Tally" } : p.action === "import" ? { s: "success" as const, l: "Comes in from Tally" } : { s: "success" as const, l: "Receipt from Tally" };
                       return (
                         <li key={k} className="flex flex-col gap-1 px-4 py-2 text-sm sm:flex-row sm:items-start sm:gap-3 sm:px-5">
                           <span className="shrink-0"><StatusPill semantic={pill.s} label={pill.l} noDot /></span>
@@ -294,7 +295,7 @@ export default async function TallyPage({ searchParams }: { searchParams: Promis
                       <StatusPill status={r.status} />
                       <StatusPill semantic={r.trigger === "cron" ? "progress" : "neutral"} label={triggerLabel(r.trigger)} noDot />
                       <span className="text-caption text-ink-soft">
-                        {pushedTotal(c)} sent · {c.skipped ?? 0} unchanged · {c.pulled?.applied ?? 0} receipts in · {nErr} errors{nWarn ? ` · ${nWarn} notes` : ""}
+                        {pushedTotal(c)} sent · {c.skipped ?? 0} unchanged · {c.pulled?.applied ?? 0} receipts in{importedText(c) ? ` · in from Tally: ${importedText(c)}` : ""} · {nErr} errors{nWarn ? ` · ${nWarn} notes` : ""}
                       </span>
                     </div>
                     {r.summary && <p className="mt-1 text-sm text-ink-soft">{r.summary}</p>}
@@ -353,6 +354,7 @@ export default async function TallyPage({ searchParams }: { searchParams: Promis
       )}
 
       {tab === "settings" && (write ? (
+        <>
         <form action={saveTallySettingsAction} className="space-y-4" data-help="tally-settings">
           <FormSection title="Connection" description="Where the CRM finds Tally.">
             <div className="sm:col-span-2"><Check name="enabled" label="Turn on Tally sync" checked={cfg.enabled} hint="Runs every morning at 8:00 AM (and on the schedule below in connector mode) and whenever you press Sync now." help="tally-enabled" /></div>
@@ -465,14 +467,38 @@ export default async function TallyPage({ searchParams }: { searchParams: Promis
 
           <FormSection title="What to bring in from Tally" description="Used with both choices. Untick anything to stop it at the next sync. Records the CRM sent to Tally are never brought back as new.">
             <div className="grid gap-1 sm:col-span-2 sm:grid-cols-2" data-help="tally-pull">
-              <Check name="pullReceipts" label="Receipts entered in Tally" checked={cfg.pullReceipts} hint="Marks CRM invoices paid when the invoice number is in the bill reference or narration" />
+              <Check name="pull_customers" label="Customers (Sundry Debtors)" checked={cfg.pull.customers} hint="New ledgers become customers; a match only fills blank details" />
+              <Check name="pull_vendors" label="Vendors (Sundry Creditors)" checked={cfg.pull.vendors} />
+              <Check name="pull_items" label="Stock items" checked={cfg.pull.items} hint="Name, group, unit, HSN and GST rate" />
+              <Check name="pull_sales" label="Sales invoices and bills" checked={cfg.pull.sales} hint="Matched by number, so a bill already in the CRM is not copied" />
+              <Check name="pull_purchases" label="Purchase bills" checked={cfg.pull.purchases} />
+              <Check name="pull_receipts" label="Receipts from customers" checked={cfg.pull.receipts} hint="Settle the bills they name; without a reference, the oldest bills first; the rest is kept as an advance" />
+              <Check name="pull_payments" label="Payments to vendors" checked={cfg.pull.payments} />
+              <Check name="pull_creditNotes" label="Credit notes" checked={cfg.pull.creditNotes} />
+              <Check name="pull_debitNotes" label="Debit notes" checked={cfg.pull.debitNotes} />
+              <Check name="pull_openingBalances" label="Opening balances of parties" checked={cfg.pull.openingBalances} hint="What each party owed at the start of the books" />
             </div>
+            <p className="text-caption text-ink-soft sm:col-span-2">
+              {importState?.completedAt
+                ? `All of Tally's history is in (up to ${fmtDate(importState.vouchersThrough)}). Each sync now looks at the last 45 days again for new or changed entries.`
+                : importState?.vouchersThrough
+                  ? `First import in progress: entries up to ${fmtDate(importState.vouchersThrough)} are in. Each sync carries on from there.`
+                  : "The first sync reads everything in Tally from the start of the books, over as many syncs as it needs."}
+              {" "}Journals, contra entries and stock quantities are not brought in yet.
+            </p>
           </FormSection>
 
           <FormFooter cancelHref="/integrations/tally">
             <SubmitButton data-help="tally-save"><Settings2 className="icon-sm" aria-hidden /> Save settings</SubmitButton>
           </FormFooter>
         </form>
+        {importState?.vouchersThrough ? (
+          <form action={restartTallyImportAction} className="mt-3">
+            <SubmitButton variant="secondary" confirm="Read all of Tally again from the start of the books? Records already in the CRM are not copied twice."><RefreshCw className="icon-sm" aria-hidden /> Read all of Tally again</SubmitButton>
+            <span className="ml-2 text-caption text-ink-soft">Use after old entries were changed in Tally. Nothing is copied twice.</span>
+          </form>
+        ) : null}
+        </>
       ) : (
         <Callout tone="info" title="Only admin and accounts can change these settings" />
       ))}

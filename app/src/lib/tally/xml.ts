@@ -581,6 +581,46 @@ export function ledgerBalancesExportRequest(company: string, group = "Sundry Deb
   );
 }
 
+// ---------------------------------------------------------------- v6: Tally to CRM import (read only)
+
+/** Every account group with its parent, to tell debtors, creditors, taxes, cash and bank apart. */
+export function groupsExportRequest(company: string): string {
+  return collectionEnvelope("LBE Import Groups", { SVCURRENTCOMPANY: company }, `<TYPE>Group</TYPE><FETCH>NAME, PARENT</FETCH>`);
+}
+
+/** Every ledger with its contact, GST and opening balance details. */
+export function ledgersExportRequest(company: string): string {
+  return collectionEnvelope(
+    "LBE Import Ledgers",
+    { SVCURRENTCOMPANY: company },
+    `<TYPE>Ledger</TYPE><FETCH>NAME, PARENT, GUID, ALTERID, PARTYGSTIN, LEDGSTREGDETAILS.LIST, LEDMAILINGDETAILS.LIST, ADDRESS.LIST, LEDSTATENAME, PINCODE, LEDGERPHONE, LEDGERMOBILE, EMAIL, LEDGERCONTACT, BILLCREDITPERIOD, OPENINGBALANCE</FETCH>`,
+  );
+}
+
+/** Every stock item with unit, HSN and GST rate. */
+export function stockItemsExportRequest(company: string): string {
+  return collectionEnvelope(
+    "LBE Import Stock Items",
+    { SVCURRENTCOMPANY: company },
+    `<TYPE>StockItem</TYPE><FETCH>NAME, PARENT, GUID, ALTERID, BASEUNITS, PARTNO, DESCRIPTION, GSTDETAILS.LIST, CLOSINGBALANCE, CLOSINGRATE</FETCH>`,
+  );
+}
+
+/** Voucher types with their parent, so custom types ("GST Sales") map to Sales, Purchase and so on. */
+export function voucherTypesExportRequest(company: string): string {
+  return collectionEnvelope("LBE Import Voucher Types", { SVCURRENTCOMPANY: company }, `<TYPE>VoucherType</TYPE><FETCH>NAME, PARENT</FETCH>`);
+}
+
+/** All accounting vouchers between two ISO dates (inclusive), cancelled ones too (so a cancellation can be copied). */
+export function vouchersExportRequest(company: string, fromIso: string, toIso: string): string {
+  return collectionEnvelope(
+    "LBE Import Vouchers",
+    { SVCURRENTCOMPANY: company, SVFROMDATE: tallyDate(fromIso), SVTODATE: tallyDate(toIso) },
+    `<TYPE>Voucher</TYPE><FETCH>GUID, ALTERID, REMOTEID, DATE, VOUCHERTYPENAME, VOUCHERNUMBER, REFERENCE, PARTYLEDGERNAME, NARRATION, ISCANCELLED, ISOPTIONAL, ALLLEDGERENTRIES.LIST, LEDGERENTRIES.LIST, ALLINVENTORYENTRIES.LIST, INVENTORYENTRIES.LIST</FETCH><FILTER>LBENotOptional</FILTER>`,
+    `<SYSTEM TYPE="Formulae" NAME="LBENotOptional">NOT $IsOptional</SYSTEM>`,
+  );
+}
+
 // ================================================================ tolerant parser
 
 export type XNode = { name: string; attrs: Record<string, string>; children: XNode[]; text: string };
@@ -730,6 +770,14 @@ export function parseReceipts(xml: string): TallyReceipt[] {
   const out: TallyReceipt[] = [];
   for (const v of findAll(root, "VOUCHER")) {
     if (/^yes$/i.test(childText(v, "ISCANCELLED"))) continue;
+    out.push(receiptFromNode(v));
+  }
+  return out;
+}
+
+/** One receipt (or payment) voucher node read as money moving against a party. */
+export function receiptFromNode(v: XNode): TallyReceipt {
+  {
     const entries = ledgerEntryLists(v).map((e) => ({
       ledger: childText(e, "LEDGERNAME"),
       amount: parseTallyAmount(childText(e, "AMOUNT")),
@@ -746,14 +794,13 @@ export function parseReceipts(xml: string): TallyReceipt[] {
     const guid = childText(v, "GUID") || v.attrs.REMOTEID || "";
     const number = childText(v, "VOUCHERNUMBER");
     const date = fromTallyDate(childText(v, "DATE") || v.attrs.DATE);
-    out.push({
+    return {
       guid: guid || `${number}|${date ?? ""}|${party}`,
       number, date, party, amount: r2(amount),
       narration: childText(v, "NARRATION"), reference: childText(v, "REFERENCE"),
       bills: partyEntry?.bills ?? [],
-    });
+    };
   }
-  return out;
 }
 
 export type TallyLedgerBalance = { name: string; parent: string; gstin: string; closing: number };
@@ -767,6 +814,141 @@ export function parseLedgerBalances(xml: string): TallyLedgerBalance[] {
     gstin: childText(l, "PARTYGSTIN"),
     closing: parseTallyAmount(childText(l, "CLOSINGBALANCE")),
   })).filter((l) => l.name);
+}
+
+// ---------------------------------------------------------------- v6: import parsers
+
+export type TallyCompanyInfo = { name: string; booksFrom: string | null; startingFrom: string | null };
+
+/** Company names with their books-from date (the first day there is data). */
+export function parseCompanyInfo(xml: string): TallyCompanyInfo[] {
+  const root = parseXml(xml);
+  return findAll(root, "COMPANY").map((c) => ({
+    name: c.attrs.NAME || childText(c, "NAME"),
+    booksFrom: fromTallyDate(childText(c, "BOOKSFROM")),
+    startingFrom: fromTallyDate(childText(c, "STARTINGFROM")),
+  })).filter((c) => c.name);
+}
+
+export type TallyNamedParent = { name: string; parent: string };
+
+/** Groups or voucher types: name and parent. */
+export function parseNamedParents(xml: string, element: "GROUP" | "VOUCHERTYPE"): TallyNamedParent[] {
+  const root = parseXml(xml);
+  return findAll(root, element).map((g) => ({ name: (g.attrs.NAME || childText(g, "NAME")).trim(), parent: childText(g, "PARENT") })).filter((g) => g.name);
+}
+
+/** Text of the first descendant named `name` (Tally Prime nests address and GST details in sub-lists). */
+const deepText = (node: XNode, name: string) => findFirst(node, name)?.text.trim() ?? "";
+
+export type TallyLedgerMaster = {
+  name: string; parent: string; guid: string; alterId: number;
+  gstin: string; address: string; state: string; pincode: string; phone: string; email: string; contact: string;
+  creditDays: number | null;
+  /** at books beginning, Tally sign (debit negative) */
+  opening: number;
+};
+
+export function parseLedgerMasters(xml: string): TallyLedgerMaster[] {
+  const root = parseXml(xml);
+  return findAll(root, "LEDGER").map((l) => {
+    const addr = findAll(l, "ADDRESS").map((a) => a.text.trim()).filter(Boolean);
+    const credit = /(\d+)/.exec(childText(l, "BILLCREDITPERIOD"));
+    return {
+      name: (l.attrs.NAME || childText(l, "NAME")).trim(),
+      parent: childText(l, "PARENT"),
+      guid: childText(l, "GUID"),
+      alterId: Number(childText(l, "ALTERID")) || 0,
+      gstin: (childText(l, "PARTYGSTIN") || deepText(l, "GSTIN")).toUpperCase(),
+      address: [...new Set(addr)].join("\n"),
+      state: childText(l, "LEDSTATENAME") || deepText(l, "STATE") || deepText(l, "STATENAME"),
+      pincode: childText(l, "PINCODE") || deepText(l, "PINCODE"),
+      phone: childText(l, "LEDGERMOBILE") || childText(l, "LEDGERPHONE"),
+      email: childText(l, "EMAIL"),
+      contact: childText(l, "LEDGERCONTACT"),
+      creditDays: credit ? Number(credit[1]) : null,
+      opening: parseTallyAmount(childText(l, "OPENINGBALANCE")),
+    };
+  }).filter((l) => l.name);
+}
+
+export type TallyStockItem = { name: string; parent: string; guid: string; alterId: number; uom: string; partNo: string; description: string; hsn: string; gstRate: number | null };
+
+export function parseStockItems(xml: string): TallyStockItem[] {
+  const root = parseXml(xml);
+  return findAll(root, "STOCKITEM").map((s) => {
+    // the last GST details entry is the one in force
+    const gst = childrenNamed(s, "GSTDETAILS.LIST").at(-1);
+    let rate: number | null = null;
+    if (gst) {
+      for (const r of findAll(gst, "RATEDETAILS.LIST")) {
+        const head = childText(r, "GSTRATEDUTYHEAD").toLowerCase();
+        if (head === "igst" || head.startsWith("integrated")) { const n = Number(childText(r, "GSTRATE")); if (Number.isFinite(n)) rate = n; }
+      }
+    }
+    return {
+      name: (s.attrs.NAME || childText(s, "NAME")).trim(),
+      parent: childText(s, "PARENT"),
+      guid: childText(s, "GUID"),
+      alterId: Number(childText(s, "ALTERID")) || 0,
+      uom: childText(s, "BASEUNITS"),
+      partNo: childText(s, "PARTNO"),
+      description: childText(s, "DESCRIPTION"),
+      hsn: gst ? deepText(gst, "HSNCODE") : "",
+      gstRate: rate,
+    };
+  }).filter((s) => s.name);
+}
+
+export type TallyEntry = { ledger: string; amount: number; isParty: boolean; bills: TallyBill[] };
+export type TallyInventoryLine = { item: string; qty: number; uom: string; rate: number; amount: number };
+export type TallyVoucher = {
+  guid: string; alterId: number; remoteId: string; date: string | null; type: string; number: string; reference: string;
+  party: string; narration: string; cancelled: boolean;
+  /** Tally sign: debit negative, credit positive */
+  entries: TallyEntry[];
+  inventory: TallyInventoryLine[];
+  node: XNode;
+};
+
+/** Leading number of a Tally quantity or rate such as " 5 Nos" or "1,200.00/Nos". */
+export function leadingNumber(raw: string): { n: number; unit: string } {
+  const m = /^\s*(-?[\d,]*\.?\d+)\s*(?:\/)?\s*(.*)$/.exec(raw ?? "");
+  if (!m) return { n: 0, unit: "" };
+  return { n: Number(m[1].replace(/,/g, "")) || 0, unit: m[2].replace(/^\//, "").trim() };
+}
+
+export function parseVouchers(xml: string): TallyVoucher[] {
+  const root = parseXml(xml);
+  return findAll(root, "VOUCHER").map((v) => {
+    const entries = ledgerEntryLists(v).map((e) => ({
+      ledger: childText(e, "LEDGERNAME"),
+      amount: parseTallyAmount(childText(e, "AMOUNT")),
+      isParty: /^yes$/i.test(childText(e, "ISPARTYLEDGER")),
+      bills: childrenNamed(e, "BILLALLOCATIONS.LIST").map((b) => ({
+        name: childText(b, "NAME"), type: childText(b, "BILLTYPE"), amount: Math.abs(parseTallyAmount(childText(b, "AMOUNT"))),
+      })).filter((b) => b.name || b.amount),
+    })).filter((e) => e.ledger);
+    const inventory = [...childrenNamed(v, "ALLINVENTORYENTRIES.LIST"), ...childrenNamed(v, "INVENTORYENTRIES.LIST")].map((i) => {
+      const q = leadingNumber(childText(i, "BILLEDQTY") || childText(i, "ACTUALQTY"));
+      const rate = leadingNumber(childText(i, "RATE"));
+      const amount = Math.abs(parseTallyAmount(childText(i, "AMOUNT")));
+      return { item: childText(i, "STOCKITEMNAME"), qty: Math.abs(q.n), uom: q.unit || rate.unit, rate: Math.abs(rate.n) || (q.n ? r2(amount / Math.abs(q.n)) : amount), amount: r2(amount) };
+    }).filter((i) => i.item);
+    return {
+      guid: childText(v, "GUID"),
+      alterId: Number(childText(v, "ALTERID")) || 0,
+      remoteId: v.attrs.REMOTEID || childText(v, "REMOTEID"),
+      date: fromTallyDate(childText(v, "DATE") || v.attrs.DATE),
+      type: childText(v, "VOUCHERTYPENAME") || v.attrs.VCHTYPE || "",
+      number: childText(v, "VOUCHERNUMBER"),
+      reference: childText(v, "REFERENCE"),
+      party: childText(v, "PARTYLEDGERNAME"),
+      narration: childText(v, "NARRATION"),
+      cancelled: /^yes$/i.test(childText(v, "ISCANCELLED")),
+      entries, inventory, node: v,
+    };
+  });
 }
 
 /** Company names from the company list export. */

@@ -11,6 +11,9 @@
  *   3. Read Sundry Debtors closing balances for the reconciliation table.
  *   4. Write a tally_sync_runs row with counts, per-record errors and a summary.
  *
+ * v6: step 2 is now the Tally to CRM import (lib/tally/import.ts): masters and every voucher from the books-from
+ *   date, matched by number and Tally GUID, so nothing is copied twice. Records that came from Tally are never sent back.
+ *
  * Safety (promised in the 2 Dec 2026 review: "back up before any operation"):
  *   - Backup: before a real run sends anything, it reads the Sundry Debtors balances from Tally and keeps them with
  *     the run, together with the previous link of every record it changes and the state of every invoice a pulled
@@ -32,15 +35,16 @@ import {
 } from "@/db/schema";
 import { audit } from "@/lib/audit";
 import { getCompany, invoiceStatusFor, receiptNumber } from "@/lib/billing";
-import { addDays, financialYear, money, round2, todayIST } from "@/lib/format";
+import { financialYear, money, round2 } from "@/lib/format";
 import { authHeaders, loadTallyConfig, type TallyConfig } from "./config";
 import { simulateTally } from "./simulator";
 import { relayTransport } from "./agent";
+import { runImport } from "./import";
 import {
   buildCashVoucher, buildTradeVoucher, companyListRequest, exportError, importEnvelope, isValidGstin, ledgerBalancesExportRequest,
-  ledgerMasterXml, matchReceipt, parseCompanies, parseImportResponse, parseLedgerBalances, parseReceipts, receiptsExportRequest,
+  ledgerMasterXml, matchReceipt, parseCompanies, parseImportResponse, parseLedgerBalances,
   stockItemXml, voucherBalance, voucherXml, type BuildOptions, type CashDoc, type DocLine, type OpenInvoiceRef, type TallyAction,
-  type TradeDoc, type VoucherModel,
+  type TallyReceipt, type TradeDoc, type VoucherModel,
 } from "./xml";
 
 // ================================================================ types
@@ -54,8 +58,8 @@ export type SyncRecordError = { entityType: string; entityId: number | null; lab
 /** One thing a preview found that a real sync would do. */
 export type PlannedRecord = {
   entityType: string; entityId: number | null; label: string;
-  /** create: new in Tally; alter: changed since the last sync; apply_receipt: a Tally receipt that would mark a CRM invoice paid */
-  action: "create" | "alter" | "apply_receipt";
+  /** create: new in Tally; alter: changed since the last sync; apply_receipt: a Tally receipt that would mark a CRM invoice paid; import (v6): a Tally record that would be copied into the CRM */
+  action: "create" | "alter" | "apply_receipt" | "import";
   amount?: number;
   detail?: string;
 };
@@ -90,6 +94,10 @@ export type SyncCounts = {
   skipped: number;
   failed: number;
   pulled: { receipts: number; applied: number; amount: number; alreadyIn: number; unmatched: number };
+  /** v6 Tally to CRM import: records copied into the CRM by kind (customers, vendors, items, sales, ...), plus matched / alreadyIn */
+  imported?: Record<string, number>;
+  /** v6: true while the first full import of Tally's history is still going */
+  importPending?: boolean;
   warnings: number;
   /** Tally Sundry Debtors closing balances at the end of the run (Tally sign: debit negative) */
   balances?: { asOf: string; rows: { ledger: string; closing: number }[] } | null;
@@ -117,7 +125,7 @@ export const isImportRequest = (xml: string) => /<TALLYREQUEST>\s*Import/i.test(
 export const ENTITY_LABEL: Record<string, string> = {
   customer: "Customer", vendor: "Vendor", item: "Stock item", sales_invoice: "Sales invoice", purchase_invoice: "Purchase bill",
   payment: "Payment", sales_return: "Credit note", purchase_return: "Debit note", tally_receipt: "Tally receipt", connection: "Connection",
-  balances: "Balances",
+  balances: "Balances", tally_import: "Import from Tally", opening_customer: "Opening balance", opening_vendor: "Opening balance",
 };
 
 /** CRM page of a synced record, for links in the run history. */
@@ -183,9 +191,11 @@ export function transportFor(db: DB, cfg: TallyConfig): Transport {
 
 const sha = (s: string) => createHash("sha256").update(s).digest("hex");
 const remoteId = (entity: string, id: number) => `LBE-CRM-${entity}-${id}`;
-const lc = (s: string | null | undefined) => String(s ?? "").trim().toLowerCase();
+export const lc = (s: string | null | undefined) => String(s ?? "").trim().toLowerCase();
 
-type Link = typeof tallyLinks.$inferSelect;
+export type Link = typeof tallyLinks.$inferSelect;
+/** v6: links of records that came FROM Tally have a hash starting with "pulled"; they are never sent back */
+export const isPulledLink = (l: { hash: string | null } | undefined | null) => !!l?.hash?.startsWith("pulled");
 
 async function upsertLink(db: DB, v: { entityType: string; entityId: number; tallyName?: string | null; tallyGuid?: string | null; tallyVoucherNo?: string | null; hash: string }) {
   const values = { ...v, lastSyncedAt: new Date() };
@@ -198,7 +208,7 @@ export const paymentOutNumber = (p: { id: number; date: string }) => `LBE/PAY/${
 
 // ================================================================ the run
 
-type Ctx = {
+export type Ctx = {
   db: DB; cfg: TallyConfig; send: Transport; opts: BuildOptions; deadline: number;
   links: Map<string, Link>;
   counts: SyncCounts; errors: SyncRecordError[];
@@ -211,19 +221,19 @@ type Ctx = {
   snapshot: SyncSnapshot | null;
 };
 
-function planned(ctx: Ctx, p: PlannedRecord) {
+export function planned(ctx: Ctx, p: PlannedRecord) {
   ctx.counts.planTotal = (ctx.counts.planTotal ?? 0) + 1;
   if (ctx.plan.length < PLAN_CAP) ctx.plan.push(p);
 }
 
-function remember<T>(ctx: Ctx, list: T[], entry: T) {
+export function remember<T>(ctx: Ctx, list: T[], entry: T) {
   if (list.length < SNAPSHOT_CAP) list.push(entry);
   else if (ctx.snapshot) ctx.snapshot.truncated = true;
 }
 
-const linkKey = (t: string, id: number) => `${t}:${id}`;
+export const linkKey = (t: string, id: number) => `${t}:${id}`;
 
-function fail(ctx: Ctx, entityType: string, entityId: number | null, label: string, message: string, level: "error" | "warning" = "error") {
+export function fail(ctx: Ctx, entityType: string, entityId: number | null, label: string, message: string, level: "error" | "warning" = "error") {
   ctx.errors.push({ entityType, entityId, label, message: message.slice(0, 500), level });
   if (level === "error") ctx.counts.failed++; else ctx.counts.warnings++;
 }
@@ -232,6 +242,8 @@ function fail(ctx: Ctx, entityType: string, entityId: number | null, label: stri
 async function pushOne(ctx: Ctx, rec: { entityType: string; entityId: number; label: string; report: "All Masters" | "Vouchers"; build: (action: TallyAction) => string; tallyName?: string; voucherNo?: string; countKey: string }): Promise<boolean> {
   const key = linkKey(rec.entityType, rec.entityId);
   const link = ctx.links.get(key);
+  // v6: it came from Tally, so Tally already has it (2-way sync never sends it back)
+  if (isPulledLink(link)) return true;
   let body: string;
   try {
     body = rec.build("Create");
@@ -314,7 +326,11 @@ export async function runTallySync(db: DB, o: { trigger: SyncTrigger; userId?: n
     } else {
       await pushAll(ctx);
     }
-    if (cfg.pullReceipts) await pullReceipts(ctx);
+    // v6: Tally to CRM import (masters, then every voucher from the books-from date, month by month).
+    // It also brings in receipts; the older 45-day receipt pull runs only when no vouchers are imported.
+    const P = cfg.pull;
+    const vouchersIn = P.sales || P.purchases || P.receipts || P.payments || P.creditNotes || P.debitNotes;
+    if (vouchersIn || P.customers || P.vendors || P.items || P.openingBalances) await runImport(ctx);
     if (!dryRun) await readBalances(ctx);
   } catch (e) {
     fatal = e instanceof TallyConnectionError ? e.message : "The sync stopped because of an unexpected error";
@@ -322,7 +338,7 @@ export async function runTallySync(db: DB, o: { trigger: SyncTrigger; userId?: n
     errors.push({ entityType: "connection", entityId: null, label: "Connection", message: fatal, level: "error" });
   }
   const pushedTotal = Object.values(counts.pushed).reduce((s, n) => s + n, 0);
-  const status: SyncResult["status"] = fatal ? (!dryRun && (pushedTotal || counts.pulled.applied) ? "partial" : "error") : counts.failed ? "partial" : "ok";
+  const status: SyncResult["status"] = fatal ? (!dryRun && (pushedTotal || counts.pulled.applied || Object.values(counts.imported ?? {}).some((n) => n > 0)) ? "partial" : "error") : counts.failed ? "partial" : "ok";
   if (dryRun) counts.plan = plan;
   const summary = dryRun ? summarizePreview(counts, fatal) : summarize(counts, fatal);
   await db.update(tallySyncRuns).set({ finishedAt: new Date(), status, counts, errors, summary }).where(eq(tallySyncRuns.id, run.id));
@@ -362,6 +378,16 @@ async function prunePreviews(db: DB) {
   if (old.length) await db.delete(tallySyncRuns).where(inArray(tallySyncRuns.id, old.map((r) => r.id)));
 }
 
+/** Words for counts.imported, e.g. "3 customers, 12 sales bills". */
+export const IMPORT_LABEL: Record<string, string> = {
+  customers: "customers", vendors: "vendors", items: "stock items", sales: "sales bills", purchases: "purchase bills",
+  payments: "payments made", creditNotes: "credit notes", debitNotes: "debit notes", advances: "receipts kept as advances",
+  openingBalances: "opening balances", updated: "updated", matched: "matched to CRM records",
+};
+export function importedText(c: Pick<SyncCounts, "imported">): string {
+  return Object.entries(c.imported ?? {}).filter(([k, n]) => n > 0 && IMPORT_LABEL[k]).map(([k, n]) => `${n} ${IMPORT_LABEL[k]}`).join(", ");
+}
+
 export function summarizePreview(c: SyncCounts, fatal: string | null = null): string {
   const would = Object.entries(c.pushed).filter(([, n]) => n > 0);
   const total = would.reduce((s, [, n]) => s + n, 0);
@@ -369,6 +395,8 @@ export function summarizePreview(c: SyncCounts, fatal: string | null = null): st
   if (fatal) parts.push(fatal);
   parts.push(total ? `A sync would send ${total} (${would.map(([k, n]) => `${n} ${k}`).join(", ")})` : "A sync would send nothing new");
   if (c.skipped) parts.push(`${c.skipped} unchanged`);
+  const imp = importedText(c);
+  if (imp) parts.push(`Would bring in from Tally: ${imp}`);
   if (c.pulled.applied) parts.push(`${c.pulled.applied} receipt${c.pulled.applied === 1 ? "" : "s"} from Tally would be applied (${money(c.pulled.amount)})`);
   if (c.pulled.unmatched) parts.push(`${c.pulled.unmatched} receipt${c.pulled.unmatched === 1 ? "" : "s"} would not match`);
   if (c.failed) parts.push(`${c.failed} record${c.failed === 1 ? "" : "s"} would fail`);
@@ -382,10 +410,13 @@ export function summarize(c: SyncCounts, fatal: string | null = null): string {
   if (fatal) parts.push(fatal);
   parts.push(total ? `Sent ${total} to Tally (${pushed.map(([k, n]) => `${n} ${k}`).join(", ")})` : "Nothing new to send");
   if (c.skipped) parts.push(`${c.skipped} unchanged`);
+  const imp = importedText(c);
+  if (imp) parts.push(`Brought in from Tally: ${imp}`);
   if (c.pulled.applied) parts.push(`${c.pulled.applied} receipt${c.pulled.applied === 1 ? "" : "s"} from Tally applied (${money(c.pulled.amount)})`);
   if (c.pulled.unmatched) parts.push(`${c.pulled.unmatched} receipt${c.pulled.unmatched === 1 ? "" : "s"} not matched`);
   if (c.failed) parts.push(`${c.failed} error${c.failed === 1 ? "" : "s"}`);
   if (c.stoppedEarly) parts.push("time limit reached, the rest goes in the next run");
+  else if (c.importPending) parts.push("the import of older Tally entries continues in the next run");
   return parts.join(". ");
 }
 
@@ -405,21 +436,24 @@ async function pushAll(ctx: Ctx) {
     P.receipts || P.payments ? db.select().from(payments).where(gte(payments.date, from)).orderBy(asc(payments.date), asc(payments.id)) : [],
   ]);
   // receipts that came FROM Tally are never pushed back
-  const pulledIds = new Set([...ctx.links.values()].filter((l) => l.entityType === "payment" && l.hash === "pulled").map((l) => l.entityId));
+  const pulledIds = new Set([...ctx.links.values()].filter((l) => l.entityType === "payment" && isPulledLink(l)).map((l) => l.entityId));
   const payIn = P.receipts ? pays.filter((p) => p.direction === "in" && !pulledIds.has(p.id)) : [];
-  const payOut = P.payments ? pays.filter((p) => p.direction === "out") : [];
+  const payOut = P.payments ? pays.filter((p) => p.direction === "out" && !pulledIds.has(p.id)) : [];
 
   const [allCustomers, allVendors] = await Promise.all([db.select().from(customers), db.select().from(vendors)]);
   const custById = new Map(allCustomers.map((c) => [c.id, c]));
   const vendById = new Map(allVendors.map((v) => [v.id, v]));
   const customerLedger = (id: number) => {
     const c = custById.get(id);
-    return (P.customers ? c?.name : ctx.links.get(linkKey("customer", id))?.tallyName || c?.name) ?? `Customer ${id}`;
+    const l = ctx.links.get(linkKey("customer", id));
+    return ((P.customers && !isPulledLink(l)) ? c?.name : l?.tallyName || c?.name) ?? `Customer ${id}`;
   };
   const customerNames = new Set(allCustomers.map((c) => lc(c.name)));
   const vendorLedger = (id: number) => {
     const v = vendById.get(id);
-    const base = (P.vendors ? v?.name : ctx.links.get(linkKey("vendor", id))?.tallyName || v?.name) ?? `Vendor ${id}`;
+    const l = ctx.links.get(linkKey("vendor", id));
+    if (isPulledLink(l) && l?.tallyName) return l.tallyName;
+    const base = (P.vendors ? v?.name : l?.tallyName || v?.name) ?? `Vendor ${id}`;
     // Tally ledger names are unique across groups: a party that is both customer and vendor gets a suffix
     return customerNames.has(lc(base)) ? `${base} (Supplier)` : base;
   };
@@ -575,34 +609,38 @@ async function pushAll(ctx: Ctx) {
 
 // ================================================================ pull receipts
 
-async function pullReceipts(ctx: Ctx) {
-  const { db, cfg } = ctx;
-  const today = todayIST();
-  const back = addDays(today, -45);
-  const from = cfg.startDate > back ? cfg.startDate : back;
-  if (from > today) return;
-  const reply = await ctx.send(receiptsExportRequest(cfg.company, from, today));
-  const err = exportError(reply);
-  if (err) { fail(ctx, "tally_receipt", null, "Receipts", `Could not read receipts from Tally: ${err}`); return; }
-  const receipts = parseReceipts(reply);
-  ctx.counts.pulled.receipts = receipts.length;
+/**
+ * Records Tally receipts as CRM payments. Each receipt is matched to open CRM invoices by its bill-wise reference,
+ * else an invoice number in the narration. With `onAccount` (the full Tally import), a receipt without a usable
+ * reference settles the party's oldest open bills first, as Tally does, and anything left over is kept as an advance.
+ */
+export async function applyReceipts(ctx: Ctx, receipts: TallyReceipt[], o: { onAccount?: boolean } = {}) {
+  const { db } = ctx;
+  ctx.counts.pulled.receipts += receipts.length;
   if (!receipts.length) return;
 
   const known = await db.select({ guid: tallyLinks.tallyGuid, no: tallyLinks.tallyVoucherNo, hash: tallyLinks.hash }).from(tallyLinks)
     .where(and(eq(tallyLinks.entityType, "payment"), isNotNull(tallyLinks.tallyGuid)));
   const seenGuids = new Set(known.map((k) => k.guid ?? ""));
-  const ourReceiptNos = new Set(known.filter((k) => k.hash !== "pulled").map((k) => lc(k.no)));
+  const ourReceiptNos = new Set(known.filter((k) => !isPulledLink(k)).map((k) => lc(k.no)));
 
   const open = await db.select({ id: salesInvoices.id, number: salesInvoices.number, customerId: salesInvoices.customerId, total: salesInvoices.total, paidAmount: salesInvoices.paidAmount, status: salesInvoices.status })
     .from(salesInvoices).where(inArray(salesInvoices.status, ["issued", "partially_paid"])).orderBy(asc(salesInvoices.invoiceDate), asc(salesInvoices.id));
   const custIds = [...new Set(open.map((i) => i.customerId))];
-  const [cs, cl] = custIds.length ? await Promise.all([
+  const [cs, cl] = o.onAccount ? await Promise.all([
+    db.select({ id: customers.id, name: customers.name }).from(customers),
+    db.select({ id: tallyLinks.entityId, name: tallyLinks.tallyName }).from(tallyLinks).where(eq(tallyLinks.entityType, "customer")),
+  ]) : custIds.length ? await Promise.all([
     db.select({ id: customers.id, name: customers.name }).from(customers).where(inArray(customers.id, custIds)),
     db.select({ id: tallyLinks.entityId, name: tallyLinks.tallyName }).from(tallyLinks).where(and(eq(tallyLinks.entityType, "customer"), inArray(tallyLinks.entityId, custIds))),
   ]) : [[], []];
   const names = new Map<number, string[]>();
   for (const c of cs) names.set(c.id, [c.name]);
   for (const l of cl) if (l.name) names.set(l.id, [...(names.get(l.id) ?? []), l.name]);
+  // ledger name -> customer (the Tally name wins over the CRM name)
+  const customerByLedger = new Map<string, number>();
+  for (const c of cs) if (!customerByLedger.has(lc(c.name))) customerByLedger.set(lc(c.name), c.id);
+  for (const l of cl) if (l.name) customerByLedger.set(lc(l.name), l.id);
   const refs: OpenInvoiceRef[] = open.map((i) => ({ id: i.id, number: i.number, outstanding: round2(Number(i.total) - Number(i.paidAmount)), partyNames: names.get(i.customerId) ?? [] }));
 
   for (const rc of receipts) {
@@ -610,6 +648,24 @@ async function pullReceipts(ctx: Ctx) {
     if (seenGuids.has(rc.guid) || rc.guid.startsWith("LBE-CRM-") || (rc.number && ourReceiptNos.has(lc(rc.number)))) { ctx.counts.pulled.alreadyIn++; continue; }
     if (!rc.date || rc.amount <= 0) { fail(ctx, "tally_receipt", null, label, "Receipt has no date or amount", "warning"); continue; }
     const m = matchReceipt(rc, refs.filter((r) => r.outstanding > 0.005));
+    const customerId = o.onAccount ? customerByLedger.get(lc(rc.party)) ?? null : null;
+    const explicitAdvance = rc.bills.length > 0 && rc.bills.every((b) => /advance|on account/i.test(b.type));
+    if (o.onAccount && customerId && !m.allocations.length && !m.partyMismatch.length && !explicitAdvance) {
+      // no usable reference: the party's oldest open bills first
+      let left = rc.amount;
+      for (const r of refs) {
+        if (left <= 0.005 || r.outstanding <= 0.005 || !r.partyNames.some((n) => lc(n) === lc(rc.party))) continue;
+        const amt = round2(Math.min(left, r.outstanding));
+        m.allocations.push({ invoiceId: r.id, number: r.number, amount: amt, via: "bill" });
+        left = round2(left - amt);
+      }
+      m.unallocated = round2(left);
+    }
+    if (!m.allocations.length && o.onAccount && customerId) {
+      await recordAdvance(ctx, rc, customerId, rc.amount);
+      seenGuids.add(rc.guid);
+      continue;
+    }
     if (!m.allocations.length) {
       ctx.counts.pulled.unmatched++;
       fail(ctx, "tally_receipt", null, label, m.partyMismatch.length
@@ -632,7 +688,8 @@ async function pullReceipts(ctx: Ctx) {
       }
       seenGuids.add(rc.guid);
       if (any) ctx.counts.pulled.applied++;
-      if (m.unallocated > 0.5) fail(ctx, "tally_receipt", null, label, `${money(m.unallocated)} of this receipt is more than the open invoices it mentions. The rest would not be recorded`, "warning");
+      if (m.unallocated > 0.5 && o.onAccount && customerId) await recordAdvance(ctx, rc, customerId, m.unallocated);
+      else if (m.unallocated > 0.5) fail(ctx, "tally_receipt", null, label, `${money(m.unallocated)} of this receipt is more than the open invoices it mentions. The rest would not be recorded`, "warning");
       continue;
     }
     const before: SyncSnapshot["invoicesBefore"] = [];
@@ -664,8 +721,25 @@ async function pullReceipts(ctx: Ctx) {
       ctx.counts.pulled.applied++;
       for (const id of applied) await audit(db, null, "create", "payment", id, { source: "tally", guid: rc.guid, voucher: rc.number });
     }
-    if (m.unallocated > 0.5) fail(ctx, "tally_receipt", null, label, `${money(m.unallocated)} of this receipt is more than the open invoices it mentions. The rest was not recorded`, "warning");
+    if (m.unallocated > 0.5 && o.onAccount && customerId) await recordAdvance(ctx, rc, customerId, m.unallocated);
+    else if (m.unallocated > 0.5) fail(ctx, "tally_receipt", null, label, `${money(m.unallocated)} of this receipt is more than the open invoices it mentions. The rest was not recorded`, "warning");
   }
+}
+
+/** Tally receipt money not tied to a bill: kept as a customer advance (it can be applied to an invoice later in Billing). */
+async function recordAdvance(ctx: Ctx, rc: TallyReceipt, customerId: number, amount: number) {
+  const imp = (ctx.counts.imported ??= {});
+  imp.advances = (imp.advances ?? 0) + 1;
+  if (ctx.dryRun) {
+    planned(ctx, { entityType: "payment", entityId: null, label: `Receipt ${rc.number || "(no number)"} from ${rc.party}`, action: "import", amount: round2(amount), detail: "Kept as an advance (no bill reference)" });
+    return;
+  }
+  const [p] = await ctx.db.insert(payments).values({
+    direction: "in", customerId, amount: round2(amount), date: rc.date!, mode: "bank", isAdvance: true,
+    reference: `Tally ${rc.number}`.slice(0, 80), notes: `Entered in Tally, no bill reference${rc.narration ? `: ${rc.narration}` : ""}`.slice(0, 1000),
+  }).returning({ id: payments.id });
+  await ctx.db.insert(tallyLinks).values({ entityType: "payment", entityId: p.id, tallyGuid: rc.guid.slice(0, 120), tallyVoucherNo: rc.number.slice(0, 60) || null, tallyName: rc.party.slice(0, 250) || null, hash: "pulled:advance" });
+  await audit(ctx.db, null, "create", "payment", p.id, { source: "tally", guid: rc.guid, voucher: rc.number, advance: true });
 }
 
 // ================================================================ balances and connection test

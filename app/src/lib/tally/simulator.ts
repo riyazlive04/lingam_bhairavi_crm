@@ -8,13 +8,16 @@
  *   - receipts: 1 or 2 sample receipts against the oldest open invoices (stable GUIDs, so pulling twice changes nothing)
  *   - ledger balances: each customer's CRM outstanding as a Tally debit balance, with one deliberate difference
  *     and one Tally-only ledger, so the reconciliation table has something to show
+ *   - v6 import: account groups, ledgers (every CRM customer plus one Tally-only customer with an opening balance and one
+ *     Tally-only supplier), one stock item, voucher types, and vouchers by date: one sales bill and one purchase bill from
+ *     those Tally-only parties, a payment against the purchase, and the sample receipts above (dated today)
  */
 import "server-only";
 import { and, asc, eq, inArray, lte } from "drizzle-orm";
 import type { DB } from "@/db";
-import { customers, salesInvoices, tallyLinks } from "@/db/schema";
+import { customers, salesInvoices, tallyLinks, vendors } from "@/db/schema";
 import { customerOutstanding } from "@/lib/billing";
-import { round2, todayIST } from "@/lib/format";
+import { addDays, round2, todayIST } from "@/lib/format";
 import { loadTallyConfig } from "./config";
 import {
   childText, findAll, findFirst, fromTallyDate, requestKind, tallyAmount, tallyDate, validateImport, xmlEscape, type XNode,
@@ -67,12 +70,20 @@ async function partyNames(db: DB, customerIds: number[]): Promise<Map<number, st
 }
 
 async function receiptsReply(db: DB, root: XNode): Promise<string> {
+  return wrap((await receiptVouchers(db, root)).join(""));
+}
+
+async function receiptVouchers(db: DB, root: XNode): Promise<string[]> {
   const today = todayIST();
   const to = fromTallyDate(findFirst(root, "SVTODATE")?.text) ?? today;
   const day = to < today ? to : today;
-  const open = await db.select().from(salesInvoices)
+  // only CRM invoices (not ones the import brought in from this simulated Tally)
+  const fromTally = new Set((await db.select({ id: tallyLinks.entityId, hash: tallyLinks.hash }).from(tallyLinks).where(eq(tallyLinks.entityType, "sales_invoice")))
+    .filter((l) => l.hash?.startsWith("pulled")).map((l) => l.id));
+  const open = (await db.select().from(salesInvoices)
     .where(and(inArray(salesInvoices.status, ["issued", "partially_paid"]), lte(salesInvoices.invoiceDate, day)))
-    .orderBy(asc(salesInvoices.invoiceDate), asc(salesInvoices.id)).limit(2);
+    .orderBy(asc(salesInvoices.invoiceDate), asc(salesInvoices.id)).limit(40))
+    .filter((i) => !fromTally.has(i.id) && !i.number.startsWith("TALLY-")).slice(0, 2);
   const names = await partyNames(db, open.map((i) => i.customerId));
   const vouchers = open.map((inv, k) => {
     const outstanding = round2(Number(inv.total) - Number(inv.paidAmount));
@@ -96,8 +107,83 @@ async function receiptsReply(db: DB, root: XNode): Promise<string> {
     ].join("");
   });
   log("export receipts", true, `${vouchers.length} receipt(s)`);
-  return wrap(vouchers.join(""));
+  return vouchers;
 }
+
+// ---------------------------------------------------------------- v6 import replies
+
+const SIM_CUSTOMER = "Sri Murugan Traders";
+const SIM_VENDOR = "Kaveri Pipes and Fittings";
+const SIM_ITEM = "Hose Reel Drum 30 m";
+const GROUPS: [string, string][] = [
+  ["Current Assets", ""], ["Current Liabilities", ""], ["Sales Accounts", ""], ["Purchase Accounts", ""], ["Indirect Expenses", ""],
+  ["Sundry Debtors", "Current Assets"], ["Bank Accounts", "Current Assets"], ["Cash-in-Hand", "Current Assets"],
+  ["Sundry Creditors", "Current Liabilities"], ["Duties & Taxes", "Current Liabilities"], ["Chennai Debtors", "Sundry Debtors"],
+];
+
+function groupsReply(): string {
+  log("export groups", true, `${GROUPS.length} group(s)`);
+  return wrap(GROUPS.map(([n, p]) => `<GROUP NAME="${xmlEscape(n)}"><PARENT>${xmlEscape(p)}</PARENT></GROUP>`).join(""));
+}
+
+async function ledgersReply(db: DB): Promise<string> {
+  const cs = await db.select({ id: customers.id }).from(customers);
+  const names = await partyNames(db, cs.map((c) => c.id));
+  const vs = await db.select({ id: vendors.id, name: vendors.name }).from(vendors);
+  const vlinks = new Map((await db.select({ id: tallyLinks.entityId, name: tallyLinks.tallyName }).from(tallyLinks).where(eq(tallyLinks.entityType, "vendor"))).map((l) => [l.id, l.name]));
+  const led = (name: string, parent: string, extra = "") => `<LEDGER NAME="${xmlEscape(name)}"><PARENT>${xmlEscape(parent)}</PARENT>${extra}</LEDGER>`;
+  const rows = [
+    ...[...names.values()].map((n) => led(n, "Sundry Debtors")),
+    ...vs.filter((v) => vlinks.has(v.id)).map((v) => led(vlinks.get(v.id) || v.name, "Sundry Creditors")),
+    led(SIM_CUSTOMER, "Chennai Debtors", `<GUID>sim-led-murugan</GUID><ALTERID>5</ALTERID><LEDSTATENAME>Tamil Nadu</LEDSTATENAME><LEDGERMOBILE>9840012345</LEDGERMOBILE><ADDRESS.LIST><ADDRESS>12 Anna Salai</ADDRESS><ADDRESS>Chennai</ADDRESS></ADDRESS.LIST><BILLCREDITPERIOD>45 Days</BILLCREDITPERIOD><OPENINGBALANCE>-5000.00</OPENINGBALANCE>`),
+    led(SIM_VENDOR, "Sundry Creditors", `<GUID>sim-led-kaveri</GUID><ALTERID>6</ALTERID><EMAIL>sales@kaveripipes.example</EMAIL><OPENINGBALANCE>0</OPENINGBALANCE>`),
+    led("Sales Account", "Sales Accounts"), led("Purchase Account", "Purchase Accounts"),
+    led("Output CGST", "Duties & Taxes"), led("Output SGST", "Duties & Taxes"), led("Input IGST", "Duties & Taxes"),
+    led("Bank Account", "Bank Accounts"), led("Cash", "Cash-in-Hand"), led("Round Off", "Indirect Expenses"),
+  ];
+  log("export ledgers", true, `${rows.length} ledger(s)`);
+  return wrap(rows.join(""));
+}
+
+function stockItemsReply(): string {
+  log("export stock items", true, "1 item");
+  return wrap(`<STOCKITEM NAME="${SIM_ITEM}"><PARENT>Hose Reels</PARENT><GUID>sim-item-hosereel</GUID><ALTERID>7</ALTERID><BASEUNITS>Nos</BASEUNITS><GSTDETAILS.LIST><HSNCODE>84249000</HSNCODE><STATEWISEDETAILS.LIST><RATEDETAILS.LIST><GSTRATEDUTYHEAD>IGST</GSTRATEDUTYHEAD><GSTRATE>18</GSTRATE></RATEDETAILS.LIST></STATEWISEDETAILS.LIST></GSTDETAILS.LIST></STOCKITEM>`);
+}
+
+function voucherTypesReply(): string {
+  const t: [string, string][] = [["Sales", "Sales"], ["GST Sales", "Sales"], ["Purchase", "Purchase"], ["Receipt", "Receipt"], ["Payment", "Payment"], ["Credit Note", "Credit Note"], ["Debit Note", "Debit Note"], ["Journal", "Journal"]];
+  log("export voucher types", true, `${t.length} type(s)`);
+  return wrap(t.map(([n, p]) => `<VOUCHERTYPE NAME="${n}"><PARENT>${p}</PARENT></VOUCHERTYPE>`).join(""));
+}
+
+async function importVouchersReply(db: DB, root: XNode): Promise<string> {
+  const today = todayIST();
+  const from = fromTallyDate(findFirst(root, "SVFROMDATE")?.text) ?? today;
+  const to = fromTallyDate(findFirst(root, "SVTODATE")?.text) ?? today;
+  const inside = (d: string) => d >= from && d <= to;
+  const le = (ledger: string, amount: number, party = false, bills = "") =>
+    `<ALLLEDGERENTRIES.LIST><LEDGERNAME>${xmlEscape(ledger)}</LEDGERNAME><ISPARTYLEDGER>${party ? "Yes" : "No"}</ISPARTYLEDGER><AMOUNT>${tallyAmount(amount)}</AMOUNT>${bills}</ALLLEDGERENTRIES.LIST>`;
+  const bill = (name: string, type: string, amount: number) => `<BILLALLOCATIONS.LIST><NAME>${xmlEscape(name)}</NAME><BILLTYPE>${type}</BILLTYPE><AMOUNT>${tallyAmount(amount)}</AMOUNT></BILLALLOCATIONS.LIST>`;
+  const out: string[] = [];
+  const saleDay = addDays(today, -10), buyDay = addDays(today, -12), payDay = addDays(today, -5);
+  if (inside(saleDay)) {
+    out.push(`<VOUCHER VCHTYPE="GST Sales"><GUID>sim-sale-ts101</GUID><ALTERID>11</ALTERID><DATE>${tallyDate(saleDay)}</DATE><VOUCHERTYPENAME>GST Sales</VOUCHERTYPENAME><VOUCHERNUMBER>TS-101</VOUCHERNUMBER><PARTYLEDGERNAME>${SIM_CUSTOMER}</PARTYLEDGERNAME><NARRATION>Counter sale entered in Tally</NARRATION><ISCANCELLED>No</ISCANCELLED>`
+      + le(SIM_CUSTOMER, -11800, true, bill("TS-101", "New Ref", -11800)) + le("Output CGST", 900) + le("Output SGST", 900)
+      + `<ALLINVENTORYENTRIES.LIST><STOCKITEMNAME>${SIM_ITEM}</STOCKITEMNAME><RATE>5000.00/Nos</RATE><AMOUNT>10000.00</AMOUNT><ACTUALQTY> 2 Nos</ACTUALQTY><BILLEDQTY> 2 Nos</BILLEDQTY></ALLINVENTORYENTRIES.LIST></VOUCHER>`);
+  }
+  if (inside(buyDay)) {
+    out.push(`<VOUCHER VCHTYPE="Purchase"><GUID>sim-buy-kp778</GUID><ALTERID>12</ALTERID><DATE>${tallyDate(buyDay)}</DATE><VOUCHERTYPENAME>Purchase</VOUCHERTYPENAME><VOUCHERNUMBER>P-45</VOUCHERNUMBER><REFERENCE>KP/778</REFERENCE><PARTYLEDGERNAME>${SIM_VENDOR}</PARTYLEDGERNAME><ISCANCELLED>No</ISCANCELLED>`
+      + le(SIM_VENDOR, 11800, true, bill("KP/778", "New Ref", 11800)) + le("Purchase Account", -10000) + le("Input IGST", -1800) + `</VOUCHER>`);
+  }
+  if (inside(payDay)) {
+    out.push(`<VOUCHER VCHTYPE="Payment"><GUID>sim-pay-kp778</GUID><ALTERID>13</ALTERID><DATE>${tallyDate(payDay)}</DATE><VOUCHERTYPENAME>Payment</VOUCHERTYPENAME><VOUCHERNUMBER>PY-9</VOUCHERNUMBER><PARTYLEDGERNAME>${SIM_VENDOR}</PARTYLEDGERNAME><ISCANCELLED>No</ISCANCELLED>`
+      + le(SIM_VENDOR, -6000, true, bill("KP/778", "Agst Ref", -6000)) + le("Bank Account", 6000) + `</VOUCHER>`);
+  }
+  if (inside(today)) out.push(...await receiptVouchers(db, root));
+  log("export vouchers", true, `${out.length} voucher(s) ${from} to ${to}`);
+  return wrap(out.join(""));
+}
+
 
 async function balancesReply(db: DB): Promise<string> {
   const rows = (await customerOutstanding(db)).filter((r) => Math.abs(r.netDue) > 0.005);
@@ -124,6 +210,12 @@ export async function simulateTally(db: DB, xml: string): Promise<string> {
         log("export companies", true, "company list");
         return wrap(`<COMPANY NAME="${xmlEscape(cfg.company || "Linga Bhairavi Enterprise")}"><STARTINGFROM>20260401</STARTINGFROM></COMPANY>`);
       }
+      const id = (findFirst(root, "ID")?.text ?? "").trim();
+      if (id === "LBE Import Groups") return groupsReply();
+      if (id === "LBE Import Ledgers") return await ledgersReply(db);
+      if (id === "LBE Import Stock Items") return stockItemsReply();
+      if (id === "LBE Import Voucher Types") return voucherTypesReply();
+      if (id === "LBE Import Vouchers") return await importVouchersReply(db, root);
       if (type === "voucher") return await receiptsReply(db, root);
       if (type === "ledger") return await balancesReply(db);
       log("export", false, `unknown collection ${type || childText(root, "ID")}`);

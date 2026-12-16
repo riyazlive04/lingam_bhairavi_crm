@@ -10,6 +10,7 @@ import { audit } from "@/lib/audit";
 import { publicError } from "@/lib/errors";
 import { loadTallyConfig, saveTallyConfig, sealSecret, tallyConfigSchema, type TallyConfig } from "@/lib/tally/config";
 import { runTallySync, testTallyConnection } from "@/lib/tally/sync";
+import { resetImportState } from "@/lib/tally/import";
 import { agentOnline, createAgentKey, loadAgentState, removeAgentKey, requestAgentRun } from "@/lib/tally/agent";
 
 const PAGE = "/integrations/tally";
@@ -21,6 +22,7 @@ const on = (f: FormData, k: string) => f.get(k) === "on" || f.get(k) === "true";
 
 const LEDGER_KEYS = ["sales", "purchase", "salesInterstate", "purchaseInterstate", "salesNoGst", "cgstOutput", "sgstOutput", "igstOutput", "cgstInput", "sgstInput", "igstInput", "roundOff", "cash", "bank"] as const;
 const VTYPE_KEYS = ["sales", "purchase", "receipt", "payment", "creditNote", "debitNote"] as const;
+const PULL_KEYS = ["customers", "vendors", "items", "sales", "purchases", "receipts", "payments", "creditNotes", "debitNotes", "openingBalances"] as const;
 const PUSH_KEYS = ["customers", "vendors", "stockItems", "sales", "purchases", "receipts", "payments", "creditNotes", "debitNotes"] as const;
 
 /** Builds the config from the form. Blank secret fields keep the stored secret; "clear" checkboxes remove it. */
@@ -38,7 +40,7 @@ function fromForm(f: FormData, current: TallyConfig): TallyConfig {
     company: str(f, "company"),
     invoiceMode: str(f, "invoiceMode") === "item" ? "item" : "accounting",
     startDate: str(f, "startDate"),
-    pullReceipts: on(f, "pullReceipts"),
+    pull: Object.fromEntries(PULL_KEYS.map((k) => [k, on(f, `pull_${k}`)])) as TallyConfig["pull"],
     ledgers: Object.fromEntries(LEDGER_KEYS.map((k) => [k, str(f, `ledger_${k}`)])) as TallyConfig["ledgers"],
     voucherTypes: Object.fromEntries(VTYPE_KEYS.map((k) => [k, str(f, `vtype_${k}`)])) as TallyConfig["voucherTypes"],
     push: Object.fromEntries(PUSH_KEYS.map((k) => [k, on(f, `push_${k}`)])) as TallyConfig["push"],
@@ -65,7 +67,7 @@ export async function saveTallySettingsAction(form: FormData) {
     // never write secrets to the audit log
     await audit(db, user.id, "update", "tally_config", null, {
       enabled: next.enabled, mode: next.mode, url: next.url, company: next.company, invoiceMode: next.invoiceMode, startDate: next.startDate,
-      push: next.push, pullReceipts: next.pullReceipts, authType: next.auth.type, autoSyncMinutes: next.autoSyncMinutes, direction: next.direction,
+      push: next.push, pull: next.pull, authType: next.auth.type, autoSyncMinutes: next.autoSyncMinutes, direction: next.direction,
     });
     target = back("ok", next.enabled ? "Tally settings saved. Use Test connection to check them" : "Tally settings saved. Sync is turned off", "settings");
   } catch (e) {
@@ -174,4 +176,14 @@ export async function removeConnectorAction() {
   await audit(db, user.id, "connector_key_removed", "tally_config", null, {});
   revalidatePath(PAGE);
   redirect(back("ok", "The connector was removed. The Tally PC can no longer reach the CRM until you set it up again"));
+}
+
+/** Reads all of Tally's history again at the next sync. Nothing is copied twice (records are matched by Tally GUID and number). */
+export async function restartTallyImportAction() {
+  const user = await requireWrite("integrations");
+  const db = await getDb();
+  await resetImportState(db);
+  await audit(db, user.id, "import_restarted", "tally_config", null, {});
+  revalidatePath(PAGE);
+  redirect(back("ok", "The next sync reads all of Tally again from the start of the books. Records already in the CRM are not copied twice", "settings"));
 }

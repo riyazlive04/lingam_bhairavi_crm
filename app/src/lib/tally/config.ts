@@ -39,6 +39,14 @@ export const pushSchema = z.object({
   creditNotes: z.boolean(), debitNotes: z.boolean(),
 });
 
+/** v6: what the CRM brings in from Tally (Tally to CRM import). Each kind can be switched off on its own. */
+export const pullSchema = z.object({
+  customers: z.boolean(), vendors: z.boolean(), items: z.boolean(),
+  sales: z.boolean(), purchases: z.boolean(), receipts: z.boolean(), payments: z.boolean(),
+  creditNotes: z.boolean(), debitNotes: z.boolean(), openingBalances: z.boolean(),
+});
+export type PullKinds = z.infer<typeof pullSchema>;
+
 /** Hosts a live URL may never point at (this server itself, cloud metadata). */
 export function blockedHost(host: string): boolean {
   const h = host.toLowerCase().replace(/^\[|\]$/g, "");
@@ -73,7 +81,8 @@ export const tallyConfigSchema = z.object({
   company: z.string().trim().max(200),
   invoiceMode: z.enum(["accounting", "item"]),
   startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Start date must be a date"),
-  pullReceipts: z.boolean(),
+  /** v6: what comes in from Tally (replaces the older single "pullReceipts" switch, which maps to pull.receipts) */
+  pull: pullSchema,
   ledgers: ledgersSchema,
   voucherTypes: voucherTypesSchema,
   push: pushSchema,
@@ -98,7 +107,7 @@ export const DEFAULT_TALLY_CONFIG: TallyConfig = {
   company: "",
   invoiceMode: "accounting",
   startDate: "2026-04-01",
-  pullReceipts: true,
+  pull: { customers: true, vendors: true, items: true, sales: true, purchases: true, receipts: true, payments: true, creditNotes: true, debitNotes: true, openingBalances: true },
   ledgers: { ...DEFAULT_LEDGERS },
   voucherTypes: { ...DEFAULT_VOUCHER_TYPES },
   push: { customers: true, vendors: true, stockItems: false, sales: true, purchases: true, receipts: true, payments: true, creditNotes: true, debitNotes: true },
@@ -117,6 +126,8 @@ export function normalizeConfig(raw: unknown): TallyConfig {
     ledgers: { ...DEFAULT_TALLY_CONFIG.ledgers, ...obj(v.ledgers) },
     voucherTypes: { ...DEFAULT_TALLY_CONFIG.voucherTypes, ...obj(v.voucherTypes) },
     push: { ...DEFAULT_TALLY_CONFIG.push, ...obj(v.push) },
+    // older settings had only "pullReceipts"
+    pull: { ...DEFAULT_TALLY_CONFIG.pull, ...(v.pull ? {} : typeof (v as { pullReceipts?: unknown }).pullReceipts === "boolean" ? { receipts: (v as { pullReceipts: boolean }).pullReceipts } : {}), ...obj(v.pull) },
     auth: { ...DEFAULT_TALLY_CONFIG.auth, ...obj(v.auth) },
   };
   const r = tallyConfigSchema.safeParse(merged);
