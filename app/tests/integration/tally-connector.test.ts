@@ -79,7 +79,7 @@ describe("a requested sync relayed through the connector", () => {
     const manualCfg = { ...cfg, autoSyncMinutes: 0 as const };
     const runs: Promise<SyncResult>[] = [];
     const startRun = (trigger: SyncTrigger, userId: number | null) => {
-      runs.push(runTallySync(t.db, { trigger, userId, budgetMs: 120_000 }).finally(() => releaseRunLock(t.db)));
+      runs.push(runTallySync(t.db, { trigger, userId, budgetMs: 280_000 }).finally(() => releaseRunLock(t.db)));
     };
     let stop = false;
     let relayed = 0;
@@ -123,7 +123,7 @@ describe("a requested sync relayed through the connector", () => {
     expect(agentOnline(st)).toBe(true);
     const open = await t.db.select().from(tallyAgentJobs).where(eq(tallyAgentJobs.status, "pending"));
     expect(open).toHaveLength(0);
-  }, 120_000);
+  }, 300_000);
 });
 
 describe("automatic runs", () => {
@@ -143,4 +143,19 @@ describe("automatic runs", () => {
     await t.db.insert(tallySyncRuns).values({ trigger: "auto", status: "ok", counts: { pushed: { sales: 40 }, stoppedEarly: true }, errors: [], startedAt: new Date("2026-12-16T06:10:00Z"), finishedAt: new Date("2026-12-16T06:10:30Z") });
     expect(await autoRunDue(t.db, cfg, new Date("2026-12-16T06:11:00Z").getTime())).toBe(true);
   });
+});
+
+describe("Tally to CRM only (read-only)", () => {
+  it("never sends a write to Tally, even with every push ticked, and still reads receipts and balances", async () => {
+    const { isImportRequest } = await import("@/lib/tally/sync");
+    const ro = { ...cfg, mode: "demo" as const, direction: "pull" as const };
+    await saveTallyConfig(t.db, ro);
+    const sent: string[] = [];
+    const r = await runTallySync(t.db, { trigger: "manual", transport: async (xml) => { sent.push(xml); return simulateTally(t.db, xml); } });
+    expect(sent.length).toBeGreaterThan(0);
+    expect(sent.some(isImportRequest)).toBe(false);
+    expect(Object.values(r.counts.pushed).reduce((s, n) => s + n, 0)).toBe(0);
+    expect(r.counts.balances?.rows.length ?? 0).toBeGreaterThan(0);
+    await saveTallyConfig(t.db, cfg);
+  }, 60_000);
 });

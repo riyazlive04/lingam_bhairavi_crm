@@ -21,7 +21,7 @@ export function ConnectorSetup({ hasKey }: { hasKey: boolean }) {
       if (!r.ok) { setError(r.error); return; }
       const res = await fetch("/tally-connector.ps1", { cache: "no-store" });
       if (!res.ok) { setError("Could not download the connector file. Try again"); return; }
-      const script = (await res.text()).replaceAll("__CRM_URL__", r.crmUrl).replaceAll("__CONNECTOR_KEY__", r.key).replace(/\r?\n/g, "\r\n");
+      const script = (await res.text()).replaceAll("__CRM_URL__", r.crmUrl).replaceAll("__CONNECTOR_KEY__", r.key).replaceAll("__READ_ONLY__", r.readOnly ? "1" : "0").replace(/\r?\n/g, "\r\n");
       const url = URL.createObjectURL(new Blob([script], { type: "application/octet-stream" }));
       const a = document.createElement("a");
       a.href = url;

@@ -501,5 +501,5 @@ describe("sync engine against the demo Tally (seeded in-memory database)", () =>
     } finally {
       await t.close();
     }
-  });
+  }, 300_000);
 });

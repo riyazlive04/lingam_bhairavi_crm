@@ -19,6 +19,8 @@ export async function seedTallyDemo(db: DB): Promise<void> {
       ...DEFAULT_TALLY_CONFIG,
       enabled: true,
       mode: "demo",
+      // the practice Tally shows both directions
+      direction: "both",
       company: "Linga Bhairavi Enterprise",
       startDate: "2026-04-01",
       ledgers: {

@@ -80,6 +80,8 @@ export const tallyConfigSchema = z.object({
   auth: authSchema,
   /** v6, connector mode: minutes between automatic syncs (0 = only the daily 8:00 AM sync) */
   autoSyncMinutes: z.union([z.literal(0), z.literal(15), z.literal(30), z.literal(60), z.literal(120)]),
+  /** v6: both (CRM sends to Tally and reads back) | pull (Tally to CRM only: nothing is ever written to Tally) */
+  direction: z.enum(["both", "pull"]),
 }).superRefine((c, ctx) => {
   if (c.mode === "live" && c.enabled && !c.url) ctx.addIssue({ code: "custom", path: ["url"], message: "Enter the Tally address before turning on live sync" });
   if (c.mode !== "demo" && c.enabled && !c.company) ctx.addIssue({ code: "custom", path: ["company"], message: "Enter the company name exactly as it appears in Tally" });
@@ -102,6 +104,8 @@ export const DEFAULT_TALLY_CONFIG: TallyConfig = {
   push: { customers: true, vendors: true, stockItems: false, sales: true, purchases: true, receipts: true, payments: true, creditNotes: true, debitNotes: true },
   auth: { type: "none", username: "", password: "", headerName: "", headerValue: "" },
   autoSyncMinutes: 60,
+  // v6: read-only unless the owner ticks "Send CRM documents to Tally"
+  direction: "pull",
 };
 
 /** Merges a stored value over the defaults (tolerant of older or partial values). Invalid stored values fall back to defaults. */

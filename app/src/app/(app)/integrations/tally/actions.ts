@@ -50,6 +50,7 @@ function fromForm(f: FormData, current: TallyConfig): TallyConfig {
       headerValue: secret("headerValue"),
     },
     autoSyncMinutes: ([0, 15, 30, 60, 120] as const).find((n) => String(n) === str(f, "autoSyncMinutes")) ?? 60,
+    direction: on(f, "pushToTally") ? "both" : "pull",
   };
 }
 
@@ -64,7 +65,7 @@ export async function saveTallySettingsAction(form: FormData) {
     // never write secrets to the audit log
     await audit(db, user.id, "update", "tally_config", null, {
       enabled: next.enabled, mode: next.mode, url: next.url, company: next.company, invoiceMode: next.invoiceMode, startDate: next.startDate,
-      push: next.push, pullReceipts: next.pullReceipts, authType: next.auth.type, autoSyncMinutes: next.autoSyncMinutes,
+      push: next.push, pullReceipts: next.pullReceipts, authType: next.auth.type, autoSyncMinutes: next.autoSyncMinutes, direction: next.direction,
     });
     target = back("ok", next.enabled ? "Tally settings saved. Use Test connection to check them" : "Tally settings saved. Sync is turned off", "settings");
   } catch (e) {
@@ -147,7 +148,7 @@ async function requestThroughConnector(db: Db, kind: "manual" | "preview", userI
  * Makes a new connector key (replacing the old one) and returns it once, with this CRM's address,
  * so the browser can put both into the connector file it downloads. The key is stored only as a hash.
  */
-export async function setupConnectorAction(): Promise<{ ok: true; key: string; crmUrl: string } | { ok: false; error: string }> {
+export async function setupConnectorAction(): Promise<{ ok: true; key: string; crmUrl: string; readOnly: boolean } | { ok: false; error: string }> {
   const user = await requireWrite("integrations");
   try {
     const h = await headers();
@@ -156,9 +157,10 @@ export async function setupConnectorAction(): Promise<{ ok: true; key: string; c
     if (!/^[a-z0-9.-]+(:\d+)?$/i.test(host)) throw new Error("Could not work out this CRM's address");
     const db = await getDb();
     const key = await createAgentKey(db);
+    const readOnly = (await loadTallyConfig(db)).direction === "pull";
     await audit(db, user.id, "connector_key_created", "tally_config", null, { hint: key.slice(-4) });
     revalidatePath(PAGE);
-    return { ok: true, key, crmUrl: `${proto}://${host}` };
+    return { ok: true, key, crmUrl: `${proto}://${host}`, readOnly };
   } catch (e) {
     return { ok: false, error: errMsg(e) };
   }

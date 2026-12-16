@@ -4,6 +4,7 @@
   Links Tally on this PC to the LBE CRM so the CRM can sync invoices, bills, receipts and payments.
   - It only makes outgoing HTTPS calls to the CRM. Nothing on this PC is opened to the internet.
   - It only talks to Tally on this same PC (127.0.0.1). It cannot reach anything else.
+  - Read-only (the default for Tally to CRM): it refuses anything that would change your Tally books.
   - The key below is unique to this PC. To stop it, press "Remove connector" on the CRM's Tally page
     or run this file again with -Uninstall.
 
@@ -17,6 +18,8 @@ param([switch]$Run, [switch]$Uninstall)
 $CrmUrl    = '__CRM_URL__'
 $Key       = '__CONNECTOR_KEY__'
 $TallyPort = 9000
+# 1 = read-only: this connector refuses anything that would write to Tally (set when Tally to CRM only is chosen)
+$ReadOnly  = '__READ_ONLY__' -ne '0'
 $Version   = '1.0'
 $TaskName  = 'LBE Tally Connector'
 $AppDir    = Join-Path $env:LOCALAPPDATA 'LBE-Tally-Connector'
@@ -111,6 +114,10 @@ function Send-Reply($Id, [bool]$Ok, [int]$Status, $Body, $ErrorText) {
 
 # Hands one message to Tally on this PC and returns the CRM's response to the answer.
 function Invoke-Job($Job) {
+  if ($ReadOnly -and ([string]$Job.xml -match '<TALLYREQUEST>\s*Import')) {
+    Write-Log 'Refused a request that would write to Tally (this connector is read-only).'
+    return (Send-Reply $Job.id $false 0 $null 'This connector is read-only: it never writes to Tally.')
+  }
   try {
     $content = New-Object System.Net.Http.StringContent([string]$Job.xml, $utf8, 'text/xml')
     $tr = $tally.PostAsync($TallyUrl, $content).GetAwaiter().GetResult()

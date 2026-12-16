@@ -111,6 +111,9 @@ export type Transport = (xml: string) => Promise<string>;
 /** Connection-level failure (cannot reach Tally, refused login). Stops the run. */
 export class TallyConnectionError extends Error {}
 
+/** An Import Data request writes to Tally (masters or vouchers); everything else only reads. */
+export const isImportRequest = (xml: string) => /<TALLYREQUEST>\s*Import/i.test(xml);
+
 export const ENTITY_LABEL: Record<string, string> = {
   customer: "Customer", vendor: "Vendor", item: "Stock item", sales_invoice: "Sales invoice", purchase_invoice: "Purchase bill",
   payment: "Payment", sales_return: "Credit note", purchase_return: "Debit note", tally_receipt: "Tally receipt", connection: "Connection",
@@ -304,7 +307,13 @@ export async function runTallySync(db: DB, o: { trigger: SyncTrigger; userId?: n
       ctx.snapshot = await takeSnapshot(ctx);
       counts.snapshot = ctx.snapshot;
     }
-    await pushAll(ctx);
+    if (cfg.direction === "pull") {
+      // v6 read-only: refuse to write to Tally, whatever else is ticked
+      const send = ctx.send;
+      ctx.send = (xml) => (isImportRequest(xml) ? Promise.reject(new TallyConnectionError("Tally to CRM only: the CRM never writes to Tally")) : send(xml));
+    } else {
+      await pushAll(ctx);
+    }
     if (cfg.pullReceipts) await pullReceipts(ctx);
     if (!dryRun) await readBalances(ctx);
   } catch (e) {
