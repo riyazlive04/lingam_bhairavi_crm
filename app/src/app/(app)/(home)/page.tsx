@@ -4,15 +4,15 @@
  * chart and the short lists. Every block only shows when the role can read that module.
  */
 import Link from "@/components/link";
-import { and, desc, eq, gte, ne, notInArray, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, ne, notInArray, sql } from "drizzle-orm";
 import { customerOutstanding, sumAgeing } from "@/lib/billing";
 import {
-  AlertTriangle, BarChart3, Bell, CalendarDays, ClipboardCheck, Clock, FileText, FireExtinguisher, FolderKanban, Info, LineChart,
+  AlertTriangle, BarChart3, Bell, CalendarDays, ClipboardCheck, ClipboardList, FilePlus2, HardHat, Clock, FileText, FireExtinguisher, FolderKanban, Info, LineChart,
   OctagonAlert, PhoneCall, Plus, Receipt, ShoppingCart, Tags, TrendingUp, Truck, Wallet, Warehouse, Wrench, type LucideIcon,
 } from "lucide-react";
 import type { ReactNode } from "react";
 import { getDb, type DB } from "@/db";
-import { agentRuns, alerts, amcContracts, amcVisits, customers, extinguisherAssets, projects, purchaseInvoices, quotations, salesInvoices, vendors } from "@/db/schema";
+import { agentRuns, alerts, amcContracts, amcVisits, customers, extinguisherAssets, projects, purchaseInvoices, quotations, salesInvoices, siteSurveys, vendors } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
 import { canRead, canSeeBuyingCost, canSeeSellingValues, canWrite } from "@/lib/rbac";
 import { ROLES, type Role } from "@/lib/constants";
@@ -22,6 +22,7 @@ import { pendingDeliveryCounts, pendingDeliveryLines, refillsDueByCustomer, topA
 import { projectCosts } from "@/lib/agents/hygiene";
 import { monthlyPnl } from "@/lib/reports";
 import { quoteScope } from "@/lib/record-scope"; // v5 follow-up and control
+import { EDITABLE_QUOTE_STATUSES } from "@/lib/quotations";
 import { ControlStrip } from "./_components/control-strip";
 import { KeepFresh } from "@/components/keep-fresh";
 import { pendingQtyOf } from "@/lib/orders";
@@ -106,6 +107,25 @@ async function approvalKpi(db: DB) {
   return r?.c ?? 0;
 }
 
+/**
+ * v6 next actions along survey -> BOQ -> quotation: surveys waiting for the owner, approved surveys waiting for a BOQ,
+ * BOQs waiting for the engineer, and survey BOQs still in draft waiting for Sales to price and send.
+ */
+async function surveyFlowKpis(db: DB, user: { id: number; role: Role }) {
+  const open = inArray(quotations.status, [...EDITABLE_QUOTE_STATUSES]);
+  const [[sv], [boq], [price]] = await Promise.all([
+    db.select({
+      toApprove: sql<number>`count(*) filter (where ${siteSurveys.status} = 'recommended')`.mapWith(Number),
+      readyForBoq: sql<number>`count(*) filter (where ${siteSurveys.status} = 'approved' and ${siteSurveys.quotationId} is null)`.mapWith(Number),
+    }).from(siteSurveys),
+    db.select({ c: sql<number>`count(*)`.mapWith(Number) }).from(quotations).where(and(open, inArray(quotations.techBoqStatus, ["pending", "rejected"]))),
+    db.select({ c: sql<number>`count(*)`.mapWith(Number) }).from(quotations)
+      .innerJoin(siteSurveys, eq(siteSurveys.quotationId, quotations.id))
+      .where(and(eq(quotations.status, "draft"), ne(quotations.techBoqStatus, "pending"), ne(quotations.techBoqStatus, "rejected"), quoteScope(user))),
+  ]);
+  return { toApprove: sv?.toApprove ?? 0, readyForBoq: sv?.readyForBoq ?? 0, boqToApprove: boq?.c ?? 0, toPrice: price?.c ?? 0 };
+}
+
 /** Preventive AMC visits still scheduled up to 7 days ahead (overdue ones included) on live contracts. */
 async function amcKpi(db: DB, today: string) {
   const [r] = await db
@@ -159,6 +179,11 @@ export default async function Dashboard() {
     profit: money && canRead(role, "reports"),
     approval: role === "admin",
     amc: ["admin", "sales", "engineer"].includes(role),
+    // v6 next actions: owner approves surveys, engineer builds and approves the BOQ, Sales and Operations price it
+    surveyApprove: role === "admin",
+    boqWork: role === "admin" || role === "engineer",
+    boqPrice: money && canWrite(role, "quotations"),
+    surveyWatch: role === "sales" || role === "operations",
   };
   const none = Promise.resolve(null);
 
@@ -184,6 +209,7 @@ export default async function Dashboard() {
     show.approval ? approvalKpi(db) : none,
     show.amc ? amcKpi(db, today) : none,
   ]);
+  const sf = canRead(role, "surveys") || show.boqWork || show.boqPrice ? await surveyFlowKpis(db, user) : null;
   const hoursSaved = n(saved[0]?.m) / 60;
   const firstName = user.name.split(" ")[0];
   const hourIST = Number(new Intl.DateTimeFormat("en-IN", { hour: "numeric", hour12: false, timeZone: "Asia/Kolkata" }).format(new Date()));
@@ -205,6 +231,24 @@ export default async function Dashboard() {
   if (show.approval && approvals != null) focus.push(
     tile("approvals", <Metric icon={ClipboardCheck} label="Awaiting your approval" value={qty(approvals)}
       hint={approvals ? "Quotes waiting before they can be sent" : "No quotes waiting"} tone={approvals ? "warn" : "good"} href="/quotations?approval=pending" />),
+  );
+  if (sf && show.surveyApprove) focus.push(
+    tile("surveys-approve", <Metric icon={ClipboardList} label="Site surveys to approve" value={qty(sf.toApprove)}
+      hint={sf.toApprove ? "Sent by the site engineer for your approval" : "No surveys waiting"} tone={sf.toApprove ? "warn" : "good"} href="/site-surveys?status=recommended" />),
+  );
+  if (sf && show.surveyWatch) focus.push(
+    tile("surveys-owner", <Metric icon={ClipboardList} label="Surveys with the owner" value={qty(sf.toApprove)}
+      hint={sf.readyForBoq ? `${sf.readyForBoq} approved, waiting for the engineer's BOQ` : "Waiting for owner approval"} href="/site-surveys?status=recommended" />),
+  );
+  if (sf && show.boqWork) focus.push(
+    tile("boq-create", <Metric icon={FilePlus2} label="Surveys ready for a BOQ" value={qty(sf.readyForBoq)}
+      hint={sf.readyForBoq ? "Owner approved. Create the BOQ" : "Nothing to create"} tone={sf.readyForBoq ? "warn" : "good"} href="/tech-boq" />),
+    tile("boq-approve", <Metric icon={HardHat} label="BOQs to approve" value={qty(sf.boqToApprove)}
+      hint={sf.boqToApprove ? "Specifications to confirm" : "No BOQs waiting"} tone={sf.boqToApprove ? "warn" : "good"} href="/tech-boq" />),
+  );
+  if (sf && show.boqPrice) focus.push(
+    tile("boq-price", <Metric icon={FileText} label="Survey BOQs to price" value={qty(sf.toPrice)}
+      hint={sf.toPrice ? "Draft quotations from surveys. Price and send" : "None waiting"} tone={sf.toPrice ? "warn" : "good"} href="/quotations?status=draft" />),
   );
   if (show.followups && qk) focus.push(
     tile("followups", <Metric icon={PhoneCall} label="Follow-ups due" value={qty(qk.fuOverdue + qk.fuToday)}
@@ -291,7 +335,8 @@ export default async function Dashboard() {
 
   // work waiting in the focus tiles (follow-ups, approvals, visits, deliveries) also counts, not only alerts
   const waiting = (show.approval && approvals ? approvals : 0) + (show.followups && qk ? qk.fuOverdue + qk.fuToday : 0)
-    + (show.amc && amc ? amc.overdue : 0) + (show.deliveries && pd ? pd.overdue : 0);
+    + (show.amc && amc ? amc.overdue : 0) + (show.deliveries && pd ? pd.overdue : 0)
+    + (sf ? (show.surveyApprove ? sf.toApprove : 0) + (show.boqWork ? sf.readyForBoq + sf.boqToApprove : 0) + (show.boqPrice ? sf.toPrice : 0) : 0);
   const summary = attention.length === 0
     ? waiting > 0
       ? `${waiting} item${waiting === 1 ? "" : "s"} waiting on your list today. Start with the tiles below.`
