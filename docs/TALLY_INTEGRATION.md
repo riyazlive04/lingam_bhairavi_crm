@@ -149,7 +149,8 @@ The connector is a small PowerShell program (`app/public/tally-connector.ps1`) i
   - The 8:00 AM cron hands the daily sync to the PC.
   - A big first sync continues run after run while it is still sending records. Only one run happens at a time.
 - **Progress:** while a sync runs, the Tally page refreshes itself and shows how many steps Tally has answered.
-- **Install:** on Overview press Set up connector. On the Tally PC, right-click the file and choose Run with PowerShell. It copies itself to `%LOCALAPPDATA%\LBE-Tally-Connector` and registers a logon task. Its log is `connector.log` in the same folder. To remove it, run the file with `-Uninstall`.
+- **Install:** on Overview press Set up connector. On the Tally PC, right-click the file and choose Run with PowerShell. It copies itself to `%LOCALAPPDATA%\LBE-Tally-Connector` and registers a task with two triggers: at logon, and a keep-alive every 5 minutes that restarts it if anything stopped it (a running copy is left alone). Its log is `connector.log` in the same folder. To remove it, run the file with `-Uninstall`.
+- **Connector 1.1 (16 Dec 2026):** version 1.0 was started with `powershell.exe -WindowStyle Hidden`, but Windows 11 opens PowerShell in Windows Terminal, which ignores that, so the connector showed as an empty window. On the client's PC it was closed twice and the connector stopped silently ("The Tally PC is offline", then "did not answer in time"). 1.1 starts through `conhost.exe --headless` (no window), adds the keep-alive trigger, writes the reply JSON by hand (PowerShell 5.1 `ConvertTo-Json` escapes `<` and `>` as `<` / `>`, roughly doubling Tally's XML against Vercel's 4.5 MB request limit), and logs replies the CRM refused and Tally answers that took 10 s or more, or were 1 MB or more.
 
 ### Live mode (a Tally address the CRM calls)
 
