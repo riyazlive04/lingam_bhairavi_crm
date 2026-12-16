@@ -2,7 +2,7 @@
 import { publicError } from "@/lib/errors";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db";
 import { items, vendorItems, vendors } from "@/db/schema";
@@ -48,6 +48,9 @@ export async function updateVendor(id: number, fd: FormData) {
   const db = await getDb();
   let target: string;
   try {
+    // Same rule as create: Tally matches ledgers by name, so two vendors may not share one.
+    const dup = await db.select({ id: vendors.id }).from(vendors).where(and(sql`lower(${vendors.name}) = lower(${p.data.name})`, ne(vendors.id, id)));
+    if (dup.length) throw new Error(`A vendor named “${p.data.name}” already exists`);
     const r = await db.update(vendors).set({ ...p.data, systems, active: fd.get("active") === "on" }).where(eq(vendors.id, id)).returning({ id: vendors.id });
     if (!r.length) throw new Error("Vendor not found");
     await audit(db, user.id, "update", "vendor", id, { ...p.data, systems });

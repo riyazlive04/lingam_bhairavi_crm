@@ -3,7 +3,8 @@ import { asc, eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { customers, items, projects, salesInvoiceLines, salesInvoices, salesOrders } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
-import { fmtDate, money, qty, round2 } from "@/lib/format";
+import { daysBetween, fmtDate, money, qty, round2 } from "@/lib/format";
+import { stateFromGstin } from "@/lib/tally/xml";
 import { amountInWords, getCompany } from "@/lib/billing";
 import { getDocPrintBranding } from "@/lib/document-settings";
 import { DocNotes, DocSignature, DocTable, DocTotals, DocumentSheet, GstSummaryTable } from "@/components/patterns";
@@ -52,7 +53,9 @@ export default async function InvoicePrintPage({ params }: { params: Promise<{ i
   if (row.po) facts.push(["Buyer's PO", `${row.po}${row.poDate ? ` dated ${fmtDate(row.poDate)}` : ""}`]);
   if (row.projectName) facts.push(["Project", row.projectName]);
   if (row.site) facts.push(["Site", row.site]);
-  facts.push(["Place of supply", c.state || company.state || "-"], ["Tax", intra ? "CGST + SGST" : "IGST"]);
+  // Place of supply follows the customer GSTIN, the same source as the tax type above (and as Tally), so the two always agree.
+  facts.push(["Place of supply", stateFromGstin(c.gstin) || c.state || company.state || "-"], ["Tax", intra ? "CGST + SGST" : "IGST"]);
+  const termDays = inv.dueDate && inv.invoiceDate ? Math.max(0, daysBetween(inv.invoiceDate, inv.dueDate)) : c.paymentTermsDays;
 
   return (
     <DocumentSheet
@@ -103,7 +106,7 @@ export default async function InvoicePrintPage({ params }: { params: Promise<{ i
       <div data-help="inv-print-terms"><DocNotes title="Terms">
         {inv.notes && <p className="whitespace-pre-line"><strong>Notes:</strong> {inv.notes}</p>}
         {company.bank && <p><strong>Bank details:</strong> {company.bank}</p>}
-        <p>Payment due within {c.paymentTermsDays} days of invoice date. Interest may be charged on overdue amounts. Subject to Hosur jurisdiction. E. &amp; O.E.</p>
+        <p>Payment due {termDays === 0 ? "on the invoice date" : `within ${termDays} day${termDays === 1 ? "" : "s"} of invoice date`}{inv.dueDate ? ` (by ${fmtDate(inv.dueDate)})` : ""}. Interest may be charged on overdue amounts. Subject to Hosur jurisdiction. E. &amp; O.E.</p>
       </DocNotes></div>
 
       <DocSignature company={company.name} signatory={branding.signatory} left="Received by (name and signature)" />

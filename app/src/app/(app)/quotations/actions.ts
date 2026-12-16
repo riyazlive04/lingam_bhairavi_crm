@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { and, asc, eq, inArray, like, or } from "drizzle-orm";
 import { z } from "zod";
+import { PHONE_MESSAGE, isValidPhone } from "@/lib/phone";
 import { getDb } from "@/db";
 import {
   boqTemplates, customers, followUps, priceHistory, projects, quotationLines, quotations, salesOrderLines, salesOrders,
@@ -36,6 +37,7 @@ import { quotationEmailHtml } from "./_lib/email-html";
 
 // ---------------------------------------------------------------- helpers
 const systemKeys = Object.keys(SYSTEMS) as [string, ...string[]];
+const optPhone = z.string().trim().max(30).nullish().refine((v) => !v || isValidPhone(v), PHONE_MESSAGE).transform((v) => (v ? v : null));
 const optText = (max: number) => z.string().trim().max(max).nullish().transform((v) => (v ? v : null));
 const dateStr = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Invalid date");
 const optDate = z.union([dateStr, z.literal("")]).nullish().transform((v) => (v ? v : null));
@@ -52,7 +54,7 @@ function errMsg(e: unknown) {
 /** Only same-app relative paths are allowed as redirect targets. */
 function safeBack(v: FormDataEntryValue | null, fallback: string) {
   const s = typeof v === "string" ? v : "";
-  return /^\/[a-z0-9/_\-?=&%.]*$/i.test(s) && !s.startsWith("//") ? s : fallback;
+  return /^\/[a-z0-9/_\-?=&%.+]*$/i.test(s) && !s.startsWith("//") ? s : fallback;
 }
 function withMsg(path: string, key: "ok" | "err", msg: string) {
   const clean = path.replace(/([?&])(ok|err)=[^&]*/g, "$1").replace(/[?&]+$/, "").replace(/\?&/, "?");
@@ -116,7 +118,7 @@ function approvalPatch(next: ApprovalStatus, prev: string, userId: number) {
 const startSchema = z.object({
   customerId: z.union([idSchema, z.literal("")]).nullish(),
   newName: optText(200),
-  newPhone: optText(30),
+  newPhone: optPhone,
   newEmail: z.union([z.string().trim().email("Invalid customer email").max(160), z.literal("")]).nullish(),
   newCity: optText(80),
   projectName: optText(200),
@@ -502,6 +504,7 @@ async function copyQuotation(userId: number, srcId: number, mode: "revise" | "du
   const db = await getDb();
   const [q] = await db.select().from(quotations).where(eq(quotations.id, srcId));
   if (!q) throw new Error("Quotation not found");
+  await assertQuoteInScope(q); // sales revises or copies only its own quotations
   const lines = await db.select().from(quotationLines).where(eq(quotationLines.quotationId, srcId)).orderBy(asc(quotationLines.sortOrder));
   const pricing = await getPricingSettings(db);
   const today = todayIST();

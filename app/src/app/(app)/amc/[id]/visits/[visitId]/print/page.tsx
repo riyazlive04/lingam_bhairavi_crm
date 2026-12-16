@@ -50,7 +50,7 @@ export default async function VisitReportPrintPage({ params }: { params: Promise
     ["Systems", (c.systems ?? []).map(systemLabel).join(", ") || "-"],
     ["Engineer", `${row.engineerName ?? "-"}${row.engineerPhone ? `, ${row.engineerPhone}` : ""}`],
   ];
-  if (stats.total > 0) facts.push(["Result", `${stats.ok} of ${stats.total} checks OK${stats.notOk ? `, ${stats.notOk} need attention` : ""}`]);
+  if (stats.total > 0) facts.push(["Result", `${stats.ok} of ${stats.total} checks OK${stats.notOk ? `, ${stats.notOk} need${stats.notOk === 1 ? "s" : ""} attention` : ""}`]);
 
   return (
     <>

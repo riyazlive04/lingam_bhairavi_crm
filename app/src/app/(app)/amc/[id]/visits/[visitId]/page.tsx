@@ -43,7 +43,9 @@ export default async function VisitPage({ params, searchParams }: { params: Prom
   const n = siblings.findIndex((s) => s.id === v.id) + 1;
   const contractStatus = effectiveAmcStatus(c.status, c.endDate, today);
   const contractOpen = contractStatus !== "cancelled";
-  const canRecord = acc.write && contractOpen && v.status !== "cancelled";
+  // An engineer works only on their own or unassigned visits (the server refuses the rest), so don't offer the form.
+  const assignedToOther = !acc.manage && v.engineerId != null && v.engineerId !== user.id;
+  const canRecord = acc.write && contractOpen && v.status !== "cancelled" && !assignedToOther;
   const showForm = canRecord && (v.status !== "done" || sp.edit === "1");
   const late = v.status === "scheduled" && v.scheduledDate < today;
   const stats = checklistStats(v.checklist ?? []);
@@ -95,8 +97,9 @@ export default async function VisitPage({ params, searchParams }: { params: Prom
           ) : (
             <input type="hidden" name="engineerId" value={user.id} />
           )}
-          {(acc.manage || v.engineerId !== user.id) && <SubmitButton data-help="amc-visit-take" variant="secondary" className="w-full">{acc.manage ? "Save engineer" : "Take this visit"}</SubmitButton>}
+          {(acc.manage || v.engineerId == null) && <SubmitButton data-help="amc-visit-take" variant="secondary" className="w-full">{acc.manage ? "Save engineer" : "Take this visit"}</SubmitButton>}
           {!acc.manage && v.engineerId === user.id && <p className="text-sm text-ink-soft">This visit is assigned to you.</p>}
+          {assignedToOther && <p className="text-sm text-ink-soft">This visit is assigned to {row.engineerName ?? "another engineer"}. Ask the office to move it to you.</p>}
         </form>
       </SectionCard>
       {v.status === "scheduled" && (
@@ -135,6 +138,9 @@ export default async function VisitPage({ params, searchParams }: { params: Prom
         <>
           <Flash ok={sp.ok} err={sp.err} />
           {late && <Callout tone="danger" title="This visit is overdue">It was planned for {fmtDate(v.scheduledDate)}. Record it now or reschedule it with the site.</Callout>}
+          {assignedToOther && contractOpen && v.status !== "cancelled" && (
+            <Callout tone="info" title={`Assigned to ${row.engineerName ?? "another engineer"}`}>Only the assigned engineer can record this visit. Ask the office to move it to you.</Callout>
+          )}
           {!contractOpen && <Callout tone="warning" title="Contract cancelled">Visits on a cancelled contract cannot be recorded.</Callout>}
         </>
       }
@@ -143,7 +149,7 @@ export default async function VisitPage({ params, searchParams }: { params: Prom
       {showForm && (
         <VisitForm
           contractId={c.id} visitId={v.id} sections={sections} existing={v.checklist ?? []} today={today} doneDate={v.doneDate}
-          engineers={engineerList} engineerId={v.engineerId ?? (user.role === "engineer" ? user.id : null)} canPickEngineer={acc.manage || user.role === "engineer"}
+          engineers={engineerList} engineerId={v.engineerId ?? (user.role === "engineer" ? user.id : null)} canPickEngineer={acc.manage}
           findings={v.status === "done" ? v.findings : null} recommendations={v.recommendations} customerSignoff={v.customerSignoff}
           cancelHref={v.status === "done" ? base : `/amc/${c.id}`}
         />

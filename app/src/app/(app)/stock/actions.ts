@@ -57,8 +57,29 @@ export async function issueToProject(itemId: number, fd: FormData) {
     const cost = await getLatestCost(db, itemId);
     const rate = round2(cost?.rate ?? 0);
     const id = await db.transaction(async (tx) => {
-      const onHand = (await stockPositions(tx, [itemId])).get(itemId)?.onHand ?? 0;
-      if (p.qty > onHand + 1e-9) throw new StockError(`Only ${fmtQty(onHand)} ${it.uom} in stock`);
+      // Stock reserved for this project may be issued; stock reserved for other orders or projects may not.
+      const pos = (await stockPositions(tx, [itemId])).get(itemId) ?? { onHand: 0, reserved: 0, available: 0 };
+      const mine = await tx.select().from(stockAllocations)
+        .where(and(eq(stockAllocations.itemId, itemId), eq(stockAllocations.projectId, p.projectId), eq(stockAllocations.status, "reserved")))
+        .orderBy(stockAllocations.id);
+      const mineQty = mine.reduce((sum, a) => sum + Number(a.qty), 0);
+      const free = Math.min(pos.onHand, pos.available + mineQty);
+      if (p.qty > free + 1e-9) {
+        const held = round2(pos.reserved - mineQty);
+        throw new StockError(`Only ${fmtQty(Math.max(0, free))} ${it.uom} can be issued to ${proj.code}${held > 1e-9 ? ` (${fmtQty(held)} ${it.uom} is reserved for other orders or projects)` : ""}`);
+      }
+      // The issue uses up this project's reservations first, oldest first, so the quantity is not counted twice.
+      let left = p.qty;
+      for (const a of mine) {
+        if (left <= 1e-9) break;
+        if (Number(a.qty) <= left + 1e-9) {
+          await tx.update(stockAllocations).set({ status: "consumed" }).where(eq(stockAllocations.id, a.id));
+          left -= Number(a.qty);
+        } else {
+          await tx.update(stockAllocations).set({ qty: round2(Number(a.qty) - left) }).where(eq(stockAllocations.id, a.id));
+          left = 0;
+        }
+      }
       const [m] = await tx.insert(stockMovements).values({ itemId, qty: -p.qty, type: "issue_project", rate, projectId: p.projectId, date: p.date, notes: p.notes, refType: "manual", createdBy: user.id }).returning({ id: stockMovements.id });
       return m.id;
     });

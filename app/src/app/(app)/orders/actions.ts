@@ -4,9 +4,11 @@ import { redirect } from "next/navigation";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb, type DB } from "@/db";
-import { customers, deliveries, deliveryLines, items, projects, salesInvoices, salesOrderLines, salesOrders, stockAllocations, stockMovements } from "@/db/schema";
+import { customers, deliveries, deliveryLines, items, projects, quotations, salesInvoices, salesOrderLines, salesOrders, stockAllocations, stockMovements } from "@/db/schema";
 import { requireWrite } from "@/lib/auth";
 import { canCreateOrders } from "@/lib/rbac";
+import { canSeeQuote } from "@/lib/record-scope";
+import { customerCredit } from "@/lib/price-controls-server";
 import type { Role } from "@/lib/constants";
 import { audit } from "@/lib/audit";
 import { round2, todayIST } from "@/lib/format";
@@ -62,13 +64,27 @@ export async function createOrder(form: FormData) {
     const h = orderSchema.parse(Object.fromEntries(form));
     const lines = z.array(lineSchema).min(1, "Add at least one line with quantity").parse(JSON.parse(String(form.get("lines") ?? "[]")));
     const db = await getDb();
-    const [cust] = await db.select({ id: customers.id }).from(customers).where(eq(customers.id, h.customerId));
+    const [cust] = await db.select({ id: customers.id, creditLimit: customers.creditLimit }).from(customers).where(eq(customers.id, h.customerId));
     if (!cust) throw new UserError("Customer not found");
+    if (h.quotationId) {
+      // Only a won quotation the user may see becomes an order (sales sees only its own quotations).
+      const [q] = await db.select({ status: quotations.status, preparedBy: quotations.preparedBy, customerId: quotations.customerId })
+        .from(quotations).where(eq(quotations.id, h.quotationId));
+      if (!q || !canSeeQuote(user, q)) throw new UserError("Quotation not found");
+      if (q.status !== "won") throw new UserError("Only a won quotation can become an order. Mark it won first");
+      if (q.customerId !== h.customerId) throw new UserError("The customer does not match the quotation");
+    }
     if (h.projectId) {
       const [p] = await db.select({ customerId: projects.customerId }).from(projects).where(eq(projects.id, h.projectId));
       if (!p) throw new UserError("Project not found");
+      if (p.customerId != null && p.customerId !== h.customerId) throw new UserError("That project belongs to another customer");
     }
     const total = round2(lines.reduce((s, l) => s + l.qty * l.rate, 0));
+    // Same credit rule as Mark won: over the limit only the owner may go ahead (order value here is before GST).
+    const credit = await customerCredit(db, h.customerId, Number(cust.creditLimit ?? 0), total);
+    if (credit.over) {
+      if (user.role !== "admin") throw new UserError("This order takes the customer over their credit limit. Only the owner can confirm it");
+    }
     const created = await db.transaction(async (tx) => {
       const number = await nextNumber(tx as unknown as DB, "sales_order", h.orderDate);
       const [o] = await tx.insert(salesOrders).values({
@@ -82,7 +98,7 @@ export async function createOrder(form: FormData) {
       })));
       return o;
     });
-    await audit(db, user.id, "create", "sales_order", created.id, { number: created.number, lines: lines.length, total, quotationId: h.quotationId });
+    await audit(db, user.id, "create", "sales_order", created.id, { number: created.number, lines: lines.length, total, quotationId: h.quotationId, ...(credit.over ? { creditOverride: true, limit: credit.limit, exposure: credit.exposure } : {}) });
     revalidatePath("/orders");
     target = withMsg(`/orders/${created.id}`, "ok", `Order ${created.number} created`);
   } catch (e) {

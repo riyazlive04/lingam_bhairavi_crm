@@ -1,6 +1,7 @@
 "use client";
 import { useMemo, useState } from "react";
 import { Field, Input, Select, Textarea, cx } from "@/components/ui";
+import { FormRestore, useKeepOnError } from "@/components/form-restore";
 import { FormFooter, FormSection } from "@/components/patterns";
 import { SubmitButton } from "@/components/submit-button";
 import { money } from "@/lib/format";
@@ -44,6 +45,11 @@ export function ContractForm(p: {
   const [value, setValue] = useState("");
   const [freq, setFreq] = useState("quarterly");
   const [visits, setVisits] = useState("4");
+  // A refused save (?err=) brings the whole form back instead of a blank one (form-restore.tsx).
+  useKeepOnError("amc-contract", { customerId, projectId, systems, coverage, scope, scopeEdited, site, start, end, endEdited, value, freq, visits }, (s) => {
+    setCustomerId(s.customerId); setProjectId(s.projectId); setSystems(s.systems); setCoverage(s.coverage); setScope(s.scope); setScopeEdited(s.scopeEdited);
+    setSite(s.site); setStart(s.start); setEnd(s.end); setEndEdited(s.endEdited); setValue(s.value); setFreq(s.freq); setVisits(s.visits);
+  });
 
   const customerProjects = useMemo(() => p.projects.filter((x) => x.customerId === customerId), [p.projects, customerId]);
   const refreshScope = (sys: string[], cov: string) => { if (!scopeEdited) setScope(compose(p.scopeParts, sys, cov)); };
@@ -84,6 +90,7 @@ export function ContractForm(p: {
 
   return (
     <form action={createContract} className="space-y-4">
+      <FormRestore id="amc-contract" />
       <FormSection title="Customer and site" description="Who the contract is with and where the systems are.">
           <Field label="Customer" required>
             <Select data-help="amc-form-customer" name="customerId" required value={customerId || ""} onChange={(e) => onCustomer(Number(e.target.value))}>

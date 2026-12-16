@@ -5,7 +5,7 @@ import { History, LineChart, Pencil, Tag, Users, Warehouse } from "lucide-react"
 import { getDb } from "@/db";
 import { customers, items, priceHistory, purchaseInvoices, quotationLines, quotations, vendorItems, vendors } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
-import { canRead, canSeeVendorRates, canWrite } from "@/lib/rbac";
+import { canRead, canSeeSellingValues, canSeeVendorRates, canWrite } from "@/lib/rbac";
 import { SYSTEMS } from "@/lib/constants";
 import { fmtDate, marginPct, money, money0, pct, qty, todayIST } from "@/lib/format";
 import {
@@ -39,6 +39,8 @@ export default async function ItemDetailPage({ params, searchParams }: { params:
   if (!row) notFound();
   const it = row.it;
   const seeCost = canSeeVendorRates(user.role);
+  // Store and site engineers see neither buying nor selling prices (rbac.ts canSeeSellingValues): no customer rates either.
+  const seeSell = canSeeSellingValues(user.role);
   const write = canWrite(user.role, "items");
   // only render links the viewer can open (avoid landing on /forbidden)
   const can = {
@@ -97,12 +99,12 @@ export default async function ItemDetailPage({ params, searchParams }: { params:
   }
 
   // ------------------------------------------------------------------ tabs (?tab=)
-  const tabIds = ["overview", ...(seeCost ? ["purchases" as const] : []), "sales"] as const;
+  const tabIds = ["overview", ...(seeCost ? ["purchases" as const] : []), ...(seeSell ? ["sales" as const] : [])] as const;
   const tab = activeTab(sp.tab, tabIds);
   const tabItems: TabItem[] = [
     { id: "overview", label: "Overview" },
     ...(seeCost ? [{ id: "purchases", label: <span data-help="item-tab-purchases">Purchase prices</span>, count: purchases.length, alert: stale }] : []),
-    { id: "sales", label: <span data-help="item-tab-sales">Selling prices</span>, count: salesPoints.length },
+    ...(seeSell ? [{ id: "sales", label: <span data-help="item-tab-sales">Selling prices</span>, count: salesPoints.length }] : []),
   ];
   const base = `/items/${it.id}`;
   const systemLabel = SYSTEMS[it.system as keyof typeof SYSTEMS] ?? it.system;
@@ -241,11 +243,10 @@ export default async function ItemDetailPage({ params, searchParams }: { params:
               ...(seeCost ? [["Latest cost", money(cost.rate)] as [string, string]] : []),
               // v5: purchase rate + freight, handling and non-recoverable tax from the latest posted bill (quote cost basis)
               ...(seeCost && it.landedCost != null ? [["Landed cost", money(it.landedCost)] as [string, string]] : []),
-              ["Suggested sell", money(sell)],
-              ["Last sale rate", money(it.lastSaleRate)],
+              ...(seeSell ? [["Suggested sell", money(sell)] as [string, string], ["Last sale rate", money(it.lastSaleRate)] as [string, string]] : []),
               ["Stock available", <span key="a" className={cx(lowStock && "text-danger")}>{qty(stock.available)} {it.uom}</span>],
             ]} />
-            {!seeCost && <p className="mt-3 text-caption text-ink-soft">Buying prices and margins are hidden for your role. Suggested selling rate: {money0(sell)}.</p>}
+            {!seeCost && <p className="mt-3 text-caption text-ink-soft">{seeSell ? <>Buying prices and margins are hidden for your role. Suggested selling rate: {money0(sell)}.</> : "Prices are hidden for your role."}</p>}
           </SectionCard></div>
           {seeCost && (
             <SectionCard title="List price" description="A price you type here is used for new quotations when it is newer than the last purchase invoice. Use it for the supplier's rate of the day.">
@@ -281,9 +282,9 @@ export default async function ItemDetailPage({ params, searchParams }: { params:
             {seeCost && it.landedCost != null && (
               <Metric label="Landed cost" value={money(it.landedCost)} hint="Rate plus freight, handling and non-recoverable tax. Quotations use this as cost" />
             )}
-            <Metric label="Suggested sell" value={money(sell)} hint={seeCost ? `Cost plus ${pct(it.markupPct, 0)} markup` : `Per ${it.uom}`} />
-            <Metric label="Last sale rate" value={money(it.lastSaleRate)}
-              hint={it.lastSaleRate != null ? <>{fmtDate(it.lastSaleDate)}{seeCost && cost.rate ? ` · margin ${pct(marginPct(it.lastSaleRate, cost.rate))}` : ""}</> : "Not sold yet"} />
+            {seeSell && <Metric label="Suggested sell" value={money(sell)} hint={seeCost ? `Cost plus ${pct(it.markupPct, 0)} markup` : `Per ${it.uom}`} />}
+            {seeSell && <Metric label="Last sale rate" value={money(it.lastSaleRate)}
+              hint={it.lastSaleRate != null ? <>{fmtDate(it.lastSaleDate)}{seeCost && cost.rate ? ` · margin ${pct(marginPct(it.lastSaleRate, cost.rate))}` : ""}</> : "Not sold yet"} />}
             <Metric label="Stock available" value={`${qty(stock.available)} ${it.uom}`} href={can.stock ? `/stock/${it.id}` : undefined}
               tone={lowStock ? "bad" : "default"}
               hint={`On hand ${qty(stock.onHand)} · reserved ${qty(stock.reserved)}${it.reorderLevel > 0 ? ` · reorder at ${qty(it.reorderLevel)}` : ""}`} />
@@ -291,7 +292,7 @@ export default async function ItemDetailPage({ params, searchParams }: { params:
           <SectionCard title="Item details">
             <KeyValueGrid columns={3} items={[
               ["Size", it.size], ["Make", it.make], ["UOM", it.uom], ["HSN", it.hsn], ["GST", pct(it.gstRate, 0)],
-              ["Erection rate", seeCost || it.erectionRate ? money(it.erectionRate) : null],
+              ["Erection rate", seeSell && (seeCost || it.erectionRate) ? money(it.erectionRate) : null],
               ...(seeCost ? [["List price", money(it.listPrice)] as [string, string], ["Default markup", pct(it.markupPct, 0)] as [string, string]] : []),
               ["Volatile price", it.volatilePrice ? `Yes, stale after ${STALE_DAYS_VOLATILE} days` : `No, stale after ${STALE_DAYS_DEFAULT} days`],
               { label: "Description", value: it.description, wide: true },
@@ -328,7 +329,7 @@ export default async function ItemDetailPage({ params, searchParams }: { params:
         </>
       )}
 
-      {tab === "sales" && (
+      {tab === "sales" && seeSell && (
         <>
           <div data-help="item-customer-prices"><SectionCard title="Last price by customer" icon={Users} count={customerRows.length} flush
             description={`Quoted and invoiced selling rates, kept separate from purchase prices.${seeCost ? " Margin is against today's latest cost." : ""}`}

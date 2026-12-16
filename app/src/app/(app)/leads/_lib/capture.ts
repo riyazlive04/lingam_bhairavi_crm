@@ -7,6 +7,7 @@ import { audit } from "@/lib/audit";
 import { round2 } from "@/lib/format";
 import { LEAD_INTERESTS, LEAD_SOURCES } from "@/lib/leads";
 import { nextNumber } from "@/lib/sequence";
+import { PHONE_MESSAGE, isValidPhone } from "@/lib/phone";
 import { UserError, zMoney, zOptDate, zOptId, zOptText, zText } from "../../projects/_lib/forms";
 
 const zEmail = z.preprocess((v) => (v === "" || v == null ? undefined : String(v).trim()), z.string().email("Enter a valid email").max(160).optional());
@@ -14,7 +15,7 @@ const zEmail = z.preprocess((v) => (v === "" || v == null ? undefined : String(v
 export const LeadInput = z.object({
   name: zText(200, "Name"),
   company: zOptText(200),
-  phone: zOptText(30),
+  phone: zOptText(30).refine((v) => v == null || isValidPhone(v), PHONE_MESSAGE),
   email: zEmail,
   city: zOptText(80),
   source: z.enum(LEAD_SOURCES, { message: "Choose where the enquiry came from" }),

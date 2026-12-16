@@ -3,6 +3,7 @@ import { getDb } from "@/db";
 import { customers, items, projects, quotationLines, quotations, salesOrders } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
 import { canCreateOrders, canWrite } from "@/lib/rbac";
+import { canSeeQuote, quoteScope } from "@/lib/record-scope";
 import { fmtDate, money0, round2, todayIST } from "@/lib/format";
 import { Button, Field, Flash, Input, LinkButton, Select, Textarea } from "@/components/ui";
 import { Callout, FormFooter, FormPage, FormSection, SectionCard } from "@/components/patterns";
@@ -25,7 +26,7 @@ export default async function NewOrderPage({ searchParams }: { searchParams: Pro
   const [won, custList, projList, itemRows] = await Promise.all([
     db.select({ id: quotations.id, number: quotations.number, projectName: quotations.projectName, grandTotal: quotations.grandTotal, customerName: customers.name, quoteDate: quotations.quoteDate })
       .from(quotations).leftJoin(customers, eq(customers.id, quotations.customerId))
-      .where(eq(quotations.status, "won")).orderBy(desc(quotations.quoteDate)).limit(200),
+      .where(and(eq(quotations.status, "won"), quoteScope(user))).orderBy(desc(quotations.quoteDate)).limit(200),
     db.select({ id: customers.id, name: customers.name, city: customers.city }).from(customers).where(eq(customers.active, true)).orderBy(asc(customers.name)),
     db.select({ id: projects.id, code: projects.code, name: projects.name, customerId: projects.customerId, quotationId: projects.quotationId })
       .from(projects).where(ne(projects.status, "closed")).orderBy(desc(projects.id)).limit(300),
@@ -41,6 +42,8 @@ export default async function NewOrderPage({ searchParams }: { searchParams: Pro
   let existingOrder: { id: number; number: string } | undefined;
   if (quotationId) {
     [quote] = await db.select().from(quotations).where(eq(quotations.id, quotationId));
+    // Only a won quotation the user may see (sales: its own) prefills the order; anything else is "not found".
+    if (quote && (quote.status !== "won" || !canSeeQuote(user, quote))) quote = undefined;
     if (quote) {
       const disc = 1 - Number(quote.discountPct || 0) / 100;
       const ql = await db.select().from(quotationLines)
@@ -65,7 +68,7 @@ export default async function NewOrderPage({ searchParams }: { searchParams: Pro
       notices={
         <>
           <Flash err={sp.err} />
-          {quotationId && !quote && <Callout tone="danger" title="Quotation not found">Pick another won quotation, or enter the order by hand.</Callout>}
+          {quotationId && !quote && <Callout tone="danger" title="Won quotation not found">Only a won quotation can become an order. Pick one from the list, or enter the order by hand.</Callout>}
           {existingOrder && (
             <Callout tone="warning" title={`Order ${existingOrder.number} already exists for this quotation`}
               action={<LinkButton href={`/orders/${existingOrder.id}`} variant="secondary" size="sm">Open {existingOrder.number}</LinkButton>}>

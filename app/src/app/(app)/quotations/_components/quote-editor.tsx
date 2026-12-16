@@ -8,6 +8,7 @@
 import { Fragment, useMemo, useState } from "react";
 import { Link2, Plus, RotateCcw, Search, Trash2 } from "lucide-react";
 import { Button, Field, Input, Select, Textarea, cx, inputClass } from "@/components/ui";
+import { useKeepOnError } from "@/components/form-restore";
 import { Callout, ConfirmButton, FormFooter, FormSection, LineItemsTable, MoneySummary, StatusPill, SummaryRows, li } from "@/components/patterns";
 import { SubmitButton } from "@/components/submit-button";
 import { SYSTEMS } from "@/lib/constants";
@@ -98,6 +99,8 @@ export function QuoteEditor({
   const [onlyQty, setOnlyQty] = useState(false);
   const [find, setFind] = useState("");
   const [addSection, setAddSection] = useState("");
+  // A refused save (?err=) brings the grid back as it was typed (form-restore.tsx).
+  useKeepOnError("quote-grid", { lines, markup, discount, gst }, (s) => { setLines(s.lines); setMarkup(s.markup); setDiscount(s.discount); setGst(s.gst); });
   const catalogById = useMemo(() => new Map(catalog.map((c) => [c.id, c])), [catalog]);
 
   const totals = useMemo(

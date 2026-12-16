@@ -6,11 +6,14 @@ import type { customers } from "@/db/schema";
 type Customer = typeof customers.$inferSelect;
 export const CUSTOMER_TYPES = { customer: "Customer", consultant: "Consultant", builder: "Builder" } as const;
 
-export function CustomerForm({ action, customer, cancelHref, defaultCreditLimit = 0 }: {
+export function CustomerForm({ action, customer, cancelHref, defaultCreditLimit = 0, canSetCreditLimit = false }: {
   action: (fd: FormData) => Promise<void>; customer?: Customer; cancelHref: string;
   /** new customers: the owner's default (Settings › Customers), used when the field is left blank */
   defaultCreditLimit?: number;
+  /** only the owner sets credit limits; others see the limit read-only (the server ignores it from them too) */
+  canSetCreditLimit?: boolean;
 }) {
+  const limitText = (n: number) => (n > 0 ? `₹${n.toLocaleString("en-IN")}` : "No limit");
   return (
     <form action={action} className="space-y-4">
       <FormSection title="Who they are" description="Name, contact and address as printed on quotations and invoices.">
@@ -30,10 +33,14 @@ export function CustomerForm({ action, customer, cancelHref, defaultCreditLimit 
       </FormSection>
       <FormSection title="Credit and reminders" description="Used for due dates, credit checks and automatic payment reminders.">
         <Field label="Payment terms (days)" required><Input name="paymentTermsDays" data-help="customer-payment-terms" type="number" min={0} max={365} required inputMode="numeric" className="text-right" defaultValue={customer?.paymentTermsDays ?? 30} /></Field>
-        <Field label="Credit limit (₹)" hint={customer ? "0 means no limit" : `Leave blank for the default (${defaultCreditLimit > 0 ? `₹${defaultCreditLimit.toLocaleString("en-IN")}` : "no limit"}). 0 means no limit`}>
+        {canSetCreditLimit ? <Field label="Credit limit (₹)" hint={customer ? "0 means no limit" : `Leave blank for the default (${defaultCreditLimit > 0 ? `₹${defaultCreditLimit.toLocaleString("en-IN")}` : "no limit"}). 0 means no limit`}>
           <Input name="creditLimit" data-help="customer-credit-limit" type="number" min={0} step="1" inputMode="numeric" className="text-right"
             defaultValue={customer ? customer.creditLimit : ""} placeholder={customer ? undefined : String(defaultCreditLimit)} />
-        </Field>
+        </Field> : (
+          <Field label="Credit limit" hint="Only the owner can change the credit limit">
+            <Input value={limitText(customer ? Number(customer.creditLimit) : defaultCreditLimit)} readOnly disabled data-help="customer-credit-limit" />
+          </Field>
+        )}
         <label className="flex items-center gap-2 text-sm text-ink sm:col-span-2" data-help="customer-reminders">
           <input type="checkbox" name="autoReminders" defaultChecked={customer?.autoReminders ?? true} className="icon-sm accent-brand-600" />
           Send automatic payment reminders

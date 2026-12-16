@@ -52,7 +52,7 @@ const invLine = z.object({
   gstRate: z.number().min(0).max(28, "GST rate looks wrong"),
 });
 const invHeader = z.object({
-  customerId: z.coerce.number().int().positive("Select a customer"),
+  customerId: z.preprocess((v) => (v === "" || v == null ? undefined : v), z.coerce.number({ message: "Select a customer" }).int().positive("Select a customer")),
   orderId: optId,
   projectId: optId,
   invoiceDate: isoDate,
@@ -190,7 +190,8 @@ export async function recordPayment(form: FormData) {
     if (d.date > todayIST(1)) throw new UserError("Payment date cannot be in the future");
     const db = await getDb();
     const res = await db.transaction(async (tx) => {
-      const [inv] = await tx.select().from(salesInvoices).where(eq(salesInvoices.id, d.invoiceId));
+      // row lock: two payments entered at the same moment cannot both pass the outstanding check
+      const [inv] = await tx.select().from(salesInvoices).where(eq(salesInvoices.id, d.invoiceId)).for("update");
       if (!inv) throw new UserError("Invoice not found");
       if (inv.status === "cancelled" || inv.status === "draft") throw new UserError(`Invoice is ${inv.status}`);
       const due = outstandingOf(inv.total, inv.paidAmount);
@@ -350,7 +351,7 @@ export async function recordVendorPayment(form: FormData) {
     if (d.date > todayIST(1)) throw new UserError("Payment date cannot be in the future");
     const db = await getDb();
     const res = await db.transaction(async (tx) => {
-      const [pi] = await tx.select().from(purchaseInvoices).where(eq(purchaseInvoices.id, d.purchaseInvoiceId));
+      const [pi] = await tx.select().from(purchaseInvoices).where(eq(purchaseInvoices.id, d.purchaseInvoiceId)).for("update");
       if (!pi) throw new UserError("Purchase invoice not found");
       if (pi.status !== "posted") throw new UserError(`This purchase invoice is ${pi.status}. Only posted invoices can be paid`);
       const due = outstandingOf(pi.total, pi.paidAmount);
