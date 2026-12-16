@@ -52,7 +52,8 @@ export default async function SurveyPage({ params, searchParams }: { params: Pro
   const open = status === "draft" || status === "recommended";
   const writable = canWrite(user.role, "surveys");
   const isAdmin = user.role === "admin";
-  const quoteWrite = canWrite(user.role, "quotations");
+  const isEngineer = user.role === "engineer";
+  const quoteWrite = canWrite(user.role, "quotations") || isEngineer; // v6: the engineer starts the BOQ
   const canRemoveFiles = writable && (open || isAdmin);
   const stored = parseRecommendation(s.result);
   const facts = {
@@ -91,10 +92,12 @@ export default async function SurveyPage({ params, searchParams }: { params: Pro
   ) : status === "approved" && writable && quoteWrite ? (
     <form action={createQuotationFromSurvey}>
       <input type="hidden" name="id" value={s.id} />
-      <SubmitButton pendingText="Creating…" data-help="survey-create-quote"><FilePlus2 className="icon-sm" aria-hidden /> Create draft quotation</SubmitButton>
+      <SubmitButton pendingText="Creating…" data-help="survey-create-quote"><FilePlus2 className="icon-sm" aria-hidden /> {isEngineer ? "Create BOQ" : "Create draft quotation"}</SubmitButton>
     </form>
   ) : status === "quoted" && quote && canRead(user.role, "quotations") ? (
     <LinkButton href={`/quotations/${quote.id}`} data-help="survey-open-quote"><FileText className="icon-sm" aria-hidden /> Open quotation {quote.number}</LinkButton>
+  ) : status === "quoted" && quote && isEngineer ? (
+    <LinkButton href={`/tech-boq/${quote.id}`} data-help="survey-open-quote"><FileText className="icon-sm" aria-hidden /> Open BOQ {quote.number}</LinkButton>
   ) : undefined;
   const secondary = (
     <>

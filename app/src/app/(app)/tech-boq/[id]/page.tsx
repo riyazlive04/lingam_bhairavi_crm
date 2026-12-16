@@ -1,8 +1,8 @@
 import type { ReactNode } from "react";
 import { notFound, redirect } from "next/navigation";
-import { eq } from "drizzle-orm";
+import { asc, count, eq } from "drizzle-orm";
 import { getDb } from "@/db";
-import { users } from "@/db/schema";
+import { boqTemplateLines, boqTemplates, items, users } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
 import { canApproveTechBoq, canRead, canReadTechBoq, canWrite } from "@/lib/rbac";
 import { SYSTEMS, type SystemKey } from "@/lib/constants";
@@ -14,6 +14,7 @@ import { DocNotes, DocSignature, DocumentSheet } from "@/components/patterns";
 import { TechBoqPrintTable } from "../../quotations/_components/annexure-print";
 import { OfferTechBoqPanel, type TechBoqLine } from "../../quotations/_components/offer-tech-boq-panel";
 import { loadOfferDocument } from "../../quotations/_lib/offer-document";
+import { TechBoqEditor } from "../../quotations/_components/tech-boq-editor";
 
 export const metadata = { title: "Technical BOQ" };
 
@@ -46,6 +47,16 @@ export default async function TechBoqPage({ params, searchParams }: { params: Pr
   if (q.siteLocation) meta.push(["Site", q.siteLocation]);
   if (q.system) meta.push(["System", SYSTEMS[q.system as SystemKey] ?? q.system]);
   const canQuote = canRead(user.role, "quotations");
+  // v6: the site engineer (and quotation writers) build the BOQ here, from scratch or from a BOQ template
+  const canEditBoq = (canApproveTechBoq(user.role) || canWrite(user.role, "quotations")) && !isQuoteLocked(q);
+  const [templates, itemRows] = canEditBoq
+    ? await Promise.all([
+        db.select({ id: boqTemplates.id, name: boqTemplates.name, lines: count(boqTemplateLines.id) }).from(boqTemplates)
+          .leftJoin(boqTemplateLines, eq(boqTemplateLines.templateId, boqTemplates.id)).where(eq(boqTemplates.active, true))
+          .groupBy(boqTemplates.id, boqTemplates.name).orderBy(asc(boqTemplates.name)),
+        db.select({ name: items.name }).from(items).where(eq(items.active, true)).orderBy(asc(items.name)),
+      ])
+    : [[], []];
 
   return (
     <DocumentSheet
@@ -63,6 +74,10 @@ export default async function TechBoqPage({ params, searchParams }: { params: Pr
           <OfferTechBoqPanel quotationId={id} lines={lines} status={q.techBoqStatus} note={q.techBoqNote} decidedByName={decider?.name ?? null}
             decidedAt={q.techBoqApprovedAt} canFlag={canWrite(user.role, "quotations") || canApproveTechBoq(user.role)} canDecide={canApproveTechBoq(user.role)}
             editable={!isQuoteLocked(q)} from="tech" />
+          {canEditBoq && (
+            <TechBoqEditor quotationId={id} lines={lines.map(({ id: lid, boqRef, description, qty, uom, remarks }) => ({ id: lid, boqRef, description, qty, uom, remarks }))}
+              templates={templates.map((t) => ({ id: t.id, name: t.name, lines: Number(t.lines) }))} itemNames={itemRows.map((r) => r.name)} />
+          )}
         </>
       }
       toolbar={{ backHref: canQuote ? `/quotations/${id}?tab=documents` : "/tech-boq", backLabel: canQuote ? `Back to ${q.number}` : "Technical BOQs" }}

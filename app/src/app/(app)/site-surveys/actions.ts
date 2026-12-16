@@ -385,7 +385,9 @@ export async function createQuotationFromSurvey(form: FormData) {
   const id = idSchema.parse(form.get("id"));
   let target: string;
   try {
-    if (!canWrite(user.role, "quotations")) throw new Error("You do not have permission to create quotations");
+    // v6: the site engineer can start the BOQ too; Sales prices it later
+    const isEngineer = user.role === "engineer";
+    if (!canWrite(user.role, "quotations") && !isEngineer) throw new Error("You do not have permission to create quotations");
     const db = await getDb();
     const s = await loadSurvey(db, id);
     const st = parseSurveyStatus(s.status);
@@ -488,7 +490,7 @@ export async function createQuotationFromSurvey(form: FormData) {
     const qid = await db.transaction(async (tx) => {
       const [q] = await tx.insert(quotations).values({
         number, revision: 0, status: "draft", customerId: customerId!, projectName: s.projectName, siteLocation: s.siteAddress?.slice(0, 200) ?? null,
-        system, quoteDate: today, validUntil: addDays(today, pricing.quoteValidityDays), preparedBy: user.id, markupPct: markup, discountPct: 0,
+        system, quoteDate: today, validUntil: addDays(today, pricing.quoteValidityDays), preparedBy: isEngineer ? (lead?.ownerId ?? null) : user.id, markupPct: markup, discountPct: 0,
         gstPct: pricing.gstPct, terms: company.quoteTerms, notes,
         subtotalSupply: t.supply, subtotalErection: t.erection, costTotal: t.cost, taxAmount: t.tax, grandTotal: t.grand,
       }).returning({ id: quotations.id });
@@ -504,7 +506,10 @@ export async function createQuotationFromSurvey(form: FormData) {
     revalidatePath("/");
     if (lead) revalidatePath(`/leads/${lead.id}`);
     const extra = placeholders ? `. ${placeholders} line${placeholders === 1 ? " has" : "s have"} quantity 1 to be measured` : "";
-    target = withMsg(`/quotations/${qid}`, "ok", `Draft quotation created from ${s.number} with ${rows.length} line${rows.length === 1 ? "" : "s"}${extra}. Check quantities and prices before sending`);
+    if (isEngineer) revalidatePath("/tech-boq");
+    target = isEngineer
+      ? withMsg(`/tech-boq/${qid}`, "ok", `BOQ ${number} created from ${s.number} with ${rows.length} line${rows.length === 1 ? "" : "s"}${extra}. Check the quantities, add or remove lines, then approve it`)
+      : withMsg(`/quotations/${qid}`, "ok", `Draft quotation created from ${s.number} with ${rows.length} line${rows.length === 1 ? "" : "s"}${extra}. Check quantities and prices before sending`);
   } catch (e) {
     target = withMsg(`/site-surveys/${id}`, "err", errMsg(e));
   }

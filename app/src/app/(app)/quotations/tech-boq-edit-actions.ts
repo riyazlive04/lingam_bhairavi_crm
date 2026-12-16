@@ -1,0 +1,134 @@
+"use server";
+/**
+ * v6: the site engineer builds the BOQ. On the Technical BOQ page (no prices) the engineer, the owner and quotation
+ * writers can change quantities, descriptions, units and remarks, remove lines and add new ones. Sales then prices
+ * the new lines on the quotation. Rates already on a line are kept; totals are worked out again, and a price approval
+ * that no longer matches goes back for approval (same rule as editing the quotation).
+ */
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { asc, eq } from "drizzle-orm";
+import { z } from "zod";
+import { getDb } from "@/db";
+import { boqTemplateLines, boqTemplates, items, quotationLines, quotations } from "@/db/schema";
+import { getSession } from "@/lib/auth";
+import { audit } from "@/lib/audit";
+import { publicError } from "@/lib/errors";
+import { round2 } from "@/lib/format";
+import { approvalAfterChange, approvalReasons, computeQuoteTotals, getPricingSettings, parseApprovalStatus } from "@/lib/pricing";
+import { isQuoteLocked } from "@/lib/price-controls";
+import { canApproveTechBoq, canWrite } from "@/lib/rbac";
+import { assertQuoteInScope } from "@/lib/record-scope-server";
+
+const num = (v: FormDataEntryValue | null) => {
+  const n = Number(String(v ?? "").trim());
+  return Number.isFinite(n) ? n : NaN;
+};
+const text = (v: FormDataEntryValue | null, max: number) => String(v ?? "").trim().slice(0, max);
+const idSchema = z.coerce.number().int().positive();
+
+export async function saveTechBoqLines(form: FormData) {
+  const id = idSchema.parse(form.get("id"));
+  const back = `/tech-boq/${id}`;
+  let target: string;
+  try {
+    const u = await getSession();
+    if (!u) throw new Error("Not signed in");
+    if (!canWrite(u.role, "quotations") && !canApproveTechBoq(u.role)) throw new Error("Only the site engineer, Sales, Operations or the owner can change the BOQ");
+    const db = await getDb();
+    const [q] = await db.select().from(quotations).where(eq(quotations.id, id));
+    if (!q) throw new Error("Quotation not found");
+    await assertQuoteInScope(q);
+    if (isQuoteLocked(q)) throw new Error("This quotation has been issued and is locked. Ask Sales to revise it first");
+    const before = await db.select().from(quotationLines).where(eq(quotationLines.quotationId, id)).orderBy(asc(quotationLines.sortOrder), asc(quotationLines.id));
+
+    // existing lines: keep rates, take quantity / description / unit / remarks from the form
+    const kept = [];
+    let removed = 0;
+    for (const l of before) {
+      if (form.get(`del_${l.id}`)) { removed++; continue; }
+      const qty = num(form.get(`qty_${l.id}`));
+      if (!Number.isFinite(qty) || qty < 0) throw new Error(`Enter a quantity of 0 or more for "${l.description.slice(0, 60)}"`);
+      const description = text(form.get(`desc_${l.id}`), 2000) || l.description;
+      kept.push({ ...l, qty: round2(qty), description, uom: text(form.get(`uom_${l.id}`), 20) || l.uom, remarks: text(form.get(`rem_${l.id}`), 1000) || null });
+    }
+    // new lines: matched to the item master by name when possible (so Sales gets the item's rates)
+    const names = form.getAll("new_desc").map((v) => text(v, 2000));
+    const qtys = form.getAll("new_qty");
+    const uoms = form.getAll("new_uom");
+    const rems = form.getAll("new_rem");
+    type NewLine = { description: string; qty: number; uom: string; remarks: string | null; itemId: number | null; erectionRate: number; boqRef: string | null; section: string | null };
+    const added: NewLine[] = [];
+    for (let i = 0; i < names.length; i++) {
+      const description = names[i];
+      if (!description) continue;
+      const qty = num(qtys[i] ?? null);
+      if (!Number.isFinite(qty) || qty <= 0) throw new Error(`Enter a quantity above 0 for the new line "${description.slice(0, 60)}"`);
+      const [item] = await db.select({ id: items.id, uom: items.uom, erectionRate: items.erectionRate }).from(items).where(eq(items.name, description)).limit(1);
+      added.push({
+        description, qty: round2(qty), uom: text(uoms[i] ?? null, 20) || item?.uom || "Nos", remarks: text(rems[i] ?? null, 1000) || null,
+        itemId: item?.id ?? null, erectionRate: item?.erectionRate ?? 0, boqRef: null, section: null,
+      });
+    }
+
+    // a BOQ template: its lines are added below (quantities from the template, the engineer adjusts them after)
+    const tplId = Number(form.get("template") || 0);
+    const fromTemplate: NewLine[] = [];
+    let tplName = "";
+    if (Number.isInteger(tplId) && tplId > 0) {
+      const [tpl] = await db.select({ name: boqTemplates.name }).from(boqTemplates).where(eq(boqTemplates.id, tplId));
+      if (!tpl) throw new Error("That BOQ template was not found");
+      tplName = tpl.name;
+      const tl = await db.select({ l: boqTemplateLines, erectionRate: items.erectionRate }).from(boqTemplateLines)
+        .leftJoin(items, eq(items.id, boqTemplateLines.itemId))
+        .where(eq(boqTemplateLines.templateId, tplId)).orderBy(asc(boqTemplateLines.sortOrder), asc(boqTemplateLines.id));
+      for (const { l, erectionRate } of tl) {
+        const def = Number(l.defaultQty) || 0; // a line is never saved with qty 0: kept at 1 and marked to be measured
+        fromTemplate.push({ description: l.description, qty: def > 0 ? round2(def) : 1, uom: l.uom, remarks: def > 0 ? null : "Quantity to be measured", itemId: l.itemId, erectionRate: erectionRate ?? 0, boqRef: l.boqRef, section: l.section });
+      }
+    }
+    added.push(...fromTemplate);
+
+    const rows = [
+      ...kept.map((l, i) => ({ ...l, sortOrder: i + 1 })),
+      ...added.map((a, j) => ({
+        quotationId: id, sortOrder: kept.length + j + 1, boqRef: a.boqRef, section: a.section, itemId: a.itemId, description: a.description, qty: a.qty, uom: a.uom,
+        costRate: 0, costDate: null, costVendorId: null, costSource: null, supplyRate: 0, erectionRate: a.erectionRate, remarks: a.remarks,
+        specToConfirm: false, lineFloor: null, categoryId: null,
+      })),
+    ];
+    const t = computeQuoteTotals(rows, q.discountPct, q.gstPct);
+    const pricing = await getPricingSettings(db);
+    const needs = approvalReasons(rows, { mode: pricing.approvalMode, minMarginPct: pricing.minMarginPct, discountPct: q.discountPct, gstPct: q.gstPct }).length > 0;
+    const changed = removed > 0 || added.length > 0 || kept.some((l) => {
+      const b = before.find((x) => x.id === l.id)!;
+      return b.qty !== l.qty || b.description !== l.description || b.uom !== l.uom || (b.remarks ?? null) !== l.remarks;
+    });
+    if (!changed) { target = `${back}?ok=${encodeURIComponent("No changes to save")}`; redirect(target); }
+    const prev = parseApprovalStatus(q.approvalStatus);
+    const nextApproval = approvalAfterChange(prev, needs);
+    const approvalPatch = nextApproval === prev ? {} : nextApproval === "pending"
+      ? { approvalStatus: nextApproval, approvalRequestedAt: new Date(), approvalRequestedBy: u.id, approvedBy: null, approvedAt: null, approvalNote: "BOQ changed after approval, needs a fresh approval" }
+      : { approvalStatus: nextApproval, approvedBy: null, approvedAt: null };
+    // the engineer's own change counts as engineering-checked; anyone else's change goes back to the engineer if specs are flagged
+    const techPatch = !canApproveTechBoq(u.role) && q.techBoqStatus === "approved" ? { techBoqStatus: "pending", techBoqApprovedBy: null, techBoqApprovedAt: null } : {};
+
+    await db.transaction(async (tx) => {
+      await tx.update(quotations).set({
+        subtotalSupply: t.supply, subtotalErection: t.erection, costTotal: t.cost, taxAmount: t.tax, grandTotal: t.grand, ...approvalPatch, ...techPatch,
+      }).where(eq(quotations.id, id));
+      await tx.delete(quotationLines).where(eq(quotationLines.quotationId, id));
+      if (rows.length) await tx.insert(quotationLines).values(rows.map(({ id: _drop, ...r }: { id?: number } & Record<string, unknown>) => { void _drop; return { ...r, quotationId: id }; }) as (typeof quotationLines.$inferInsert)[]);
+    });
+    await audit(db, u.id, "update", "quotation", id, { techBoqEdit: { kept: kept.length, removed, added: added.length, template: tplId || null }, by: u.role });
+    revalidatePath(back);
+    revalidatePath(`/quotations/${id}`);
+    revalidatePath("/tech-boq");
+    const unpriced = added.filter((a) => a.itemId == null).length;
+    target = `${back}?ok=${encodeURIComponent(`BOQ saved: ${kept.length + added.length} line${kept.length + added.length === 1 ? "" : "s"}${removed ? `, ${removed} removed` : ""}${added.length ? `, ${added.length} added${unpriced ? ` (${unpriced} not in the item master, Sales will price them)` : ""}` : ""}${tplName ? `, from template "${tplName}" (${fromTemplate.length} lines, check the quantities)` : ""}`)}`;
+  } catch (e) {
+    if (e && typeof e === "object" && "digest" in e && String((e as { digest?: string }).digest).startsWith("NEXT_REDIRECT")) throw e;
+    target = `${back}?err=${encodeURIComponent(publicError(e))}`;
+  }
+  redirect(target);
+}

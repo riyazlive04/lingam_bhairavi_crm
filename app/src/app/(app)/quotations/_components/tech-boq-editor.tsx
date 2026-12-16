@@ -1,0 +1,74 @@
+"use client";
+/**
+ * v6: the site engineer builds the BOQ here (no prices): change quantities, descriptions, units and remarks,
+ * remove lines, add lines by hand or add every line of a BOQ template. Sales prices new lines on the quotation.
+ */
+import { useState } from "react";
+import { ListPlus, Plus } from "lucide-react";
+import { Input, Select } from "@/components/ui";
+import { SectionCard } from "@/components/patterns";
+import { SubmitButton } from "@/components/submit-button";
+import { saveTechBoqLines } from "../tech-boq-edit-actions";
+
+export type EditorLine = { id: number; boqRef: string | null; description: string; qty: number; uom: string; remarks: string | null };
+export type TemplateOption = { id: number; name: string; lines: number };
+
+export function TechBoqEditor({ quotationId, lines, templates, itemNames }: { quotationId: number; lines: EditorLine[]; templates: TemplateOption[]; itemNames: string[] }) {
+  const [extra, setExtra] = useState(1);
+  return (
+    <SectionCard title="Build the BOQ" description="Change quantities, add or remove lines, or add a BOQ template. No prices here: Sales prices new lines on the quotation." icon={ListPlus}>
+      <form action={saveTechBoqLines} className="space-y-4">
+        <input type="hidden" name="id" value={quotationId} />
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[640px] text-sm">
+            <thead>
+              <tr className="text-left text-caption text-ink-soft">
+                <th className="py-1 pr-2">Ref</th><th className="py-1 pr-2">Description</th><th className="w-24 py-1 pr-2">Qty</th>
+                <th className="w-20 py-1 pr-2">Unit</th><th className="py-1 pr-2">Remarks</th><th className="w-16 py-1">Remove</th>
+              </tr>
+            </thead>
+            <tbody>
+              {lines.map((l) => (
+                <tr key={l.id} className="border-t border-line align-top">
+                  <td className="py-1.5 pr-2 text-ink-soft">{l.boqRef ?? ""}</td>
+                  <td className="py-1.5 pr-2"><Input name={`desc_${l.id}`} defaultValue={l.description} maxLength={2000} aria-label="Description" /></td>
+                  <td className="py-1.5 pr-2"><Input name={`qty_${l.id}`} type="number" inputMode="decimal" step="any" min={0} defaultValue={l.qty} aria-label="Quantity" /></td>
+                  <td className="py-1.5 pr-2"><Input name={`uom_${l.id}`} defaultValue={l.uom} maxLength={20} aria-label="Unit" /></td>
+                  <td className="py-1.5 pr-2"><Input name={`rem_${l.id}`} defaultValue={l.remarks ?? ""} maxLength={1000} aria-label="Remarks" /></td>
+                  <td className="py-1.5 text-center"><input type="checkbox" name={`del_${l.id}`} className="mt-2 h-4 w-4 accent-danger" aria-label={`Remove ${l.description}`} /></td>
+                </tr>
+              ))}
+              {Array.from({ length: extra }, (_, i) => (
+                <tr key={`n${i}`} className="border-t border-line align-top bg-surface-2/50">
+                  <td className="py-1.5 pr-2 text-caption text-ink-soft">New</td>
+                  <td className="py-1.5 pr-2"><Input name="new_desc" list="tech-boq-items" placeholder="Item name or description" maxLength={2000} aria-label="New line description" /></td>
+                  <td className="py-1.5 pr-2"><Input name="new_qty" type="number" inputMode="decimal" step="any" min={0} placeholder="0" aria-label="New line quantity" /></td>
+                  <td className="py-1.5 pr-2"><Input name="new_uom" placeholder="Nos" maxLength={20} aria-label="New line unit" /></td>
+                  <td className="py-1.5 pr-2"><Input name="new_rem" maxLength={1000} aria-label="New line remarks" /></td>
+                  <td />
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <datalist id="tech-boq-items">{itemNames.map((n) => <option key={n} value={n} />)}</datalist>
+        </div>
+        <div className="flex flex-wrap items-end gap-3">
+          <button type="button" onClick={() => setExtra((n) => n + 1)} className="inline-flex items-center gap-1.5 rounded-lg border border-line px-3 py-2 text-sm font-medium text-ink hover:bg-surface-2">
+            <Plus className="icon-sm" aria-hidden /> Add a line
+          </button>
+          {templates.length > 0 && (
+            <label className="flex flex-col gap-1 text-sm">
+              <span className="text-caption text-ink-soft">Add all lines of a BOQ template</span>
+              <Select name="template" defaultValue="">
+                <option value="">No template</option>
+                {templates.map((t) => <option key={t.id} value={t.id}>{t.name} ({t.lines} lines)</option>)}
+              </Select>
+            </label>
+          )}
+          <SubmitButton className="ml-auto">Save BOQ</SubmitButton>
+        </div>
+        <p className="text-caption text-ink-soft">Template lines come in with their default quantities; set the real quantities and save again. Lines left at 0 are not printed.</p>
+      </form>
+    </SectionCard>
+  );
+}
