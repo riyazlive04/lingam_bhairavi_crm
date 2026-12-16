@@ -468,7 +468,10 @@ describe("sync engine against the demo Tally (seeded in-memory database)", () =>
     const t = await freshSeededDb();
     try {
       const cfg = await loadTallyConfig(t.db);
-      expect(cfg).toMatchObject({ enabled: true, mode: "demo" });
+      expect(cfg).toMatchObject({ enabled: true, mode: "demo", direction: "pull" });
+      // this test checks sending, so it picks 2-way Tally sync
+      const { saveTallyConfig } = await import("@/lib/tally/config");
+      await saveTallyConfig(t.db, { ...cfg, direction: "both" });
       const seededRuns = await t.db.select().from(schema.tallySyncRuns);
       expect(seededRuns.length).toBe(3);
       expect(seededRuns.some((r) => r.status === "partial")).toBe(true);

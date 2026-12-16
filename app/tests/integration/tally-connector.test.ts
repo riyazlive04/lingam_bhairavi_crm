@@ -21,7 +21,8 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 beforeAll(async () => {
   t = await freshSeededDb();
-  cfg = { ...(await loadTallyConfig(t.db)), enabled: true, mode: "agent", company: "Linga Bhairavi Enterprise", autoSyncMinutes: 60 };
+  // 2-way so the relay test also covers sending; the read-only test below switches to Tally to CRM sync
+  cfg = { ...(await loadTallyConfig(t.db)), enabled: true, mode: "agent", company: "Linga Bhairavi Enterprise", autoSyncMinutes: 60, direction: "both" };
   await saveTallyConfig(t.db, cfg);
 }, 120_000);
 afterAll(async () => { await t?.close(); });

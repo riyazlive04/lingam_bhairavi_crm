@@ -19,8 +19,8 @@ export async function seedTallyDemo(db: DB): Promise<void> {
       ...DEFAULT_TALLY_CONFIG,
       enabled: true,
       mode: "demo",
-      // the practice Tally shows both directions
-      direction: "both",
+      // Tally to CRM sync by default (the owner can pick 2-way Tally sync in Settings)
+      direction: "pull",
       company: "Linga Bhairavi Enterprise",
       startDate: "2026-04-01",
       ledgers: {
