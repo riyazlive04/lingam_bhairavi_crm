@@ -85,7 +85,11 @@ export default async function NbcRulesPage({ searchParams }: { searchParams: Pro
         </div>
       ),
     },
-    { key: "on", header: "Status", card: "badge", cell: (r) => (r.active ? <StatusPill status="active" label="In use" /> : <StatusPill status="inactive" label="Turned off" />) },
+    { key: "on", header: "Status", card: "badge", cell: (r) => {
+      // Optimistic (form-pending.tsx): shows the new state while this row's Turn on / Turn off saves.
+      const pill = (on: boolean) => (on ? <StatusPill status="active" label="In use" /> : <StatusPill status="inactive" label="Turned off" />);
+      return isAdmin ? <><span data-opt-when="idle">{pill(r.active)}</span><span data-opt-when="pending">{pill(!r.active)}</span></> : pill(r.active);
+    } },
     ...NBC_SYSTEMS.map((s): Column<NbcRuleLike> => ({
       key: s.key, header: SHORT[s.key], label: s.label, card: "field", align: "center",
       cell: (r) => { const q = parseRequirements(r.requirements); return cellText(q[s.key], q.notes[s.key], q.conds?.[s.key]); },
@@ -109,8 +113,8 @@ export default async function NbcRulesPage({ searchParams }: { searchParams: Pro
             <input type="hidden" name="id" value={r.id} />
             <input type="hidden" name="active" value={r.active ? "0" : "1"} />
             {r.active
-              ? <ConfirmButton variant="ghost" size="sm" confirm="Turn this row off? Surveys stop using it." confirmLabel="Yes, turn off" pendingText="Saving…">Turn off</ConfirmButton>
-              : <SubmitButton variant="ghost" size="sm" pendingText="Saving…">Turn on</SubmitButton>}
+              ? <ConfirmButton variant="ghost" size="sm" confirm="Turn this row off? Surveys stop using it." confirmLabel="Yes, turn off" pendingText="Saving…" data-opt-flip="">Turn off</ConfirmButton>
+              : <SubmitButton variant="ghost" size="sm" pendingText="Saving…" data-opt-flip="">Turn on</SubmitButton>}
           </form>
         </div>
       ),

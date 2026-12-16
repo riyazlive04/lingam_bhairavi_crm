@@ -9,6 +9,7 @@
 import { useEffect, useId, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import { useFormStatus } from "react-dom";
 import { buttonClass, cx } from "../ui";
+import { isOwnSubmit } from "../form-pending";
 
 type Variant = "primary" | "secondary" | "ghost" | "danger" | "success";
 
@@ -41,6 +42,10 @@ export function ConfirmButton({
   const status = useFormStatus();
   // A client callback is never "pending" on a parent form's submit.
   const pending = onConfirm ? false : status.pending;
+  // Only the submission this button started shows pendingText and the optimistic marker.
+  const mine = !onConfirm && isOwnSubmit(status, formAction, name, value);
+  // data-opt-* markers (form-pending.tsx) given to this button also go on the real submit button.
+  const opt = rest as Record<string, string | undefined>;
   const yesRef = useRef<HTMLButtonElement>(null);
   const firstRef = useRef<HTMLButtonElement>(null);
   const qid = useId();
@@ -80,9 +85,12 @@ export function ConfirmButton({
             ? { type: "button" as const, onClick: () => { onConfirm(); disarm(); } }
             : { type: "submit" as const, name, value, form, formAction, formNoValidate })}
           disabled={pending}
+          data-pending={mine ? "" : undefined}
+          data-opt-flip={opt["data-opt-flip"]}
+          data-opt-remove={opt["data-opt-remove"]}
           className={buttonClass(confirmVariant ?? (variant === "danger" ? "danger" : "primary"), "sm")}
         >
-          {pending ? pendingText : yes}
+          {mine ? pendingText : yes}
         </button>
         {!pending && <button type="button" onClick={disarm} className={buttonClass("ghost", "sm")}>{keepLabel}</button>}
       </span>

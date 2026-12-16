@@ -151,7 +151,7 @@ export default async function ServiceCallsPage({ searchParams }: { searchParams:
                   const showStart = canWork && (col.key === "assigned" || (col.key === "open" && user.role === "engineer"));
                   const startHelp = showStart && r.id === firstStartId ? "sc-start" : undefined;
                   return (
-                    <li key={r.id} data-help={firstCard ? `sc-card-${col.key.replace("_", "-")}` : undefined} className={cx("relative rounded-xl border bg-surface p-3 shadow-xs transition hover:border-line-strong hover:shadow-sm",
+                    <li key={r.id} data-help={firstCard ? `sc-card-${col.key.replace("_", "-")}` : undefined} data-opt-row="" className={cx("relative rounded-xl border bg-surface p-3 shadow-xs transition hover:border-line-strong hover:shadow-sm",
                       late ? "border-danger-line" : "border-line", isMine && "ring-1 ring-brand-500/40")}>
                       <div className="flex items-start justify-between gap-2">
                         <Link href={`/service-calls/${r.id}`} className="min-w-0 text-sm font-semibold text-brand-700 after:absolute after:inset-0 after:rounded-xl hover:underline dark:text-brand-300">{r.number}</Link>
@@ -173,7 +173,7 @@ export default async function ServiceCallsPage({ searchParams }: { searchParams:
                             <input type="hidden" name="id" value={r.id} />
                             <input type="hidden" name="status" value="in_progress" />
                             <input type="hidden" name="back" value="board" />
-                            <SubmitButton data-help={startHelp} variant="secondary" pendingText="Starting…"><Play className="icon-sm" aria-hidden /> {col.key === "open" ? "Take and start" : "Start work"}</SubmitButton>
+                            <SubmitButton data-help={startHelp} variant="secondary" pendingText="Starting…" data-opt-remove=""><Play className="icon-sm" aria-hidden /> {col.key === "open" ? "Take and start" : "Start work"}</SubmitButton>
                           </form>
                         )}
                         {canWork && col.key === "in_progress" && (
