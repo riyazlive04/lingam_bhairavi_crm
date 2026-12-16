@@ -1,4 +1,5 @@
 "use server";
+import { closeBoqReady } from "../tech-boq/_lib/boq-ready";
 import { publicError } from "@/lib/errors";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -357,6 +358,7 @@ export async function markSent(form: FormData) {
     await assertPriceControls(db, q, "mark it as sent"); // v5: floors and discount approval, every role
     const next = q.nextFollowUpDate && q.nextFollowUpDate >= todayIST() ? q.nextFollowUpDate : addDays(todayIST(), 2);
     await db.update(quotations).set({ status: "sent", sentAt: new Date(), nextFollowUpDate: next, issuedAt: q.issuedAt ?? new Date() }).where(eq(quotations.id, id));
+    await closeBoqReady(db, id);
     await audit(db, user.id, "update", "quotation", id, { status: "sent", nextFollowUpDate: next });
     await scheduleQuoteFollowUps(db, id, user.id); // v5: coordinator calls on day 1, 5 and 15
     revalidateQuote(id);
@@ -683,6 +685,7 @@ export async function emailQuotation(form: FormData) {
     if (q.status === "draft") {
       const next = addDays(todayIST(), 2);
       await db.update(quotations).set({ status: "sent", sentAt: new Date(), nextFollowUpDate: q.nextFollowUpDate ?? next, issuedAt: q.issuedAt ?? new Date() }).where(eq(quotations.id, id));
+      await closeBoqReady(db, id);
       extra = " and marked as sent";
       await scheduleQuoteFollowUps(db, id, user.id); // v5: coordinator calls on day 1, 5 and 15
     }

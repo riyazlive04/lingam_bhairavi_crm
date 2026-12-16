@@ -20,7 +20,7 @@ export const isOwnRecordsOnly = (role: Role | undefined) => role === "sales";
 
 /** Extra WHERE for quotation lists (undefined = no limit). Follow-up lists join quotations and use the same scope. */
 export function quoteScope(user: Who): SQL | undefined {
-  return isOwnRecordsOnly(user.role) ? eq(quotations.preparedBy, user.id) : undefined;
+  return isOwnRecordsOnly(user.role) ? or(eq(quotations.preparedBy, user.id), isNull(quotations.preparedBy)) : undefined; // v6: unassigned (engineer's BOQ) visible to all Sales
 }
 
 /** Extra WHERE for lead lists (undefined = no limit). */
@@ -29,7 +29,7 @@ export function leadScope(user: Who): SQL | undefined {
 }
 
 export function canSeeQuote(user: Who, q: { preparedBy: number | null }): boolean {
-  return !isOwnRecordsOnly(user.role) || q.preparedBy === user.id;
+  return !isOwnRecordsOnly(user.role) || q.preparedBy === user.id || q.preparedBy == null;
 }
 
 export function canSeeLead(user: Who, l: { ownerId: number | null; createdBy: number | null }): boolean {

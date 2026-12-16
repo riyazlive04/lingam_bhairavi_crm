@@ -109,7 +109,7 @@ async function approvalKpi(db: DB) {
 
 /**
  * v6 next actions along survey -> BOQ -> quotation: surveys waiting for the owner, approved surveys waiting for a BOQ,
- * BOQs waiting for the engineer, and survey BOQs still in draft waiting for Sales to price and send.
+ * BOQs waiting for the engineer, and BOQs the engineer has saved, waiting for Sales to price and send (open boq_ready alerts).
  */
 async function surveyFlowKpis(db: DB, user: { id: number; role: Role }) {
   const open = inArray(quotations.status, [...EDITABLE_QUOTE_STATUSES]);
@@ -119,9 +119,8 @@ async function surveyFlowKpis(db: DB, user: { id: number; role: Role }) {
       readyForBoq: sql<number>`count(*) filter (where ${siteSurveys.status} = 'approved' and ${siteSurveys.quotationId} is null)`.mapWith(Number),
     }).from(siteSurveys),
     db.select({ c: sql<number>`count(*)`.mapWith(Number) }).from(quotations).where(and(open, inArray(quotations.techBoqStatus, ["pending", "rejected"]))),
-    db.select({ c: sql<number>`count(*)`.mapWith(Number) }).from(quotations)
-      .innerJoin(siteSurveys, eq(siteSurveys.quotationId, quotations.id))
-      .where(and(eq(quotations.status, "draft"), ne(quotations.techBoqStatus, "pending"), ne(quotations.techBoqStatus, "rejected"), quoteScope(user))),
+    db.select({ c: sql<number>`count(*)`.mapWith(Number) }).from(alerts)
+      .where(and(eq(alerts.agent, "boq_ready"), eq(alerts.status, "open"), eq(alerts.assignedRole, user.role))),
   ]);
   return { toApprove: sv?.toApprove ?? 0, readyForBoq: sv?.readyForBoq ?? 0, boqToApprove: boq?.c ?? 0, toPrice: price?.c ?? 0 };
 }
@@ -247,8 +246,8 @@ export default async function Dashboard() {
       hint={sf.boqToApprove ? "Specifications to confirm" : "No BOQs waiting"} tone={sf.boqToApprove ? "warn" : "good"} href="/tech-boq" />),
   );
   if (sf && show.boqPrice) focus.push(
-    tile("boq-price", <Metric icon={FileText} label="Survey BOQs to price" value={qty(sf.toPrice)}
-      hint={sf.toPrice ? "Draft quotations from surveys. Price and send" : "None waiting"} tone={sf.toPrice ? "warn" : "good"} href="/quotations?status=draft" />),
+    tile("boq-price", <Metric icon={FileText} label="BOQs to price" value={qty(sf.toPrice)}
+      hint={sf.toPrice ? "Saved by the site engineer. Price and send" : "None waiting"} tone={sf.toPrice ? "warn" : "good"} href="/alerts" />),
   );
   if (show.followups && qk) focus.push(
     tile("followups", <Metric icon={PhoneCall} label="Follow-ups due" value={qty(qk.fuOverdue + qk.fuToday)}

@@ -19,6 +19,7 @@ import { approvalAfterChange, approvalReasons, computeQuoteTotals, getPricingSet
 import { isQuoteLocked } from "@/lib/price-controls";
 import { canApproveTechBoq, canWrite } from "@/lib/rbac";
 import { assertQuoteInScope } from "@/lib/record-scope-server";
+import { notifyBoqReady } from "../tech-boq/_lib/boq-ready";
 
 const num = (v: FormDataEntryValue | null) => {
   const n = Number(String(v ?? "").trim());
@@ -104,7 +105,14 @@ export async function saveTechBoqLines(form: FormData) {
       const b = before.find((x) => x.id === l.id)!;
       return b.qty !== l.qty || b.description !== l.description || b.uom !== l.uom || (b.remarks ?? null) !== l.remarks;
     });
-    if (!changed) { target = `${back}?ok=${encodeURIComponent("No changes to save")}`; redirect(target); }
+    if (!changed) {
+      if (u.role === "engineer") {
+        try { await notifyBoqReady(db, id, u.name); } catch (e) { console.error("[tech-boq] sales notice failed", e); }
+        revalidatePath("/");
+        target = `${back}?ok=${encodeURIComponent("No changes. Sales has been told the BOQ is ready to price")}`;
+      } else target = `${back}?ok=${encodeURIComponent("No changes to save")}`;
+      redirect(target);
+    }
     const prev = parseApprovalStatus(q.approvalStatus);
     const nextApproval = approvalAfterChange(prev, needs);
     const approvalPatch = nextApproval === prev ? {} : nextApproval === "pending"
@@ -121,11 +129,18 @@ export async function saveTechBoqLines(form: FormData) {
       if (rows.length) await tx.insert(quotationLines).values(rows.map(({ id: _drop, ...r }: { id?: number } & Record<string, unknown>) => { void _drop; return { ...r, quotationId: id }; }) as (typeof quotationLines.$inferInsert)[]);
     });
     await audit(db, u.id, "update", "quotation", id, { techBoqEdit: { kept: kept.length, removed, added: added.length, templates: tplIds }, by: u.role });
+    // hand-off: the engineer's save sends the BOQ to Sales to price (a failed notice must not undo the save)
+    let told = "";
+    if (u.role === "engineer") {
+      try { await notifyBoqReady(db, id, u.name); told = ". Sales has been told to price it"; } catch (e) { console.error("[tech-boq] sales notice failed", e); }
+      revalidatePath("/alerts");
+      revalidatePath("/");
+    }
     revalidatePath(back);
     revalidatePath(`/quotations/${id}`);
     revalidatePath("/tech-boq");
     const unpriced = added.filter((a) => a.itemId == null).length;
-    target = `${back}?ok=${encodeURIComponent(`BOQ saved: ${kept.length + added.length} line${kept.length + added.length === 1 ? "" : "s"}${removed ? `, ${removed} removed` : ""}${added.length ? `, ${added.length} added${unpriced ? ` (${unpriced} not in the item master, Sales will price them)` : ""}` : ""}${tplNames.length ? `, from ${tplNames.join(", ")} (${fromTemplate.length} lines, enter the measured quantities)` : ""}`)}`;
+    target = `${back}?ok=${encodeURIComponent(`BOQ saved: ${kept.length + added.length} line${kept.length + added.length === 1 ? "" : "s"}${removed ? `, ${removed} removed` : ""}${added.length ? `, ${added.length} added${unpriced ? ` (${unpriced} not in the item master, Sales will price them)` : ""}` : ""}${tplNames.length ? `, from ${tplNames.join(", ")} (${fromTemplate.length} lines, enter the measured quantities)` : ""}${told}`)}`;
   } catch (e) {
     if (e && typeof e === "object" && "digest" in e && String((e as { digest?: string }).digest).startsWith("NEXT_REDIRECT")) throw e;
     target = `${back}?err=${encodeURIComponent(publicError(e))}`;

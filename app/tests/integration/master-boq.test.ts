@@ -38,3 +38,18 @@ describe("Master BOQ", () => {
     expect(lines.length).toBe(MASTER_BOQ_TEMPLATES[1].lines.length);
   });
 });
+
+describe("BOQ ready hand-off", () => {
+  it("alerts Sales and Operations once per quotation and closes on send", async () => {
+    const { notifyBoqReady, closeBoqReady } = await import("@/app/(app)/tech-boq/_lib/boq-ready");
+    const [q] = await t.db.select({ id: schema.quotations.id }).from(schema.quotations).limit(1);
+    await notifyBoqReady(t.db, q.id, "Engineer");
+    await notifyBoqReady(t.db, q.id, "Engineer");
+    const open = await t.db.select().from(schema.alerts).where(like(schema.alerts.dedupeKey, `boq-ready:${q.id}:%`));
+    expect(open.map((a) => a.assignedRole).sort()).toEqual(["operations", "sales"]);
+    expect(open.every((a) => a.status === "open")).toBe(true);
+    await closeBoqReady(t.db, q.id);
+    const after = await t.db.select().from(schema.alerts).where(like(schema.alerts.dedupeKey, `boq-ready:${q.id}:%`));
+    expect(after.every((a) => a.status === "done")).toBe(true);
+  });
+});
