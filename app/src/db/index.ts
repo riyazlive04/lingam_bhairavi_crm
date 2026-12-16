@@ -125,6 +125,19 @@ async function upgradeExisting(db: DB) {
   try {
     const { eq } = await import("drizzle-orm");
     const flag = async (key: string) => (await db.select().from(schema.settings).where(eq(schema.settings.key, key)).limit(1))[0]?.value === true;
+    // v6: the client's MASTER BOQ as nine BOQ categories, mapped to the survey systems
+    if (!(await flag("migrations.v6_master_boq_loaded"))) {
+      const { loadMasterBoq } = await import("./seed-master-boq");
+      await loadMasterBoq(db);
+      await db.insert(schema.settings).values({ key: "migrations.v6_master_boq_loaded", value: true })
+        .onConflictDoUpdate({ target: schema.settings.key, set: { value: true } });
+    }
+  } catch (e) {
+    console.error("[db] Master BOQ load failed (boot continues):", e);
+  }
+  try {
+    const { eq } = await import("drizzle-orm");
+    const flag = async (key: string) => (await db.select().from(schema.settings).where(eq(schema.settings.key, key)).limit(1))[0]?.value === true;
     const mark = (key: string) => db.insert(schema.settings).values({ key, value: true })
       .onConflictDoUpdate({ target: schema.settings.key, set: { value: true } });
     const { seedV5Reference, seedV5DemoUsers } = await import("./seed-v5");

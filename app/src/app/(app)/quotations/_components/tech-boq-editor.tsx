@@ -5,7 +5,7 @@
  */
 import { useState } from "react";
 import { ListPlus, Plus } from "lucide-react";
-import { Input, Select } from "@/components/ui";
+import { Input } from "@/components/ui";
 import { SectionCard } from "@/components/patterns";
 import { SubmitButton } from "@/components/submit-button";
 import { saveTechBoqLines } from "../tech-boq-edit-actions";
@@ -16,7 +16,7 @@ export type TemplateOption = { id: number; name: string; lines: number };
 export function TechBoqEditor({ quotationId, lines, templates, itemNames }: { quotationId: number; lines: EditorLine[]; templates: TemplateOption[]; itemNames: string[] }) {
   const [extra, setExtra] = useState(1);
   return (
-    <SectionCard title="Build the BOQ" description="Change quantities, add or remove lines, or add a BOQ template. No prices here: Sales prices new lines on the quotation." icon={ListPlus}>
+    <SectionCard title="Build the BOQ" description="Change quantities, add or remove lines, or add whole categories from the Master BOQ. No prices here: Sales prices new lines on the quotation." icon={ListPlus}>
       <form action={saveTechBoqLines} className="space-y-4">
         <input type="hidden" name="id" value={quotationId} />
         <div className="overflow-x-auto">
@@ -52,22 +52,26 @@ export function TechBoqEditor({ quotationId, lines, templates, itemNames }: { qu
           </table>
           <datalist id="tech-boq-items">{itemNames.map((n) => <option key={n} value={n} />)}</datalist>
         </div>
+        {templates.length > 0 && (
+          <fieldset className="rounded-lg border border-line p-3">
+            <legend className="px-1 text-caption text-ink-soft">Add whole categories (every line of each ticked category is added)</legend>
+            <div className="grid gap-x-4 gap-y-1.5 sm:grid-cols-2 lg:grid-cols-3">
+              {templates.map((t) => (
+                <label key={t.id} className="flex items-start gap-2 text-sm">
+                  <input type="checkbox" name="template" value={t.id} className="mt-0.5 h-4 w-4 accent-brand-600" />
+                  <span>{t.name.replace(/^Master BOQ: /, "")} <span className="text-ink-soft">({t.lines} lines{t.name.startsWith("Master BOQ") ? "" : ", sample"})</span></span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+        )}
         <div className="flex flex-wrap items-end gap-3">
           <button type="button" onClick={() => setExtra((n) => n + 1)} className="inline-flex items-center gap-1.5 rounded-lg border border-line px-3 py-2 text-sm font-medium text-ink hover:bg-surface-2">
             <Plus className="icon-sm" aria-hidden /> Add a line
           </button>
-          {templates.length > 0 && (
-            <label className="flex flex-col gap-1 text-sm">
-              <span className="text-caption text-ink-soft">Add all lines of a BOQ template</span>
-              <Select name="template" defaultValue="">
-                <option value="">No template</option>
-                {templates.map((t) => <option key={t.id} value={t.id}>{t.name} ({t.lines} lines)</option>)}
-              </Select>
-            </label>
-          )}
           <SubmitButton className="ml-auto">Save BOQ</SubmitButton>
         </div>
-        <p className="text-caption text-ink-soft">Template lines come in with their default quantities; set the real quantities and save again. Lines left at 0 are not printed.</p>
+        <p className="text-caption text-ink-soft">Category lines come in at quantity 1, marked &quot;Quantity to be measured&quot;. Enter the measured quantities and save again, and remove the lines that do not apply.</p>
       </form>
     </SectionCard>
   );

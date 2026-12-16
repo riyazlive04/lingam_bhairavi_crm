@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { notFound, redirect } from "next/navigation";
-import { asc, count, eq } from "drizzle-orm";
+import { asc, count, eq, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { boqTemplateLines, boqTemplates, items, users } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
@@ -53,7 +53,7 @@ export default async function TechBoqPage({ params, searchParams }: { params: Pr
     ? await Promise.all([
         db.select({ id: boqTemplates.id, name: boqTemplates.name, lines: count(boqTemplateLines.id) }).from(boqTemplates)
           .leftJoin(boqTemplateLines, eq(boqTemplateLines.templateId, boqTemplates.id)).where(eq(boqTemplates.active, true))
-          .groupBy(boqTemplates.id, boqTemplates.name).orderBy(asc(boqTemplates.name)),
+          .groupBy(boqTemplates.id, boqTemplates.name).orderBy(sql`case when ${boqTemplates.name} like 'Master BOQ:%' then 0 else 1 end`, asc(boqTemplates.id)),
         db.select({ name: items.name }).from(items).where(eq(items.active, true)).orderBy(asc(items.name)),
       ])
     : [[], []];

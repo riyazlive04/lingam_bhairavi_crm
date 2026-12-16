@@ -82,6 +82,14 @@ The office may ask you to do the site survey. It works out the fire protection s
 
 The **AI second opinion** card (button **Get AI opinion**) may list points to measure again. Check them at the site. It never decides which systems are required.
 
+### Create the BOQ (after the owner approves the survey)
+Your home screen shows **Surveys ready for a BOQ** and **BOQs to approve**.
+1. Open **Technical BOQs**. Under **Surveys ready for a BOQ**, click **Create BOQ** (or click **Create BOQ** on the survey itself).
+2. The CRM loads every line of the Master BOQ categories the survey needs: pump house, hydrant, sprinkler, fire alarm and extinguishers. Each line comes in at quantity 1, marked "Quantity to be measured".
+3. In **Build the BOQ**, enter the measured quantities, change units or remarks, tick **Remove** for lines that do not apply, and use **Add a line** for anything extra.
+4. To add another category (PA, CCTV, access control, signage boards), tick it under **Add whole categories** and click **Save BOQ**.
+5. When the BOQ is right, approve it. Sales then prices it and sends the quotation. You never see prices.
+
 ### Fire licence application (Form 3)
 The client files Form 3 (Appendix III) with the Divisional Officer, Fire & Rescue Services. The CRM fills it from the survey.
 1. On the survey, click **Fire licence (Form 3)**. Client, address, occupancy, floors, road width, the recommended systems and the water tank are already filled in.

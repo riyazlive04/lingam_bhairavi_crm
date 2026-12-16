@@ -71,14 +71,14 @@ export async function saveTechBoqLines(form: FormData) {
       });
     }
 
-    // a BOQ template: its lines are added below (quantities from the template, the engineer adjusts them after)
-    const tplId = Number(form.get("template") || 0);
+    // BOQ categories (Master BOQ) / templates: every line of each ticked one is added, to be measured
+    const tplIds = [...new Set(form.getAll("template").map((v) => Number(v)).filter((v) => Number.isInteger(v) && v > 0))];
     const fromTemplate: NewLine[] = [];
-    let tplName = "";
-    if (Number.isInteger(tplId) && tplId > 0) {
+    const tplNames: string[] = [];
+    for (const tplId of tplIds) {
       const [tpl] = await db.select({ name: boqTemplates.name }).from(boqTemplates).where(eq(boqTemplates.id, tplId));
-      if (!tpl) throw new Error("That BOQ template was not found");
-      tplName = tpl.name;
+      if (!tpl) throw new Error("That BOQ category was not found");
+      tplNames.push(tpl.name.replace(/^Master BOQ: /, ""));
       const tl = await db.select({ l: boqTemplateLines, erectionRate: items.erectionRate }).from(boqTemplateLines)
         .leftJoin(items, eq(items.id, boqTemplateLines.itemId))
         .where(eq(boqTemplateLines.templateId, tplId)).orderBy(asc(boqTemplateLines.sortOrder), asc(boqTemplateLines.id));
@@ -120,12 +120,12 @@ export async function saveTechBoqLines(form: FormData) {
       await tx.delete(quotationLines).where(eq(quotationLines.quotationId, id));
       if (rows.length) await tx.insert(quotationLines).values(rows.map(({ id: _drop, ...r }: { id?: number } & Record<string, unknown>) => { void _drop; return { ...r, quotationId: id }; }) as (typeof quotationLines.$inferInsert)[]);
     });
-    await audit(db, u.id, "update", "quotation", id, { techBoqEdit: { kept: kept.length, removed, added: added.length, template: tplId || null }, by: u.role });
+    await audit(db, u.id, "update", "quotation", id, { techBoqEdit: { kept: kept.length, removed, added: added.length, templates: tplIds }, by: u.role });
     revalidatePath(back);
     revalidatePath(`/quotations/${id}`);
     revalidatePath("/tech-boq");
     const unpriced = added.filter((a) => a.itemId == null).length;
-    target = `${back}?ok=${encodeURIComponent(`BOQ saved: ${kept.length + added.length} line${kept.length + added.length === 1 ? "" : "s"}${removed ? `, ${removed} removed` : ""}${added.length ? `, ${added.length} added${unpriced ? ` (${unpriced} not in the item master, Sales will price them)` : ""}` : ""}${tplName ? `, from template "${tplName}" (${fromTemplate.length} lines, check the quantities)` : ""}`)}`;
+    target = `${back}?ok=${encodeURIComponent(`BOQ saved: ${kept.length + added.length} line${kept.length + added.length === 1 ? "" : "s"}${removed ? `, ${removed} removed` : ""}${added.length ? `, ${added.length} added${unpriced ? ` (${unpriced} not in the item master, Sales will price them)` : ""}` : ""}${tplNames.length ? `, from ${tplNames.join(", ")} (${fromTemplate.length} lines, enter the measured quantities)` : ""}`)}`;
   } catch (e) {
     if (e && typeof e === "object" && "digest" in e && String((e as { digest?: string }).digest).startsWith("NEXT_REDIRECT")) throw e;
     target = `${back}?err=${encodeURIComponent(publicError(e))}`;
