@@ -6,7 +6,7 @@ What changes for you: you **no longer need to call suppliers for every price**. 
 
 ## Your first day
 
-1. Open https://lbe-fire-crm.vercel.app and log in with the email and password your admin gave you.
+1. Open https://lingam.sirahagents.com and log in with the email and password your admin gave you.
 2. Read the pop-up. It shows undelivered PO lines and other items that need attention today.
 3. Open **Customers** and check that your regular customers are there, with phone, email and GSTIN.
 4. Open **BOQ templates** and look through the templates for Hydrant, Sprinkler, Fire Alarm, PA and Extinguishers.

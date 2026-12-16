@@ -6,7 +6,7 @@ This guide is for accounts staff (system role **accounts**). You will keep using
 
 ## Your first day
 
-1. Open https://lbe-fire-crm.vercel.app and log in with the email and password your admin gave you.
+1. Open https://lingam.sirahagents.com and log in with the email and password your admin gave you.
 2. Open **Billing & outstanding** and look at the ageing view. This is your main screen.
 3. Open **Customers** and check that each regular customer has an email address, GSTIN and credit days. Reminders depend on these.
 4. Open **Expenses** and look at any vouchers waiting for approval.

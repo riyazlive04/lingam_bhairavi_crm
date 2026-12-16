@@ -6,7 +6,7 @@ The problem this solves: when a customer PO has 10 lines, 9 get delivered and on
 
 ## Your first day
 
-1. Open https://lbe-fire-crm.vercel.app and log in with the email and password your admin gave you.
+1. Open https://lingam.sirahagents.com and log in with the email and password your admin gave you.
 2. Read the pop-up. It lists every PO line that hasn't been delivered yet.
 3. Open **Orders & delivery** and look at the pending lines. Click one order to see its lines and their status.
 4. Record your next real dispatch in the system, following section 1 below.

@@ -6,7 +6,7 @@ Why your entries matter: for each project, the owner wants to know **how much we
 
 ## Your first day
 
-1. Open https://lbe-fire-crm.vercel.app in Chrome on your phone and log in with the email and password your admin gave you.
+1. Open https://lingam.sirahagents.com in Chrome on your phone and log in with the email and password your admin gave you.
 2. Tap the Chrome menu and choose **Add to Home screen**.
 3. Open **Projects** and find the projects you are working on.
 4. Enter today's expense (even a small one) in **Expenses**, following section 1 below, to get used to it.

@@ -4,7 +4,7 @@ Prepared by Sirah Digital for Linga Bhairavi Enterprise, Hosur · 11 December 20
 
 This guide covers every screen in the CRM: what it is for, who uses it, how to use it step by step, and what happens behind the screen. It follows the order of the menu on the left. The screenshots show **demo data** (made-up customers and prices), not your real records.
 
-**Open the CRM:** https://lbe-fire-crm.vercel.app on a laptop or phone.
+**Open the CRM:** https://lingam.sirahagents.com on a laptop or phone.
 
 ## 1. What's built
 
@@ -66,7 +66,7 @@ In the review meeting on 2 December 2026, Jagan, Rajagopal and Ma'am asked for t
 | 21 | 28:26 | Rajagopal | Study material | A printable guide (SOP) for each role in Help, updated for this version. | Ready | 13. Admin, Help and training |
 | 22 | 28:31 | Jagan | Training videos, reusable without calling us each time | A short video for each role in Help, downloadable to share with staff. | Ready | 13. Admin, Help and training |
 | 23 | 28:54 | Jagan | New joiners should get up to speed quickly | A welcome at first login with the role's video, a page tour and the printable guide. "Replay the welcome" is in Help. | Ready | 5. Getting started, The welcome for new joiners |
-| 24 | 29:15 | Jagan | See it live quickly | The CRM is live at https://lbe-fire-crm.vercel.app. Moving to your real data and live Tally follows the items in section 14. | Ready, waiting for you | 14. What we need from you |
+| 24 | 29:15 | Jagan | See it live quickly | The CRM is live at https://lingam.sirahagents.com. Moving to your real data and live Tally follows the items in section 14. | Ready, waiting for you | 14. What we need from you |
 | 25 | 27:16 | Jagan | A similar CRM for a small team in Canada, later | Noted for after this project. | Later | (none) |
 
 **In short:** 25 requests in all:

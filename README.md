@@ -8,7 +8,7 @@ This is the master project record, so start here. It sums up everything we have 
 | Delivered by | Sirah Digital (https://sirahdigital.in/) |
 | Kickoff meeting | 2026-11-20. Recording `kcs-edcx-tez (2026-11-20 16_44 GMT+5_30).mp4` (31 min, Tamil and English), transcribed using Sarvam AI speech-to-text |
 | Client follow-up | 2026-11-26. New asks: returns, AMC, advances, owner approval, BOQ import, P&L and project history (all built in version 2). Clarification meeting requested by the owner's spouse for **Friday 2026-11-28** |
-| Live demo | https://lbe-fire-crm.vercel.app (demo logins below) |
+| Live app | https://lingam.sirahagents.com (demo logins below) |
 | Source | https://github.com/riyazlive04/lingam_bhairavi_crm (every push to `main` deploys to Vercel automatically) |
 | Status | **Version 2.1**: version 2 features plus the full UI rebuild, tested and security-reviewed. We are waiting on some client inputs (see [§8](#8-open-items-and-next-steps)). |
 
@@ -99,7 +99,7 @@ Details, rules, thresholds and assumptions are in [docs/AUTOMATION_AGENTS.md](do
 We estimate a saving of about **50 hours a month** (the assumptions are in the agents document). The bigger win is the losses it prevents: forgotten follow-ups, missed deliveries, quotes priced on old pipe rates, missed refill and AMC renewal revenue and late breakdown calls.
 
 ## 4. Demo
-- URL: https://lbe-fire-crm.vercel.app
+- URL: https://lingam.sirahagents.com
 - Password for all demo users: `Demo@123`
 
 | Email | Role |

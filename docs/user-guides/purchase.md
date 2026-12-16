@@ -6,7 +6,7 @@ Why your entries matter most: **every quotation price comes from the purchase in
 
 ## Your first day
 
-1. Open https://lbe-fire-crm.vercel.app and log in with the email and password your admin gave you.
+1. Open https://lingam.sirahagents.com and log in with the email and password your admin gave you.
 2. Open **Vendors** and check that your regular suppliers are listed, with GSTIN, phone, email and payment terms.
 3. Open **Item & price master** and search for a few items you buy often, such as "pipe ms 80". Look at the size and make on each item.
 4. Pick one recent supplier invoice from your desk and enter it in **Purchase invoices**, following section 1 below.

@@ -6,7 +6,7 @@ This guide is for the proprietors and partners of Linga Bhairavi Enterprise (sys
 
 ## Your first day
 
-1. Open https://lbe-fire-crm.vercel.app on your phone or laptop and log in with the email and password Sirah Digital gave you.
+1. Open https://lingam.sirahagents.com on your phone or laptop and log in with the email and password Sirah Digital gave you.
 2. Read the pop-up that appears. It lists customer PO lines not yet delivered, refills coming up and overdue payments.
 3. Go to **Settings & users** and create one login for each staff member, with the right role.
 4. Fill in your company details and check the pricing defaults (markup, minimum margin, validity, GST and approvals).
