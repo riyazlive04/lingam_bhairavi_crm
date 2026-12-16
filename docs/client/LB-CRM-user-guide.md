@@ -456,10 +456,12 @@ To change an approved survey, open the **…** menu and click **Reopen**, then *
 **Who uses it:** Accounts and Owner.
 
 **How to use it**
-1. **Issue invoice** for delivered orders. **Print** gives the GST tax invoice.
+1. **Issue invoice** for delivered orders. Under **Bill type** pick **With GST** (tax invoice, number like LBE/INV/2026-27/0001) or **Without GST** (bill of supply for exempt or non-GST sales, its own LBE/BOS series, every line at 0%). **Print** gives the GST tax invoice or the "Bill of supply".
 2. **Record payment** when a customer pays; **Record vendor payment** / **Pay bill** for vendors.
 3. **Advances**: **Record advance** with a receipt, later **Apply advance** to an invoice.
 4. Receivables and payables show net due and ageing (0–30, 31–60, 61–90, over 90 days), with Excel download.
+5. **Invoices** and **Payments** have **With GST** and **Without GST** filters, and date filters (Today, This week, This month, any dates).
+6. **GST reports** tab: sales register, receivables, payments received and a monthly summary, each split into with and without GST, for this financial year or any period. **Download Excel** gives all four sheets.
 
 **How it works:** what a customer owes is always net of credit notes and unused advances, the same on every screen. Reminder emails go out for overdue invoices (see Email outbox).
 
@@ -479,41 +481,43 @@ To change an approved survey, open the **…** menu and click **Reopen**, then *
 
 ### Tally sync
 
-**What it is:** sends your CRM entries to Tally so nobody types them twice, and brings receipts entered in Tally back to the CRM.
+**What it is:** links the CRM with your Tally. By default it works **Tally to CRM only**: data comes into the CRM from Tally, and **nothing is ever written to your Tally books**.
 
 **Who uses it:** Accounts and Owner.
 
-**What goes to Tally:** customers and vendors (as ledgers), sales invoices, posted purchase bills, receipts and advances, payments to vendors, credit and debit notes. **Not sent** (enter in Tally yourself): expense vouchers, stock movements, cancelling a document already sent, and applying an advance or credit note.
+**How Tally is reached:** Tally runs on a PC in your office. A small program on that PC, the **LBE Tally Connector**, links it to the CRM.
+- It only makes outgoing secure (HTTPS) calls to the CRM, and only talks to Tally on that same PC. Nothing is opened on your router, and Tally is never put on the internet.
+- While the CRM is read-only, the connector itself also refuses anything that would change your books.
+
+**Settings (checkboxes, owner or accounts can change them any time)**
+- **Turn on Tally sync**: switches all syncing on or off.
+- **Send CRM documents to Tally**: unticked by default. Leave it unticked to keep Tally read-only.
+- **What to bring in from Tally**: tick or untick each kind of data. An unticked item stops at the next sync. Today this covers receipts entered in Tally. Customers, vendors, stock items, invoices, bills, payments and the rest are added as the Tally import is completed.
+- **Automatic sync**: every 15 minutes, 30 minutes, 1 hour (default) or 2 hours, from 7 AM to 9 PM, or daily at 8:00 AM only.
 
 **How to use it**
-1. **Preview sync**: shows exactly what would be sent. Each line is labelled **New in Tally**, **Changes in Tally** or **Receipt from Tally**. Nothing is sent. Works even while sync is off.
-2. **Sync now**: sends everything new or changed. Pressing it twice never creates duplicates.
-3. **Run history**: every run with what was sent and any errors. Each run has **Backup taken …** with **Download**.
-4. **Reconciliation** compares each customer's CRM balance with Tally: **Matches** or **Differs**.
+1. **Overview → LBE Tally Connector** shows **Online** or **Offline**, the PC's name and its last check-in.
+2. **Test connection** lists the company open in Tally.
+3. **Preview sync** shows what a sync would do, and changes nothing.
+4. **Sync now** works from any computer logged in to the CRM, as long as the Tally PC is on with Tally open. While it runs, the page shows how many steps are done and updates by itself.
+5. **Run history** lists every run and any errors. **Reconciliation** compares each customer's CRM balance with Tally: **Matches** or **Differs**.
 
-**How it works**
-- Every morning at 8:00 AM the sync runs on its own (when **Turn on Tally sync** is ticked in **Settings**).
-- **Before anything is sent, a backup is taken.** If the backup fails, nothing is sent. The backup holds the Tally balances before the run and every record the run created or changed. It is not a copy of your Tally books, so keep taking your normal Tally backup too.
-- Today it runs in **Demo mode (practice Tally)**, so nothing reaches your real books. It switches to your Tally once the 9 details arrive and a test company has been checked by your accountant.
+**If the Tally PC is off:** the card shows **Offline**, and the sync runs when the PC is back on.
 
-<!-- shots: user-guide-shots/tally-overview.jpg = Tally sync: Preview sync and Sync now | user-guide-shots/tally-preview.jpg = Preview: what Sync now would do -->
-
-<!-- shots: user-guide-shots/tally-history.jpg = Run history with "Backup taken" and Download -->
+<!-- shots: user-guide-shots/tally-overview.jpg = Tally sync: connector card, Preview sync and Sync now -->
 
 ### Tally: How to connect
 
-**What it is:** the setup steps for your IT person, the same as the "Connecting your CRM to Tally" document we sent.
+**What it is:** the one-time setup on the Tally PC (about 5 minutes).
 
-**How to use it:** open **Tally sync**, tab **How to connect**.
-1. Check with your Tally cloud provider that port 9000 can be reached (do this first).
-2. In TallyPrime: **F1 Help → Settings → Connectivity**, set **TallyPrime acts as** to **Both**, port **9000**, and **Enable ODBC = Yes**. (Tally ERP 9 steps are also shown.)
-3. Keep Tally open with the company loaded at 8 AM.
-4. Put a password-protected gateway in front of Tally. An IP allow list alone is not enough.
-5. Take a Tally backup and give us a test company first.
-
-**What we need from you** lists the 9 details: Tally edition, where Tally runs, company name and start date, ledger names, GST ledger per rate, stock or accounts only, voucher types and numbering, whether ledger names match the CRM, and a test company.
-
-<!-- shots: user-guide-shots/tally-connect.jpg = How to connect | user-guide-shots/tally-connect-2.jpg = What we need from you: the 9 details -->
+1. In TallyPrime: **F1 Help → Settings → Connectivity**, set **TallyPrime acts as** to **Both** and the port to **9000**. Restart Tally and open the company.
+2. In the CRM, open **Tally sync → Settings**:
+   - choose **Mode: This office PC (LBE Tally Connector)**
+   - enter the company name exactly as Tally shows it
+   - tick **Turn on Tally sync** and save
+3. On **Overview**, press **Set up connector**. Copy the downloaded file to the Tally PC, right-click it and choose **Run with PowerShell**. It installs itself and starts whenever that Windows user logs in.
+4. Within a few seconds the connector shows **Online**. Press **Test connection**, then **Sync now**.
+5. Delete the downloaded file afterwards: it holds that PC's private key. **Remove connector** on the Overview tab cuts it off at once.
 
 ### Email outbox
 

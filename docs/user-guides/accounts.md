@@ -163,6 +163,7 @@ If Tally runs on a PC in the office, use **Mode: This office PC (LBE Tally Conne
 2. The **LBE Tally Connector** card shows **Online** within a few seconds.
 3. **Sync now** works from any computer logged in to the CRM, as long as the Tally PC is on with Tally open. While it runs, the page shows how many steps are done and updates by itself.
 4. **Automatic sync** (Settings) runs every hour by default, from 7 AM to 9 PM.
+5. **Read-only by default:** **Send CRM documents to Tally** is unticked, so the CRM only brings data in from Tally and never writes to your books. Under **What to bring in from Tally**, untick anything you want to stop.
 
 ### Settings (once, with your IT person)
 - The **Settings** tab holds the Tally address, the company name exactly as in Tally, the ledger names and what to sync. Ledger names must match Tally letter for letter.
