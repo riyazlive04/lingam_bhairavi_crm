@@ -17,6 +17,8 @@ export { schema };
 
 type RawExec = (sql: string) => Promise<void>;
 type RawQuery = (sql: string, params?: unknown[]) => Promise<{ rows: Record<string, unknown>[] }>;
+/** Runs fn on ONE database connection (a session advisory lock must be taken and released on the same connection). */
+type OnOneConnection = <T>(fn: (exec: RawExec, query: RawQuery) => Promise<T>) => Promise<T>;
 
 const g = globalThis as unknown as { __lbeDb?: Promise<DB> };
 
@@ -24,7 +26,7 @@ export function isDemoDatabase() {
   return !process.env.DATABASE_URL;
 }
 
-async function connect(): Promise<{ db: DB; exec: RawExec; query: RawQuery }> {
+async function connect(): Promise<{ db: DB; exec: RawExec; query: RawQuery; session: OnOneConnection }> {
   if (process.env.DATABASE_URL) {
     const { Pool, neonConfig } = await import("@neondatabase/serverless");
     if (typeof WebSocket !== "undefined") neonConfig.webSocketConstructor = WebSocket;
@@ -35,6 +37,14 @@ async function connect(): Promise<{ db: DB; exec: RawExec; query: RawQuery }> {
       db,
       exec: async (sql) => { await pool.query(sql); },
       query: async (sql, params) => { const r = await pool.query(sql, params as unknown[]); return { rows: r.rows }; },
+      session: async (fn) => {
+        const client = await pool.connect();
+        try {
+          return await fn(async (sql) => { await client.query(sql); }, async (sql, params) => ({ rows: (await client.query(sql, params as unknown[])).rows }));
+        } finally {
+          client.release();
+        }
+      },
     };
   }
   const { PGlite } = await import("@electric-sql/pglite");
@@ -51,25 +61,47 @@ async function connect(): Promise<{ db: DB; exec: RawExec; query: RawQuery }> {
     db,
     exec: async (sql) => { await client.exec(sql); },
     query: async (sql, params) => { const r = await client.query(sql, params as unknown[]); return { rows: r.rows as Record<string, unknown>[] }; },
+    session: async (fn) => fn(async (sql) => { await client.exec(sql); }, async (sql, params) => { const r = await client.query(sql, params as unknown[]); return { rows: r.rows as Record<string, unknown>[] }; }),
   };
 }
 
-async function migrate(exec: RawExec, query: RawQuery) {
-  await exec(`CREATE TABLE IF NOT EXISTS __migrations (name text PRIMARY KEY, applied_at timestamptz DEFAULT now())`);
-  // advisory lock so concurrent cold starts don't race (no-op cost on PGlite)
-  await exec(`SELECT pg_advisory_lock(424242)`);
-  try {
-    const done = new Set((await query(`SELECT name FROM __migrations`)).rows.map((r) => String(r.name)));
-    for (const m of MIGRATIONS) {
-      if (done.has(m.name)) continue;
-      for (const stmt of m.sql.split("--> statement-breakpoint")) {
-        if (stmt.trim()) await exec(stmt);
-      }
-      await query(`INSERT INTO __migrations(name) VALUES ($1)`, [m.name]);
+const MIGRATION_LOCK = 424242;
+const LOCK_WAIT_MS = 60_000;
+
+/**
+ * Applies pending migrations. Fast path: nothing pending, no lock at all (almost every cold start).
+ * Otherwise the advisory lock is taken and released on ONE connection (a pooled query per statement could take the
+ * lock on one connection and "release" it on another, leaving every later cold start waiting forever: 16 Dec 2026),
+ * and never waits more than a minute for another instance.
+ */
+async function migrate(session: OnOneConnection) {
+  await session(async (exec, query) => {
+    await exec(`CREATE TABLE IF NOT EXISTS __migrations (name text PRIMARY KEY, applied_at timestamptz DEFAULT now())`);
+    const pending = async () => {
+      const done = new Set((await query(`SELECT name FROM __migrations`)).rows.map((r) => String(r.name)));
+      return MIGRATIONS.filter((m) => !done.has(m.name));
+    };
+    if (!(await pending()).length) return;
+    const until = Date.now() + LOCK_WAIT_MS;
+    let locked = false;
+    while (!locked) {
+      locked = (await query(`SELECT pg_try_advisory_lock(${MIGRATION_LOCK}) AS ok`)).rows[0]?.ok === true;
+      if (locked) break;
+      if (!(await pending()).length) return; // another instance finished them
+      if (Date.now() > until) throw new Error("Database migrations are locked by another server for over a minute");
+      await new Promise((r) => setTimeout(r, 500));
     }
-  } finally {
-    await exec(`SELECT pg_advisory_unlock(424242)`);
-  }
+    try {
+      for (const m of await pending()) {
+        for (const stmt of m.sql.split("--> statement-breakpoint")) {
+          if (stmt.trim()) await exec(stmt);
+        }
+        await query(`INSERT INTO __migrations(name) VALUES ($1)`, [m.name]);
+      }
+    } finally {
+      await exec(`SELECT pg_advisory_unlock(${MIGRATION_LOCK})`);
+    }
+  });
 }
 
 /** One-off version 2 steps for databases created before v2. Guarded by settings keys; never blocks boot. */
@@ -183,8 +215,8 @@ async function upgradeExisting(db: DB) {
 }
 
 async function init(): Promise<DB> {
-  const { db, exec, query } = await connect();
-  await migrate(exec, query);
+  const { db, query, session } = await connect();
+  await migrate(session);
   const { rows } = await query(`SELECT count(*)::int AS n FROM users`);
   if (Number(rows[0]?.n ?? 0) === 0) {
     const { seed } = await import("./seed");

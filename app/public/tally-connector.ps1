@@ -61,6 +61,14 @@ if ($Uninstall) {
 # ------------------------------------------------------------------ install (default when you run the file)
 if (-not $Run) {
   if ($Key -like '__*') { Write-Host 'This file has no connector key. Download it again from the CRM (Tally sync page).' -ForegroundColor Red; Read-Host 'Press Enter to close'; exit 1 }
+  # pasted into a PowerShell window instead of run as a file: nothing to copy, so the installed task would point at nothing
+  if (-not $PSCommandPath) {
+    Write-Host 'Please do not paste this script into PowerShell. Run the downloaded file instead:' -ForegroundColor Red
+    Write-Host '  Right-click LBE-Tally-Connector.ps1 > Run with PowerShell' -ForegroundColor Yellow
+    Write-Host '  or in PowerShell:  powershell -ExecutionPolicy Bypass -File "$env:USERPROFILE\Downloads\LBE-Tally-Connector.ps1"' -ForegroundColor Yellow
+    Read-Host 'Press Enter to close'
+    exit 1
+  }
   Write-Host 'Installing the LBE Tally Connector...' -ForegroundColor Cyan
   New-Item -ItemType Directory -Force -Path $AppDir | Out-Null
   if ($PSCommandPath -ne $Installed) { Copy-Item -Path $PSCommandPath -Destination $Installed -Force }
