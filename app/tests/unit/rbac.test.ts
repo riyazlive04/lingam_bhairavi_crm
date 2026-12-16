@@ -124,7 +124,6 @@ describe("moduleForPath", () => {
     expect(moduleForPath("/")).toBe("dashboard");
     expect(moduleForPath("/billing/invoices/3")).toBe("billing");
     expect(moduleForPath("/alerts")).toBe("agents");
-    expect(moduleForPath("/meeting-notes/new")).toBe("meetings");
     expect(moduleForPath("/purchases")).toBe("purchases");
     expect(moduleForPath("/purchasesX")).toBeNull();
     expect(moduleForPath("/unknown")).toBeNull();

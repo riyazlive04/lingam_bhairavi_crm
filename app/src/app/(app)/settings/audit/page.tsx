@@ -19,7 +19,6 @@ const ENTITY_LINK: Record<string, (id: number) => string> = {
   expense: (id) => `/expenses/${id}`,
   extinguisher_asset: (id) => `/refills/${id}`,
   refill_service: (id) => `/refills/${id}`,
-  meeting_note: (id) => `/meeting-notes/${id}`,
   quotation: (id) => `/quotations/${id}`,
   sales_order: (id) => `/orders/${id}`,
   purchase_invoice: (id) => `/purchases/${id}`,

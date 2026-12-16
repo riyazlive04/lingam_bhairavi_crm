@@ -3,7 +3,7 @@ import type { HelpScreen, HelpStep } from "../types";
 
 /**
  * Help content for Home, Projects & site (projects, expenses), Service (AMC, service calls, refills),
- * Automation (alerts, agents) and Admin (meeting notes, settings).
+ * Automation (alerts, agents) and Admin (settings).
  * Step targets are data-help ids on those pages. Maintainer: Sirah Digital.
  */
 
@@ -24,7 +24,6 @@ const AMC_FIELD: Role[] = ["admin", "sales", "engineer"];
 const AMC_MANAGERS: Role[] = ["admin", "sales"];
 const REFILL_READERS: Role[] = ["admin", "sales", "engineer", "accounts", "operations"];
 const REFILL_WRITERS: Role[] = ["admin", "sales", "engineer"];
-const MEETING_READERS: Role[] = ["admin", "sales", "operations"];
 const ADMIN: Role[] = ["admin"];
 
 // ---------------------------------------------------------------- capture paths
@@ -35,7 +34,6 @@ const FIRST_CONTRACT = "{first:/amc|/amc/\\d+}";
 const FIRST_DUE_VISIT = "{first:/alerts?agent=amc_service|/amc/\\d+/visits/\\d+}";
 const FIRST_CALL = "{first:/service-calls|/service-calls/\\d+}";
 const FIRST_ASSET = "{first:/refills|/refills/\\d+}";
-const FIRST_NOTE = "{first:/meeting-notes|/meeting-notes/\\d+}";
 
 export const projectsServiceAdminScreens: HelpScreen[] = [
   // ================================================================ HOME
@@ -1299,198 +1297,6 @@ export const projectsServiceAdminScreens: HelpScreen[] = [
           look("agents-params", "These numbers decide when an alert is raised."),
           click("agents-save-params", "Tap Save settings after changing a number."),
           click("agents-toggle", "Tap Turn off to pause an agent."),
-        ],
-      },
-    ],
-  },
-
-  // ================================================================ MEETING NOTES
-  {
-    route: "/meeting-notes",
-    title: "Meeting notes",
-    intro: "Living, versioned notes from client meetings. Every edit keeps the previous version.",
-    topics: [
-      {
-        id: "meetings-find",
-        title: "Find a meeting note",
-        summary: "Search by title, attendees or summary.",
-        roles: MEETING_READERS,
-        captureAs: "sales",
-        capturePath: "/meeting-notes",
-        steps: [
-          look("meetings-search", "Search by title, attendee or summary, then Apply."),
-          look("meetings-table", "Open actions shows what is still pending."),
-          click("meetings-table", "Tap a title to open the note."),
-        ],
-      },
-      {
-        id: "meetings-record",
-        title: "Record a new meeting",
-        summary: "Write up the meeting and its action items.",
-        roles: ADMIN,
-        captureAs: "admin",
-        capturePath: "/meeting-notes",
-        steps: [
-          click("meetings-new", "Tap New meeting note."),
-          type("meeting-title", "Demo review of projects and expenses", "Give the meeting a title.", "/meeting-notes/new"),
-          type("meeting-summary", "- Agreed the expense approval flow", "Write the summary.", "/meeting-notes/new"),
-          click("meeting-add-action", "Tap Add action item for each follow-up.", "/meeting-notes/new"),
-          look("meeting-save", "Tap Save meeting note.", "/meeting-notes/new"),
-        ],
-      },
-    ],
-  },
-  {
-    route: "/meeting-notes/new",
-    title: "New meeting note",
-    intro: "Write up a meeting: who was there, the summary, decisions, open questions and action items.",
-    topics: [
-      {
-        id: "meetings-new-note",
-        title: "Write up a meeting",
-        summary: "Fill in the details and paste your raw notes or transcript.",
-        roles: ADMIN,
-        captureAs: "admin",
-        capturePath: "/meeting-notes/new",
-        steps: [
-          type("meeting-title", "Site review with ABC Foods", "Type the meeting title."),
-          click("meeting-date", "Check the meeting date."),
-          type("meeting-attendees", "Ravi, Priya, Karthik", "List who was there."),
-          type("meeting-summary", "- Hydrant line testing next week", "Write the summary. Lists with a dash work."),
-          type("meeting-decisions", "- D-01: Weekly site visits", "Note any decisions."),
-          type("meeting-transcript", "Raw notes from the meeting", "Paste the transcript or rough notes."),
-          look("meeting-save", "Tap Save meeting note."),
-        ],
-      },
-      {
-        id: "meetings-action-items",
-        title: "Add action items with owners",
-        summary: "List each follow-up with who does it and by when.",
-        roles: ADMIN,
-        captureAs: "admin",
-        capturePath: "/meeting-notes/new",
-        steps: [
-          click("meeting-add-action", "Tap Add action item."),
-          type("meeting-action-text", "Send revised quote", "Write what needs to happen."),
-          type("meeting-action-owner", "Priya", "Enter who owns it."),
-          click("meeting-action-due", "Pick the due date."),
-          look("meeting-carry-forward", "Open items from the last note can carry forward."),
-        ],
-      },
-    ],
-  },
-  {
-    route: "/meeting-notes/[id]",
-    title: "Meeting note",
-    intro: "One meeting note with its action items and every earlier version.",
-    topics: [
-      {
-        id: "meetings-tick-action",
-        title: "Tick off a done action item",
-        summary: "Mark follow-ups done as they are finished.",
-        roles: ADMIN,
-        captureAs: "admin",
-        capturePath: FIRST_NOTE,
-        steps: [
-          look("meeting-actions", "Open items show their owner and due date."),
-          click("meeting-action-toggle", "Tap the box to mark an item done."),
-          look(null, "Overdue items are flagged in red."),
-        ],
-      },
-      {
-        id: "meetings-update-after",
-        title: "Update notes after the next meeting",
-        summary: "Saving creates a new version. The old one stays in the history.",
-        roles: ADMIN,
-        captureAs: "admin",
-        capturePath: FIRST_NOTE,
-        steps: [
-          click("meeting-update", "Tap Update notes."),
-          type("meeting-decisions", "- D-02: Approve vouchers weekly", "Add the new decisions.", `${FIRST_NOTE}/edit`),
-          type("meeting-change-summary", "Updated after the demo", "Say what changed.", `${FIRST_NOTE}/edit`),
-          look("meeting-save-version", "Tap Save as the new version.", `${FIRST_NOTE}/edit`),
-        ],
-      },
-      {
-        id: "meetings-versions",
-        title: "See older versions and download a note",
-        summary: "Read any earlier version, or keep a copy as a Markdown file.",
-        roles: MEETING_READERS,
-        captureAs: "sales",
-        capturePath: FIRST_NOTE,
-        steps: [
-          look("meeting-revisions", "Every saved change is listed here."),
-          click("meeting-revision-link", "Tap a link to see how the note looked before."),
-          click("meeting-download", "Tap Download Markdown to keep a copy."),
-          click("meeting-transcript-toggle", "Tap Show transcript to read the raw notes."),
-        ],
-      },
-    ],
-  },
-  {
-    route: "/meeting-notes/[id]/edit",
-    title: "Update meeting note",
-    intro: "Edit the note after the next meeting. Saving creates a new version and keeps the old one.",
-    topics: [
-      {
-        id: "meetings-edit-version",
-        title: "Save a new version of a note",
-        summary: "Change any section and describe what changed.",
-        roles: ADMIN,
-        captureAs: "admin",
-        capturePath: `${FIRST_NOTE}/edit`,
-        steps: [
-          type("meeting-summary", "- Testing done, handover next week", "Update the summary."),
-          type("meeting-questions", "- Q-02: Who signs the handover?", "Add any open questions."),
-          type("meeting-change-summary", "Updated after the site visit", "Say what changed in one line."),
-          look("meeting-save-version", "Tap Save as the new version."),
-        ],
-      },
-      {
-        id: "meetings-edit-actions",
-        title: "Close or add action items",
-        summary: "Tick finished items and add new follow-ups.",
-        roles: ADMIN,
-        captureAs: "admin",
-        capturePath: `${FIRST_NOTE}/edit`,
-        steps: [
-          click("meeting-action-done", "Tick an item that is finished."),
-          click("meeting-add-action", "Tap Add action item for a new follow-up."),
-          type("meeting-change-summary", "A-03 closed, new action added", "Say what changed."),
-          look("meeting-save-version", "Tap Save as the new version."),
-        ],
-      },
-    ],
-  },
-  {
-    route: "/meeting-notes/[id]/revisions/[revId]",
-    title: "Meeting note version",
-    intro: "A read-only copy of how the note looked before a change was saved.",
-    topics: [
-      {
-        id: "meetings-read-snapshot",
-        title: "Read an older version",
-        summary: "See what the note said before someone changed it.",
-        roles: MEETING_READERS,
-        captureAs: "sales",
-        capturePath: FIRST_NOTE,
-        steps: [
-          click("meeting-revision-link", "Open an older version from Revision history."),
-          look("meeting-snapshot-notice", "This box says who changed it and when."),
-          look("meeting-snapshot-actions", "Action items as they stood back then."),
-        ],
-      },
-      {
-        id: "meetings-back-to-current",
-        title: "Go back to the current version",
-        summary: "Old versions are read-only. Make changes on the current note.",
-        roles: MEETING_READERS,
-        captureAs: "sales",
-        capturePath: FIRST_NOTE,
-        steps: [
-          click("meeting-revision-link", "Open an older version from Revision history."),
-          click("meeting-open-current", "Tap Open current version."),
-          look(null, "Use Update notes there to make changes."),
         ],
       },
     ],

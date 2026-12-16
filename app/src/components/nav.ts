@@ -5,7 +5,7 @@
  */
 import {
   LayoutDashboard, FileText, PhoneCall, ListChecks, Truck, FolderKanban, Receipt, ShoppingCart, Package,
-  Building2, Users, Warehouse, FireExtinguisher, Wallet, Bot, Mail, NotebookPen, Settings, Bell, LifeBuoy, Undo2,
+  Building2, Users, Warehouse, FireExtinguisher, Wallet, Bot, Mail, Settings, Bell, LifeBuoy, Undo2,
   ClipboardList, Wrench, LineChart, FileSpreadsheet, HandCoins, Headset, Menu,
   Inbox, Ruler, Lightbulb, RefreshCw, ShieldCheck, ClipboardCheck,
   type LucideIcon,
@@ -66,7 +66,6 @@ export const NAV: NavGroup[] = [
     { href: "/agents", label: "Automation agents", icon: Bot, module: "agents", keywords: "rules automation", hideFor: ["coordinator"] },
   ] },
   { id: "admin", group: "Admin", items: [
-    { href: "/meeting-notes", label: "Meeting notes", icon: NotebookPen, module: "meetings", keywords: "minutes" },
     { href: "/security", label: "Security checks", icon: ShieldCheck, module: "security", keywords: "security audit login vulnerability" },
     { href: "/settings", label: "Settings & users", icon: Settings, module: "settings", keywords: "configuration users" },
     { href: "/help", label: "Help", icon: LifeBuoy, module: null, keywords: "manual how to guide support" },

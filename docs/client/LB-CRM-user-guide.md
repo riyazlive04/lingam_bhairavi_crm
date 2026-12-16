@@ -33,7 +33,7 @@ This guide covers every screen in the CRM: what it is for, who uses it, how to u
 | AMC, Service calls, Refills | Contracts and visits, breakdown calls, refill reminders 45/30/15/2 days before | Live |
 | Alerts and automation agents | Fifteen morning checks that turn into alerts | Live |
 | Security checks | Daily check, daily summary email, weekly all-clear | Live |
-| Meeting notes, Settings & users, Help | Notes with history, users and roles, audit log, videos and SOPs | Live |
+| Settings & users, Help | Users and roles, audit log, videos and SOPs | Live |
 
 ## 2. What you asked for on 2 December, and where it stands
 
@@ -103,7 +103,6 @@ Each person logs in with their own email. The menu shows only the screens their 
 | Tally sync | Change | – | – | Change | – | – |
 | Projects | Change | See | See | See | Change | – |
 | AMC, Service calls, Refills | Change | Change | – | See | Change | – |
-| Meeting notes | Change | See | – | – | – | – |
 | Security checks, Settings & users | Change | – | – | – | – | – |
 
 - **Buying prices and margins** are shown to Owner, Sales, Purchase and Accounts. Site Engineers and Store never see them.
@@ -641,9 +640,7 @@ To change an approved survey, open the **…** menu and click **Reopen**, then *
 
 <!-- shots: user-guide-shots/rules-top.jpg = NBC rule table, with the TNFRS (Tamil Nadu) rows -->
 
-### Meeting notes, Settings & users, Audit log
-
-**Meeting notes:** minutes with every older version kept. Owner changes; Sales can read.
+### Settings & users, Audit log
 
 **Settings & users** (Owner only)
 1. **Users**: one login per person with the right role. Never share logins.

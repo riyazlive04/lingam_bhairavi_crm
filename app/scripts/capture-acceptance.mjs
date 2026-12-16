@@ -113,7 +113,6 @@ const SHOTS = [
   { id: "agents", path: "/agents" },
   { id: "expenses", path: "/expenses" },
   { id: "audit", path: "/settings/audit" },
-  { id: "meeting-notes", path: "/meeting-notes" },
   { id: "customer", path: "/customers/1" },
   { id: "system", path: "/settings/system" },
   {

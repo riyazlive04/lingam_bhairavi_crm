@@ -72,11 +72,7 @@ After a big round of data entry, use **Run now** on the **Automation agents** pa
 | Pricing defaults and agent thresholds | Once | They drive every quotation |
 | Weekly review of missed entries | Every week | This is the biggest single factor in whether the system succeeds |
 
-## 6. Meeting notes
-
-Open **Meeting notes** (under **Admin**) to record decisions from customer and vendor meetings and from internal reviews, with action items linked to a customer or project.
-
-## 7. New in version 2
+## 6. New in version 2
 
 ### Quote approval
 Choose how approvals work in **Settings & users**, under **Approval before sending**: **Off**, **Only below minimum margin** (the default) or **All quotations**. When a quote has waited for your approval for more than a day, you get the alert "Quote X awaiting your approval". Open the quote, then approve or reject it with a short note.
@@ -101,7 +97,7 @@ The automation agents now include the **AMC & Service** agent, which reminds the
 ### Printouts and screens
 Every printout (quotation, invoice, challan, purchase order, credit and debit notes, receipts and AMC reports) now uses the same A4 layout. When you delete or cancel something, the button asks you to confirm right there on the page. If you prefer to see more rows on screen, switch the table density to compact.
 
-## 8. New in version 4
+## 7. New in version 4
 
 ### Approving a site survey
 Sales or the site engineer answers the survey at the building. The rule table then lists the fire protection systems needed. You make the final decision.

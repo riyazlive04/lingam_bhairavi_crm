@@ -43,7 +43,7 @@ describe.skipIf(!BASE)("HTTP smoke (E2E_BASE_URL)", () => {
 
   const ADMIN_PAGES = [
     "/", "/quotations", "/quotations/new", "/orders", "/items", "/items?view=matrix", "/purchases/new", "/projects",
-    "/expenses/new", "/refills", "/billing", "/agents", "/alerts", "/meeting-notes", "/settings",
+    "/expenses/new", "/refills", "/billing", "/agents", "/alerts", "/settings",
     "/customers", "/vendors", "/stock", "/boq-templates", "/follow-ups", "/expenses", "/purchases", "/emails",
     "/billing/invoices", "/billing/receivables", "/billing/payables", "/billing/payments",
   ];
@@ -56,7 +56,7 @@ describe.skipIf(!BASE)("HTTP smoke (E2E_BASE_URL)", () => {
 
   const ROLE_HOME: Record<Role, string[]> = {
     admin: ["/"],
-    sales: ["/", "/quotations", "/quotations/new", "/customers", "/follow-ups", "/refills", "/meeting-notes", "/orders"],
+    sales: ["/", "/quotations", "/quotations/new", "/customers", "/follow-ups", "/refills", "/orders"],
     purchase: ["/", "/purchases", "/purchases/new", "/items", "/vendors", "/stock", "/boq-templates"],
     accounts: ["/", "/billing", "/billing/receivables", "/expenses", "/purchases", "/quotations"],
     engineer: ["/", "/projects", "/expenses/new", "/refills", "/orders", "/stock"],
