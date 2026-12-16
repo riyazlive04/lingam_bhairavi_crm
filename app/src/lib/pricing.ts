@@ -28,6 +28,8 @@ export type PricingSettings = {
   gstPct: number;
   quoteValidityDays: number;
   approvalMode: ApprovalMode;
+  /** v6: quotations whose grand total is below this amount (INR) skip the owner's approval; 0 = always check */
+  noApprovalBelow: number;
   /** v5 */
   discountTiers: DiscountTiers;
   /** v5: false = sales may not give any discount on their own */
@@ -39,7 +41,7 @@ export type PricingSettings = {
 };
 
 export const DEFAULT_PRICING: PricingSettings = {
-  defaultMarkupPct: 40, minMarginPct: 15, gstPct: 18, quoteValidityDays: 30, approvalMode: "below_margin",
+  defaultMarkupPct: 40, minMarginPct: 15, gstPct: 18, quoteValidityDays: 30, approvalMode: "below_margin", noApprovalBelow: 0,
   discountTiers: { ...DEFAULT_DISCOUNT_TIERS }, salesDiscountEnabled: true, targetMarginPct: 12, defaultFixedOverhead: 0,
 };
 
@@ -61,6 +63,7 @@ export function parsePricingSettings(raw: unknown): PricingSettings {
     gstPct: num(o.gstPct, DEFAULT_PRICING.gstPct, 0, 100),
     quoteValidityDays: Math.round(num(o.quoteValidityDays, DEFAULT_PRICING.quoteValidityDays, 1, 3650)),
     approvalMode: parseApprovalMode(o.approvalMode),
+    noApprovalBelow: num(o.noApprovalBelow, 0, 0, 1e10),
     discountTiers: parseDiscountTiers(o.discountTiers),
     salesDiscountEnabled: typeof o.salesDiscountEnabled === "boolean" ? o.salesDiscountEnabled : DEFAULT_PRICING.salesDiscountEnabled,
     targetMarginPct: num(o.targetMarginPct, DEFAULT_PRICING.targetMarginPct, -100, 100),
@@ -244,8 +247,15 @@ export type ApprovalLine = { qty: number; supplyRate: number; erectionRate?: num
  *   under the minimum (a big discount can push a healthy quote under).
  * - mode "off": never.
  */
-export function approvalReasons(lines: readonly ApprovalLine[], opts: { mode: ApprovalMode; minMarginPct: number; discountPct?: number; gstPct?: number }): string[] {
+export function approvalReasons(lines: readonly ApprovalLine[], opts: { mode: ApprovalMode; minMarginPct: number; discountPct?: number; gstPct?: number; noApprovalBelow?: number }): string[] {
   if (opts.mode === "off") return [];
+  // v6: small quotations (grand total under the owner's limit) go straight to the client; lines with no price are still caught
+  if ((opts.noApprovalBelow ?? 0) > 0) {
+    const live = lines.filter((l) => Number(l.qty) > 0);
+    const t = computeQuoteTotals(live.map((l) => ({ qty: l.qty, supplyRate: l.supplyRate, erectionRate: l.erectionRate ?? 0, costRate: l.costRate ?? 0 })), opts.discountPct ?? 0, opts.gstPct ?? 0);
+    const unpriced = live.filter((l) => !(Number(l.supplyRate) > 0) && !(Number(l.erectionRate ?? 0) > 0)).length;
+    if (t.grand < opts.noApprovalBelow! && !unpriced) return [];
+  }
   if (opts.mode === "all") return ["All quotations need approval before sending"];
   const active = lines.filter((l) => Number(l.qty) > 0);
   const below = active.filter((l) => linePriceWarning(l, opts.minMarginPct) === "below_cost").length;

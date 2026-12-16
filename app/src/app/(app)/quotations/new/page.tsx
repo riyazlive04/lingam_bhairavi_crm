@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { ChevronRight, FileSpreadsheet, UserPlus } from "lucide-react";
-import { asc, eq } from "drizzle-orm";
+import { asc, eq, inArray } from "drizzle-orm";
 import { getDb } from "@/db";
 import { boqTemplates, customers } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
@@ -20,7 +20,7 @@ import { refillGridLines, templateGridLines } from "../_lib/grid";
 export const metadata = { title: "New quotation" };
 
 type SP = {
-  step?: string; customerId?: string; templateId?: string; markup?: string; validity?: string;
+  step?: string; customerId?: string; templateId?: string; cats?: string; markup?: string; validity?: string;
   projectName?: string; site?: string; err?: string; ok?: string; source?: string; assetIds?: string;
   /** Leads (v3): set by "Create quotation" on a lead; carried to step 2 and read by saveQuotation to link the new quotation. */
   leadId?: string;
@@ -43,6 +43,8 @@ export default async function NewQuotationPage({ searchParams }: { searchParams:
   const pricing = await getPricingSettings(db);
   const customerId = posInt(sp.customerId);
   const templateId = posInt(sp.templateId);
+  // v6: Sales can skip the site survey and build the BOQ from whole Master BOQ categories (?cats=1,2,3)
+  const catIds = [...new Set((sp.cats ?? "").split(",").map((x) => posInt(x.trim())).filter((x): x is number => x != null))].slice(0, 20);
   // v5: only buying-cost roles choose the markup; everyone else quotes at the default
   const markup = canSeeBuyingCost(user.role) ? numIn(sp.markup, pricing.defaultMarkupPct, 0, 500) : pricing.defaultMarkupPct;
   const validity = Math.round(numIn(sp.validity, pricing.quoteValidityDays, 1, 365));
@@ -60,21 +62,22 @@ export default async function NewQuotationPage({ searchParams }: { searchParams:
     const showCost = canSeeBuyingCost(user.role);
     const [catalog, tmplLines, refillLines, company, customerPrices] = await Promise.all([
       loadCatalog(db, { withCost: showCost, markupPct: markup }),
-      tmpl ? templateGridLines(db, tmpl.id, markup, showCost) : Promise.resolve([]),
+      Promise.all([...(tmpl ? [tmpl.id] : []), ...catIds.filter((c) => c !== tmpl?.id)].map((tid) => templateGridLines(db, tid, markup, showCost))).then((x) => x.flat()),
       refillGridLines(db, cust.id, refillAssetIds, markup, showCost),
       getCompanySettings(db),
       customerLastPrices(db, cust.id),
     ]);
     const lines = [...refillLines, ...tmplLines];
+    const catNames = catIds.length ? (await db.select({ name: boqTemplates.name }).from(boqTemplates).where(inArray(boqTemplates.id, catIds))).map((c) => c.name.replace(/^Master BOQ: /, "")) : [];
     const today = todayIST();
     const back = `/quotations/new?${new URLSearchParams(Object.entries(sp).filter(([k, v]) => k !== "err" && k !== "ok" && typeof v === "string") as [string, string][]).toString()}`;
-    const step1 = `/quotations/new?${new URLSearchParams({ customerId: String(cust.id), ...(templateId ? { templateId: String(templateId) } : {}), ...(posInt(sp.leadId) ? { leadId: String(posInt(sp.leadId)) } : {}) }).toString()}`;
+    const step1 = `/quotations/new?${new URLSearchParams({ customerId: String(cust.id), ...(templateId ? { templateId: String(templateId) } : {}), ...(catIds.length ? { cats: catIds.join(",") } : {}), ...(posInt(sp.leadId) ? { leadId: String(posInt(sp.leadId)) } : {}) }).toString()}`;
     return (
       <FormPage
         width="wide"
         eyebrow="Step 2 of 2"
         title="Enter quantities"
-        subtitle={<>{cust.name}{tmpl ? <> · {tmpl.name}</> : " · blank quotation"}. Only lines with a quantity are saved.</>}
+        subtitle={<>{cust.name}{tmpl ? <> · {tmpl.name}</> : null}{catNames.length ? <> · {catNames.join(", ")}</> : null}{!tmpl && !catNames.length ? " · blank quotation" : null}. Only lines with a quantity are saved.</>}
         back={{ href: step1, label: "Back to step 1" }}
         notices={<Flash err={sp.err} />}
       >
@@ -95,6 +98,7 @@ export default async function NewQuotationPage({ searchParams }: { searchParams:
           canChangeMarkup={showCost}
           today={today}
           approvalMode={pricing.approvalMode}
+          noApprovalBelow={pricing.noApprovalBelow}
           cancelHref={step1}
           customerPrices={customerPrices}
         />
@@ -105,10 +109,11 @@ export default async function NewQuotationPage({ searchParams }: { searchParams:
   // ------------------------------------------------------------ step 1: customer / project / template
   const [custs, templates] = await Promise.all([
     db.select({ id: customers.id, name: customers.name, city: customers.city }).from(customers).where(eq(customers.active, true)).orderBy(asc(customers.name)),
-    db.select({ id: boqTemplates.id, name: boqTemplates.name, system: boqTemplates.system }).from(boqTemplates).where(eq(boqTemplates.active, true)).orderBy(asc(boqTemplates.system), asc(boqTemplates.name)),
+    db.select({ id: boqTemplates.id, name: boqTemplates.name, system: boqTemplates.system }).from(boqTemplates).where(eq(boqTemplates.active, true)).orderBy(asc(boqTemplates.id)),
   ]);
   const bySystem = new Map<string, typeof templates>();
-  for (const t of templates) bySystem.set(t.system, [...(bySystem.get(t.system) ?? []), t]);
+  const masterCats = templates.filter((t) => t.name.startsWith("Master BOQ:"));
+  for (const t of templates) if (!t.name.startsWith("Master BOQ:")) bySystem.set(t.system, [...(bySystem.get(t.system) ?? []), t]);
 
   return (
     <FormPage
@@ -157,14 +162,28 @@ export default async function NewQuotationPage({ searchParams }: { searchParams:
           </details>
         </FormSection>
 
-        <FormSection title="Project and BOQ" description="Every line of the template appears in the next step. Lines left at zero are not saved.">
+        <FormSection title="Project and BOQ" description="Every line of the chosen categories or template appears in the next step. Lines left at zero are not saved.">
           <Field label="Project name">
             <Input name="projectName" maxLength={200} defaultValue={sp.projectName} data-help="quote-project-name" placeholder="For example: hydrant and sprinkler for new warehouse" />
           </Field>
           <Field label="Site location">
             <Input name="siteLocation" maxLength={200} defaultValue={sp.site} data-help="quote-site-location" placeholder="For example: SIPCOT Phase II, Hosur" />
           </Field>
-          <Field label="Standard BOQ template" className="sm:col-span-2">
+          {masterCats.length > 0 && (
+            <fieldset className="sm:col-span-2 rounded-lg border border-line p-3" data-help="quote-master-categories">
+              <legend className="px-1 text-sm font-medium">Master BOQ categories (no site survey needed)</legend>
+              <p className="mb-2 text-caption text-ink-soft">Tick the categories this client needs. Every line of each one appears in the next step; enter quantities and prices there.</p>
+              <div className="grid gap-x-4 gap-y-1.5 sm:grid-cols-2 lg:grid-cols-3">
+                {masterCats.map((t) => (
+                  <label key={t.id} className="flex items-center gap-2 text-sm">
+                    <input type="checkbox" name="cat" value={t.id} defaultChecked={catIds.includes(t.id)} className="h-4 w-4 accent-brand-600" />
+                    {t.name.replace(/^Master BOQ: /, "")}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+          )}
+          <Field label="Sample BOQ template (optional)" className="sm:col-span-2">
             <Select name="templateId" defaultValue={templateId ?? ""} data-help="quote-template-select">
               <option value="">Blank quotation (add items yourself)</option>
               {[...bySystem.entries()].map(([sys, list]) => (

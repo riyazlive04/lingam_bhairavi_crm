@@ -1040,6 +1040,19 @@ export const surveyFiles = pgTable("survey_files", {
   createdAt: ts(),
 }, (t) => [index("survey_files_survey_idx").on(t.surveyId)]);
 
+/** v6: sketches, drawings and photos on a quotation / BOQ (the site engineer's sketch). List queries must not select `data`. */
+export const quotationFiles = pgTable("quotation_files", {
+  id: serial("id").primaryKey(),
+  quotationId: integer("quotation_id").notNull().references(() => quotations.id, { onDelete: "cascade" }),
+  name: varchar("name", { length: 160 }).notNull(),
+  /** sniffed from the bytes: application/pdf | image/jpeg | image/png | image/webp */
+  mime: varchar("mime", { length: 40 }).notNull(),
+  size: integer("size").notNull(),
+  data: bytea("data").notNull(),
+  uploadedBy: integer("uploaded_by"),
+  createdAt: ts(),
+}, (t) => [index("quotation_files_quotation_idx").on(t.quotationId)]);
+
 /** Vendor documents on a purchase order (quote, signed PO, delivery challan, test certificate). v4. List queries must not select `data`. */
 export const purchaseOrderFiles = pgTable("purchase_order_files", {
   id: serial("id").primaryKey(),

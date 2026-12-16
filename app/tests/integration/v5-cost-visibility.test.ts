@@ -57,13 +57,13 @@ describe("migration 0008_v5_pricing_controls", () => {
     expect(m).toBeDefined();
     expect(m!.sql).not.toMatch(/\bDROP\b|\bRENAME\b|ALTER COLUMN/i);
   });
-  it("0010_v5_amc_visit_calls, 0011_v6_bill_of_supply 0012_v6_tally_connector and 0013_v6_session_version only add", () => {
-    for (const name of ["0010_v5_amc_visit_calls.sql", "0011_v6_bill_of_supply.sql", "0012_v6_tally_connector.sql", "0013_v6_session_version.sql"]) {
+  it("0010_v5_amc_visit_calls, 0011_v6_bill_of_supply 0012_v6_tally_connector 0013_v6_session_version and 0014_v6_quotation_files only add", () => {
+    for (const name of ["0010_v5_amc_visit_calls.sql", "0011_v6_bill_of_supply.sql", "0012_v6_tally_connector.sql", "0013_v6_session_version.sql", "0014_v6_quotation_files.sql"]) {
       const m = MIGRATIONS.find((x) => x.name === name)!;
       expect(m).toBeTruthy();
       expect(m.sql).not.toMatch(/\bDROP\b|\bRENAME\b|ALTER COLUMN/i);
     }
-    expect(MIGRATIONS[MIGRATIONS.length - 1].name).toBe("0013_v6_session_version.sql");
+    expect(MIGRATIONS[MIGRATIONS.length - 1].name).toBe("0014_v6_quotation_files.sql");
   });
 });
 

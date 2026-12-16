@@ -1,4 +1,4 @@
-# Transcript — client-review (2026-11-30)
+# Transcript: client-review (2026-11-30)
 
 Source: `hyd-hidn-ert (2026-11-30 20_45 GMT+5_30).mp4` · Transcribed with Sarvam AI (saaras:v2.5 → English, saarika:v2.5 original) in 25s segments on 2026-12-01.
 

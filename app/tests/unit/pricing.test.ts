@@ -69,8 +69,8 @@ describe("linePriceWarning / lineMarginPct", () => {
 describe("parsePricingSettings", () => {
   const v5 = { discountTiers: { sales: 2, operations: 4, owner: 6 }, salesDiscountEnabled: true, targetMarginPct: 12, defaultFixedOverhead: 0 };
   it("defaults 40/15/18/30 and rejects junk", () => {
-    expect(parsePricingSettings(null)).toEqual({ defaultMarkupPct: 40, minMarginPct: 15, gstPct: 18, quoteValidityDays: 30, approvalMode: "below_margin", ...v5 });
-    expect(parsePricingSettings({ defaultMarkupPct: "35", gstPct: 500, quoteValidityDays: 0 })).toEqual({ defaultMarkupPct: 35, minMarginPct: 15, gstPct: 18, quoteValidityDays: 30, approvalMode: "below_margin", ...v5 });
+    expect(parsePricingSettings(null)).toEqual({ defaultMarkupPct: 40, minMarginPct: 15, gstPct: 18, quoteValidityDays: 30, approvalMode: "below_margin", noApprovalBelow: 0, ...v5 });
+    expect(parsePricingSettings({ defaultMarkupPct: "35", gstPct: 500, quoteValidityDays: 0 })).toEqual({ defaultMarkupPct: 35, minMarginPct: 15, gstPct: 18, quoteValidityDays: 30, approvalMode: "below_margin", noApprovalBelow: 0, ...v5 });
   });
   it("v5: reads discount tiers, keeps them rising, and reads the other v5 keys", () => {
     const p = parsePricingSettings({ discountTiers: { sales: 3, operations: 5, owner: 8 }, salesDiscountEnabled: false, targetMarginPct: "15", defaultFixedOverhead: 2500 });

@@ -82,7 +82,7 @@ type PricedLine = { itemId: number | null; qty: number; supplyRate: number; erec
 async function approvalReasonsFor(db: Awaited<ReturnType<typeof getDb>>, q: typeof quotations.$inferSelect, pricing?: PricingSettings) {
   const p = pricing ?? await getPricingSettings(db);
   const lines = await db.select().from(quotationLines).where(eq(quotationLines.quotationId, q.id));
-  return approvalReasons(lines, { mode: p.approvalMode, minMarginPct: p.minMarginPct, discountPct: q.discountPct, gstPct: q.gstPct });
+  return approvalReasons(lines, { mode: p.approvalMode, noApprovalBelow: p.noApprovalBelow, minMarginPct: p.minMarginPct, discountPct: q.discountPct, gstPct: q.gstPct });
 }
 
 /** Throws a friendly error when sending / emailing / winning is blocked by rule 11. Checked on the server, never only in the UI. */
@@ -162,6 +162,8 @@ export async function startQuotation(form: FormData) {
     // markup is a buying-cost figure: never put it in the address for other roles (step 2 uses the default)
     if (seeMarkup) qs.set("markup", String(p.markupPct));
     if (typeof p.templateId === "number") qs.set("templateId", String(p.templateId));
+    const cats = [...new Set(form.getAll("cat").map((v) => Number(v)).filter((v) => Number.isInteger(v) && v > 0))].slice(0, 20);
+    if (cats.length) qs.set("cats", cats.join(","));
     if (p.projectName) qs.set("projectName", p.projectName);
     if (p.siteLocation) qs.set("site", p.siteLocation);
     // Leads (v3): carry the optional lead link (hidden leadId on step 1) through to step 2.
@@ -282,7 +284,7 @@ export async function saveQuotation(form: FormData) {
     const autoTier = await checkEditorDiscount(db, user.role, existing ?? null, h.discountPct);
     const t = computeQuoteTotals(rows, h.discountPct, h.gstPct);
     const pricing = await getPricingSettings(db);
-    const needs = approvalReasons(rows, { mode: pricing.approvalMode, minMarginPct: pricing.minMarginPct, discountPct: h.discountPct, gstPct: h.gstPct }).length > 0;
+    const needs = approvalReasons(rows, { mode: pricing.approvalMode, noApprovalBelow: pricing.noApprovalBelow, minMarginPct: pricing.minMarginPct, discountPct: h.discountPct, gstPct: h.gstPct }).length > 0;
     const header = {
       customerId: h.customerId, projectName: h.projectName, siteLocation: h.siteLocation, system: h.system || null,
       templateId: typeof h.templateId === "number" ? h.templateId : null, quoteDate: h.quoteDate, validUntil: h.validUntil,

@@ -78,7 +78,7 @@ async function applyDiscount(db: DB, q: typeof quotations.$inferSelect, discount
   const lines = await db.select().from(quotationLines).where(eq(quotationLines.quotationId, q.id));
   const t = computeQuoteTotals(lines, discountPct, q.gstPct);
   const pricing = await getPricingSettings(db);
-  const needs = approvalReasons(lines, { mode: pricing.approvalMode, minMarginPct: pricing.minMarginPct, discountPct, gstPct: q.gstPct }).length > 0;
+  const needs = approvalReasons(lines, { mode: pricing.approvalMode, noApprovalBelow: pricing.noApprovalBelow, minMarginPct: pricing.minMarginPct, discountPct, gstPct: q.gstPct }).length > 0;
   const prev = parseApprovalStatus(q.approvalStatus);
   const next = approvalAfterChange(prev, needs);
   const approvalPatch = next === prev ? {} : next === "pending"

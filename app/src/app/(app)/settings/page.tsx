@@ -75,6 +75,9 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
                 {APPROVAL_MODES.map((m) => <option key={m} value={m}>{APPROVAL_MODE_LABEL[m]}{m === "below_margin" ? " (recommended)" : ""}</option>)}
               </Select>
             </Field>
+            <Field label="No approval needed below (₹, grand total)" hint="Small quotations under this amount go straight to the client without the owner's approval. 0 means every quotation follows the rule above.">
+              <Input data-help="settings-no-approval-below" type="number" name="noApprovalBelow" min={0} step={1} inputMode="numeric" className="text-right" defaultValue={p.noApprovalBelow} />
+            </Field>
             <Field label="Our labour cost (% of erection charged)" hint="Used in the quotation estimate. 60 means our labour costs us 60% of the erection we charge the client.">
               <Input data-help="settings-labour-cost" type="number" name="labourCostPctOfErection" min={0} max={200} step="0.1" required inputMode="decimal" className="text-right" defaultValue={p.labourCostPctOfErection} />
             </Field>

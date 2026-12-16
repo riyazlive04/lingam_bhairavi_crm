@@ -15,6 +15,7 @@ import { TechBoqPrintTable } from "../../quotations/_components/annexure-print";
 import { OfferTechBoqPanel, type TechBoqLine } from "../../quotations/_components/offer-tech-boq-panel";
 import { loadOfferDocument } from "../../quotations/_lib/offer-document";
 import { TechBoqEditor } from "../../quotations/_components/tech-boq-editor";
+import { QuoteFilesPanel } from "../../quotations/_components/quote-files-panel";
 
 export const metadata = { title: "Technical BOQ" };
 
@@ -74,6 +75,7 @@ export default async function TechBoqPage({ params, searchParams }: { params: Pr
           <OfferTechBoqPanel quotationId={id} lines={lines} status={q.techBoqStatus} note={q.techBoqNote} decidedByName={decider?.name ?? null}
             decidedAt={q.techBoqApprovedAt} canFlag={canWrite(user.role, "quotations") || canApproveTechBoq(user.role)} canDecide={canApproveTechBoq(user.role)}
             editable={!isQuoteLocked(q)} from="tech" />
+          <QuoteFilesPanel quotationId={id} canEdit={canApproveTechBoq(user.role) || canWrite(user.role, "quotations")} canOpenSurvey={canRead(user.role, "surveys")} />
           {canEditBoq && (
             <TechBoqEditor quotationId={id} lines={lines.map(({ id: lid, boqRef, description, qty, uom, remarks }) => ({ id: lid, boqRef, description, qty, uom, remarks }))}
               templates={templates.map((t) => ({ id: t.id, name: t.name, lines: Number(t.lines) }))} itemNames={itemRows.map((r) => r.name)} />

@@ -74,7 +74,7 @@ const priceFor = (cost: number, markup: number) => round2(cost * (1 + markup / 1
 const plural = (k: number, one: string, many: string) => (k === 1 ? one : many);
 
 export function QuoteEditor({
-  action, header, initialLines, catalog, showCost, minMarginPct, back, canChangeMarkup, today, approvalMode = "below_margin", cancelHref, customerPrices = {},
+  action, header, initialLines, catalog, showCost, minMarginPct, back, canChangeMarkup, today, approvalMode = "below_margin", noApprovalBelow = 0, cancelHref, customerPrices = {},
 }: {
   action: (f: FormData) => Promise<void>;
   header: QuoteHeader;
@@ -87,6 +87,7 @@ export function QuoteEditor({
   /** today (IST, YYYY-MM-DD) for the stale-price check */
   today: string;
   approvalMode?: ApprovalMode;
+  noApprovalBelow?: number;
   /** where Cancel in the sticky footer goes */
   cancelHref?: string;
   /** this customer's last quoted / sold rate per item id (REQ-009) */
@@ -113,8 +114,8 @@ export function QuoteEditor({
   );
   const approvalNeeded = useMemo(
     () => approvalReasons(lines.map((l) => ({ qty: l.qty, supplyRate: l.supplyRate, erectionRate: l.erectionRate, costRate: l.costRate ?? 0 })),
-      { mode: approvalMode, minMarginPct, discountPct: discount, gstPct: gst }),
-    [lines, approvalMode, minMarginPct, discount, gst],
+      { mode: approvalMode, noApprovalBelow, minMarginPct, discountPct: discount, gstPct: gst }),
+    [lines, approvalMode, noApprovalBelow, minMarginPct, discount, gst],
   );
   const staleCount = useMemo(
     () => lines.filter((l) => l.qty > 0 && isLineCostStale(l.costSource, l.costDate, l.volatile, today)).length,

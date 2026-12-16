@@ -183,7 +183,7 @@ export async function createFromBoq(_prev: CreateState, form: FormData): Promise
       });
       const totals = computeQuoteTotals(rows, 0, p.gstPct);
       const [pricing, company] = await Promise.all([getPricingSettings(db), getCompanySettings(db)]);
-      const needs = approvalReasons(rows, { mode: pricing.approvalMode, minMarginPct: pricing.minMarginPct, discountPct: 0, gstPct: p.gstPct }).length > 0;
+      const needs = approvalReasons(rows, { mode: pricing.approvalMode, noApprovalBelow: pricing.noApprovalBelow, minMarginPct: pricing.minMarginPct, discountPct: 0, gstPct: p.gstPct }).length > 0;
       const number = await nextNumber(db, "quotation", today);
       const { qid, tid } = await db.transaction(async (tx) => {
         let templateId: number | null = null;

@@ -83,6 +83,7 @@ export default async function EditQuotationPage({ params, searchParams }: { para
         canChangeMarkup={showCost}
         today={todayIST()}
         approvalMode={pricing.approvalMode}
+          noApprovalBelow={pricing.noApprovalBelow}
         customerPrices={customerPrices}
         cancelHref={`/quotations/${id}`}
       />

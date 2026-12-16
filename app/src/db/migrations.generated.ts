@@ -55,5 +55,9 @@ export const MIGRATIONS: { name: string; sql: string }[] = [
   {
     "name": "0013_v6_session_version.sql",
     "sql": "ALTER TABLE \"users\" ADD COLUMN \"session_version\" integer DEFAULT 0 NOT NULL;"
+  },
+  {
+    "name": "0014_v6_quotation_files.sql",
+    "sql": "CREATE TABLE \"quotation_files\" (\n\t\"id\" serial PRIMARY KEY NOT NULL,\n\t\"quotation_id\" integer NOT NULL,\n\t\"name\" varchar(160) NOT NULL,\n\t\"mime\" varchar(40) NOT NULL,\n\t\"size\" integer NOT NULL,\n\t\"data\" \"bytea\" NOT NULL,\n\t\"uploaded_by\" integer,\n\t\"created_at\" timestamp with time zone DEFAULT now() NOT NULL\n);\n--> statement-breakpoint\nALTER TABLE \"quotation_files\" ADD CONSTRAINT \"quotation_files_quotation_id_quotations_id_fk\" FOREIGN KEY (\"quotation_id\") REFERENCES \"public\".\"quotations\"(\"id\") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint\nCREATE INDEX \"quotation_files_quotation_idx\" ON \"quotation_files\" USING btree (\"quotation_id\");"
   }
 ];

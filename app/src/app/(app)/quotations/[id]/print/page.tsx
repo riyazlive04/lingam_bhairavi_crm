@@ -102,7 +102,7 @@ export default async function PrintQuotationPage({ params }: { params: Promise<{
 
       {doc.terms.length > 0 && (
         <DocNotes title={isOffer ? "Commercial terms" : "Terms and conditions"}>
-          <ol className="list-decimal space-y-0.5 pl-5">
+          <ol className="list-decimal space-y-0.5 pl-5 font-semibold text-[var(--doc-ink)]">
             {doc.terms.map((t, i) => <li key={i}>{t}</li>)}
           </ol>
         </DocNotes>

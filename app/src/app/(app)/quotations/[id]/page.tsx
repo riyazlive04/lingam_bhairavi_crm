@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { QuoteFilesPanel } from "../_components/quote-files-panel";
 import Link from "@/components/link";
 import { notFound } from "next/navigation";
 import { and, asc, desc, eq, inArray, like, ne, or, sql } from "drizzle-orm";
@@ -114,7 +115,7 @@ export default async function QuotationDetailPage({ params, searchParams }: { pa
   const lowMargin = showCost ? lines.filter((l) => linePriceWarning(l, pricing.minMarginPct) === "low_margin").length : 0;
   const tmpl = tmplRows[0];
   const reasons = isEditableStatus(q.status)
-    ? approvalReasons(lines, { mode: pricing.approvalMode, minMarginPct: pricing.minMarginPct, discountPct: q.discountPct, gstPct: q.gstPct })
+    ? approvalReasons(lines, { mode: pricing.approvalMode, noApprovalBelow: pricing.noApprovalBelow, minMarginPct: pricing.minMarginPct, discountPct: q.discountPct, gstPct: q.gstPct })
     : [];
   const approvalBlocked = approvalBlocks(reasons.length > 0, q.approvalStatus);
   // a technical BOQ waiting for (or rejected by) the site engineer also blocks sending, emailing and winning
@@ -477,7 +478,12 @@ export default async function QuotationDetailPage({ params, searchParams }: { pa
         </>
       )}
 
-      {tab === "documents" && <OfferDocumentsTab q={q} lines={shownLines} role={user.role} />}
+      {tab === "documents" && (
+        <div className="space-y-4">
+          <QuoteFilesPanel quotationId={id} canEdit={canWrite(user.role, "quotations")} canOpenSurvey={canRead(user.role, "surveys")} />
+          <OfferDocumentsTab q={q} lines={shownLines} role={user.role} />
+        </div>
+      )}
 
       {tab === "estimate" && showCost && (
         <EstimateSection quotationId={id} status={q.status} discountPct={q.discountPct} lines={lines} minMarginPct={pricing.minMarginPct} writable={writable} />

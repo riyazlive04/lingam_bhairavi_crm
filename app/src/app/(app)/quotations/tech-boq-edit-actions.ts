@@ -100,7 +100,7 @@ export async function saveTechBoqLines(form: FormData) {
     ];
     const t = computeQuoteTotals(rows, q.discountPct, q.gstPct);
     const pricing = await getPricingSettings(db);
-    const needs = approvalReasons(rows, { mode: pricing.approvalMode, minMarginPct: pricing.minMarginPct, discountPct: q.discountPct, gstPct: q.gstPct }).length > 0;
+    const needs = approvalReasons(rows, { mode: pricing.approvalMode, noApprovalBelow: pricing.noApprovalBelow, minMarginPct: pricing.minMarginPct, discountPct: q.discountPct, gstPct: q.gstPct }).length > 0;
     const changed = removed > 0 || added.length > 0 || kept.some((l) => {
       const b = before.find((x) => x.id === l.id)!;
       return b.qty !== l.qty || b.description !== l.description || b.uom !== l.uom || (b.remarks ?? null) !== l.remarks;
