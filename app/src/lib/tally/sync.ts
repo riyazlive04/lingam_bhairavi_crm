@@ -98,6 +98,11 @@ export type SyncCounts = {
   imported?: Record<string, number>;
   /** v6: true while the first full import of Tally's history is still going */
   importPending?: boolean;
+  /** v6: at least one voucher window was read in full this run (a run that stopped early may continue straight away) */
+  importAdvanced?: boolean;
+  /** v6: Tally did not pass on a voucher window in time; the next run asks for importWindowDays days at a time */
+  importRetry?: boolean;
+  importWindowDays?: number;
   warnings: number;
   /** Tally Sundry Debtors closing balances at the end of the run (Tally sign: debit negative) */
   balances?: { asOf: string; rows: { ledger: string; closing: number }[] } | null;
@@ -331,7 +336,8 @@ export async function runTallySync(db: DB, o: { trigger: SyncTrigger; userId?: n
     const P = cfg.pull;
     const vouchersIn = P.sales || P.purchases || P.receipts || P.payments || P.creditNotes || P.debitNotes;
     if (vouchersIn || P.customers || P.vendors || P.items || P.openingBalances) await runImport(ctx);
-    if (!dryRun) await readBalances(ctx);
+    // after a voucher window timed out, Tally may still be busy with it: skip the balances so the run ends inside Vercel's 60 s
+    if (!dryRun && !counts.importRetry) await readBalances(ctx);
   } catch (e) {
     fatal = e instanceof TallyConnectionError ? e.message : "The sync stopped because of an unexpected error";
     if (!(e instanceof TallyConnectionError)) console.error("[tally] sync failed", e);
@@ -400,8 +406,11 @@ export function summarizePreview(c: SyncCounts, fatal: string | null = null): st
   if (c.pulled.applied) parts.push(`${c.pulled.applied} receipt${c.pulled.applied === 1 ? "" : "s"} from Tally would be applied (${money(c.pulled.amount)})`);
   if (c.pulled.unmatched) parts.push(`${c.pulled.unmatched} receipt${c.pulled.unmatched === 1 ? "" : "s"} would not match`);
   if (c.failed) parts.push(`${c.failed} record${c.failed === 1 ? "" : "s"} would fail`);
+  if (c.importRetry) parts.push(`Tally could not pass on that many days of entries at once. Press Preview sync again: it now asks for ${windowText(c.importWindowDays)} at a time`);
   return parts.join(". ");
 }
+
+const windowText = (n = 1) => `${n} day${n === 1 ? "" : "s"}`;
 
 export function summarize(c: SyncCounts, fatal: string | null = null): string {
   const pushed = Object.entries(c.pushed).filter(([, n]) => n > 0);
@@ -415,7 +424,8 @@ export function summarize(c: SyncCounts, fatal: string | null = null): string {
   if (c.pulled.applied) parts.push(`${c.pulled.applied} receipt${c.pulled.applied === 1 ? "" : "s"} from Tally applied (${money(c.pulled.amount)})`);
   if (c.pulled.unmatched) parts.push(`${c.pulled.unmatched} receipt${c.pulled.unmatched === 1 ? "" : "s"} not matched`);
   if (c.failed) parts.push(`${c.failed} error${c.failed === 1 ? "" : "s"}`);
-  if (c.stoppedEarly) parts.push("time limit reached, the rest goes in the next run");
+  if (c.importRetry) parts.push(`Tally could not pass on that many days of entries at once, so the next run asks for ${windowText(c.importWindowDays)} at a time`);
+  else if (c.stoppedEarly) parts.push("time limit reached, the rest goes in the next run");
   else if (c.importPending) parts.push("the import of older Tally entries continues in the next run");
   return parts.join(". ");
 }
