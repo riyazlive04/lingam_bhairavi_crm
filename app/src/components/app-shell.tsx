@@ -5,6 +5,7 @@
  * phones and tablets. HelpProvider (src/components/help) wraps everything so the "?" button, the
  * "?" shortcut and the command palette share one help panel and live tour.
  */
+import { UnsavedChangesGuard } from "./unsaved-changes-guard";
 import Link from "@/components/link";
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
@@ -267,6 +268,7 @@ export function AppShell({ user, alertCount, demo, children }: { user: { id?: nu
             </Link>
           </div>
         </header>
+        <UnsavedChangesGuard />
         <main id="main" tabIndex={-1} className="pb-safe max-lg:pb-nav mx-auto max-w-7xl px-4 py-6 focus:outline-none sm:px-6 sm:py-8">{children}</main>
       </div>
 
