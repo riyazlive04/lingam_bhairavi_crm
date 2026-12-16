@@ -517,7 +517,7 @@ export function QuoteEditor({
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_24rem]">
         <FormSection title="Terms and notes" columns={1}>
-          <Field label="Terms and conditions" hint="Printed on the quotation. Leave blank to use the company default terms.">
+          <Field label="Terms and conditions" hint="Printed on this quotation exactly as shown. One term per line. Leave blank to use the default terms from Settings.">
             <Textarea data-help="quote-terms" name="terms" defaultValue={header.terms} rows={6} maxLength={8000} />
           </Field>
           <Field label="Internal notes" hint="Not printed">

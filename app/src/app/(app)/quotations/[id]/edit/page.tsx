@@ -7,7 +7,8 @@ import { canSeeBuyingCost, canWrite } from "@/lib/rbac";
 import { canSeeQuote } from "@/lib/record-scope";
 import { todayIST } from "@/lib/format";
 import { getPricingSettings } from "@/lib/pricing";
-import { isEditableStatus } from "@/lib/quotations";
+import { getCompanySettings, isEditableStatus } from "@/lib/quotations";
+import { getOfferTemplateOverrides, offerTemplate, parseOfferType, resolveOfferTerms } from "@/lib/offer-templates";
 import { isQuoteLocked } from "@/lib/price-controls";
 import { Flash } from "@/components/ui";
 import { Callout, FormPage, StatusPill } from "@/components/patterns";
@@ -32,6 +33,10 @@ export default async function EditQuotationPage({ params, searchParams }: { para
   // v5: issued quotations are locked (the save action refuses them too)
   if (isQuoteLocked(q)) redirect(`/quotations/${id}?err=${encodeURIComponent("This quotation has been issued and is locked. Use Revise to make a new revision")}`);
   const showCost = canSeeBuyingCost(user.role);
+  // the terms box shows exactly what prints: this quote's own terms, else the default for its offer type (Settings)
+  const [company, overrides] = await Promise.all([getCompanySettings(db), getOfferTemplateOverrides(db)]);
+  const offerType = parseOfferType(q.offerType);
+  const printedTerms = resolveOfferTerms({ offerType, quoteTerms: q.terms, companyTerms: company.quoteTerms, template: offerTemplate(offerType, overrides) }).join("\n");
   const [[cust], tmplRows, pricing, catalog, lines, customerPrices] = await Promise.all([
     db.select({ name: customers.name, city: customers.city }).from(customers).where(eq(customers.id, q.customerId)),
     q.templateId ? db.select({ name: boqTemplates.name }).from(boqTemplates).where(eq(boqTemplates.id, q.templateId)) : Promise.resolve([]),
@@ -69,7 +74,7 @@ export default async function EditQuotationPage({ params, searchParams }: { para
           templateId: q.templateId, templateName: tmplRows[0]?.name ?? null,
           projectName: q.projectName ?? "", siteLocation: q.siteLocation ?? "", system: q.system ?? "",
           quoteDate: q.quoteDate, validUntil: q.validUntil ?? "", markupPct: showCost ? q.markupPct : 0, discountPct: q.discountPct, gstPct: q.gstPct,
-          terms: q.terms ?? "", notes: q.notes ?? "",
+          terms: printedTerms, notes: q.notes ?? "",
         }}
         initialLines={lines}
         catalog={catalog}
