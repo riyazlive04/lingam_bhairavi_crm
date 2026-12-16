@@ -980,6 +980,20 @@ export const buyMoneyScreens: HelpScreen[] = [
     intro: "Tax invoices you have raised, with what is still outstanding and reminders sent.",
     topics: [
       {
+        id: "billing-invoices-by-date",
+        title: "See invoices for a day or a period",
+        summary: "Today's invoices, this week, this month, or any dates you pick, with the total.",
+        roles: ["admin", "accounts"],
+        captureAs: "accounts",
+        capturePath: "/billing/invoices",
+        steps: [
+          { target: "inv-period", text: "Click Today, Yesterday, This week, This month or Last month.", action: { kind: "click" } },
+          { target: "inv-date-from", text: "Or type a From and To date, then click Apply. Use the same date in both for one day.", action: { kind: "click" } },
+          { target: "inv-totals", text: "The totals show what was invoiced in that period, what has been received and what is still due.", action: { kind: "look" }, path: "/billing/invoices?period=month" },
+          { target: "inv-export", text: "Download Excel gives the same list with taxable value, GST and totals.", action: { kind: "look" }, path: "/billing/invoices?period=month" },
+        ],
+      },
+      {
         id: "billing-invoices-overdue",
         title: "Find overdue invoices",
         summary: "List invoices past their due date to follow up.",

@@ -1,39 +1,31 @@
 import Link from "@/components/link";
-import { and, asc, desc, eq, ilike, inArray, lt, or, type SQL } from "drizzle-orm";
-import { Plus } from "lucide-react";
+import { and, asc, desc, eq, sql } from "drizzle-orm";
+import { Download, Plus } from "lucide-react";
 import { getDb } from "@/db";
 import { customers, salesInvoices, salesOrders } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
 import { canWrite } from "@/lib/rbac";
-import { daysBetween, fmtDate, money, todayIST } from "@/lib/format";
+import { daysBetween, fmtDate, money, round2, todayIST } from "@/lib/format";
 import { OPEN_INVOICE_STATUSES, outstandingOf } from "@/lib/billing";
-import { Flash, LinkButton, Select } from "@/components/ui";
-import { FilterPills, ListEmpty, ListFilters, ListPage, ResponsiveTable, StatusPill, statusLabel, type Column, type FilterPillItem } from "@/components/patterns";
+import { Flash, Input, LinkButton, Select, buttonClass } from "@/components/ui";
+import {
+  FilterPills, ListEmpty, ListFilters, ListPage, Metric, MetricStrip, ResponsiveTable, StatusPill, statusLabel, type Column, type FilterPillItem,
+} from "@/components/patterns";
 import { BillingTabs } from "../_components/billing-tabs";
+import { INVOICE_STATUSES, PERIODS, invoiceQuery, invoiceWhere, parseInvoiceFilters, type InvoiceSearch } from "./_lib/filters";
 
 export const metadata = { title: "Sales invoices" };
-const STATUSES = ["issued", "partially_paid", "paid", "cancelled"] as const;
 
-export default async function InvoicesPage({ searchParams }: { searchParams: Promise<{ q?: string; status?: string; customer?: string; overdue?: string; ok?: string; err?: string }> }) {
+export default async function InvoicesPage({ searchParams }: { searchParams: Promise<InvoiceSearch & { ok?: string; err?: string }> }) {
   const user = await requireUser("billing");
   const sp = await searchParams;
   const db = await getDb();
   const today = todayIST();
-  const status = (STATUSES as readonly string[]).includes(sp.status ?? "") ? sp.status : undefined;
-  const customerId = Number(sp.customer) || undefined;
-  const q = sp.q?.trim();
+  const f = parseInvoiceFilters(sp, today);
+  const { q, status, customerId, overdue: overdueOnly, from, to } = f;
 
-  const where: SQL[] = [];
-  if (status) where.push(eq(salesInvoices.status, status));
-  if (customerId) where.push(eq(salesInvoices.customerId, customerId));
-  if (sp.overdue === "1") {
-    where.push(inArray(salesInvoices.status, [...OPEN_INVOICE_STATUSES]));
-    where.push(lt(salesInvoices.dueDate, today));
-  }
-  if (q) {
-    const c = or(ilike(salesInvoices.number, `%${q}%`), ilike(customers.name, `%${q}%`), ilike(salesOrders.customerPoNumber, `%${q}%`));
-    if (c) where.push(c);
-  }
+  const where = invoiceWhere(f, today);
+  const cond = where.length ? and(...where) : undefined;
   const rows = await db
     .select({
       id: salesInvoices.id, number: salesInvoices.number, invoiceDate: salesInvoices.invoiceDate, dueDate: salesInvoices.dueDate,
@@ -43,25 +35,44 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
     .from(salesInvoices)
     .leftJoin(customers, eq(customers.id, salesInvoices.customerId))
     .leftJoin(salesOrders, eq(salesOrders.id, salesInvoices.orderId))
-    .where(where.length ? and(...where) : undefined)
+    .where(cond)
     .orderBy(desc(salesInvoices.invoiceDate), desc(salesInvoices.id))
     .limit(300);
+  // Totals over every matching invoice (not only the 300 shown). Cancelled invoices count as invoices but carry no value.
+  const live = sql`${salesInvoices.status} <> 'cancelled'`;
+  const [tot] = await db
+    .select({
+      n: sql<number>`count(*)::int`,
+      invoiced: sql<number>`coalesce(sum(case when ${live} then ${salesInvoices.total} else 0 end), 0)::float8`,
+      received: sql<number>`coalesce(sum(case when ${live} then ${salesInvoices.paidAmount} else 0 end), 0)::float8`,
+    })
+    .from(salesInvoices)
+    .leftJoin(customers, eq(customers.id, salesInvoices.customerId))
+    .leftJoin(salesOrders, eq(salesOrders.id, salesInvoices.orderId))
+    .where(cond);
+  const invoiced = round2(Number(tot?.invoiced ?? 0));
+  const received = round2(Number(tot?.received ?? 0));
+  const count = Number(tot?.n ?? 0);
   const custList = await db.select({ id: customers.id, name: customers.name }).from(customers).orderBy(asc(customers.name));
   const write = canWrite(user.role, "billing");
-  const filtered = !!(q || status || customerId || sp.overdue);
+  const filtered = !!(q || status || customerId || overdueOnly || from || to);
 
-  const overdueOnly = sp.overdue === "1";
-  const qs = (patch: Record<string, string | undefined>) => {
-    const p = new URLSearchParams();
-    for (const [k, v] of Object.entries({ q, status, customer: customerId ? String(customerId) : undefined, overdue: overdueOnly ? "1" : undefined, ...patch })) if (v) p.set(k, v);
-    const str = p.toString();
-    return str ? `/billing/invoices?${str}` : "/billing/invoices";
+  const href = (patch: Record<string, string | undefined>) => {
+    const s = invoiceQuery(f, patch);
+    return s ? `/billing/invoices?${s}` : "/billing/invoices";
   };
+  const exportHref = `/billing/export/invoices${invoiceQuery(f) ? `?${invoiceQuery(f)}` : ""}`;
   const pills: FilterPillItem[] = [
-    { label: "All", href: qs({ status: undefined, overdue: undefined }), active: !status && !overdueOnly },
-    ...STATUSES.map((st) => ({ label: statusLabel(st), href: qs({ status: st, overdue: undefined }), active: status === st && !overdueOnly })),
-    { label: "Overdue", href: qs({ status: undefined, overdue: overdueOnly ? undefined : "1" }), active: overdueOnly, attention: !overdueOnly },
+    { label: "All", href: href({ status: undefined, overdue: undefined }), active: !status && !overdueOnly },
+    ...INVOICE_STATUSES.map((st) => ({ label: statusLabel(st), href: href({ status: st, overdue: undefined }), active: status === st && !overdueOnly })),
+    { label: "Overdue", href: href({ status: undefined, overdue: overdueOnly ? undefined : "1" }), active: overdueOnly, attention: !overdueOnly },
   ];
+  const noDates = { period: undefined, from: undefined, to: undefined };
+  const periodPills: FilterPillItem[] = [
+    { label: "Any date", href: href(noDates), active: !from && !to },
+    ...PERIODS.map((p) => ({ label: p.label, href: href({ ...noDates, period: f.period === p.key ? undefined : p.key }), active: f.period === p.key })),
+  ];
+  const rangeLabel = from && to ? (from === to ? fmtDate(from) : `${fmtDate(from)} to ${fmtDate(to)}`) : from ? `from ${fmtDate(from)}` : to ? `up to ${fmtDate(to)}` : undefined;
 
   type Row = (typeof rows)[number];
   const columns: Column<Row>[] = [
@@ -94,17 +105,31 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
       title="Sales invoices"
       subtitle="Tax invoices, payments and reminders."
       primaryAction={write && <LinkButton href="/billing/invoices/new" data-help="inv-new"><Plus className="icon-sm" aria-hidden /> New invoice</LinkButton>}
+      secondaryActions={<a href={exportHref} className={buttonClass("secondary")} data-help="inv-export"><Download className="icon-sm" aria-hidden /> Download Excel</a>}
       tabs={<BillingTabs active="invoices" />}
       notices={<Flash ok={sp.ok} err={sp.err} />}
+      stats={
+        <div data-help="inv-totals">
+          <MetricStrip>
+            <Metric label={rangeLabel ? `Invoiced, ${rangeLabel}` : "Invoiced"} value={money(invoiced)} />
+            <Metric label="Received against these" value={money(received)} tone="good" />
+            <Metric label="Still outstanding" value={money(round2(invoiced - received))} tone={invoiced - received > 0 ? "warn" : "default"} />
+            <Metric label="Invoices" value={count} hint={filtered ? "Matching these filters" : "All invoices"} />
+          </MetricStrip>
+        </div>
+      }
       filters={
         <>
+          <div data-help="inv-period"><FilterPills label="Filter by invoice date" items={periodPills} /></div>
           <div data-help="inv-status-filter"><FilterPills label="Filter by status" items={pills} /></div>
-          <div data-help="inv-search"><ListFilters q={q} placeholder="Search invoice no., customer, PO" clearHref={qs({ q: undefined, customer: undefined })}
-            activeCount={[q, customerId].filter(Boolean).length} hidden={{ status, overdue: overdueOnly ? "1" : undefined }}>
+          <div data-help="inv-search"><ListFilters q={q} placeholder="Search invoice no., customer, PO" clearHref={href({ q: undefined, customer: undefined, ...noDates })}
+            activeCount={[q, customerId, from || to].filter(Boolean).length} hidden={{ status, overdue: overdueOnly ? "1" : undefined }}>
             <Select name="customer" defaultValue={customerId ? String(customerId) : ""} aria-label="Customer" data-help="inv-customer-filter">
               <option value="">All customers</option>
               {custList.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
             </Select>
+            <Input type="date" name="from" defaultValue={from} max={today} aria-label="Invoice date from" title="Invoice date from" data-help="inv-date-from" />
+            <Input type="date" name="to" defaultValue={to} max={today} aria-label="Invoice date to" title="Invoice date to" data-help="inv-date-to" />
           </ListFilters></div>
         </>
       }
@@ -115,7 +140,7 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
           Raise invoices from delivered orders, or create a manual invoice.
         </ListEmpty>
       }
-      resultSummary={rows.length >= 300 ? "Showing the latest 300 invoices. Search or filter to narrow down." : `${rows.length} invoice${rows.length === 1 ? "" : "s"}`}
+      resultSummary={rows.length >= 300 ? `Showing the latest 300 of ${count} invoices. The totals above cover all ${count}; the Excel has every row.` : `${rows.length} invoice${rows.length === 1 ? "" : "s"}${rangeLabel ? `, ${rangeLabel}` : ""}`}
     >
       <div data-help="inv-list"><ResponsiveTable rows={rows} columns={columns} rowKey={(r) => r.id} caption="Sales invoices" /></div>
     </ListPage>
