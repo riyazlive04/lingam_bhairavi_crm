@@ -739,6 +739,18 @@ export const taSellDeliver: HelpTranslations = {
         "“Create order” கிளிக் செய்யுங்கள்."
       ]
     },
+    "orders-salesperson": {
+      "title": "Salesperson-ஐ தேர்ந்தெடுக்க",
+      "summary": "Report-களை Salesperson வாரியாக பார்க்க, இந்த Order-ஐ ஒரு Salesperson-க்கு வரவு வையுங்கள். இது கட்டாயம் இல்லை.",
+      "steps": [
+        "Salesperson-ஐ தேர்ந்தெடுங்கள். Quotation-இலிருந்து வரும் Order, அந்த Quotation-இன் Salesperson-உடன் தொடங்கும்.",
+        "Create order-ஐ கிளிக் செய்யுங்கள். இந்த Order-இன் Proforma மற்றும் Invoice-களும் அதே Salesperson-ஐ எடுத்துக்கொள்ளும்."
+      ],
+      "tips": [
+        "Quotation, Proforma, Invoice, Cash bill மற்றும் AMC contract-களிலும் இதே Salesperson field உள்ளது. யாரும் விற்கவில்லை என்றால் Not set என்றே விடுங்கள்.",
+        "பின்னர் மாற்ற, Order-ஐ திறந்து Salesperson-இன் கீழ் உள்ள Change-ஐ கிளிக் செய்யுங்கள்."
+      ]
+    },
     "orders-new-manual": {
       "title": "Customer PO-வை கையால் டைப் செய்வது",
       "summary": "Quotation இல்லாத Orders-க்கு, lines-ஐ நீங்களே டைப் செய்யுங்கள்.",

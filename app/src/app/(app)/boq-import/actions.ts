@@ -204,6 +204,7 @@ export async function createFromBoq(_prev: CreateState, form: FormData): Promise
         const [q] = await tx.insert(quotations).values({
           company: co, number, revision: 0, customerId: p.customerId, projectName: p.projectName || null, siteLocation: p.siteLocation || null,
           system, templateId, status: "draft", quoteDate: today, validUntil: addDays(today, pricing.quoteValidityDays), preparedBy: user.id,
+          salespersonId: user.role === "sales" ? user.id : null, // v9
           markupPct: p.markupPct, discountPct: 0, gstPct: p.gstPct, terms: company.quoteTerms,
           notes: p.fileName ? `Imported from consultant BOQ: ${p.fileName}` : null,
           subtotalSupply: totals.supply, subtotalErection: totals.erection, costTotal: totals.cost, taxAmount: totals.tax, grandTotal: totals.grand,

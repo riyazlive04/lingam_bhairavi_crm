@@ -14,6 +14,7 @@ import {
 } from "@/components/patterns";
 import { SubmitButton } from "@/components/submit-button";
 import { cancelProforma, markProformaConverted } from "../actions";
+import { salespersonNames } from "@/lib/salesperson-server";
 
 export const metadata = { title: "Proforma invoice" };
 
@@ -37,6 +38,7 @@ export default async function ProformaPage({ params, searchParams }: { params: P
     .where(eq(proformaInvoices.id, pid));
   if (!row) notFound();
   const { p } = row;
+  const spName = p.salespersonId ? (await salespersonNames(db, [p.salespersonId])).get(p.salespersonId) ?? null : null; // v9
   const [lines, orderInvoices] = await Promise.all([
     db.select().from(proformaInvoiceLines).where(eq(proformaInvoiceLines.proformaId, p.id)).orderBy(asc(proformaInvoiceLines.sortOrder), asc(proformaInvoiceLines.id)),
     db.select({ id: salesInvoices.id, number: salesInvoices.number, invoiceDate: salesInvoices.invoiceDate, total: salesInvoices.total }).from(salesInvoices)
@@ -115,6 +117,7 @@ export default async function ProformaPage({ params, searchParams }: { params: P
               { label: "Valid until", value: p.validUntil ? fmtDate(p.validUntil) : null },
               { label: "Ask for", value: percent ? `${p.billPct}% advance` : "Full value" },
               { label: "Raised by", value: row.createdByName },
+              { label: "Salesperson", value: spName },
               { label: "Tax invoice", value: linkedInvoice ? <Link href={`/billing/invoices/${linkedInvoice.id}`} className={lnk}>{linkedInvoice.number}</Link> : null },
               { label: "Description", value: p.notes },
               { label: "Terms and conditions", value: p.terms },

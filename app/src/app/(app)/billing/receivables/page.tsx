@@ -9,6 +9,9 @@ import { ListEmpty, ListFilters, ListPage, Metric, MetricStrip } from "@/compone
 import { outstandingQuery, parseOutstandingFilter, type OutstandingSearch } from "@/lib/outstanding-filter";
 import { AgeingTable } from "../_components/ageing-table";
 import { BillingTabs } from "../_components/billing-tabs";
+import { canFilterBySalesperson } from "@/lib/salesperson";
+import { salespersonFilterOptions } from "@/lib/salesperson-server";
+import { SalespersonFilter } from "@/components/salesperson-select";
 
 export const metadata = { title: "Receivables" };
 
@@ -18,7 +21,8 @@ export default async function ReceivablesPage({ searchParams }: { searchParams: 
   const db = await getDb();
   const today = todayIST();
   const f = { ...parseOutstandingFilter(sp), company: await getActiveCompany(user) }; // v7: active company
-  const rows = await customerOutstanding(db, today, f);
+  if (!canFilterBySalesperson(user.role)) f.salesperson = user.id; // v9: Sales sees only their own
+  const [rows, spList] = await Promise.all([customerOutstanding(db, today, f), canFilterBySalesperson(user.role) ? salespersonFilterOptions(db) : Promise.resolve([])]);
   const t = sumAgeing(rows);
   return (
     <ListPage
@@ -39,6 +43,7 @@ export default async function ReceivablesPage({ searchParams }: { searchParams: 
         <div data-help="recv-filters"><ListFilters q={f.q} placeholder="Search customer" clearHref="/billing/receivables" activeCount={f.active}>
           <Input type="date" name="from" defaultValue={f.from} max={today} aria-label="Bill date from" title="Bill date from" data-help="recv-date-from" />
           <Input type="date" name="to" defaultValue={f.to} max={today} aria-label="Bill date to" title="Bill date to" data-help="recv-date-to" />
+          {canFilterBySalesperson(user.role) && <SalespersonFilter options={spList} value={f.salesperson ?? ""} />}
         </ListFilters></div>
       }
       isEmpty={rows.length === 0}

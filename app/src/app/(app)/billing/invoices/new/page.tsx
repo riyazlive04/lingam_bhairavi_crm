@@ -18,6 +18,8 @@ import { InvoiceLineEditor, type InvEditorLine, type InvPickItem } from "../../_
 import { defaultInvoiceQty } from "@/lib/invoice-readiness";
 import { orderInvoiceReadiness, pendingEarlyInvoiceRequest } from "@/lib/invoice-readiness-server";
 import { createInvoice, requestEarlyInvoice } from "../../actions";
+import { SalespersonSelect } from "@/components/salesperson-select";
+import { salespersonFromOrder, salespersonOptions } from "@/lib/salesperson-server";
 
 export const metadata = { title: "New invoice" };
 
@@ -64,6 +66,11 @@ export default async function NewInvoicePage({ searchParams }: { searchParams: P
         });
     }
   }
+
+  // v9: an invoice is credited to its order's salesperson (an AMC invoice: the contract's)
+  const defaultSalesperson = order ? await salespersonFromOrder(db, order.o.id)
+    : sp.amcId ? (await db.select({ sp: amcContracts.salespersonId }).from(amcContracts).where(eq(amcContracts.id, Number(sp.amcId) || 0)))[0]?.sp ?? null : null;
+  const salespeople = await salespersonOptions(db, defaultSalesperson);
 
   // AMC billing and chargeable service calls link here with ?customerId=&amcId= or ?customerId=&serviceCallId=
   const presetCustomer = !order ? Number(sp.customerId) || undefined : undefined;
@@ -197,6 +204,7 @@ export default async function NewInvoicePage({ searchParams }: { searchParams: P
           <Field label="Due date" hint={order ? `Leave blank for ${order.c.paymentTermsDays} days credit (${fmtDate(addDays(today, order.c.paymentTermsDays))})` : "Leave blank to use the customer's credit days"}>
             <Input type="date" name="dueDate" data-help="inv-due-date" />
           </Field>
+          <SalespersonSelect options={salespeople} value={defaultSalesperson} />
           <Field label="Notes and terms" className="sm:col-span-2">
             <Textarea name="notes" maxLength={4000} defaultValue={order?.o.customerPoNumber ? `Against your PO ${order.o.customerPoNumber}${order.o.customerPoDate ? ` dated ${fmtDate(order.o.customerPoDate)}` : ""}` : ""} />
           </Field>

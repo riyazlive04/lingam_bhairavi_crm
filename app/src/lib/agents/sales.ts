@@ -40,7 +40,7 @@ export const followupAgent = defineAgent({
       .select({
         id: quotations.id, number: quotations.number, status: quotations.status, projectName: quotations.projectName,
         nextFollowUpDate: quotations.nextFollowUpDate, quoteDate: quotations.quoteDate, sentAt: quotations.sentAt,
-        grandTotal: quotations.grandTotal, preparedBy: quotations.preparedBy,
+        grandTotal: quotations.grandTotal, preparedBy: sql<number | null>`coalesce(${quotations.salespersonId}, ${quotations.preparedBy})`, // v9: the salesperson, else the preparer
         customer: customers.name, phone: customers.phone, n: fu.n, last: fu.last,
       })
       .from(quotations)
@@ -113,7 +113,8 @@ export const quoteExpiryAgent = defineAgent({
     const rows = await db
       .select({
         id: quotations.id, number: quotations.number, status: quotations.status, validUntil: quotations.validUntil,
-        grandTotal: quotations.grandTotal, preparedBy: quotations.preparedBy, customer: customers.name,
+        grandTotal: quotations.grandTotal, customer: customers.name,
+        preparedBy: sql<number | null>`coalesce(${quotations.salespersonId}, ${quotations.preparedBy})`, // v9: the salesperson, else the preparer
       })
       .from(quotations)
       .innerJoin(customers, eq(customers.id, quotations.customerId))

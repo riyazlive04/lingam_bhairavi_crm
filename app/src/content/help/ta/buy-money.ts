@@ -1189,6 +1189,34 @@ export const taBuyMoney: HelpTranslations = {
         "Share செய்ய “Download Excel”-ஐ கிளிக் செய்யுங்கள்."
       ]
     },
+    "reports-by-salesperson": {
+      "title": "Salesperson வாரியாக விற்பனையை பார்க்க",
+      "summary": "ஒவ்வொரு Salesperson-க்கும் Won, Lost Quotation-கள், Conversion, Order-கள் மற்றும் விற்பனை. எல்லா Report-களையும் ஒரு Salesperson-க்கு மட்டும் Filter செய்யலாம்.",
+      "steps": [
+        "“By salesperson”-ஐ Open செய்யுங்கள்.",
+        "ஒவ்வொரு வரியும் ஒரு Salesperson: அனுப்பிய, Won, Lost Quotation-கள், Order-கள், விற்பனை மற்றும் வசூலிக்க வேண்டியது.",
+        "ஒரு Salesperson-ஐ தேர்ந்தெடுத்தால் அவருடைய கணக்கு மட்டும் வரும். Monthly P&L, Order profit, Lost business, Expenses by cost-லும் இதே Filter உள்ளது.",
+        "Download Excel நீங்கள் தேர்ந்தெடுத்த Salesperson-ஐ அப்படியே வைத்துக்கொள்ளும்."
+      ],
+      "tips": [
+        "Receivables, Invoices list, Owner's report, Follow-ups மற்றும் Sales dashboard-இலும் இதே Salesperson Filter உள்ளது.",
+        "Not set என்பது Salesperson இல்லாத எல்லாவற்றையும் காட்டும், உதாரணமாக Tally-இலிருந்து வந்த Bill-கள்."
+      ]
+    },
+    "reports-sales-by-group": {
+      "title": "Item group வாரியாக விற்பனையை பார்க்க",
+      "summary": "ஒவ்வொரு Item group-க்கும் விற்பனை, அளவு, Cost, Margin மற்றும் அந்த Group-இல் உள்ள Item-கள்.",
+      "steps": [
+        "“Sales by item group”-ஐ Open செய்யுங்கள்.",
+        "விற்பனையின் ஒரு பகுதி மட்டும் வேண்டுமென்றால் Period, Customer அல்லது Salesperson-ஐ தேர்ந்தெடுங்கள்.",
+        "ஒவ்வொரு வரியும் ஒரு Item group, அதிக விற்பனை முதலில். ஒரு Group-ஐ கிளிக் செய்தால் அதன் Item-கள் வரும்.",
+        "Download Excel எல்லா Group-களையும் அவற்றின் கீழ் உள்ள ஒவ்வொரு Item-ஐயும் தரும்."
+      ],
+      "tips": [
+        "Item இல்லாத lines அல்லது Group இல்லாத Item-கள் Not grouped-இல் வரும். Items-இல் அந்த Item-க்கு Group கொடுத்தால் மாறிவிடும்.",
+        "Delivery செய்த Order-க்கு எதிராக Bill போட்ட lines-க்கு மட்டுமே Cost தெரியும். Margin அந்த lines-இல் மட்டுமே கணக்கிடப்படும்."
+      ]
+    },
     "reports-order-profit": {
       "title": "நஷ்டமான Order-களை கண்டுபிடிக்க",
       "summary": "ஒவ்வொரு Customer order-இன் Revenue, Cost, Margin-ஐ பாருங்கள்.",

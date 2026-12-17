@@ -82,11 +82,16 @@ describe("migration 0008_v5_pricing_controls", () => {
     expect(m).toBeTruthy();
     expect(m.sql).not.toMatch(/\bDROP\b|\bRENAME\b|ALTER COLUMN/i);
   });
-  it("0024_v8_proforma_advance only adds a column and is the last migration", () => {
+  it("0024_v8_proforma_advance only adds a column", () => {
     const m = MIGRATIONS.find((x) => x.name === "0024_v8_proforma_advance.sql")!;
     expect(m.sql).toMatch(/ADD COLUMN "advance_amount"/);
     expect(m.sql).not.toMatch(/\bDROP\b|\bRENAME\b|ALTER COLUMN/i);
-    expect(MIGRATIONS[MIGRATIONS.length - 1].name).toBe("0024_v8_proforma_advance.sql");
+  });
+  it("0026_v9_salesperson only adds columns and indexes and is the last migration", () => {
+    const m = MIGRATIONS.find((x) => x.name === "0026_v9_salesperson.sql")!;
+    expect(m.sql).toMatch(/ADD COLUMN IF NOT EXISTS "salesperson_id"/);
+    expect(m.sql).not.toMatch(/\bDROP\b|\bRENAME\b|ALTER COLUMN|\bUPDATE\b|\bDELETE\b/i);
+    expect(MIGRATIONS[MIGRATIONS.length - 1].name).toBe("0026_v9_salesperson.sql");
   });
 });
 

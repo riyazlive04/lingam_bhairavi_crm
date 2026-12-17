@@ -11,6 +11,8 @@ export const REPORT_TABS = {
   quoted: "Quoted vs actual",
   losses: "Lost business",
   expenses: "Expenses by cost",
+  salespeople: "By salesperson",
+  groups: "Sales by item group",
 } as const;
 export type ReportTab = keyof typeof REPORT_TABS;
 
@@ -18,7 +20,14 @@ export type ReportSP = {
   tab?: string; fy?: string; q?: string; kind?: string; sort?: string; status?: string; system?: string; flagged?: string;
   /** expenses tab: own date range (overrides the period), cost target kind and category */
   from?: string; to?: string; target?: string; category?: string;
+  /** v9: salesperson filter: a user id or "none" (not set) */
+  sp?: string;
+  /** item group tab: one customer, and the group opened to its items */
+  customer?: string; group?: string;
 };
+
+/** Tabs that can be filtered by salesperson. */
+export const SALESPERSON_TABS: readonly ReportTab[] = ["pnl", "orders", "losses", "expenses", "salespeople", "groups"];
 
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -46,6 +55,9 @@ export function parseReportParams(sp: ReportSP, today: string) {
     to: sp.to && ISO.test(sp.to) ? sp.to : undefined,
     target: (COST_TARGET_KINDS as readonly string[]).includes(sp.target ?? "") ? (sp.target as CostTargetKind) : undefined,
     category: sp.category && sp.category in EXPENSE_CATEGORIES ? sp.category : undefined,
+    customerId: /^\d+$/.test(sp.customer ?? "") && Number(sp.customer) > 0 ? Number(sp.customer) : undefined,
+    group: sp.group?.trim().slice(0, 120) || undefined,
+    salesperson: sp.sp === "none" ? ("none" as const) : /^\d+$/.test(sp.sp ?? "") && Number(sp.sp) > 0 ? Number(sp.sp) : undefined,
   };
 }
 export type ReportParams = ReturnType<typeof parseReportParams>;

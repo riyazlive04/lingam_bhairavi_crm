@@ -8,6 +8,8 @@ import { EmptyState, Field, Flash, Input, LinkButton, Select, Textarea } from "@
 import { Callout, FormFooter, FormPage, FormSection, KeyValueGrid, LineItemsTable } from "@/components/patterns";
 import { SubmitButton } from "@/components/submit-button";
 import { createProforma } from "../actions";
+import { SalespersonSelect } from "@/components/salesperson-select";
+import { salespersonFromOrder, salespersonOptions } from "@/lib/salesperson-server";
 
 export const metadata = { title: "New proforma invoice" };
 
@@ -39,6 +41,8 @@ export default async function NewProformaPage({ searchParams }: { searchParams: 
     .where(eq(salesOrderLines.orderId, o.id)).orderBy(asc(salesOrderLines.sortOrder), asc(salesOrderLines.id)))
     .filter((r) => r.l.deliveryStatus !== "cancelled");
   const today = todayIST();
+  const defaultSalesperson = await salespersonFromOrder(db, order.o.id); // v9: from the order
+  const salespeople = await salespersonOptions(db, defaultSalesperson);
   const orderValue = round2(lines.reduce((s, r) => s + Number(r.l.qty) * Number(r.l.rate), 0));
 
   return (
@@ -61,6 +65,7 @@ export default async function NewProformaPage({ searchParams }: { searchParams: 
           <FormSection title="Proforma details">
             <Field label="Proforma date" required><Input type="date" name="proformaDate" defaultValue={today} required data-help="pi-date" /></Field>
             <Field label="Valid until" hint="Optional"><Input type="date" name="validUntil" defaultValue={addDays(today, 15)} min={today} /></Field>
+            <SalespersonSelect options={salespeople} value={defaultSalesperson} />
             <Field label="Ask for" required hint="The proforma always shows every line and the full totals. An advance fills the Description with the amount to pay.">
               <Select name="billMode" defaultValue="percent" data-help="pi-bill-mode">
                 <option value="percent">An advance, a percentage of the order</option>

@@ -12,6 +12,8 @@ import { SubmitButton } from "@/components/submit-button";
 import { saveInvoiceEdit } from "../../../actions";
 import { invoiceEditBlockerFor, pendingEditRequest } from "../../../_lib/invoice-edit-server";
 import { InvoiceLineEditor, type InvEditorLine, type InvPickItem } from "../../../_components/invoice-line-editor";
+import { SalespersonSelect } from "@/components/salesperson-select";
+import { salespersonOptions } from "@/lib/salesperson-server";
 
 export const metadata = { title: "Edit invoice" };
 
@@ -30,7 +32,7 @@ export default async function EditInvoicePage({ params, searchParams }: { params
   if (!row) notFound();
   const { inv } = row;
   const isOwner = user.role === "admin";
-  const [blocker, waiting] = await Promise.all([invoiceEditBlockerFor(db, invoiceId), pendingEditRequest(db, invoiceId)]);
+  const [blocker, waiting, salespeople] = await Promise.all([invoiceEditBlockerFor(db, invoiceId), pendingEditRequest(db, invoiceId), salespersonOptions(db, inv.salespersonId)]);
 
   const lines = await db.select().from(salesInvoiceLines).where(eq(salesInvoiceLines.invoiceId, invoiceId)).orderBy(asc(salesInvoiceLines.id));
   const itemRows = await db.select({ id: items.id, code: items.code, name: items.name, uom: items.uom, gstRate: items.gstRate, lastSaleRate: items.lastSaleRate, listPrice: items.listPrice })
@@ -68,6 +70,7 @@ export default async function EditInvoicePage({ params, searchParams }: { params
           <FormSection title="Dates and notes">
             <Field label="Invoice date" required><Input type="date" name="invoiceDate" required defaultValue={inv.invoiceDate} /></Field>
             <Field label="Due date" required><Input type="date" name="dueDate" required defaultValue={inv.dueDate} /></Field>
+            <SalespersonSelect options={salespeople} value={inv.salespersonId} hint="Optional. Saved straight away, the owner does not need to approve it" />
             <Field label="Notes and terms" className="sm:col-span-2"><Textarea name="notes" maxLength={4000} defaultValue={inv.notes ?? ""} /></Field>
           </FormSection>
           <FormSection title="Lines" columns={1} description="Change quantities, rates or GST, add or remove lines. Order lines cannot go beyond what was ordered.">

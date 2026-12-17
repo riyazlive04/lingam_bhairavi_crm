@@ -9,6 +9,7 @@ import { Flash } from "@/components/ui";
 import { FormPage } from "@/components/patterns";
 import { ContractForm, type ProjectOpt } from "../../_components/contract-form";
 import { amcAccess } from "../../_lib/access";
+import { salespersonOptions } from "@/lib/salesperson-server";
 
 export const metadata = { title: "Edit AMC contract" };
 
@@ -47,10 +48,11 @@ export default async function EditContractPage({ params, searchParams }: { param
         customers={[{ id: c.customerId, name: row.customerName, address: [row.customerAddress, row.customerCity].filter(Boolean).join(", ") || null }]}
         projects={projectOpts} engineers={engineers} systems={AMC_SYSTEMS} frequencies={BILLING_FREQUENCIES} coverage={COVERAGE} scopeParts={SCOPE_PARTS}
         today={today} defaultEnd={c.endDate}
+        salespeople={await salespersonOptions(db, c.salespersonId)}
         initial={{
           id: c.id, customerId: c.customerId, projectId: c.projectId, siteAddress: c.siteAddress, systems: c.systems ?? [], scope: c.scope,
           startDate: c.startDate, endDate: c.endDate, value: Number(c.value), billingFrequency: c.billingFrequency, visitsPerYear: c.visitsPerYear,
-          coverage: c.coverage, responseHours: c.responseHours, engineerId: c.engineerId, notes: c.notes, futureVisits: Number(future?.n ?? 0),
+          coverage: c.coverage, responseHours: c.responseHours, engineerId: c.engineerId, notes: c.notes, salespersonId: c.salespersonId, futureVisits: Number(future?.n ?? 0),
         }}
       />
     </FormPage>

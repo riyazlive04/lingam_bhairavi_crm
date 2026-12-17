@@ -12,11 +12,12 @@ import { round2 } from "@/lib/format";
 import { nextNumber } from "@/lib/sequence";
 import { getPrintCompany } from "@/lib/print-company";
 import { BILL_MODES, advanceAmount, advanceDescription, isIntraState, priceProforma } from "@/lib/proforma";
+import { SalespersonError, formSalesperson, salespersonFromOrder } from "@/lib/salesperson-server";
 
 class UserError extends Error {}
 function errMsg(e: unknown): string {
   if (e instanceof z.ZodError) return e.issues[0]?.message ?? "Invalid input";
-  if (e instanceof UserError) return e.message;
+  if (e instanceof UserError || e instanceof SalespersonError) return e.message;
   console.error(e);
   return "Something went wrong. Please try again.";
 }
@@ -49,6 +50,7 @@ export async function createProforma(form: FormData) {
     if (h.billMode === "percent" && !h.billPct) throw new UserError("Enter the percentage to bill, for example 30");
     if (h.validUntil && h.validUntil < h.proformaDate) throw new UserError("Valid until cannot be before the proforma date");
     const db = await getDb();
+    const salespersonId = await formSalesperson(db, form, { fallback: () => salespersonFromOrder(db, h.orderId) }); // v9: from the order
     const res = await db.transaction(async (tx) => {
       const [o] = await tx.select().from(salesOrders).where(eq(salesOrders.id, h.orderId));
       if (!o) throw new UserError("Order not found");
@@ -83,7 +85,7 @@ export async function createProforma(form: FormData) {
         company, number, orderId: o.id, customerId: o.customerId, proformaDate: h.proformaDate, validUntil: h.validUntil ?? null,
         billMode: h.billMode, billPct: percent ? h.billPct! : null, intraState: isIntraState(pc, c.gstin, c.state),
         orderValue: priced.subtotal, subtotal: priced.subtotal, taxAmount: priced.taxAmount, total: priced.total, advanceAmount: advance,
-        notes, terms: h.terms ?? null, status: "issued", createdBy: user.id,
+        notes, terms: h.terms ?? null, status: "issued", createdBy: user.id, salespersonId,
       }).returning({ id: proformaInvoices.id });
       await tx.insert(proformaInvoiceLines).values(priced.lines.map((l, i) => ({
         proformaId: p.id, sortOrder: i + 1, orderLineId: l.orderLineId, itemId: l.itemId, description: l.description, hsn: l.hsn,
@@ -91,7 +93,7 @@ export async function createProforma(form: FormData) {
       })));
       return { id: p.id, number, total: priced.total, advance, orderNumber: o.number };
     });
-    await audit(db, user.id, "create", "proforma_invoice", res.id, { number: res.number, orderId: h.orderId, billMode: h.billMode, billPct: h.billPct, advanceGst: h.advanceGst, total: res.total, advanceAmount: res.advance });
+    await audit(db, user.id, "create", "proforma_invoice", res.id, { number: res.number, orderId: h.orderId, salespersonId, billMode: h.billMode, billPct: h.billPct, advanceGst: h.advanceGst, total: res.total, advanceAmount: res.advance });
     revalidatePath("/billing/proformas");
     revalidatePath(`/orders/${h.orderId}`);
     target = withMsg(`/billing/proformas/${res.id}`, "ok", `Proforma invoice ${res.number} raised for order ${res.orderNumber}`);

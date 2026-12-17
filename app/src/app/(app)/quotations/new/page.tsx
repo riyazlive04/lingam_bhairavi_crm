@@ -3,7 +3,9 @@ import { getActiveCompany } from "@/lib/active-company";
 import { ChevronRight, FileSpreadsheet, UserPlus } from "lucide-react";
 import { asc, eq, inArray } from "drizzle-orm";
 import { getDb } from "@/db";
-import { boqTemplates, customers } from "@/db/schema";
+import { boqTemplates, customers, leads, users } from "@/db/schema";
+import { lastSalespersonOfCustomer, salespersonOptions } from "@/lib/salesperson-server";
+import { isSalespersonRole } from "@/lib/salesperson";
 import { requireUser } from "@/lib/auth";
 import { canSeeBuyingCost, canWrite } from "@/lib/rbac";
 import { SYSTEMS, type SystemKey } from "@/lib/constants";
@@ -77,6 +79,14 @@ export default async function NewQuotationPage({ searchParams }: { searchParams:
       customerLastPrices(db, cust.id),
     ]);
     const lines = [...refillLines, ...tmplLines];
+    // v9: a salesperson quoting is the salesperson; otherwise the lead's owner, or the customer's last one for a refill quote
+    const leadOwner = user.role !== "sales"
+      ? posInt(sp.leadId) ? (await db.select({ role: users.role, id: users.id }).from(leads).innerJoin(users, eq(users.id, leads.ownerId)).where(eq(leads.id, posInt(sp.leadId)!)).limit(1))[0] : undefined
+      : undefined;
+    const defaultSalesperson = user.role === "sales" ? user.id
+      : leadOwner && isSalespersonRole(leadOwner.role) ? leadOwner.id
+      : refillAssetIds.length ? await lastSalespersonOfCustomer(db, cust.id) : null;
+    const salespeople = await salespersonOptions(db, defaultSalesperson);
     const catNames = catIds.length ? (await db.select({ name: boqTemplates.name }).from(boqTemplates).where(inArray(boqTemplates.id, catIds))).map((c) => c.name.replace(/^Master BOQ: /, "")) : [];
     const today = todayIST();
     const back = `/quotations/new?${new URLSearchParams(Object.entries(sp).filter(([k, v]) => k !== "err" && k !== "ok" && typeof v === "string") as [string, string][]).toString()}`;
@@ -99,7 +109,9 @@ export default async function NewQuotationPage({ searchParams }: { searchParams:
             projectName: sp.projectName ?? "", siteLocation: sp.site ?? cust.city ?? "",
             system: refillAssetIds.length ? "extinguisher_refill" : tmpl?.system ?? "", quoteDate: today, validUntil: addDays(today, validity), nextFollowUpDate: addDays(today, await followUpEveryDays(db)),
             markupPct: showCost ? markup : 0, discountPct: 0, gstPct: pricing.gstPct, terms: company.quoteTerms, notes: "",
+            salespersonId: defaultSalesperson,
           }}
+          salespeople={salespeople}
           templates={await editorTemplates(db)}
           initialLines={lines}
           catalog={catalog}

@@ -20,7 +20,7 @@ async function allowed(quotationId: number) {
   if (!u) throw new AttachmentError("Please sign in again.");
   if (!canWrite(u, "quotations") && !canApproveTechBoq(u.role)) throw new AttachmentError("Only the site engineer, Sales, Operations or the owner can change the files.");
   const db = await getDb();
-  const [q] = await db.select({ preparedBy: quotations.preparedBy, status: quotations.status }).from(quotations).where(eq(quotations.id, quotationId));
+  const [q] = await db.select({ preparedBy: quotations.preparedBy, salespersonId: quotations.salespersonId, status: quotations.status }).from(quotations).where(eq(quotations.id, quotationId));
   if (!q) throw new AttachmentError("Quotation not found.");
   await assertQuoteInScope(q);
   return { u, db, locked: quoteFilesLocked(q.status) };

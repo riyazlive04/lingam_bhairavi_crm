@@ -18,6 +18,17 @@ import {
 import { UserError, errMsg, flashUrl, zDate, zId, zMoney, zOptDate, zOptId, zOptText } from "../projects/_lib/forms";
 import { amcAccess } from "./_lib/access";
 import { assertCustomer, assertEngineer, assertProjectOf, insertContract } from "./_lib/contracts";
+import { SalespersonError, formSalesperson, lastSalespersonOfCustomer } from "@/lib/salesperson-server";
+
+/** v9: the optional salesperson on the contract form (a wrong pick reads as a normal form error). */
+async function contractSalesperson(db: DB, form: FormData, opts: Parameters<typeof formSalesperson>[2]): Promise<number | null> {
+  try {
+    return await formSalesperson(db, form, opts);
+  } catch (e) {
+    if (e instanceof SalespersonError) throw new UserError(e.message);
+    throw e;
+  }
+}
 
 const FREQ = Object.keys(BILLING_FREQUENCIES) as [BillingFrequency, ...BillingFrequency[]];
 const COV = Object.keys(COVERAGE) as [Coverage, ...Coverage[]];
@@ -55,15 +66,16 @@ export async function createContract(form: FormData) {
     await assertCustomer(db, d.customerId);
     if (d.projectId) await assertProjectOf(db, d.projectId, d.customerId);
     if (d.engineerId) await assertEngineer(db, d.engineerId);
+    const salespersonId = await contractSalesperson(db, form, { fallback: async () => (user.role === "sales" ? user.id : lastSalespersonOfCustomer(db, d.customerId)) });
     // v7: the project's company when it is for a project, else the company this session works in
     const [proj] = d.projectId ? await db.select({ company: projects.company }).from(projects).where(eq(projects.id, d.projectId)) : [];
     const company = inheritCompany(proj, await getActiveCompany(user));
     const created = await db.transaction((tx) => insertContract(tx, {
       company, customerId: d.customerId, projectId: d.projectId ?? null, siteAddress: d.siteAddress ?? null, systems: [...new Set(d.systems)],
       scope: d.scope ?? null, startDate: d.startDate, endDate: d.endDate, value: round2(d.value), billingFrequency: d.billingFrequency,
-      visitsPerYear: d.visitsPerYear, coverage: d.coverage, responseHours: d.responseHours, engineerId: d.engineerId ?? null, notes: d.notes ?? null,
+      visitsPerYear: d.visitsPerYear, coverage: d.coverage, responseHours: d.responseHours, engineerId: d.engineerId ?? null, notes: d.notes ?? null, salespersonId,
     }, user.id));
-    await audit(db, user.id, "create", "amc_contract", created.id, { number: created.number, customerId: d.customerId, value: d.value, visits: created.visits });
+    await audit(db, user.id, "create", "amc_contract", created.id, { number: created.number, customerId: d.customerId, value: d.value, visits: created.visits, salespersonId });
     target = flashUrl(`/amc/${created.id}`, "ok", `Contract ${created.number} created with ${created.visits} visit${created.visits === 1 ? "" : "s"} scheduled`);
   } catch (e) {
     target = flashUrl("/amc/new", "err", errMsg(e));
@@ -113,6 +125,7 @@ export async function renewContract(form: FormData) {
         company: parseCompany(old.company), customerId: old.customerId, projectId: old.projectId, siteAddress: old.siteAddress, systems: old.systems ?? [], scope: old.scope,
         startDate, endDate, value, billingFrequency: old.billingFrequency, visitsPerYear: d.visitsPerYear ?? old.visitsPerYear,
         coverage: old.coverage, responseHours: old.responseHours, engineerId: old.engineerId, notes: old.notes, renewalOf: old.id,
+        salespersonId: old.salespersonId, // v9: a renewal stays with the same salesperson
       }, user.id);
     });
     await audit(db, user.id, "create", "amc_contract", created.id, { renewalOf: old.id, number: created.number, value, oldValue: old.value });
@@ -186,13 +199,14 @@ export async function updateContract(form: FormData) {
     if (d.projectId) await assertProjectOf(db, d.projectId, old.customerId);
     const engineerId = d.engineerId ?? null;
     if (engineerId && engineerId !== old.engineerId) await assertEngineer(db, engineerId);
+    const salespersonId = await contractSalesperson(db, form, { current: old.salespersonId });
     const today = todayIST();
     const planChanged = d.startDate !== old.startDate || d.endDate !== old.endDate || d.visitsPerYear !== old.visitsPerYear;
     const replan = planChanged && form.get("replan") === "1";
     const values = {
       projectId: d.projectId ?? null, siteAddress: d.siteAddress ?? null, systems: [...new Set(d.systems)], scope: d.scope ?? null,
       startDate: d.startDate, endDate: d.endDate, value: round2(d.value), billingFrequency: d.billingFrequency, visitsPerYear: d.visitsPerYear,
-      coverage: d.coverage, responseHours: d.responseHours, engineerId, notes: d.notes ?? null,
+      coverage: d.coverage, responseHours: d.responseHours, engineerId, notes: d.notes ?? null, salespersonId,
       // a lapsed contract whose end date moves forward runs again
       status: old.status === "expired" && d.endDate >= today ? "active" : old.status,
     };

@@ -7,6 +7,9 @@ import { customers, quotations, users } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
 import { canWrite } from "@/lib/rbac";
 import { quoteScope } from "@/lib/record-scope";
+import { readSp, spConds, spParam } from "@/lib/salesperson";
+import { salespersonFilterOptions } from "@/lib/salesperson-server";
+import { SalespersonFilter } from "@/components/salesperson-select";
 import { QUOTE_STATUSES, SYSTEMS, type SystemKey } from "@/lib/constants";
 import { daysBetween, fmtDate, money, moneyShort, pct, todayIST } from "@/lib/format";
 import { EDITABLE_QUOTE_STATUSES, istDate } from "@/lib/quotations";
@@ -45,8 +48,8 @@ export default async function QuotationsPage({ searchParams }: { searchParams: P
   if (sp.system && sp.system in SYSTEMS) base.push(eq(quotations.system, sp.system));
   const custId = posInt(sp.customer);
   if (custId) base.push(eq(quotations.customerId, custId));
-  const spId = posInt(sp.sp);
-  if (spId) base.push(eq(quotations.preparedBy, spId));
+  const spF = readSp(user, sp.sp); // v9: the quotation's salesperson ("none" = not set)
+  base.push(...spConds(quotations.salespersonId, spF));
   if (isDate(sp.from)) base.push(gte(quotations.quoteDate, sp.from!));
   if (isDate(sp.to)) base.push(lte(quotations.quoteDate, sp.to!));
   if (sp.q?.trim()) {
@@ -64,11 +67,11 @@ export default async function QuotationsPage({ searchParams }: { searchParams: P
     db.select({
       id: quotations.id, number: quotations.number, revision: quotations.revision, status: quotations.status, quoteDate: quotations.quoteDate,
       validUntil: quotations.validUntil, projectName: quotations.projectName, system: quotations.system, grandTotal: quotations.grandTotal,
-      nextFollowUpDate: quotations.nextFollowUpDate, customerName: customers.name, preparedBy: users.name, approvalStatus: quotations.approvalStatus,
+      nextFollowUpDate: quotations.nextFollowUpDate, customerName: customers.name, salesperson: users.name, approvalStatus: quotations.approvalStatus,
     })
       .from(quotations)
       .leftJoin(customers, eq(customers.id, quotations.customerId))
-      .leftJoin(users, eq(users.id, quotations.preparedBy))
+      .leftJoin(users, eq(users.id, quotations.salespersonId))
       .where(where)
       .orderBy(desc(quotations.quoteDate), desc(quotations.id))
       .limit(PAGE).offset((page - 1) * PAGE),
@@ -80,7 +83,7 @@ export default async function QuotationsPage({ searchParams }: { searchParams: P
     db.select({ quoteDate: quotations.quoteDate, closedAt: quotations.closedAt }).from(quotations)
       .leftJoin(customers, eq(customers.id, quotations.customerId)).where(and(...base, eq(quotations.status, "won"))),
     db.select({ id: customers.id, name: customers.name }).from(customers).orderBy(asc(customers.name)),
-    db.select({ id: users.id, name: users.name }).from(users).where(or(eq(users.role, "sales"), eq(users.role, "admin"))).orderBy(asc(users.name)),
+    salespersonFilterOptions(db),
     db.select({ awaitingN: count() }).from(quotations).leftJoin(customers, eq(customers.id, quotations.customerId)).where(and(...base, pendingCond)),
   ]);
 
@@ -147,7 +150,7 @@ export default async function QuotationsPage({ searchParams }: { searchParams: P
           : fmtDate(r.nextFollowUpDate);
       },
     },
-    { key: "by", header: "Prepared by", priority: 3, nowrap: true, className: "text-ink-soft", cell: (r) => r.preparedBy ?? "-" },
+    { key: "by", header: "Salesperson", priority: 3, nowrap: true, className: "text-ink-soft", cell: (r) => r.salesperson ?? "-" },
   ];
 
   const allN = byStatus.reduce((s, b) => s + Number(b.n), 0);
@@ -191,10 +194,7 @@ export default async function QuotationsPage({ searchParams }: { searchParams: P
               <option value="">All customers</option>
               {custs.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
             </Select>
-            <Select name="sp" defaultValue={sp.sp ?? ""} aria-label="Salesperson">
-              <option value="">All salespeople</option>
-              {salespeople.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
-            </Select>
+            <SalespersonFilter options={salespeople} value={spParam(spF)} />
             <Input type="date" name="from" defaultValue={sp.from} aria-label="From date" title="From date" />
             <Input type="date" name="to" defaultValue={sp.to} aria-label="To date" title="To date" />
           </ListFilters></div>

@@ -18,6 +18,7 @@ import {
   salesInvoices, salesOrderLines, salesOrders, salesReturnLines, salesReturns, stockMovements,
 } from "@/db/schema";
 import { projectCostSummary, type ProjectCost } from "./costing";
+import { creditNoteSp, orderSp, projectSp, spMatch, type SpValue } from "./salesperson-reports";
 import { addDays, financialYear, round2, todayIST } from "./format";
 
 // =====================================================================================================
@@ -175,8 +176,19 @@ export type PnlReport = { months: PnlMonth[]; total: PnlLine; deliveryLinesWitho
  * Monthly business P&L (rule 18) between two dates (inclusive), one row per calendar month.
  * Sales by invoice / credit-note date, cost of goods by delivery / movement date, expenses by voucher date.
  */
-export async function monthlyPnl(db: DB, opts: { from: string; to: string; company?: CompanyKey }): Promise<PnlReport> {
+export async function monthlyPnl(db: DB, opts: { from: string; to: string; company?: CompanyKey; salesperson?: SpValue | null }): Promise<PnlReport> {
   const { from, to, company } = opts;
+  // v9: one salesperson's figures: their invoices and credit notes, the cost of their orders and projects, and only the
+  // expense vouchers charged to their orders and projects (office overheads are nobody's)
+  const v = opts.salesperson ?? null;
+  const spInv = v != null ? spMatch(salesInvoices.salespersonId, v) : undefined;
+  const spCn = v != null ? spMatch(creditNoteSp(salesReturns.salesInvoiceId, salesReturns.orderId), v) : undefined;
+  const spDel = v != null ? spMatch(salesOrders.salespersonId, v) : undefined;
+  const spMov = v != null
+    ? sql`((${stockMovements.projectId} is not null and ${spMatch(projectSp(stockMovements.projectId), v)})
+      or (${stockMovements.projectId} is null and ${stockMovements.refType} = 'sales_return' and ${stockMovements.refId} in
+        (select sr.id from sales_returns sr where ${spMatch(creditNoteSp(sql`sr.sales_invoice_id`, sql`sr.order_id`), v)})))`
+    : undefined;
   const co = (col: AnyPgColumn) => (company ? eq(col, company) : undefined);
   // v7: project issues and returns follow the project's company; restocked customer returns follow the credit note's
   const movCo = company
@@ -185,11 +197,11 @@ export async function monthlyPnl(db: DB, opts: { from: string; to: string; compa
   const [inv, cn, del, mov, exp] = await Promise.all([
     db.select({ m: ym(salesInvoices.invoiceDate), v: sql<number>`coalesce(sum(${salesInvoices.subtotal}),0)`.mapWith(Number) })
       .from(salesInvoices)
-      .where(and(co(salesInvoices.company), notInArray(salesInvoices.status, INVOICE_EXCLUDED), gte(salesInvoices.invoiceDate, from), lte(salesInvoices.invoiceDate, to)))
+      .where(and(co(salesInvoices.company), spInv, notInArray(salesInvoices.status, INVOICE_EXCLUDED), gte(salesInvoices.invoiceDate, from), lte(salesInvoices.invoiceDate, to)))
       .groupBy(sql`1`),
     db.select({ m: ym(salesReturns.date), v: sql<number>`coalesce(sum(${salesReturns.subtotal}),0)`.mapWith(Number) })
       .from(salesReturns)
-      .where(and(co(salesReturns.company), eq(salesReturns.status, "posted"), gte(salesReturns.date, from), lte(salesReturns.date, to)))
+      .where(and(co(salesReturns.company), spCn, eq(salesReturns.status, "posted"), gte(salesReturns.date, from), lte(salesReturns.date, to)))
       .groupBy(sql`1`),
     db.select({
       m: ym(deliveries.date),
@@ -199,7 +211,7 @@ export async function monthlyPnl(db: DB, opts: { from: string; to: string; compa
       .from(deliveryLines)
       .innerJoin(deliveries, eq(deliveries.id, deliveryLines.deliveryId))
       .innerJoin(salesOrders, eq(salesOrders.id, deliveries.orderId))
-      .where(and(co(deliveries.company), isNull(salesOrders.projectId), gte(deliveries.date, from), lte(deliveries.date, to)))
+      .where(and(co(deliveries.company), spDel, isNull(salesOrders.projectId), gte(deliveries.date, from), lte(deliveries.date, to)))
       .groupBy(sql`1`),
     db.select({
       m: ym(stockMovements.date),
@@ -208,17 +220,26 @@ export async function monthlyPnl(db: DB, opts: { from: string; to: string; compa
     })
       .from(stockMovements)
       .where(and(
-        gte(stockMovements.date, from), lte(stockMovements.date, to), movCo,
+        gte(stockMovements.date, from), lte(stockMovements.date, to), movCo, spMov,
         or(
           and(inArray(stockMovements.type, ["issue_project", "return"]), sql`${stockMovements.projectId} is not null`),
           eq(stockMovements.type, "sales_return"),
         ),
       ))
       .groupBy(sql`1`, stockMovements.type),
-    db.select({ m: ym(expenses.date), v: sql<number>`coalesce(sum(${expenses.amount}),0)`.mapWith(Number) })
-      .from(expenses)
-      .where(and(co(expenses.company), eq(expenses.status, "approved"), gte(expenses.date, from), lte(expenses.date, to)))
-      .groupBy(sql`1`),
+    v == null
+      ? db.select({ m: ym(expenses.date), v: sql<number>`coalesce(sum(${expenses.amount}),0)`.mapWith(Number) })
+        .from(expenses)
+        .where(and(co(expenses.company), eq(expenses.status, "approved"), gte(expenses.date, from), lte(expenses.date, to)))
+        .groupBy(sql`1`)
+      : db.select({ m: ym(expenses.date), v: sql<number>`coalesce(sum(${expenseAllocations.amount}),0)`.mapWith(Number) })
+        .from(expenseAllocations).innerJoin(expenses, eq(expenses.id, expenseAllocations.expenseId))
+        .where(and(co(expenses.company), eq(expenses.status, "approved"), gte(expenses.date, from), lte(expenses.date, to),
+          or(
+            and(sql`${expenseAllocations.orderId} is not null`, spMatch(orderSp(expenseAllocations.orderId), v)),
+            and(sql`${expenseAllocations.projectId} is not null`, spMatch(projectSp(expenseAllocations.projectId), v)),
+          )))
+        .groupBy(sql`1`),
   ]);
 
   const keys = monthKeys(from, to);
@@ -267,6 +288,9 @@ export type OrderPnl = {
   /** gross profit less approved expenses */
   netProfit: number;
   netMarginPct: number;
+  /** v9: the order's salesperson (optional) */
+  salespersonId: number | null;
+  salesperson: string | null;
 };
 
 /** v8: order profit after its approved expense vouchers (pending ones are not counted). */
@@ -281,6 +305,7 @@ async function loadOrderPnl(db: DB, where: SQL | undefined): Promise<OrderPnl[]>
       id: salesOrders.id, number: salesOrders.number, customerPoNumber: salesOrders.customerPoNumber, orderDate: salesOrders.orderDate,
       status: salesOrders.status, total: salesOrders.total, projectId: salesOrders.projectId, customerId: salesOrders.customerId,
       customerName: customers.name, projectCode: projects.code,
+      salespersonId: salesOrders.salespersonId, salesperson: sql<string | null>`(select u.name from users u where u.id = ${salesOrders.salespersonId})`,
     })
     .from(salesOrders)
     .innerJoin(customers, eq(customers.id, salesOrders.customerId))
@@ -351,6 +376,7 @@ async function loadOrderPnl(db: DB, where: SQL | undefined): Promise<OrderPnl[]>
       linesWithoutCost: n(delM.get(o.id)?.missing),
       expenses: expensesApproved, pendingExpenses: round2(n(expM.get(o.id)?.pending)),
       ...orderNetProfit(profit.grossProfit, profit.revenue, expensesApproved),
+      salespersonId: o.salespersonId ?? null, salesperson: o.salesperson ?? null,
     };
   });
 }
@@ -360,9 +386,10 @@ export type OrderSort = "margin_asc" | "margin_desc" | "profit_desc" | "revenue_
 /** Every sales order (cancelled excluded) with rule 17 revenue, cost and profit. */
 export async function orderProfitability(
   db: DB,
-  opts: { from?: string; to?: string; q?: string; kind?: "supply" | "project"; sort?: OrderSort; company?: CompanyKey } = {},
+  opts: { from?: string; to?: string; q?: string; kind?: "supply" | "project"; sort?: OrderSort; company?: CompanyKey; salesperson?: SpValue | null } = {},
 ): Promise<OrderPnl[]> {
   const conds: SQL[] = [ne(salesOrders.status, "cancelled")];
+  if (opts.salesperson != null) conds.push(spMatch(salesOrders.salespersonId, opts.salesperson)); // v9
   if (opts.company) conds.push(eq(salesOrders.company, opts.company));
   if (opts.from) conds.push(gte(salesOrders.orderDate, opts.from));
   if (opts.to) conds.push(lte(salesOrders.orderDate, opts.to));

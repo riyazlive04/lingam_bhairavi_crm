@@ -41,7 +41,7 @@ export async function myPriorities(db: DB, user: Who, today: string, limit = 15)
   const money = canSeeSellingValues(role);
   const none = Promise.resolve([] as never[]);
   const ownLead = role === "sales" ? leadScope(user) : eq(leads.ownerId, user.id);
-  const ownQuote = role === "sales" ? quoteScope(user) : eq(quotations.preparedBy, user.id);
+  const ownQuote = role === "sales" ? quoteScope(user) : or(eq(quotations.preparedBy, user.id), eq(quotations.salespersonId, user.id)); // v9: or picked as its salesperson
   const isEngineer = role === "engineer";
   const isAccounts = role === "accounts" && canRead(user, "billing");
   const hidden = [TEAM_TASK_AGENT, ...(isEngineer ? ["site_visit"] : [])];

@@ -77,7 +77,7 @@ export const dataHygieneAgent = defineAgent({
     // 1) quotes gone quiet: had contact, but no next date set and nothing recent
     const quiet = await db
       .select({
-        id: quotations.id, number: quotations.number, customer: customers.name, preparedBy: quotations.preparedBy,
+        id: quotations.id, number: quotations.number, customer: customers.name, preparedBy: sql<number | null>`coalesce(${quotations.salespersonId}, ${quotations.preparedBy})`, // v9: the salesperson, else the preparer
         grandTotal: quotations.grandTotal, last: sql<string>`max(${followUps.date})::text`,
       })
       .from(quotations)
@@ -99,7 +99,7 @@ export const dataHygieneAgent = defineAgent({
     // 2) won quotes with no order and no project
     const won = await db
       .select({
-        id: quotations.id, number: quotations.number, customer: customers.name, preparedBy: quotations.preparedBy,
+        id: quotations.id, number: quotations.number, customer: customers.name, preparedBy: sql<number | null>`coalesce(${quotations.salespersonId}, ${quotations.preparedBy})`, // v9: the salesperson, else the preparer
         grandTotal: quotations.grandTotal, closedAt: quotations.closedAt, quoteDate: quotations.quoteDate,
       })
       .from(quotations)

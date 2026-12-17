@@ -13,6 +13,8 @@ import { createOrder } from "../actions";
 import { OrderLineEditor, type EditorLine, type PickItem } from "../_components/order-line-editor";
 import { redirect } from "next/navigation";
 import { AutoSubmitForm } from "@/components/auto-submit-form";
+import { SalespersonSelect } from "@/components/salesperson-select";
+import { salespersonFromQuote, salespersonOptions } from "@/lib/salesperson-server";
 
 export const metadata = { title: "New customer order" };
 
@@ -61,6 +63,9 @@ export default async function NewOrderPage({ searchParams }: { searchParams: Pro
     }
   }
   const quoteProject = quote ? projList.find((p) => p.quotationId === quote!.id) : undefined;
+  // v9: the order is credited to the quotation's salesperson; a salesperson entering a PO by hand gets it
+  const defaultSalesperson = quote ? await salespersonFromQuote(db, quote.id) : user.role === "sales" ? user.id : null;
+  const salespeople = await salespersonOptions(db, defaultSalesperson);
 
   return (
     <FormPage
@@ -128,6 +133,7 @@ export default async function NewOrderPage({ searchParams }: { searchParams: Pro
             <Field label="Expected delivery" hint="Used for lines without their own expected date">
               <Input name="expectedDelivery" type="date" data-help="order-expected" />
             </Field>
+            <SalespersonSelect key={quote?.id ?? "manual"} options={salespeople} value={defaultSalesperson} />
             <Field label="Notes" className="sm:col-span-2">
               <Textarea name="notes" maxLength={4000} defaultValue={quote?.projectName ? `Project: ${quote.projectName}${quote.siteLocation ? `, ${quote.siteLocation}` : ""}` : ""} />
             </Field>

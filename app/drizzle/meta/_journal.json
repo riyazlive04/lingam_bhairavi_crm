@@ -169,6 +169,13 @@
       "when": 1797580000000,
       "tag": "0024_v8_proforma_advance",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1797600000000,
+      "tag": "0026_v9_salesperson",
+      "breakpoints": true
     }
   ]
 }

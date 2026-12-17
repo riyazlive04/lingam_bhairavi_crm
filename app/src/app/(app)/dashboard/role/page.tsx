@@ -16,11 +16,14 @@ import { CardLink, Input } from "@/components/ui";
 import { FilterPills, ListFilters, ListPage, PrintButton, Metric, MetricStrip, SectionCard, type FilterPillItem } from "@/components/patterns";
 import { PERIODS, isDate, periodRange, type PeriodKey } from "../../billing/invoices/_lib/filters";
 import { MiniList } from "./_components/mini-list";
+import { canFilterBySalesperson, resolveSp } from "@/lib/salesperson";
+import { salespersonFilterOptions } from "@/lib/salesperson-server";
+import { SalespersonFilter } from "@/components/salesperson-select";
 
 export const metadata = { title: "My dashboard" };
 export const dynamic = "force-dynamic";
 
-type SP = { view?: string; period?: string; from?: string; to?: string };
+type SP = { view?: string; period?: string; from?: string; to?: string; sp?: string };
 
 const s = (count: number, one: string, many = `${one}s`) => `${count} ${count === 1 ? one : many}`;
 
@@ -46,9 +49,12 @@ export default async function RoleDashboardPage({ searchParams }: { searchParams
   const meta = DASHBOARD_VIEWS.find((v) => v.key === view)!;
 
   const viewParam = views.length > 1 ? view : undefined;
+  // v9: the team's sales view can be narrowed to one salesperson (Sales always sees their own, by record scope)
+  const spOn = view === "sales" && canFilterBySalesperson(user.role);
+  const spF = spOn ? resolveSp(user, sp.sp) : null;
   const q = (extra: Record<string, string | undefined>) => {
     const p = new URLSearchParams();
-    for (const [k, v] of Object.entries({ view: viewParam, ...extra })) if (v) p.set(k, v);
+    for (const [k, v] of Object.entries({ view: viewParam, sp: spF != null ? String(spF) : undefined, ...extra })) if (v) p.set(k, v);
     const str = p.toString();
     return str ? `${DASHBOARD_PATH}?${str}` : DASHBOARD_PATH;
   };
@@ -63,7 +69,7 @@ export default async function RoleDashboardPage({ searchParams }: { searchParams
   const body = view === "accounts"
     ? <AccountsView user={user} data={await accountsDashboard(db, range, today, { expenses: canRead(user, "expenses"), orders: canRead(user, "orders") })} today={today} label={label} />
     : view === "sales"
-      ? <SalesView user={user} data={await salesDashboard(db, user, range, today, { leads: canRead(user, "leads"), quotes: canReadArea(user, "quotations", "quotations") })} today={today} />
+      ? <SalesView user={user} data={await salesDashboard(db, user, range, today, { leads: canRead(user, "leads"), quotes: canReadArea(user, "quotations", "quotations") }, spF)} today={today} />
       : <EngineerView user={user} data={await engineerDashboard(db, user.role === "engineer" ? user.id : null, range, today,
           { surveys: canReadArea(user, "surveys", "visits") || canReadArea(user, "surveys", "surveys"), boq: canReadTechBoq(user), projects: canRead(user, "projects") })} today={today} />;
 
@@ -84,9 +90,10 @@ export default async function RoleDashboardPage({ searchParams }: { searchParams
         <>
           {views.length > 1 && <div data-help="role-dash-view"><FilterPills label="Pick a dashboard" items={viewPills} /></div>}
           <div data-help="role-dash-period"><FilterPills label="Pick a period" items={periodPills} /></div>
-          <ListFilters searchName={false} clearHref={q({})} activeCount={typed && !sp.period ? 1 : 0} hidden={{ view: viewParam }}>
+          <ListFilters searchName={false} clearHref={q({ sp: undefined })} activeCount={(typed && !sp.period ? 1 : 0) + (spF != null ? 1 : 0)} hidden={{ view: viewParam }}>
             <Input type="date" name="from" defaultValue={from} max={today} aria-label="From" title="From" data-help="role-dash-from" />
             <Input type="date" name="to" defaultValue={to} max={today} aria-label="To" title="To" data-help="role-dash-to" />
+            {spOn && <SalespersonFilter options={await salespersonFilterOptions(db)} value={spF ?? ""} />}
           </ListFilters>
           {isAdmin && canReadArea(user, "reports", "owner") && <p className="text-caption text-ink-soft">The Owner&apos;s report has the whole business on one page: <CardLink href="/reports/owner">Open the Owner&apos;s report</CardLink></p>}
         </>

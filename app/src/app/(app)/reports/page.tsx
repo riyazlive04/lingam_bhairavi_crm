@@ -20,10 +20,17 @@ import {
   BarChart, Callout, ListEmpty, ListFilters, ListPage, Metric, MetricStrip, ProgressBar, ResponsiveTable, SectionCard, StatusPill, Tabs, statusLabel,
   type Column,
 } from "@/components/patterns";
-import { REPORT_TABS, expenseRange, parseReportParams, periodLabel, type ReportParams, type ReportSP, type ReportTab } from "./_lib/params";
+import { REPORT_TABS, SALESPERSON_TABS, expenseRange, parseReportParams, periodLabel, type ReportParams, type ReportSP, type ReportTab } from "./_lib/params";
 import { expensesByTarget, type ExpenseByTargetRow } from "@/lib/expense-targets-server";
 import { COST_TARGET_KINDS, COST_TARGET_LABEL, targetHref } from "@/lib/expense-targets";
 import { AutoSubmitForm } from "@/components/auto-submit-form";
+import { SalespersonFilter } from "@/components/salesperson-select";
+import { canFilterBySalesperson } from "@/lib/salesperson";
+import { salespersonFilterOptions } from "@/lib/salesperson-server";
+import { salesBySalesperson, type SalespersonSummaryRow } from "@/lib/salesperson-reports";
+import { NOT_GROUPED, salesByItemGroup, type GroupSalesRow, type ItemSalesRow, type SalesByGroup } from "@/lib/sales-by-group";
+import { asc } from "drizzle-orm";
+import { customers } from "@/db/schema";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Reports and profit" };
@@ -46,6 +53,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   const sp = await searchParams;
   const today = todayIST();
   const p = parseReportParams(sp, today);
+  if (!canFilterBySalesperson(user.role)) p.salesperson = user.id; // v9: Sales sees only their own
 
   if (!canSeeBuyingCost(user.role)) {
     return (
@@ -56,18 +64,30 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
 
   const db = await getDb();
   const company = await getActiveCompany(user); // v7: reports are per company
-  const exportHref = `/reports/export?${searchString({ tab: p.tab, fy: p.fy, q: p.q, kind: p.kind, sort: p.sort, status: p.status, system: p.system, flagged: p.flagged, from: p.from, to: p.to, target: p.target, category: p.category })}`;
+  const exportHref = `/reports/export?${searchString({ tab: p.tab, fy: p.fy, q: p.q, kind: p.kind, sort: p.sort, status: p.status, system: p.system, flagged: p.flagged, from: p.from, to: p.to, target: p.target, category: p.category, sp: p.salesperson != null ? String(p.salesperson) : undefined, customer: p.customerId })}`;
+  // v9: salesperson filter on the tabs that can be split by salesperson
+  const spSel = SALESPERSON_TABS.includes(p.tab) && canFilterBySalesperson(user.role)
+    ? <SalespersonFilter options={await salespersonFilterOptions(db)} value={p.salesperson ?? ""} />
+    : null;
+  const spv = p.salesperson ?? null;
 
   /** Summary cards link out only where this user can read the target. */
   const to: LinkTo = (href) => hrefIfReadable(user, href);
   let view: TabView;
-  if (p.tab === "pnl") view = pnlView(await monthlyPnl(db, { ...p.range!, company }), p, today, to);
-  else if (p.tab === "orders") view = ordersView(await orderProfitability(db, { from: p.range?.from, to: p.range?.to, q: p.q, kind: p.kind, sort: p.sort, company }), p, today, canRead(user, "orders"), to);
+  if (p.tab === "pnl") view = pnlView(await monthlyPnl(db, { ...p.range!, company, salesperson: spv }), p, today, to, spSel);
+  else if (p.tab === "orders") view = ordersView(await orderProfitability(db, { from: p.range?.from, to: p.range?.to, q: p.q, kind: p.kind, sort: p.sort, company, salesperson: spv }), p, today, canRead(user, "orders"), to, spSel);
+  else if (p.tab === "groups") {
+    const [data, custList] = await Promise.all([
+      salesByItemGroup(db, { ...expenseRange(p), company, salesperson: spv, customerId: p.customerId }),
+      db.select({ id: customers.id, name: customers.name }).from(customers).orderBy(asc(customers.name)),
+    ]);
+    view = groupsView(data, p, today, spSel, custList);
+  } else if (p.tab === "salespeople") view = salespeopleView(await salesBySalesperson(db, { ...(p.range ?? {}), company, salesperson: spv }), p, today, to, spSel);
   else if (p.tab === "projects") view = projectsView(await projectProfitability(db, { status: p.status, company }), p, to);
   else if (p.tab === "customers") view = customersView(await customerProfitability(db, { q: p.q, company }), p, canRead(user, "customers"));
   else if (p.tab === "quoted") view = quotedView(await quotedVsActual(db, { q: p.q, company }), p, canRead(user, "quotations"), to);
-  else if (p.tab === "expenses") view = expensesView(await expensesByTarget(db, { ...expenseRange(p), company, kind: p.target, category: p.category }), p, today, to);
-  else if (p.tab === "losses") view = lossesView(await lossReport(db, p.range), p, today, canRead(user, "quotations"), canRead(user, "leads"), to);
+  else if (p.tab === "expenses") view = expensesView(await expensesByTarget(db, { ...expenseRange(p), company, kind: p.target, category: p.category, salesperson: spv }), p, today, to, spSel);
+  else if (p.tab === "losses") view = lossesView(await lossReport(db, p.range, { salesperson: spv }), p, today, canRead(user, "quotations"), canRead(user, "leads"), to, spSel);
   else view = itemsView(await itemMargins(db, { q: p.q, system: p.system, today, onlyFlagged: p.flagged }), p);
 
   return (
@@ -118,7 +138,7 @@ function Footnote({ children }: { children: ReactNode }) {
 }
 
 // ------------------------------------------------------------------------------------------------ a) monthly P&L
-function pnlView(report: PnlReport, p: ReportParams, today: string, to: LinkTo): TabView {
+function pnlView(report: PnlReport, p: ReportParams, today: string, to: LinkTo, spSel?: ReactNode): TabView {
   const { months, total } = report;
   const current = months.find((m) => m.month === today.slice(0, 7));
   type M = (typeof months)[number];
@@ -153,8 +173,9 @@ function pnlView(report: PnlReport, p: ReportParams, today: string, to: LinkTo):
       </Callout>
     ),
     filters: (
-      <ListFilters searchName={false} hidden={{ tab: "pnl" }} clearHref={clearHref("pnl")} activeCount={p.fy !== "last12" ? 1 : 0}>
+      <ListFilters searchName={false} hidden={{ tab: "pnl" }} clearHref={clearHref("pnl")} activeCount={(p.fy !== "last12" ? 1 : 0) + (p.salesperson != null ? 1 : 0)}>
         <PeriodSelect p={p} today={today} />
+        {spSel}
       </ListFilters>
     ),
     summary: periodLabel(p.fy),
@@ -186,6 +207,7 @@ function pnlView(report: PnlReport, p: ReportParams, today: string, to: LinkTo):
           How this is worked out: sales are invoices less credit notes (before GST) by invoice date. Cost of goods is what delivered supply orders cost us,
           plus materials issued to project sites, less site returns and customer returns put back in stock. Purchases only count once the goods are delivered or issued.
           Expenses are approved vouchers by voucher date.
+          {p.salesperson != null && " For one salesperson: their invoices and credit notes, the cost of their orders and projects, and only the vouchers charged to their orders and projects (office expenses are not split)."}
         </Footnote>
       </div>
     ),
@@ -193,10 +215,10 @@ function pnlView(report: PnlReport, p: ReportParams, today: string, to: LinkTo):
 }
 
 // ------------------------------------------------------------------------------------------------ b) orders
-function ordersView(rows: OrderPnl[], p: ReportParams, today: string, canOrders: boolean, to: LinkTo): TabView {
+function ordersView(rows: OrderPnl[], p: ReportParams, today: string, canOrders: boolean, to: LinkTo, spSel?: ReactNode): TabView {
   const t = rows.reduce((a, r) => ({ revenue: a.revenue + r.revenue, cost: a.cost + r.cost, profit: a.profit + r.grossProfit }), { revenue: 0, cost: 0, profit: 0 });
   const losing = rows.filter((r) => r.revenue > 0 && r.grossProfit < 0).length;
-  const active = [p.q, p.kind, p.fy !== "all" ? p.fy : undefined, p.sort !== "margin_asc" ? p.sort : undefined].filter(Boolean).length;
+  const active = [p.q, p.kind, p.fy !== "all" ? p.fy : undefined, p.sort !== "margin_asc" ? p.sort : undefined, p.salesperson != null ? "sp" : undefined].filter(Boolean).length;
   const cols: Column<OrderPnl>[] = [
     { key: "order", header: "Order", card: "title",
       cell: (r) => (
@@ -210,6 +232,7 @@ function ordersView(rows: OrderPnl[], p: ReportParams, today: string, canOrders:
         </>
       ) },
     { key: "customer", header: "Customer", card: "subtitle", className: "max-w-52 truncate", cell: (r) => r.customerName },
+    { key: "sp", header: "Salesperson", priority: 3, nowrap: true, className: "text-ink-soft", cell: (r) => r.salesperson ?? "-" },
     { key: "revenue", header: "Revenue", align: "right", nowrap: true,
       cell: (r) => <>{money0(r.revenue)}{r.creditNotes > 0 && <div className="text-caption text-ink-soft">less {money0(r.creditNotes)} CN</div>}</> },
     { key: "cost", header: "Cost", align: "right", nowrap: true, priority: 3, cell: (r) => money0(r.cost) },
@@ -240,6 +263,7 @@ function ordersView(rows: OrderPnl[], p: ReportParams, today: string, canOrders:
           <option value="supply">Supply only</option>
           <option value="project">Project orders</option>
         </Select>
+        {spSel}
         <Select name="sort" defaultValue={p.sort} aria-label="Sort" data-help="reports-orders-sort">
           <option value="margin_asc">Lowest margin first</option>
           <option value="margin_desc">Highest margin first</option>
@@ -262,11 +286,11 @@ function ordersView(rows: OrderPnl[], p: ReportParams, today: string, canOrders:
 }
 
 // ------------------------------------------------------------------------------------------------ expenses by cost target (v8)
-function expensesView(rows: ExpenseByTargetRow[], p: ReportParams, today: string, to: LinkTo): TabView {
+function expensesView(rows: ExpenseByTargetRow[], p: ReportParams, today: string, to: LinkTo, spSel?: ReactNode): TabView {
   const t = rows.reduce((a, r) => ({ approved: a.approved + r.approved, pending: a.pending + r.pending, overhead: a.overhead + (r.kind === "overhead" ? r.approved : 0) }), { approved: 0, pending: 0, overhead: 0 });
   const range = expenseRange(p);
   const label = p.from || p.to ? `${p.from ? fmtDate(p.from) : "Start"} to ${p.to ? fmtDate(p.to) : "today"}` : periodLabel(p.fy);
-  const active = [p.fy !== "all" ? p.fy : undefined, p.from, p.to, p.target, p.category].filter(Boolean).length;
+  const active = [p.fy !== "all" ? p.fy : undefined, p.from, p.to, p.target, p.category, p.salesperson != null ? "sp" : undefined].filter(Boolean).length;
   const cols: Column<ExpenseByTargetRow>[] = [
     { key: "target", header: "Charged to", card: "title", className: "max-w-72 whitespace-normal",
       cell: (r) => {
@@ -300,6 +324,7 @@ function expensesView(rows: ExpenseByTargetRow[], p: ReportParams, today: string
           <option value="">All categories</option>
           {Object.entries(EXPENSE_CATEGORIES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
         </Select>
+        {spSel}
       </ListFilters>
     ),
     isEmpty: rows.length === 0,
@@ -517,7 +542,7 @@ function quotedView(rows: QuotedVsActualRow[], p: ReportParams, canQuotes: boole
 }
 
 // ------------------------------------------------------------------------------------------------ g) lost business (REQ-077)
-function lossesView({ rows, summary }: { rows: LossRow[]; summary: LossSummary }, p: ReportParams, today: string, canQuotes: boolean, canLeads: boolean, to: LinkTo): TabView {
+function lossesView({ rows, summary }: { rows: LossRow[]; summary: LossSummary }, p: ReportParams, today: string, canQuotes: boolean, canLeads: boolean, to: LinkTo, spSel?: ReactNode): TabView {
   const top = [...summary.byCategory].sort((a, b) => b.value - a.value)[0];
   const legacy = rows.filter((r) => r.legacy).length;
   const cols: Column<LossRow>[] = [
@@ -564,6 +589,7 @@ function lossesView({ rows, summary }: { rows: LossRow[]; summary: LossSummary }
       <AutoSubmitForm className="flex flex-wrap items-end gap-2" action="/reports" searchName={false}>
         <input type="hidden" name="tab" value="losses" />
         <PeriodSelect p={p} today={today} all />
+        {spSel}
       </AutoSubmitForm>
     ),
     isEmpty: rows.length === 0,
@@ -580,6 +606,134 @@ function lossesView({ rows, summary }: { rows: LossRow[]; summary: LossSummary }
         <Footnote>
           A lead that already had a quotation is counted once, through the quotation.
           {legacy > 0 && ` ${legacy} older record${legacy === 1 ? " was" : "s were"} lost before reason categories existed and ${legacy === 1 ? "is" : "are"} counted as Other (the note is kept).`}
+        </Footnote>
+      </div>
+    ),
+  };
+}
+
+// ------------------------------------------------------------------------------------------------ h) by salesperson (v9)
+function salespeopleView(rows: SalespersonSummaryRow[], p: ReportParams, today: string, to: LinkTo, spSel?: ReactNode): TabView {
+  const t = rows.reduce((a, r) => ({
+    won: a.won + r.won, lost: a.lost + r.lost, wonValue: a.wonValue + r.wonValue, orderValue: a.orderValue + r.orderValue, invoiced: a.invoiced + r.invoiced, outstanding: a.outstanding + r.outstanding,
+  }), { won: 0, lost: 0, wonValue: 0, orderValue: 0, invoiced: 0, outstanding: 0 });
+  const conv = t.won + t.lost > 0 ? (t.won / (t.won + t.lost)) * 100 : null;
+  const active = [p.fy !== "all" ? p.fy : undefined, p.salesperson != null ? "sp" : undefined].filter(Boolean).length;
+  const spQ = (r: SalespersonSummaryRow) => (r.salespersonId == null ? "none" : String(r.salespersonId));
+  const cols: Column<SalespersonSummaryRow>[] = [
+    { key: "name", header: "Salesperson", card: "title", cell: (r) => <span className={cx("font-medium", r.salespersonId == null && "text-ink-soft")}>{r.name}</span> },
+    { key: "sent", header: "Quotes sent", align: "right", nowrap: true, cell: (r) => <>{qty(r.quotesSent)}<div className="text-caption text-ink-soft">{money0(r.quotesSentValue)}</div></> },
+    { key: "won", header: "Won", align: "right", nowrap: true, cell: (r) => <>{qty(r.won)}<div className="text-caption text-ink-soft">{money0(r.wonValue)}</div></> },
+    { key: "lost", header: "Lost", align: "right", nowrap: true, priority: 3, cell: (r) => <>{qty(r.lost)}<div className="text-caption text-ink-soft">{money0(r.lostValue)}</div></> },
+    { key: "conv", header: <span data-help="reports-salespeople-conversion">Conversion</span>, label: "Conversion", align: "right", nowrap: true,
+      cell: (r) => (r.conversionPct == null ? <span className="text-ink-faint">-</span> : pct(r.conversionPct)) },
+    { key: "pipe", header: "Open quotes", align: "right", nowrap: true, priority: 3, cell: (r) => money0(r.openPipeline) },
+    { key: "orders", header: "Orders", align: "right", nowrap: true,
+      cell: (r) => <>{to(`/orders?sp=${spQ(r)}`) ? <Link href={`/orders?sp=${spQ(r)}`} className="relative z-[1] text-brand-700 hover:underline dark:text-brand-300">{qty(r.orders)}</Link> : qty(r.orders)}<div className="text-caption text-ink-soft">{money0(r.orderValue)}</div></> },
+    { key: "invoiced", header: "Sales before GST", align: "right", card: "amount", nowrap: true, cell: (r) => money0(r.invoiced) },
+    { key: "out", header: "Still to collect", align: "right", nowrap: true,
+      cell: (r) => { const href = to(`/billing/receivables?sp=${spQ(r)}`); return href && r.outstanding > 0 ? <Link href={href} className="relative z-[1] text-brand-700 hover:underline dark:text-brand-300">{money0(r.outstanding)}</Link> : money0(r.outstanding); } },
+  ];
+  return {
+    stats: (
+      <MetricStrip>
+        <Metric label="Won" value={moneyShort(t.wonValue)} hint={`${qty(t.won)} quotation${t.won === 1 ? "" : "s"}, ${periodLabel(p.fy).toLowerCase()}`} />
+        <Metric label="Conversion" value={conv == null ? "-" : pct(conv)} hint="Won out of won and lost" />
+        <Metric href={to("/orders")} label="Orders" value={moneyShort(t.orderValue)} hint="Order value before GST" />
+        <Metric href={to(invoicesFor(p))} label="Sales before GST" value={moneyShort(t.invoiced)} hint={`${moneyShort(t.outstanding)} still to collect`} />
+      </MetricStrip>
+    ),
+    filters: (
+      <ListFilters searchName={false} hidden={{ tab: "salespeople" }} clearHref={clearHref("salespeople")} activeCount={active}>
+        <PeriodSelect p={p} today={today} all />
+        {spSel}
+      </ListFilters>
+    ),
+    isEmpty: rows.length === 0,
+    empty: <ListEmpty filtered={active > 0} noun="salespeople" clearHref={clearHref("salespeople")}>Pick a salesperson on quotations, orders and invoices to see their figures here.</ListEmpty>,
+    summary: `${rows.length} row${rows.length === 1 ? "" : "s"} · ${periodLabel(p.fy)}`,
+    content: (
+      <>
+        <div data-help="reports-salespeople-table"><ResponsiveTable tall rows={rows} columns={cols} rowKey={spQ} caption="Sales by salesperson" /></div>
+        <Footnote>
+          Each quotation, order and invoice counts for the salesperson picked on it. Quotes count by the date they were sent, won and lost by the date they closed,
+          orders by order date and sales by invoice date. Still to collect is every open invoice, whatever its date. &quot;Not set&quot; is everything with no salesperson,
+          such as bills brought in from Tally.
+        </Footnote>
+      </>
+    ),
+  };
+}
+
+// ------------------------------------------------------------------------------------------------ i) sales by item group
+function groupsView(data: SalesByGroup, p: ReportParams, today: string, spSel: ReactNode, custList: { id: number; name: string }[]): TabView {
+  const { groups, total } = data;
+  const range = expenseRange(p);
+  const label = p.from || p.to ? `${p.from ? fmtDate(p.from) : "Start"} to ${p.to ? fmtDate(p.to) : "today"}` : periodLabel(p.fy);
+  const active = [p.fy !== "all" ? p.fy : undefined, p.from, p.to, p.customerId, p.salesperson != null ? "sp" : undefined].filter(Boolean).length;
+  const open = p.group ? groups.find((g) => g.group === p.group) : undefined;
+  const groupHref = (g: string) => `/reports?${searchString({ tab: "groups", fy: p.fy, from: p.from, to: p.to, customer: p.customerId, sp: p.salesperson != null ? String(p.salesperson) : undefined, group: p.group === g ? undefined : g })}`;
+  const costCell = (r: { cost: number | null }) => (r.cost == null ? <span className="text-ink-faint">-</span> : money0(r.cost));
+  const marginCell = (r: { marginPct: number | null }) => (r.marginPct == null ? <span className="text-ink-faint">-</span> : <span className={marginTone(r.marginPct)}>{pct(r.marginPct)}</span>);
+  const cols: Column<GroupSalesRow>[] = [
+    { key: "group", header: "Item group", card: "title",
+      cell: (g) => <><Link href={groupHref(g.group)} className={linkCls} aria-expanded={open?.group === g.group}>{g.group}</Link><div className="text-caption font-normal text-ink-soft">{qty(g.items.length)} item{g.items.length === 1 ? "" : "s"}{open?.group === g.group ? " · shown below" : ""}</div></> },
+    { key: "qty", header: "Quantity", align: "right", nowrap: true, cell: (g) => qty(g.qty) },
+    { key: "inv", header: "Invoices", align: "right", priority: 3, cell: (g) => qty(g.invoices) },
+    { key: "value", header: "Sales before GST", align: "right", card: "amount", nowrap: true, cell: (g) => money0(g.value) },
+    { key: "cost", header: "Cost", align: "right", nowrap: true, cell: costCell },
+    { key: "margin", header: "Margin", align: "right", nowrap: true, cell: marginCell },
+    { key: "share", header: "Share", align: "right", priority: 3, cell: (g) => (total.value ? pct((g.value / total.value) * 100) : "-") },
+  ];
+  const itemCols: Column<ItemSalesRow>[] = [
+    { key: "item", header: "Item", card: "title", className: "max-w-80 whitespace-normal",
+      cell: (i) => <><span className="font-medium text-ink">{i.name}</span><div className="text-caption font-normal text-ink-soft">{[i.code, i.size, i.make].filter(Boolean).join(" · ") || "Typed line, no item"}</div></> },
+    { key: "qty", header: "Quantity", align: "right", nowrap: true, cell: (i) => <>{qty(i.qty)} <span className="text-caption text-ink-soft">{i.unit ?? ""}</span></> },
+    { key: "inv", header: "Invoices", align: "right", priority: 3, cell: (i) => qty(i.invoices) },
+    { key: "value", header: "Sales before GST", align: "right", card: "amount", nowrap: true, cell: (i) => money0(i.value) },
+    { key: "cost", header: "Cost", align: "right", nowrap: true, cell: costCell },
+    { key: "margin", header: "Margin", align: "right", nowrap: true, cell: marginCell },
+  ];
+  const top = groups.find((g) => g.group !== NOT_GROUPED);
+  return {
+    stats: (
+      <MetricStrip>
+        <Metric label="Sales before GST" value={moneyShort(total.value)} hint={label} />
+        <Metric label="Item groups" value={qty(groups.filter((g) => g.group !== NOT_GROUPED).length)} hint={top ? `Biggest: ${top.group}` : undefined} />
+        <Metric label="Margin on costed sales" value={total.marginPct == null ? "-" : pct(total.marginPct)} hint={total.cost == null ? "No delivery cost on these lines" : `${moneyShort(total.costedValue)} of sales has a known cost`} />
+        <Metric label="Invoices" value={qty(total.invoices)} hint={`${qty(total.qty)} units in all`} />
+      </MetricStrip>
+    ),
+    filters: (
+      <ListFilters searchName={false} hidden={{ tab: "groups" }} clearHref={clearHref("groups")} activeCount={active}>
+        <PeriodSelect p={p} today={today} all />
+        <Input type="date" name="from" defaultValue={p.from ?? ""} aria-label="From date" data-help="reports-groups-from" />
+        <Input type="date" name="to" defaultValue={p.to ?? ""} aria-label="To date" />
+        <Select name="customer" defaultValue={p.customerId ? String(p.customerId) : ""} aria-label="Customer" data-help="reports-groups-customer">
+          <option value="">All customers</option>
+          {custList.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+        </Select>
+        {spSel}
+      </ListFilters>
+    ),
+    isEmpty: groups.length === 0,
+    empty: <ListEmpty filtered={active > 0} noun="sales" clearHref={clearHref("groups")}>Invoiced items show here by their item group.</ListEmpty>,
+    summary: `${groups.length} group${groups.length === 1 ? "" : "s"}${range.from || range.to ? ` · ${label}` : ` · ${periodLabel(p.fy)}`}`,
+    content: (
+      <div className="space-y-4">
+        <div data-help="reports-groups-table"><ResponsiveTable tall rows={groups} columns={cols} rowKey={(g) => g.group} caption="Sales by item group"
+          footerRows={[{ label: "Total", cells: { qty: qty(total.qty), inv: qty(total.invoices), value: money0(total.value), cost: total.cost == null ? "-" : money0(total.cost), margin: total.marginPct == null ? "-" : pct(total.marginPct) } }]} /></div>
+        {p.group && (
+          <div data-help="reports-groups-items"><SectionCard title={open ? `Items in ${open.group}` : "Group not found"} count={open?.items.length} icon={Table2} flush={!!open?.items.length}
+            actions={<LinkButton href={groupHref(p.group)} variant="ghost" size="sm">Close</LinkButton>}
+            empty={!open && "No sales in this group for these filters."}>
+            {open && <ResponsiveTable flush rows={open.items} columns={itemCols} rowKey={(i) => i.key} caption={`Items in ${open.group}`} />}
+          </SectionCard></div>
+        )}
+        <Footnote>
+          From issued invoices, bills of supply and cash bills dated in the period, before GST. Credit notes are not taken off. Bills brought in from Tally count only
+          for lines with an item. Lines with no item, or items with no group, are under {NOT_GROUPED}. Cost is known only for lines billed against a delivered order
+          line (its delivery cost); margin is worked out on those lines. Click a group to see its items.
         </Footnote>
       </div>
     ),

@@ -1655,6 +1655,42 @@ export const buyMoneyScreens: HelpScreen[] = [
         ],
       },
       {
+        id: "reports-by-salesperson",
+        title: "See sales by salesperson",
+        summary: "Quotes won and lost, conversion, orders and sales for each salesperson, and every report filtered to one salesperson.",
+        roles: ["admin", "accounts"],
+        captureAs: "accounts",
+        capturePath: "/reports?tab=salespeople",
+        steps: [
+          { target: "reports-tab-salespeople", text: "Open By salesperson.", action: { kind: "click" } },
+          { target: "reports-salespeople-table", text: "Each row is one salesperson: quotes sent, won and lost, orders, sales and what is still to collect.", action: { kind: "look" }, path: "/reports?tab=salespeople" },
+          { target: "salesperson-filter", text: "Pick a salesperson to see only their figures. Monthly P&L, Order profit, Lost business and Expenses by cost use the same filter.", action: { kind: "click" }, path: "/reports?tab=salespeople" },
+          { target: "reports-export", text: "Download Excel keeps the salesperson you picked.", action: { kind: "look" }, path: "/reports?tab=salespeople" },
+        ],
+        tips: [
+          "Receivables, the Invoices list, the Owner's report, Follow-ups and the Sales dashboard have the same Salesperson filter.",
+          "Not set collects everything with no salesperson, such as bills brought in from Tally.",
+        ],
+      },
+      {
+        id: "reports-sales-by-group",
+        title: "See sales by item group",
+        summary: "Sales, quantity, cost and margin for each item group, and the items inside a group.",
+        roles: ["admin", "accounts"],
+        captureAs: "accounts",
+        capturePath: "/reports?tab=groups",
+        steps: [
+          { target: "reports-tab-groups", text: "Open Sales by item group.", action: { kind: "click" } },
+          { target: "reports-groups-customer", text: "Pick a period, a customer or a salesperson if you want only part of the sales.", action: { kind: "click" }, path: "/reports?tab=groups" },
+          { target: "reports-groups-table", text: "Each row is one item group, biggest sales first. Click a group to see its items.", action: { kind: "look" }, path: "/reports?tab=groups" },
+          { target: "reports-export", text: "Download Excel gives the groups and every item under them.", action: { kind: "look" }, path: "/reports?tab=groups" },
+        ],
+        tips: [
+          "Lines with no item, or items with no group, are under Not grouped. Give the item a group in Items to move it.",
+          "Cost shows only for lines billed against a delivered order. Margin is worked out on those lines.",
+        ],
+      },
+      {
         id: "reports-order-profit",
         title: "Find orders that lost money",
         summary: "See revenue, cost and margin on every customer order.",

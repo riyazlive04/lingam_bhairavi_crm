@@ -24,6 +24,7 @@ import { SubmitButton } from "@/components/submit-button";
 import { ExpiryPill, SystemChips } from "../_components/system-chips";
 import { amcAccess } from "../_lib/access";
 import { assignContractEngineer, cancelContract, renewContract } from "../actions";
+import { salespersonNames } from "@/lib/salesperson-server";
 
 export const metadata = { title: "AMC contract" };
 
@@ -46,6 +47,7 @@ export default async function ContractPage({ params, searchParams }: { params: P
   const c = row.c;
   const today = todayIST();
   const acc = amcAccess(user);
+  const spName = c.salespersonId ? (await salespersonNames(db, [c.salespersonId])).get(c.salespersonId) ?? null : null; // v9
 
   const [visits, calls, renewedAs, renewalOf, engineerList, periodInvoices, unlinked, [extCount]] = await Promise.all([
     db.select({ v: amcVisits, engineerName: users.name }).from(amcVisits).leftJoin(users, eq(users.id, amcVisits.engineerId))
@@ -297,6 +299,7 @@ export default async function ContractPage({ params, searchParams }: { params: P
           <KeyValueGrid columns={1} items={[
             { label: "Customer", value: <>{row.customerName}{row.customerPhone && <> · <a href={`tel:${row.customerPhone}`} className="text-brand-700 hover:underline dark:text-brand-300">{row.customerPhone}</a></>}</> },
             { label: "Project", value: c.projectId ? <Link href={`/projects/${c.projectId}`} className="text-brand-700 hover:underline dark:text-brand-300">{row.projectCode} · {row.projectName}</Link> : null },
+            { label: "Salesperson", value: spName },
             { label: "Site", value: c.siteAddress ? <span className="whitespace-pre-line">{c.siteAddress}</span> : null },
             { label: "Systems", value: <SystemChips systems={c.systems} /> },
             { label: "Coverage", value: COVERAGE[c.coverage as keyof typeof COVERAGE] ?? c.coverage },

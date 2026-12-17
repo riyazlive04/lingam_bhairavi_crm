@@ -506,6 +506,7 @@ export async function createQuotationFromSurvey(form: FormData) {
       const [q] = await tx.insert(quotations).values({
         company: co, number, revision: 0, status: "draft", customerId: customerId!, projectName: s.projectName, siteLocation: s.siteAddress?.slice(0, 200) ?? null,
         system, quoteDate: today, validUntil: addDays(today, pricing.quoteValidityDays), preparedBy: isEngineer ? (lead?.ownerId ?? null) : user.id, markupPct: markup, discountPct: 0,
+        salespersonId: user.role === "sales" ? user.id : (lead?.ownerId ?? null), // v9: the salesperson quoting, else the lead's owner
         gstPct: pricing.gstPct, terms: company.quoteTerms, notes,
         subtotalSupply: t.supply, subtotalErection: t.erection, costTotal: t.cost, taxAmount: t.tax, grandTotal: t.grand,
       }).returning({ id: quotations.id });

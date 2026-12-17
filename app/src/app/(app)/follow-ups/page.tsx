@@ -13,6 +13,7 @@ import { FilterPills, ListEmpty, ListFilters, ListPage, Metric, MetricStrip, Sec
 import { FollowUpForm, LostForm } from "../quotations/_components/forms";
 import { followUpLogged } from "@/lib/follow-up-cadence"; // v5 follow-up and control
 import { quoteScope } from "@/lib/record-scope";
+import { readSp, spConds } from "@/lib/salesperson";
 import { CadenceQueue } from "./_components/cadence-queue";
 
 export const metadata = { title: "Follow-ups" };
@@ -37,24 +38,24 @@ export default async function FollowUpsPage({ searchParams }: { searchParams: Pr
   const monthStartTs = new Date(`${monthStart}T00:00:00+05:30`);
   const writable = canWrite(user, "followups");
   const quoteWritable = canWrite(user, "quotations");
-  const spId = sp.sp === "me" ? user.id : sp.sp && /^\d+$/.test(sp.sp) ? Number(sp.sp) : null;
+  const spF = readSp(user, sp.sp); // v9: by the quotation's salesperson ("me", an id or "none")
 
   const conds: SQL[] = [eq(quotations.company, company), or(inArray(quotations.status, ["sent", "negotiation"]), and(eq(quotations.status, "draft"), isNotNull(quotations.nextFollowUpDate)))!];
-  if (spId) conds.push(eq(quotations.preparedBy, spId));
+  conds.push(...spConds(quotations.salespersonId, spF));
   const own = quoteScope(user); // v5: sales sees only its own quotations
   if (own) conds.push(own);
 
-  const monthConds: SQL[] = [eq(quotations.company, company), ...(spId ? [eq(quotations.preparedBy, spId)] : [])];
+  const monthConds: SQL[] = [eq(quotations.company, company), ...spConds(quotations.salespersonId, spF)];
   if (own) monthConds.push(own);
   const [rows, salespeople, closedMonth, [{ sentMonth }], [{ fuMonth }]] = await Promise.all([
     db.select({
       id: quotations.id, number: quotations.number, status: quotations.status, projectName: quotations.projectName, grandTotal: quotations.grandTotal,
       quoteDate: quotations.quoteDate, sentAt: quotations.sentAt, nextFollowUpDate: quotations.nextFollowUpDate,
-      customerName: customers.name, contactPerson: customers.contactPerson, phone: customers.phone, preparedBy: users.name,
+      customerName: customers.name, contactPerson: customers.contactPerson, phone: customers.phone, preparedBy: sql<string | null>`coalesce(${users.name}, (select pu.name from users pu where pu.id = ${quotations.preparedBy}))`,
     })
       .from(quotations)
       .leftJoin(customers, eq(customers.id, quotations.customerId))
-      .leftJoin(users, eq(users.id, quotations.preparedBy))
+      .leftJoin(users, eq(users.id, quotations.salespersonId))
       .where(and(...conds))
       .orderBy(asc(quotations.nextFollowUpDate), desc(quotations.grandTotal)),
     db.select({ id: users.id, name: users.name }).from(users).where(and(eq(users.active, true), or(eq(users.role, "sales"), eq(users.role, "admin")))).orderBy(asc(users.name)),
@@ -219,6 +220,7 @@ export default async function FollowUpsPage({ searchParams }: { searchParams: Pr
             <Select name="sp" defaultValue={sp.sp ?? ""} aria-label="Salesperson" data-help="fu-salesperson">
               <option value="">Everyone</option>
               <option value="me">My quotations</option>
+              <option value="none">Salesperson not set</option>
               {salespeople.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
             </Select>
           </ListFilters>
@@ -226,7 +228,7 @@ export default async function FollowUpsPage({ searchParams }: { searchParams: Pr
       }
       isEmpty={rows.length === 0}
       empty={
-        <ListEmpty filtered={!!spId} noun="open quotations" clearHref={qs({ sp: undefined })} title={spId ? "No open quotations for this salesperson" : "No open quotations to follow up"}
+        <ListEmpty filtered={spF != null} noun="open quotations" clearHref={qs({ sp: undefined })} title={spF != null ? "No open quotations for this salesperson" : "No open quotations to follow up"}
           action={<LinkButton href="/quotations">Go to quotations</LinkButton>}>
           Quotations appear here once they are marked as sent.
         </ListEmpty>
