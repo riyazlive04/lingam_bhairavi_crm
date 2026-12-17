@@ -39,6 +39,10 @@ const numIn = (v: string | undefined, fallback: number, min: number, max: number
   return v != null && v !== "" && Number.isFinite(x) && x >= min && x <= max ? x : fallback;
 };
 
+const editorTemplates = async (db: Awaited<ReturnType<typeof getDb>>) => (await db.select({ id: boqTemplates.id, name: boqTemplates.name, system: boqTemplates.system }).from(boqTemplates)
+  .where(eq(boqTemplates.active, true)).orderBy(asc(boqTemplates.name)))
+  .map((t) => ({ id: t.id, name: t.name, group: t.name.startsWith("Master BOQ:") ? "Master BOQ categories" : (SYSTEMS[t.system as SystemKey] ?? t.system) }));
+
 export default async function NewQuotationPage({ searchParams }: { searchParams: Promise<SP> }) {
   const user = await requireUser("quotations", "quotations");
   if (!canWrite(user, "quotations")) redirect("/forbidden");
@@ -95,6 +99,7 @@ export default async function NewQuotationPage({ searchParams }: { searchParams:
             system: refillAssetIds.length ? "extinguisher_refill" : tmpl?.system ?? "", quoteDate: today, validUntil: addDays(today, validity),
             markupPct: showCost ? markup : 0, discountPct: 0, gstPct: pricing.gstPct, terms: company.quoteTerms, notes: "",
           }}
+          templates={await editorTemplates(db)}
           initialLines={lines}
           catalog={catalog}
           showCost={showCost}

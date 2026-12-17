@@ -5,7 +5,7 @@
  * Desktop: a dense spreadsheet-style LineItemsTable with a sticky header. Phones: one card per line.
  * Both views edit the same state; the inputs have no `name`, only the hidden JSON payload is posted.
  */
-import { Fragment, useMemo, useState } from "react";
+import { Fragment, useMemo, useState, useTransition } from "react";
 import { HardHat, Link2, Plus, RotateCcw, Search, Trash2 } from "lucide-react";
 import { Button, Field, Input, Select, Textarea, cx, inputClass } from "@/components/ui";
 import { useKeepOnError } from "@/components/form-restore";
@@ -20,6 +20,7 @@ import { INSTALL_SECTION, isInstallSection, missingInstallLines } from "@/lib/in
 import { CostMeta } from "./cost-meta";
 import { ItemPicker } from "./item-picker";
 import type { CatalogItem, CustomerPrice } from "../_lib/data";
+import { loadTemplateLines } from "../template-lines-actions";
 
 export type GridLine = {
   key: string;
@@ -83,6 +84,7 @@ const plural = (k: number, one: string, many: string) => (k === 1 ? one : many);
 
 export function QuoteEditor({
   action, header, initialLines, catalog, showCost, minMarginPct, back, canChangeMarkup, today, approvalMode = "below_margin", noApprovalBelow = 0, cancelHref, customerPrices = {},
+  templates = [],
 }: {
   action: (f: FormData) => Promise<void>;
   header: QuoteHeader;
@@ -100,8 +102,29 @@ export function QuoteEditor({
   cancelHref?: string;
   /** this customer's last quoted / sold rate per item id (REQ-009) */
   customerPrices?: Record<number, CustomerPrice>;
+  /** templates that can be brought in while editing (sample templates and Master BOQ categories) */
+  templates?: { id: number; name: string; group: string }[];
 }) {
   const [lines, setLines] = useState<GridLine[]>(initialLines);
+  const [tmplId, setTmplId] = useState<number | null>(header.templateId);
+  const [tmplName, setTmplName] = useState<string | null>(header.templateName ?? null);
+  const [pickTmpl, setPickTmpl] = useState("");
+  const [dropEmpty, setDropEmpty] = useState(true);
+  const [tmplMsg, setTmplMsg] = useState<string | null>(null);
+  const [loadingTmpl, startTmpl] = useTransition();
+  /** Brings in the lines of another template; optionally drops lines with no quantity first (they are never saved anyway). */
+  function addTemplate() {
+    const id = Number(pickTmpl);
+    if (!id) { setTmplMsg("Choose a template first"); return; }
+    startTmpl(async () => {
+      const r = await loadTemplateLines(id, markup);
+      if ("error" in r) { setTmplMsg(r.error); return; }
+      const stamp = Date.now();
+      setLines((ls) => [...(dropEmpty ? ls.filter((l) => l.qty > 0) : ls), ...r.lines.map((l) => ({ ...l, key: `${l.key}-${stamp}` }))]);
+      setTmplId(id); setTmplName(r.name); setPickTmpl("");
+      setTmplMsg(`${r.lines.length} line${r.lines.length === 1 ? "" : "s"} added from ${r.name}${dropEmpty ? ". Lines with no quantity were removed first" : ""}.`);
+    });
+  }
   const [markup, setMarkup] = useState(header.markupPct);
   const [discount, setDiscount] = useState(header.discountPct);
   const [gst, setGst] = useState(header.gstPct);
@@ -300,7 +323,7 @@ export function QuoteEditor({
     <form action={action} className="space-y-4">
       {header.id && <input type="hidden" name="id" value={header.id} />}
       <input type="hidden" name="customerId" value={header.customerId} />
-      <input type="hidden" name="templateId" value={header.templateId ?? ""} />
+      <input type="hidden" name="templateId" value={tmplId ?? ""} />
       <input type="hidden" name="back" value={back} />
       <input type="hidden" name="lines" value={payload} />
       <input type="hidden" name="markupPct" value={markup} />
@@ -327,8 +350,30 @@ export function QuoteEditor({
               {Object.entries(SYSTEMS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
             </Select>
           </Field>
-          <Field label="BOQ template">
-            <Input value={header.templateName ?? "Blank quotation"} readOnly className="bg-muted text-ink-soft" />
+          <Field label="BOQ template" hint={templates.length ? "Pick another template to bring its lines into this quotation" : undefined} className={templates.length ? "sm:col-span-2" : undefined}>
+            {templates.length ? (
+              <div className="space-y-2" data-help="quote-edit-template">
+                <p className="text-sm text-ink-soft">Now: <span className="font-medium text-ink">{tmplName ?? "Blank quotation"}</span></p>
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                  <Select value={pickTmpl} onChange={(e) => setPickTmpl(e.target.value)} className="sm:flex-1" aria-label="Template to add">
+                    <option value="">Choose a template</option>
+                    {[...new Set(templates.map((t) => t.group))].map((g) => (
+                      <optgroup key={g} label={g}>
+                        {templates.filter((t) => t.group === g).map((t) => <option key={t.id} value={t.id}>{t.name.replace(/^Master BOQ: /, "")}</option>)}
+                      </optgroup>
+                    ))}
+                  </Select>
+                  <Button type="button" variant="secondary" onClick={addTemplate} disabled={loadingTmpl || !pickTmpl}>{loadingTmpl ? "Adding…" : "Add its lines"}</Button>
+                </div>
+                <label className="flex items-center gap-2 text-caption text-ink-soft">
+                  <input type="checkbox" checked={dropEmpty} onChange={(e) => setDropEmpty(e.target.checked)} className="h-4 w-4 accent-brand-600" />
+                  First remove the lines that have no quantity (replaces the old template&apos;s empty lines)
+                </label>
+                {tmplMsg && <p className="text-caption text-ink" role="status">{tmplMsg}</p>}
+              </div>
+            ) : (
+              <Input value={tmplName ?? "Blank quotation"} readOnly className="bg-muted text-ink-soft" />
+            )}
           </Field>
         </FormSection>
         <FormSection title="Dates and pricing" description="Rates follow the latest purchase cost plus the markup.">

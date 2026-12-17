@@ -1,6 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 import { parseCompany } from "@/lib/companies";
-import { eq } from "drizzle-orm";
+import { asc, eq } from "drizzle-orm";
+import { SYSTEMS, type SystemKey } from "@/lib/constants";
 import { getDb } from "@/db";
 import { boqTemplates, customers, quotations, users } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
@@ -20,6 +21,10 @@ import { optionGridLines, quotationGridLines } from "../../_lib/grid";
 import { cleanSections } from "@/lib/quote-options";
 
 export const metadata = { title: "Edit quotation" };
+
+const editorTemplates = async (db: Awaited<ReturnType<typeof getDb>>) => (await db.select({ id: boqTemplates.id, name: boqTemplates.name, system: boqTemplates.system }).from(boqTemplates)
+  .where(eq(boqTemplates.active, true)).orderBy(asc(boqTemplates.name)))
+  .map((t) => ({ id: t.id, name: t.name, group: t.name.startsWith("Master BOQ:") ? "Master BOQ categories" : (SYSTEMS[t.system as SystemKey] ?? t.system) }));
 
 export default async function EditQuotationPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ ok?: string; err?: string }> }) {
   const user = await requireUser("quotations", "quotations");
@@ -90,6 +95,7 @@ export default async function EditQuotationPage({ params, searchParams }: { para
           terms: printedTerms, notes: q.notes ?? "",
           lumpSum: q.lumpSum, lumpSumSections: cleanSections(q.lumpSumSections), options: opt.options,
         }}
+        templates={await editorTemplates(db)}
         initialLines={[...lines, ...opt.lines]}
         catalog={catalog}
         showCost={showCost}
