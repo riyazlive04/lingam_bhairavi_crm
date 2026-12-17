@@ -1,11 +1,11 @@
 import Link from "@/components/link";
 import { notFound } from "next/navigation";
 import { asc, desc, eq, inArray, sql } from "drizzle-orm";
-import { Ban, FileText, Lock, Receipt, RotateCcw, Truck, Undo2, Wallet } from "lucide-react";
+import { Ban, FileText, GraduationCap, Lock, Receipt, RotateCcw, Truck, Undo2, Wallet } from "lucide-react";
 import { getDb } from "@/db";
 import { customers, deliveries, deliveryLines, items, projects, quotations, salesInvoices, salesOrderLines, salesOrders } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
-import { canRead, canSeeSellingValues, canSeeVendorRates, canWrite } from "@/lib/rbac";
+import { canRead, canSeeSellingValues, canSeeVendorRates, canWrite, canWriteArea } from "@/lib/rbac";
 import { fmtDate, money as fmtMoney, money0, qty, todayIST } from "@/lib/format";
 import { LINE_STATUS_LABEL, MANUAL_LINE_STATUSES, OPEN_ORDER_STATUSES, netDeliveredQty, pendingQtyOf } from "@/lib/orders";
 import { noteBalance, reasonLabel, returnsForOrder } from "@/lib/returns";
@@ -230,6 +230,8 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
       ? <LinkButton href={`${base}#record-delivery`} data-help="order-record-delivery"><Truck className="icon-sm" aria-hidden /> Record delivery</LinkButton>
       : null;
   const invoiceIsPrimary = canInvoice && uninvoiced && (readiness.ready || !canDeliver);
+  // v8: a fire fighting training done against this order (customer PO) gets its report from here
+  const trainingWrite = canWriteArea(user, "amc", "training");
   const secondary = (
     <>
       {canInvoice && !invoiceIsPrimary && invoiceBtn("secondary")}
@@ -249,10 +251,15 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
           <Undo2 className="icon-sm" aria-hidden /> Record return
         </LinkButton>
       )}
+      {trainingWrite && o.status !== "cancelled" && (
+        <LinkButton href={`/training-reports/new?orderId=${o.id}`} variant="secondary" data-help="order-training-report">
+          <GraduationCap className="icon-sm" aria-hidden /> Training report
+        </LinkButton>
+      )}
     </>
   );
   const hasSecondary = (canInvoice && !invoiceIsPrimary) || expenseWrite || (billingWrite && o.status !== "cancelled" && o.status !== "closed")
-    || (poWrite && isOpen && pendingLines.length > 0) || (returnsWrite && canReturn);
+    || (poWrite && isOpen && pendingLines.length > 0) || (returnsWrite && canReturn) || (trainingWrite && o.status !== "cancelled");
   const more = write && (
     <>
       {isOpen && (

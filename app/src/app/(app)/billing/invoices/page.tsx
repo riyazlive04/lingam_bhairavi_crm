@@ -1,7 +1,7 @@
 import Link from "@/components/link";
 import { getActiveCompany } from "@/lib/active-company";
 import { and, asc, desc, eq, sql } from "drizzle-orm";
-import { Download, Plus } from "lucide-react";
+import { Banknote, Download, Plus } from "lucide-react";
 import { getDb } from "@/db";
 import { customers, salesInvoices, salesOrders } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
@@ -30,7 +30,7 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
   const cond = and(...where);
   const rows = await db
     .select({
-      id: salesInvoices.id, number: salesInvoices.number, docType: salesInvoices.docType, invoiceDate: salesInvoices.invoiceDate, dueDate: salesInvoices.dueDate,
+      id: salesInvoices.id, number: salesInvoices.number, docType: salesInvoices.docType, billFormat: salesInvoices.billFormat, walkInName: salesInvoices.walkInName, invoiceDate: salesInvoices.invoiceDate, dueDate: salesInvoices.dueDate,
       total: salesInvoices.total, paidAmount: salesInvoices.paidAmount, status: salesInvoices.status, reminderCount: salesInvoices.reminderCount,
       customerId: salesInvoices.customerId, customerName: customers.name, orderNumber: salesOrders.number, orderId: salesInvoices.orderId,
     })
@@ -87,11 +87,11 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
       cell: (r) => (
         <>
           <Link href={`/billing/invoices/${r.id}`} className="rt-stretch font-medium text-brand-700 hover:underline dark:text-brand-300">{r.number}</Link>
-          <div className="text-caption font-normal text-ink-soft">{fmtDate(r.invoiceDate)}{r.orderNumber ? ` · ${r.orderNumber}` : ""}{r.docType === "bill_of_supply" ? " · Without GST" : ""}</div>
+          <div className="text-caption font-normal text-ink-soft">{fmtDate(r.invoiceDate)}{r.orderNumber ? ` · ${r.orderNumber}` : ""}{r.billFormat === "cash_bill" ? " · Cash bill" : r.docType === "bill_of_supply" ? " · Without GST" : ""}</div>
         </>
       ) },
     { key: "customer", header: "Customer", card: "subtitle", className: "max-w-60 truncate",
-      cell: (r) => <Link href={`/billing/receivables/${r.customerId}`} className="relative z-[1] hover:underline">{r.customerName ?? "-"}</Link> },
+      cell: (r) => <><Link href={`/billing/receivables/${r.customerId}`} className="relative z-[1] hover:underline">{r.customerName ?? "-"}</Link>{r.walkInName && <div className="text-caption text-ink-soft">{r.walkInName}</div>}</> },
     { key: "total", header: "Total", align: "right", nowrap: true, cell: (r) => money(r.total) },
     { key: "out", header: <span data-help="inv-col-outstanding">Outstanding</span>, label: "Outstanding", align: "right", card: "amount", nowrap: true,
       cell: (r) => {
@@ -112,7 +112,10 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
       title="Sales invoices"
       subtitle="Tax invoices, payments and reminders."
       primaryAction={write && <LinkButton href="/billing/invoices/new" data-help="inv-new"><Plus className="icon-sm" aria-hidden /> New invoice</LinkButton>}
-      secondaryActions={<a href={exportHref} className={buttonClass("secondary")} data-help="inv-export"><Download className="icon-sm" aria-hidden /> Download Excel</a>}
+      secondaryActions={<>
+        {write && <LinkButton href="/billing/invoices/cash-bill" variant="secondary" data-help="inv-new-cash-bill"><Banknote className="icon-sm" aria-hidden /> New cash bill</LinkButton>}
+        <a href={exportHref} className={buttonClass("secondary")} data-help="inv-export"><Download className="icon-sm" aria-hidden /> Download Excel</a>
+      </>}
       tabs={<BillingTabs active="invoices" />}
       notices={<Flash ok={sp.ok} err={sp.err} />}
       stats={

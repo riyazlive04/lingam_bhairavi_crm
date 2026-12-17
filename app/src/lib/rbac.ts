@@ -123,6 +123,8 @@ export const AREAS = {
   amc: [
     { key: "contracts", label: "AMC contracts", paths: ["/amc"] },
     { key: "serviceCalls", label: "Service calls", paths: ["/service-calls"] },
+    // v8: fire fighting training and mock drill reports
+    { key: "training", label: "Training reports", paths: ["/training-reports"] },
   ],
   returns: [
     { key: "customer", label: "Customer returns and credit notes", paths: ["/returns"] },
@@ -331,7 +333,7 @@ export const ROUTE_MODULES: [string, Module][] = [
   ["/vendors", "vendors"], ["/customers", "customers"], ["/stock", "stock"], ["/refills", "refills"],
   ["/billing", "billing"], ["/agents", "agents"], ["/alerts", "agents"], ["/emails", "emails"],
   ["/settings", "settings"], ["/dashboard", "dashboard"], ["/tasks", "dashboard"], // role dashboards and team tasks (/dashboard/role): everyone's own, never under /reports
-  ["/purchase-orders", "purchaseOrders"], ["/returns", "returns"], ["/amc", "amc"], ["/service-calls", "amc"], ["/reports", "reports"],
+  ["/purchase-orders", "purchaseOrders"], ["/returns", "returns"], ["/amc", "amc"], ["/service-calls", "amc"], ["/training-reports", "amc"], ["/reports", "reports"],
   ["/boq-import", "quotations"],
   ["/leads", "leads"], ["/site-surveys", "surveys"], ["/site-visits", "surveys"], ["/purchase-advisor", "advisor"], ["/integrations", "integrations"], ["/security", "security"],
 ];

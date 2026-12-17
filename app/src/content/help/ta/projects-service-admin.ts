@@ -111,6 +111,26 @@ export const taProjectsServiceAdmin: HelpTranslations = {
       "title": "Extinguisher",
       "intro": "ஒரு extinguisher அல்லது group: அதன் Refill schedule, service history, விவரங்கள்."
     },
+    "/training-reports": {
+      "title": "Training reports",
+      "intro": "Customer-களுக்கு நடத்திய Fire fighting training, Mock drill. ஒவ்வொரு Report-ம் Letterhead-ல் Attendees list உடன் Print ஆகும்."
+    },
+    "/training-reports/new": {
+      "title": "New training report",
+      "intro": "Customer, தேதி, Trainer, Attendees நிரப்புங்கள். Report text வழக்கமான Standard text-ல் இருந்து தொடங்கும்."
+    },
+    "/training-reports/[id]": {
+      "title": "Training report",
+      "intro": "ஒரு Training report: அதன் விவரங்கள், Report text, Attendees list."
+    },
+    "/training-reports/[id]/edit": {
+      "title": "Edit training report",
+      "intro": "விவரங்கள், Report text அல்லது Attendees-ஐ மாற்றுங்கள்."
+    },
+    "/training-reports/[id]/print": {
+      "title": "Print training report",
+      "intro": "Letterhead-ல் Fire Fighting Training Report, Print செய்ய அல்லது PDF-ஆக Save செய்ய தயார்."
+    },
     "/alerts": {
       "title": "Alerts",
       "intro": "Automation agents உங்களுக்காக கண்டுபிடித்தவை: தாமதமான Follow-up-கள், Delivery-கள், Refill-கள், visit-கள் மற்றும் பல."
@@ -137,6 +157,44 @@ export const taProjectsServiceAdmin: HelpTranslations = {
     }
   },
   "topics": {
+    "training-report-create": {
+      "title": "Fire fighting training-ஐ Report ஆக பதிவு செய்ய",
+      "summary": "யாருக்கு Training நடந்தது, Report text, Attendees பதிவு செய்யுங்கள்.",
+      "steps": [
+        "New training report click செய்யுங்கள்.",
+        "Customer-ஐ தேர்ந்தெடுங்கள்.",
+        "அவர்களின் PO-க்கு எதிராக Training நடந்தால் Customer order-ஐ இணையுங்கள்.",
+        "Trainer பெயரை type செய்யுங்கள்.",
+        "Report text Standard text-ல் இருந்து தொடங்கும். இந்த Training-க்கு ஏற்ப மாற்றுங்கள்.",
+        "Save training report click செய்யுங்கள்."
+      ],
+      "tips": [
+        "Standard text-ஐ Settings, Documents-ல் மாற்றலாம்."
+      ]
+    },
+    "training-report-attendees": {
+      "title": "Attendees list சேர்க்க",
+      "summary": "ஒவ்வொருவராக type செய்யுங்கள், அல்லது Customer கொடுத்த Excel, CSV list-ஐ Import செய்யுங்கள்.",
+      "steps": [
+        "Emp No, Name, Department, Plant, Phone columns உள்ள Excel அல்லது CSV file-ஐ தேர்ந்தெடுங்கள்.",
+        "Import attendees click செய்யுங்கள். புதிதாக தொடங்க Replace the list tick செய்யுங்கள்.",
+        "Rows-ஐ சரிபாருங்கள். எந்த cell-ஐயும் இன்னும் மாற்றலாம்.",
+        "List-ல் இல்லாதவருக்கு Add attendee click செய்யுங்கள்."
+      ],
+      "tips": [
+        "Name column மட்டும் போதும். பெயர் இல்லாத Rows சேர்க்கப்படாது."
+      ]
+    },
+    "training-report-print": {
+      "title": "Training report Print செய்ய",
+      "summary": "Letterhead-ல் உள்ள Print copy-ஐ திறந்து Print அல்லது PDF-ஆக Save செய்யுங்கள்.",
+      "steps": [
+        "Print report click செய்யுங்கள்.",
+        "Report தேதி, Customer உடன் Letterhead-ல் Print ஆகும்.",
+        "Trainer, Client representative இங்கே கையொப்பமிடுவார்கள்.",
+        "Attendees list அடுத்த பக்கங்களில் தனியாக வரும்."
+      ]
+    },
     "expenses-charge-target": {
       "title": "Voucher-ஐ Order, AMC அல்லது Service call-க்கு சேர்ப்பது",
       "summary": "Voucher-ன் ஒவ்வொரு பங்கும் ஒரு Project, Order, AMC contract அல்லது Service call-க்கு, அல்லது Office overhead-க்கு போகும்.",

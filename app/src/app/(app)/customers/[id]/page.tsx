@@ -2,12 +2,12 @@ import Link from "@/components/link";
 import { getActiveCompany } from "@/lib/active-company";
 import { notFound } from "next/navigation";
 import { and, desc, eq, inArray } from "drizzle-orm";
-import { FileText, FolderKanban, Pencil, Plus, ReceiptText, Tag, Truck, Wallet } from "lucide-react";
+import { FileText, FolderKanban, GraduationCap, Pencil, Plus, ReceiptText, Tag, Truck, Wallet } from "lucide-react";
 import { getDb } from "@/db";
 import { customers, extinguisherAssets, items, priceHistory, projects, quotationLines, quotations, salesInvoices, salesOrders } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
 import { VisitsPanel } from "../../site-visits/_components/visits-panel";
-import { canRead, canSeeSellingValues, canWrite } from "@/lib/rbac";
+import { canRead, canSeeSellingValues, canWrite, canWriteArea } from "@/lib/rbac";
 import { fmtDate, money, qty, round2, todayIST } from "@/lib/format";
 import { Badge, Flash, LinkButton, cx } from "@/components/ui";
 import {
@@ -193,6 +193,7 @@ export default async function CustomerDetailPage({ params, searchParams }: { par
 
   const quoteWrite = canWrite(user, "quotations");
   const custWrite = canWrite(user, "customers");
+  const trainingWrite = canWriteArea(user, "amc", "training");
   const typeLabel = CUSTOMER_TYPES[c.type as keyof typeof CUSTOMER_TYPES] ?? c.type;
 
   return (
@@ -212,7 +213,10 @@ export default async function CustomerDetailPage({ params, searchParams }: { par
         <MetaChip label="Terms">{c.paymentTermsDays} days</MetaChip>
       </>}
       primaryAction={quoteWrite && <LinkButton href={`/quotations/new?customerId=${c.id}`} data-help="customer-new-quote"><Plus className="icon-sm" aria-hidden /> New quotation</LinkButton>}
-      secondaryActions={custWrite && <LinkButton href={`/customers/${c.id}/edit`} variant="secondary" data-help="customer-edit"><Pencil className="icon-sm" aria-hidden /> Edit customer</LinkButton>}
+      secondaryActions={(custWrite || trainingWrite) && <>
+        {custWrite && <LinkButton href={`/customers/${c.id}/edit`} variant="secondary" data-help="customer-edit"><Pencil className="icon-sm" aria-hidden /> Edit customer</LinkButton>}
+        {trainingWrite && <LinkButton href={`/training-reports/new?customerId=${c.id}`} variant="secondary" data-help="customer-training-report"><GraduationCap className="icon-sm" aria-hidden /> Training report</LinkButton>}
+      </>}
       notices={<Flash ok={sp.ok} err={sp.err} />}
       tabs={
         <div className="space-y-4">

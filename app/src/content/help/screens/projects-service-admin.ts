@@ -1385,6 +1385,85 @@ export const projectsServiceAdminScreens: HelpScreen[] = [
     ],
   },
 
+  // ================================================================ TRAINING REPORTS
+  {
+    route: "/training-reports",
+    title: "Training reports",
+    intro: "Fire fighting training and mock drills done for customers. Each report prints on the letterhead with the list of attendees.",
+    topics: [
+      {
+        id: "training-report-create",
+        title: "Write up a fire fighting training",
+        summary: "Record who the training was for, the report text and the attendees.",
+        roles: AMC_FIELD,
+        captureAs: "sales",
+        capturePath: "/training-reports",
+        steps: [
+          click("tr-new", "Click New training report."),
+          click("tr-customer", "Pick the customer.", "/training-reports/new"),
+          look("tr-order", "Link the customer order if the training was done against their PO.", "/training-reports/new"),
+          type("tr-trainer", "S. Murugan", "Type the trainer's name.", "/training-reports/new"),
+          look("tr-sec-objective", "The report text starts from the standard text. Change it for this training.", "/training-reports/new"),
+          look("tr-save", "Click Save training report.", "/training-reports/new"),
+        ],
+        tips: ["The standard text is set in Settings, Documents."],
+      },
+      {
+        id: "training-report-attendees",
+        title: "Add the list of attendees",
+        summary: "Type attendees row by row, or import the customer's Excel or CSV list.",
+        roles: AMC_FIELD,
+        captureAs: "sales",
+        capturePath: "/training-reports/new",
+        steps: [
+          look("tr-import", "Choose the Excel or CSV file with Emp No, Name, Department, Plant and Phone columns."),
+          click("tr-import", "Click Import attendees. Tick Replace the list to start over."),
+          look("tr-attendees", "Check the rows. Any cell can still be changed."),
+          click("tr-add-attendee", "Click Add attendee for anyone not on the list."),
+        ],
+        tips: ["Only the Name column is needed. Rows without a name are left out."],
+      },
+    ],
+  },
+  {
+    route: "/training-reports/new",
+    title: "New training report",
+    intro: "Fill in the customer, the date, the trainer and the attendees. The report text starts from the standard text.",
+    topics: [],
+  },
+  {
+    route: "/training-reports/[id]",
+    title: "Training report",
+    intro: "One training report: its details, the report text and the list of attendees.",
+    topics: [
+      {
+        id: "training-report-print",
+        title: "Print the training report",
+        summary: "Open the print copy on the letterhead and print or save it as PDF.",
+        roles: AMC_READERS,
+        captureAs: "sales",
+        capturePath: "{first:/training-reports|/training-reports/\\d+}",
+        steps: [
+          click("tr-print", "Click Print report."),
+          look("tr-print-title", "The report prints on the letterhead with the date and the customer.", "{first:/training-reports|/training-reports/\\d+}/print"),
+          look("tr-print-sign", "Trainer and client representative sign here.", "{first:/training-reports|/training-reports/\\d+}/print"),
+          look("tr-print-attendees", "The list of attendees follows on its own pages.", "{first:/training-reports|/training-reports/\\d+}/print"),
+        ],
+      },
+    ],
+  },
+  {
+    route: "/training-reports/[id]/edit",
+    title: "Edit training report",
+    intro: "Change the details, the report text or the attendees.",
+    topics: [],
+  },
+  {
+    route: "/training-reports/[id]/print",
+    title: "Print training report",
+    intro: "The Fire Fighting Training Report on the letterhead, ready to print or save as PDF.",
+    topics: [],
+  },
   // ================================================================ ALERTS AND AGENTS
   {
     route: "/alerts",
