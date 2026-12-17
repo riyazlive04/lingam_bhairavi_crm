@@ -7,7 +7,7 @@ import {
   CheckCircle2, Copy, FileSpreadsheet, GitBranch, Handshake, IndianRupee, Mail, MessageCircle, Pencil, Phone, Printer, RefreshCw, Send, Trash2, XCircle,
 } from "lucide-react";
 import { getDb } from "@/db";
-import { auditLog, boqTemplates, customers, followUps, items, projects, quotationLines, quotationOptionLines, quotations, salesOrders, users, vendors } from "@/db/schema";
+import { auditLog, boqTemplates, customers, followUps, items, priceHistory, projects, quotationLines, quotationOptionLines, quotations, salesOrders, users, vendors } from "@/db/schema";
 import { lostCategoryLabel } from "@/lib/lost-reasons";
 import { unappliedDiscount } from "@/lib/quote-options";
 import { ownerReviewFor, quoteNegotiations } from "@/lib/price-controls-server";
@@ -137,6 +137,29 @@ export default async function QuotationDetailPage({ params, searchParams }: { pa
   const showApproval = isEditableStatus(q.status) && (reasons.length > 0 || approvalState !== "not_required");
   // owner meeting 17 Dec: the project estimate sits beside the approval decision (cost-visible roles only)
   const review = showApproval && showCost ? await ownerReviewFor(db, q, q.discountPct, lines) : null;
+  // owner's approval: supplier and buying price per line (lines with a quantity)
+  const supplierLines = review && user.role === "admin" ? await (async () => {
+    const withQty = lines.filter((l) => Number(l.qty) > 0);
+    const vids = [...new Set(withQty.map((l) => l.costVendorId).filter((v): v is number => v != null))];
+    const vmap = new Map(vids.length ? (await db.select({ id: vendors.id, name: vendors.name }).from(vendors).where(inArray(vendors.id, vids))).map((v) => [v.id, v.name]) : []);
+    // latest purchase rate per vendor for each item on the quote (price history from purchase bills)
+    const itemIds = [...new Set(withQty.map((l) => l.itemId).filter((v): v is number => v != null))];
+    const hist = itemIds.length ? await db.select({ itemId: priceHistory.itemId, vendorId: priceHistory.vendorId, rate: priceHistory.rate, date: priceHistory.date, vendor: vendors.name })
+      .from(priceHistory).leftJoin(vendors, eq(vendors.id, priceHistory.vendorId))
+      .where(and(inArray(priceHistory.itemId, itemIds), eq(priceHistory.kind, "purchase"))).orderBy(desc(priceHistory.date), desc(priceHistory.id)) : [];
+    const byItem = new Map<number, { vendor: string; rate: number; date: string; vendorId: number | null }[]>();
+    for (const h of hist) {
+      const list = byItem.get(h.itemId) ?? [];
+      if (list.length < 3 && !list.some((x) => x.vendorId === h.vendorId)) list.push({ vendor: h.vendor ?? "Vendor", rate: Number(h.rate), date: h.date, vendorId: h.vendorId });
+      byItem.set(h.itemId, list);
+    }
+    return withQty.map((l) => ({
+      otherVendors: l.itemId != null ? (byItem.get(l.itemId) ?? []).filter((o) => o.vendorId !== l.costVendorId).map(({ vendor, rate, date }) => ({ vendor, rate, date })) : [],
+      id: l.id, description: l.description, qty: Number(l.qty), uom: l.uom, costRate: Number(l.costRate ?? 0), costDate: l.costDate ?? null,
+      costSource: l.costSource ?? null, vendor: l.costVendorId != null ? vmap.get(l.costVendorId) ?? null : null,
+      supplyRate: Number(l.supplyRate), erectionRate: Number(l.erectionRate),
+    }));
+  })() : undefined;
   // v5 price controls: issued quotes are locked (Revise instead), discount card, credit check on the won form
   const locked = isQuoteLocked(q);
   const canEdit = editable && !locked;
@@ -384,7 +407,7 @@ export default async function QuotationDetailPage({ params, searchParams }: { pa
               requestedAt={q.approvalRequestedAt} requestedByName={q.approvalRequestedBy ? userName.get(q.approvalRequestedBy) ?? null : null}
               decidedAt={q.approvedAt} decidedByName={q.approvedBy ? userName.get(q.approvedBy) ?? null : null}
               reasons={reasons} mode={pricing.approvalMode} editable={editable} canRequest={writable} isAdmin={user.role === "admin"} history={history}
-              review={review}
+              review={review} supplierLines={supplierLines}
             />
           )}
           <div data-help="quote-summary"><SectionCard title="Summary" icon={IndianRupee}>

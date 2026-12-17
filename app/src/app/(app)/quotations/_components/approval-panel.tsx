@@ -11,7 +11,7 @@ import { APPROVAL_MODE_LABEL, parseApprovalStatus, type ApprovalMode } from "@/l
 import type { OwnerReview } from "@/lib/owner-review";
 import { approveQuotation, requestApproval, requestQuoteChanges } from "../actions";
 import { checkQuoteApproval } from "../owner-review-actions";
-import { ApprovalEstimate } from "./approval-estimate";
+import { ApprovalEstimate, ApprovalLines, type SupplierLine } from "./approval-estimate";
 import { OwnerConfirmGuard } from "./owner-confirm-guard";
 
 export type ApprovalHistoryEntry = {
@@ -40,6 +40,8 @@ type Props = {
   history: ApprovalHistoryEntry[];
   /** project estimate for the decision: only passed for cost-visible roles */
   review?: OwnerReview | null;
+  /** owner only: supplier and buying price per line, to decide the approval */
+  supplierLines?: SupplierLine[];
 };
 
 const HISTORY_LABEL: Record<string, string> = {
@@ -99,6 +101,7 @@ export function ApprovalPanel(p: Props) {
         {changes && p.isAdmin && <p className="text-caption text-ink-soft">The team is updating this quotation. You can still approve it now if you are happy with it.</p>}
 
         {showEstimate && <ApprovalEstimate quotationId={p.quotationId} review={p.review!} />}
+        {showEstimate && p.isAdmin && p.supplierLines && <ApprovalLines lines={p.supplierLines} />}
 
         {showRequest && (
           <form action={requestApproval} className="space-y-2">
