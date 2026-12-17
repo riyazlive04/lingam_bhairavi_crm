@@ -1,22 +1,21 @@
 import { Suspense } from "react";
-import { and, count, eq, inArray, isNull, or } from "drizzle-orm";
+import { and, count, eq } from "drizzle-orm";
 import { AppShell } from "@/components/app-shell";
 import { StartupDigest } from "@/components/startup-digest";
 import { requireUser } from "@/lib/auth";
 import { getDb, isDemoDatabase } from "@/db";
 import { alerts } from "@/db/schema";
+import { alertScope } from "@/lib/agents/scope";
 
 export const dynamic = "force-dynamic";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const user = await requireUser();
   const db = await getDb();
-  const roles = user.role === "admin" ? undefined : [user.role];
   const [{ n }] = await db
     .select({ n: count() })
     .from(alerts)
-    .where(and(eq(alerts.status, "open"),
-      roles ? or(inArray(alerts.assignedRole, roles), eq(alerts.assignedUserId, user.id), isNull(alerts.assignedRole)) : undefined));
+    .where(and(eq(alerts.status, "open"), alertScope(user)));
   return (
     <AppShell user={{ id: user.id, name: user.name, role: user.role, access: user.access ?? null }} alertCount={Number(n)} demo={isDemoDatabase()}>
       {process.env.TRAINING_MODE === "1" && (

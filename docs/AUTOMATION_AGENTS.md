@@ -134,6 +134,14 @@ All thresholds are **defaults** and can be changed. The live values are shown, a
 | Thresholds | Quiet quote (`quoteNoFollowUpDays`) = **7**; won without order (`wonNoOrderDays`) = **3**; delivered not invoiced (`deliveredNotInvoicedDays`) = **2**; expenses pending (`expensePendingDays`) = **3** days. The approval (1 day), draft bill (3 days) and idle project (14 days) limits are fixed in code |
 | Owner role | The role that has to act: sales, admin, accounts, purchase or engineer |
 
+### 3.13 Rate Watch (`rate_watch`), new on 17 Dec 2026
+| | |
+|---|---|
+| Purpose | Catch rates quietly lowered for a customer (16 Dec meeting: staff once changed corporate clients' rates to skim money) |
+| Rule logic | For each quotation (`Draft`, `Sent`, `Negotiation`, `Won`) and each live sales invoice dated in the last **60** days: a line is flagged when its rate is more than **15 %** below the usual rate for that item, which is the customer's last sold rate for the item (sales price history before the document date, the invoice itself left out), or the item's list price when the customer has never bought it. Quotation rates are compared after the quote discount (supply plus erection against the sold rate, supply only against the list price). An invoice line is also flagged when its rate differs from the order line it bills (or the same item on the linked order) by more than **1 %**. One alert per document (key `rate:quote:<id>` or `rate:inv:<id>`) for the admin, linking to the document, listing the old and new rates and who entered it (quotation: prepared by; invoice: created by). Critical when a drop is twice the threshold or more, or an invoice is below its order rate; otherwise a warning. The alert clears by itself once the rates are corrected; for documents older than the look-back it stays until someone closes it |
+| Thresholds | Low rate (`lowRatePct`) = **15 %**; invoice against order (`orderTolerancePct`) = **1 %**; look-back (`lookbackDays`) = **60** days |
+| Owner role | admin |
+
 ## 4. Estimated staff hours saved per month
 
 **Assumptions** (Sirah Digital estimates, *not client data*, to be replaced with real volumes after go-live): 30 quotations a month with about 40 open at any time; 10 customer POs a month averaging 15 lines; 25 purchase invoices a month; 40 unpaid sales invoices at any time; 200 extinguisher refill records; 6 to 8 active projects; about 500 items in the master; **15 active AMC contracts with 4 visits a year each (about 5 visits a month), 6 service calls a month and 1 or 2 renewals a month; 8 quotations a month needing the owner's approval.** Minutes per task are our estimates of the manual effort today.
@@ -170,6 +178,7 @@ The bigger benefit is not the hours but the **losses avoided**: forgotten follow
 | Version | Date | Change |
 |---|---|---|
 | 1.0 | 2026-11-21 | Eleven agents catalogued |
+| 2.1 | 2026-12-17 | Added Rate Watch (unusual rates for a customer, and invoices not at the order rate) |
 | 2.0 | 2026-11-26 | Added the AMC & Service Agent and the approvals check in Data Hygiene. Every threshold checked against the code and corrected where the first draft differed (Follow-up, Pending Delivery, Receivables, Payables, Quote Validity, Margin Guard, Data Hygiene). Hours-saved table updated with stated assumptions |
 
 ---

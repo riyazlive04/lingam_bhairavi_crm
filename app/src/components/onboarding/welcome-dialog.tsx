@@ -1,6 +1,6 @@
 "use client";
 /**
- * First-login welcome for new joiners (2 Dec 2026 meeting: "new joiners must get up to speed quickly").
+ * Welcome for new joiners, opened from the Help page (it used to open by itself at first login) (2 Dec 2026 meeting: "new joiners must get up to speed quickly").
  * Offers the role's training video, "Show me on this page" (the live tour) and the printable SOP.
  * "Start" marks it seen for this user in this browser (localStorage); "Later" hides it until the next
  * sign-in or tab (sessionStorage). It waits for the login digest ("Start my day") to be dismissed first,
@@ -12,9 +12,8 @@ import type { Role } from "@/lib/constants";
 import { buttonClass } from "../ui";
 import { useHelp } from "../help/help-provider";
 import { topicsForRole } from "../help/logic";
-import { WELCOME_REPLAY_EVENT, digestPending, shouldShowWelcome, welcomeFor, welcomeLaterKey, welcomeSeenKey } from "./logic";
+import { WELCOME_REPLAY_EVENT, welcomeFor, welcomeLaterKey, welcomeSeenKey } from "./logic";
 
-const read = (s: Storage | undefined, k: string) => { try { return s?.getItem(k) ?? null; } catch { return null; } };
 const write = (s: Storage | undefined, k: string, v: string) => { try { s?.setItem(k, v); } catch { /* storage blocked */ } };
 
 export function WelcomeDialog({ userId, userName, role }: { userId: number; userName: string; role: Role }) {
@@ -24,27 +23,8 @@ export function WelcomeDialog({ userId, userName, role }: { userId: number; user
   const startRef = useRef<HTMLButtonElement>(null);
   const w = welcomeFor(role);
 
-  // Decide whether to open, re-checking once a second until the digest is out of the way.
-  useEffect(() => {
-    const began = Date.now();
-    let timer: number | undefined;
-    const check = () => {
-      const show = shouldShowWelcome({
-        seen: read(window.localStorage, welcomeSeenKey(userId)) === "1",
-        later: read(window.sessionStorage, welcomeLaterKey(userId)) === "1",
-        digestOnScreen: !!document.querySelector('[data-help="digest-panel"]'),
-        digestCookie: digestPending(document.cookie),
-        waitedMs: Date.now() - began,
-      });
-      if (show) { setOpen(true); return; }
-      // Nothing more to wait for once it has been seen or put off.
-      if (read(window.localStorage, welcomeSeenKey(userId)) === "1" || read(window.sessionStorage, welcomeLaterKey(userId)) === "1") return;
-      timer = window.setTimeout(check, 1000);
-    };
-    timer = window.setTimeout(check, 1200);
-    return () => window.clearTimeout(timer);
-  }, [userId]);
-
+  // 17 Dec: no longer opens by itself after sign-in (people land on Home with their priorities first).
+  // It opens only from the Help page's "Replay the welcome" button.
   // Help page: "Replay the welcome".
   useEffect(() => {
     const onReplay = () => setOpen(true);

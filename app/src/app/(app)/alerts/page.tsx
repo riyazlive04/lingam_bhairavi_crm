@@ -1,6 +1,7 @@
 import Link from "@/components/link";
 import { and, desc, eq, sql, type SQL } from "drizzle-orm";
-import { AlertTriangle, CheckCircle2, ExternalLink, Info, OctagonAlert } from "lucide-react";
+import { AlertTriangle, CheckCircle2, ExternalLink, Info, ListTodo, OctagonAlert } from "lucide-react";
+import { TEAM_TASK_AGENT, TEAM_TASK_DONE_AGENT, canGiveTasks } from "@/lib/team-task-rules";
 import { getDb } from "@/db";
 import { alerts } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
@@ -9,7 +10,7 @@ import { AGENTS } from "@/lib/agents";
 import { alertScope } from "@/lib/agents/scope";
 import { SEVERITY_ORDER } from "@/lib/agents/queries";
 import { SubmitButton } from "@/components/submit-button";
-import { EmptyState, Flash, Select, cx } from "@/components/ui";
+import { EmptyState, Flash, Select, buttonClass, cx } from "@/components/ui";
 import { FilterPills, ListEmpty, ListFilters, ListPage, Metric, MetricStrip, StatusPill, type FilterPillItem } from "@/components/patterns";
 import { SelectAll } from "./_components/select-all";
 import { bulkDoneAction, markAlertDoneAction, reopenAlertAction, snoozeAlertAction } from "./actions";
@@ -55,7 +56,8 @@ export default async function AlertsPage({ searchParams }: { searchParams: Promi
       .where(and(alertScope(user), eq(alerts.status, "open"))).groupBy(alerts.severity),
   ]);
   const countBy = Object.fromEntries(counts.map((c) => [c.severity, c.n])) as Record<string, number>;
-  const agentName = new Map(AGENTS.map((a) => [a.key, a.name]));
+  const agentName = new Map<string, string>([...AGENTS.map((a) => [a.key, a.name] as [string, string]),
+    [TEAM_TASK_AGENT, "Task from the owner"], [TEAM_TASK_DONE_AGENT, "Task done"], ["owner_approval", "Approvals"]]);
 
   const qs = new URLSearchParams();
   if (agentKey) qs.set("agent", agentKey);
@@ -86,6 +88,9 @@ export default async function AlertsPage({ searchParams }: { searchParams: Promi
       title="Alerts"
       subtitle={user.role === "admin" ? "Everything the automation agents found, for every team." : "What the automation agents found for you and your team."}
       notices={<Flash ok={sp.ok} err={sp.err} />}
+      primaryAction={canGiveTasks(user.role)
+        ? <Link href="/tasks" data-help="alerts-give-task" className={buttonClass("primary", "md")}><ListTodo className="icon-sm" aria-hidden /> Give a task</Link>
+        : <Link href="/tasks" data-help="alerts-my-tasks" className={buttonClass("secondary", "md")}><ListTodo className="icon-sm" aria-hidden /> My tasks</Link>}
       stats={
         <div data-help="alerts-metrics"><MetricStrip>
           <Metric label="Open alerts" value={openTotal} href="/alerts" hint="Across every agent" />

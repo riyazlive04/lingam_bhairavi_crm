@@ -198,7 +198,7 @@ export const ROUTE_MODULES: [string, Module][] = [
   ["/projects", "projects"], ["/expenses", "expenses"], ["/purchases", "purchases"], ["/items", "items"],
   ["/vendors", "vendors"], ["/customers", "customers"], ["/stock", "stock"], ["/refills", "refills"],
   ["/billing", "billing"], ["/agents", "agents"], ["/alerts", "agents"], ["/emails", "emails"],
-  ["/settings", "settings"],
+  ["/settings", "settings"], ["/dashboard", "dashboard"], ["/tasks", "dashboard"], // role dashboards and team tasks (/dashboard/role): everyone's own, never under /reports
   ["/purchase-orders", "purchaseOrders"], ["/returns", "returns"], ["/amc", "amc"], ["/service-calls", "amc"], ["/reports", "reports"],
   ["/boq-import", "quotations"],
   ["/leads", "leads"], ["/site-surveys", "surveys"], ["/site-visits", "surveys"], ["/purchase-advisor", "advisor"], ["/integrations", "integrations"], ["/security", "security"],

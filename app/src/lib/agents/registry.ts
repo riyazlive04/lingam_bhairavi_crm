@@ -8,6 +8,7 @@ import { leadFollowupAgent } from "./leads";
 import { securityCheckAgent } from "./security";
 import { stockShortfallAgent } from "./advisor";
 import { controlAgent } from "./control"; // v5 discount & loss watch
+import { rateWatchAgent } from "./rate-watch"; // 16 Dec: unusual rates for a customer
 import type { Agent } from "./types";
 
 /** Execution order matters: quote_expiry first so follow-up alerts for just-expired quotes are cleared in the same run. */
@@ -28,6 +29,7 @@ export const AGENTS: Agent[] = [
   securityCheckAgent,
   stockShortfallAgent,
   controlAgent,
+  rateWatchAgent,
 ];
 
 export const AGENT_MAP = new Map(AGENTS.map((a) => [a.key, a]));
