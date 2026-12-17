@@ -15,7 +15,7 @@ import { COMPANIES, companySettingKey, type CompanyKey } from "./companies";
 /** Each stored image is a small data URL inside the settings JSON. */
 export const BRAND_IMAGE_MAX_BYTES = 300 * 1024;
 export const BRAND_IMAGE_ACCEPT = "image/png,image/jpeg,image/webp";
-export const BRAND_IMAGE_KEYS = ["logo", "signature", "stamp"] as const;
+export const BRAND_IMAGE_KEYS = ["logo", "signature", "stamp", "wordmark", "partners"] as const;
 export type BrandImageKey = (typeof BRAND_IMAGE_KEYS)[number];
 export type BrandImageMime = "image/png" | "image/jpeg" | "image/webp";
 const IMAGE_MIMES: readonly string[] = ["image/png", "image/jpeg", "image/webp"];
@@ -53,10 +53,14 @@ export type DocBranding = {
   logo: string | null;
   signature: string | null;
   stamp: string | null;
+  /** logo at the top left of purchase orders and delivery challans (blank: the Chakraa Fire wordmark) */
+  wordmark: string | null;
+  /** optional strip of partner brand logos at the top right of the quotation letterhead */
+  partners: string | null;
   /** print the signature and stamp images on documents (default off) */
   printSignature: boolean;
 };
-export const DOC_BRANDING_DEFAULTS: DocBranding = { signatoryName: "", signatoryDesignation: "", logo: null, signature: null, stamp: null, printSignature: false };
+export const DOC_BRANDING_DEFAULTS: DocBranding = { signatoryName: "", signatoryDesignation: "", logo: null, signature: null, stamp: null, wordmark: null, partners: null, printSignature: false };
 
 const str = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
 
@@ -68,6 +72,8 @@ export function parseDocBranding(raw: unknown): DocBranding {
     logo: safeImageDataUrl(o.logo),
     signature: safeImageDataUrl(o.signature),
     stamp: safeImageDataUrl(o.stamp),
+    wordmark: safeImageDataUrl(o.wordmark),
+    partners: safeImageDataUrl(o.partners),
     printSignature: o.printSignature === true,
   };
 }
@@ -104,6 +110,27 @@ export async function getDocBranding(db: DB, company: CompanyKey = "lbe"): Promi
 export async function getDocPrintBranding(db: DB, company: CompanyKey = "lbe"): Promise<{ logo: string | null; signatory: DocSignatory }> {
   const b = await getDocBranding(db, company);
   return { logo: b.logo ?? (company === "lbe" ? null : COMPANIES[company].logo), signatory: docSignatory(b) };
+}
+
+/**
+ * Logos for the client-format prints:
+ *   - letterhead: the quotation's large logo box (uploaded logo, else the company's own default mark)
+ *   - wordmark: top left of purchase orders and challans (uploaded wordmark, else Chakraa Fire's logo, else the
+ *     Chakraa Fire wordmark, as on the client's own forms)
+ *   - partners: optional partner brand strip on the quotation (none unless uploaded)
+ */
+export function printLogos(b: DocBranding, company: CompanyKey = "lbe"): { letterhead: string; wordmark: string; partners: string | null } {
+  return {
+    letterhead: b.logo ?? (company === "lbe" ? "/brand/lbe-logo.png" : COMPANIES[company].logo),
+    wordmark: b.wordmark ?? (company === "lbe" ? null : b.logo) ?? COMPANIES.chakraa.logo,
+    partners: b.partners,
+  };
+}
+
+/** Everything the client-format prints need from document branding in one read. */
+export async function getFormatBranding(db: DB, company: CompanyKey = "lbe") {
+  const b = await getDocBranding(db, company);
+  return { ...printLogos(b, company), signatory: docSignatory(b) };
 }
 
 // ---------------------------------------------------------------- Form 3 divisions

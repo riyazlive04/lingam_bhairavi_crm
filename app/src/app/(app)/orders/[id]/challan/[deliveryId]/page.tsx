@@ -1,17 +1,17 @@
-import type { ReactNode } from "react";
 import { parseCompany } from "@/lib/companies";
 import { notFound } from "next/navigation";
 import { and, asc, eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { customers, deliveries, deliveryLines, items, projects, salesOrderLines, salesOrders } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
-import { fmtDate, qty } from "@/lib/format";
-import { getCompany } from "@/lib/billing";
-import { getDocPrintBranding } from "@/lib/document-settings";
-import { DocNotes, DocSignature, DocTable, DocumentSheet } from "@/components/patterns";
+import { qty } from "@/lib/format";
+import { getFormatBranding } from "@/lib/document-settings";
+import { getPrintCompany, gstState, stateLabel } from "@/lib/print-company";
+import { FormatHeader, FormatParty, PrintFormat, SignatureImages, dmy } from "@/components/print-format";
 
 export const metadata = { title: "Delivery challan" };
 
+/** Delivery challan in the client's own format: no prices, terms, "Received By" box and the authorised signatory. */
 export default async function ChallanPage({ params }: { params: Promise<{ id: string; deliveryId: string }> }) {
   await requireUser("orders");
   const { id, deliveryId } = await params;
@@ -21,67 +21,97 @@ export default async function ChallanPage({ params }: { params: Promise<{ id: st
 
   const [d] = await db.select().from(deliveries).where(and(eq(deliveries.id, delId), eq(deliveries.orderId, orderId)));
   if (!d) notFound();
-  const branding = await getDocPrintBranding(db, parseCompany(d.company)); // v5 logo and signatory; v7 per company
+  const key = parseCompany(d.company); // v7: the challan's own company
   const [row] = await db.select({ o: salesOrders, c: customers, projectName: projects.name, siteAddress: projects.siteAddress })
     .from(salesOrders)
     .innerJoin(customers, eq(customers.id, salesOrders.customerId))
     .leftJoin(projects, eq(projects.id, salesOrders.projectId))
     .where(eq(salesOrders.id, orderId));
   if (!row) notFound();
-  const lines = await db
-    .select({ id: deliveryLines.id, qty: deliveryLines.qty, description: salesOrderLines.description, uom: salesOrderLines.uom, ordered: salesOrderLines.qty, code: items.code, hsn: items.hsn })
-    .from(deliveryLines)
-    .innerJoin(salesOrderLines, eq(salesOrderLines.id, deliveryLines.orderLineId))
-    .leftJoin(items, eq(items.id, salesOrderLines.itemId))
-    .where(eq(deliveryLines.deliveryId, delId))
-    .orderBy(asc(salesOrderLines.sortOrder));
-  const company = await getCompany(db, parseCompany(d.company));
+  const [lines, company, branding] = await Promise.all([
+    db.select({ id: deliveryLines.id, qty: deliveryLines.qty, description: salesOrderLines.description, uom: salesOrderLines.uom, hsn: items.hsn })
+      .from(deliveryLines)
+      .innerJoin(salesOrderLines, eq(salesOrderLines.id, deliveryLines.orderLineId))
+      .leftJoin(items, eq(items.id, salesOrderLines.itemId))
+      .where(eq(deliveryLines.deliveryId, delId))
+      .orderBy(asc(salesOrderLines.sortOrder)),
+    getPrintCompany(db, key),
+    getFormatBranding(db, key),
+  ]);
   const { o, c } = row;
-
-  const facts: [ReactNode, ReactNode][] = [
-    ["Customer PO", <span key="po"><strong>{o.customerPoNumber || "-"}</strong>{o.customerPoDate ? ` dated ${fmtDate(o.customerPoDate)}` : ""}</span>],
-    ["Our order", o.number],
-  ];
-  if (row.projectName) facts.push(["Project", row.projectName]);
-  facts.push(["Vehicle no.", d.vehicleNo || "-"]);
+  const st = gstState(c.gstin, c.state || "Tamil Nadu");
+  const address = [row.siteAddress || c.address, !row.siteAddress ? c.city : null].filter(Boolean).join(", ");
+  const facts: [string, string][] = [["Challan No.", d.number], ["Date", dmy(d.date)], ["Place of supply", stateLabel(st)]];
+  if (o.customerPoNumber) facts.push(["Your PO No.", `${o.customerPoNumber}${o.customerPoDate ? ` dt. ${dmy(o.customerPoDate)}` : ""}`]);
+  if (d.vehicleNo) facts.push(["Vehicle No.", d.vehicleNo]);
+  const totalQty = lines.reduce((s, l) => s + Number(l.qty), 0);
+  const pad = Math.max(0, 6 - lines.length);
+  const terms = company.dcTerms.split(/\r?\n/).map((t) => t.trim()).filter(Boolean);
 
   return (
-    <DocumentSheet
-      company={{ ...company, logo: branding.logo }}
-      title="Delivery challan"
-      numberLabel="Challan no."
-      number={d.number}
-      date={fmtDate(d.date)}
-      party={{
-        label: "Deliver to", name: c.name, address: row.siteAddress || c.address, city: c.city, gstin: c.gstin,
-        extra: c.contactPerson ? [`Attn: ${c.contactPerson}${c.phone ? ` (${c.phone})` : ""}`] : undefined,
-      }}
-      facts={facts}
-      toolbar={{ backHref: `/orders/${orderId}`, backLabel: `Back to ${o.number}`, printLabel: "Print challan" }}
-    >
-      <DocTable>
-        <thead>
-          <tr><th>#</th><th>Description</th><th>HSN</th><th className="num">Qty</th><th>UOM</th></tr>
-        </thead>
-        <tbody>
-          {lines.map((l, i) => (
-            <tr key={l.id}>
-              <td>{i + 1}</td>
-              <td className="whitespace-normal">{l.description}{l.code && <span className="block text-[0.6875rem] text-[var(--doc-soft)]">{l.code}</span>}</td>
-              <td>{l.hsn || "-"}</td>
-              <td className="num font-medium">{qty(l.qty)}</td>
-              <td>{l.uom}</td>
-            </tr>
-          ))}
-        </tbody>
-      </DocTable>
+    <PrintFormat variant="po" title="Delivery Challan" toolbar={{ backHref: `/orders/${orderId}`, backLabel: `Back to ${o.number}`, printLabel: "Print challan" }}>
+      <div className="frame">
+        <FormatHeader company={company} logo={branding.wordmark} />
+        <FormatParty
+          left="Delivery Challan For" right="Challan Details"
+          party={{ name: c.name, address, gstin: c.gstin, state: stateLabel(st) }}
+          facts={facts}
+        />
 
-      <DocNotes>
-        {d.notes && <p><strong>Notes:</strong> {d.notes}</p>}
-        <p>Material sent for supply against the above purchase order. Not for sale. Please check the quantities and sign the duplicate copy.</p>
-      </DocNotes>
+        <table className="items">
+          <colgroup><col style={{ width: "8%" }} /><col style={{ width: "40%" }} /><col style={{ width: "16%" }} /><col style={{ width: "18%" }} /><col style={{ width: "18%" }} /></colgroup>
+          <thead><tr><th>S.No.</th><th>Product Description</th><th>HSN/ SAC</th><th className="r">Quantity</th><th className="r">Unit</th></tr></thead>
+          <tbody>
+            {lines.map((l, i) => (
+              <tr key={l.id} className={l.description.length > 500 ? "long" : undefined}>
+                <td>{i + 1}</td>
+                <td className="desc pre">{l.description}</td>
+                <td>{l.hsn ?? ""}</td>
+                <td className="r tab">{qty(l.qty)}</td>
+                <td className="r">{l.uom}</td>
+              </tr>
+            ))}
+            {pad > 0 && <tr><td style={{ height: `${pad * 9}mm` }} /><td /><td /><td /><td /></tr>}
+            <tr className="tot"><td /><td>Total</td><td /><td className="r tab">{qty(totalQty)}</td><td /></tr>
+          </tbody>
+        </table>
 
-      <DocSignature company={company.name} signatory={branding.signatory} left={<>Received in good condition{d.receivedBy ? `: ${d.receivedBy}` : ""}<span className="block text-[0.6875rem] text-[var(--doc-soft)]">Name, signature and seal</span></>} />
-    </DocumentSheet>
+        <div className="pf-keep">
+          <table className="bt">
+            <tbody>
+              <tr><td className="bar">Terms and Conditions</td></tr>
+              <tr>
+                <td style={{ padding: "2.5mm 3mm" }}>
+                  {terms.map((t, i) => <div key={i}>{t}</div>)}
+                  {d.notes && <div className="pre" style={{ marginTop: "1mm" }}>{d.notes}</div>}
+                </td>
+              </tr>
+            </tbody>
+          </table>
+          <table className="bt">
+            <colgroup><col style={{ width: "50%" }} /><col style={{ width: "50%" }} /></colgroup>
+            <tbody>
+              <tr>
+                <td className="bar">Received By</td>
+                <td rowSpan={2} className="vl sign">
+                  <div>For : {company.name.toUpperCase()}</div>
+                  <SignatureImages signatory={branding.signatory} height="22mm" />
+                  {branding.signatory.name && <div>{branding.signatory.name}</div>}
+                  <div className="b">Authorized Signatory</div>
+                </td>
+              </tr>
+              <tr>
+                <td className="recv" style={{ padding: "3mm 3mm 4mm" }}>
+                  <p>Name:{d.receivedBy ? ` ${d.receivedBy}` : ""}</p>
+                  <p>Comment:</p>
+                  <p>Date:</p>
+                  <p>Signature:</p>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </PrintFormat>
   );
 }

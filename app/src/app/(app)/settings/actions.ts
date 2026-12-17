@@ -37,6 +37,7 @@ const CompanyInput = z.object({
   gstin: z.preprocess((v) => (typeof v === "string" ? v.trim().toUpperCase() : ""),
     z.string().refine((g) => g === "" || /^[0-9]{2}[A-Z0-9]{13}$/.test(g), "GSTIN must be 15 characters (e.g. 33ABCDE1234F1Z5)")),
   phone: t(60),
+  phone2: t(60),
   email: z.preprocess((v) => (typeof v === "string" ? v.trim() : ""), z.union([z.literal(""), z.email("Enter a valid email")])),
   website: t(200),
   bankAccountName: t(120),
@@ -45,7 +46,12 @@ const CompanyInput = z.object({
   bankIfsc: z.preprocess((v) => (typeof v === "string" ? v.trim().toUpperCase() : ""),
     z.string().refine((g) => g === "" || /^[A-Z]{4}0[A-Z0-9]{6}$/.test(g), "IFSC must look like SBIN0001234")),
   bankBranch: t(120),
+  upiId: z.preprocess((v) => (typeof v === "string" ? v.trim() : ""),
+    z.string().refine((u) => u === "" || /^[\w.-]{2,256}@[A-Za-z0-9]{2,64}$/.test(u), "UPI ID must look like name@bank")),
+  declaration: t(1000),
   quoteTerms: t(10000),
+  poTerms: t(5000),
+  dcTerms: t(5000),
   // v5 customer documents
   brand: t(60),
   centralContact: t(300),
@@ -65,8 +71,8 @@ export async function saveCompany(prev: SettingsFormState, form: FormData): Prom
     const bank = { accountName: d.bankAccountName, bankName: d.bankName, accountNo: d.bankAccountNo, ifsc: d.bankIfsc, branch: d.bankBranch };
     const value = {
       ...existing,
-      name: d.name, tagline: d.tagline, address: d.address, gstin: d.gstin, phone: d.phone, email: d.email, website: d.website,
-      bank, bankDetails: formatBankDetails(bank), quoteTerms: d.quoteTerms,
+      name: d.name, tagline: d.tagline, address: d.address, gstin: d.gstin, phone: d.phone, phone2: d.phone2, email: d.email, website: d.website,
+      bank, bankDetails: formatBankDetails(bank), upiId: d.upiId, declaration: d.declaration, quoteTerms: d.quoteTerms, poTerms: d.poTerms, dcTerms: d.dcTerms,
       brand: d.brand, centralContact: d.centralContact,
     };
     await upsertSetting(db, key, value);

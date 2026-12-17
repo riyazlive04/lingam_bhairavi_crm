@@ -35,7 +35,7 @@ export { SectionCard, Callout, KeyValueGrid, SummaryRows, Metric, MetricStrip, S
 export { Tabs, tabHref, activeTab, type TabItem } from "./tabs";
 export { StatusPill, FilterPills, type FilterPillItem } from "./status";
 export { STATUS_SEMANTIC, SEMANTIC_TONE, statusLabel, statusSemantic, type StatusSemantic } from "./status-tones";
-export { DocumentSheet, DocTable, GstSummaryTable, DocTotals, DocNotes, DocSignature, type DocCompany, type DocParty, type DocumentSheetProps } from "./document-sheet";
+export { DocumentSheet, DocToolbar, DocTable, GstSummaryTable, DocTotals, DocNotes, DocSignature, type DocCompany, type DocParty, type DocumentSheetProps } from "./document-sheet";
 export { ProgressBar, type ProgressBarProps } from "./progress-bar";
 export { progressTone, progressPercent, type ProgressTone, type ProgressMode } from "./progress-tone";
 export { BarChart, niceStep, type BarChartProps, type ChartSeries, type ChartColor } from "./bar-chart";

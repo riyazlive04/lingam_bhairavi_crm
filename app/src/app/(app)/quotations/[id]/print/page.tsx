@@ -1,16 +1,17 @@
-import type { ReactNode } from "react";
 import { notFound } from "next/navigation";
-import { ClipboardCheck, FileSpreadsheet } from "lucide-react";
+import { ClipboardCheck, FileSpreadsheet, Globe, Mail, MapPin, Phone } from "lucide-react";
 import { getDb } from "@/db";
 import { requireUser } from "@/lib/auth";
 import { quoteIdInScope } from "@/lib/record-scope-server";
 import { SYSTEMS, type SystemKey } from "@/lib/constants";
 import { fmtDate } from "@/lib/format";
 import { techBoqBlocksIssue } from "@/lib/offer-templates";
-import { getDocPrintBranding } from "@/lib/document-settings";
+import { getFormatBranding } from "@/lib/document-settings";
+import { getPrintCompany, gstState, paymentTerm, phones } from "@/lib/print-company";
 import { buttonClass, LinkButton } from "@/components/ui";
-import { Callout, DocNotes, DocSignature, DocumentSheet } from "@/components/patterns";
-import { QuoteLinesTable } from "../../_components/lines-table";
+import { Callout, DocNotes, DocSignature } from "@/components/patterns";
+import { PrintFormat, UpiQr } from "@/components/print-format";
+import { QuotePrintBoq } from "../../_components/lines-table";
 import { VerifyQr } from "../../_components/verify-qr";
 import { AnnexureAmcPrint, AnnexureHeading, AnnexureRefillPrint, CentralContactNote } from "../../_components/annexure-print";
 import { loadOfferDocument } from "../../_lib/offer-document";
@@ -18,8 +19,9 @@ import { loadOfferDocument } from "../../_lib/offer-document";
 export const metadata = { title: "Print quotation" };
 
 /**
- * Customer copy: standard quotation, or the FA / FE techno-commercial offer (covering letter, Annexure A
- * supply BOQ, standard terms, signature, Annexure B AMC options, Annexure C refill schedule).
+ * Customer copy in the client's quotation format: letterhead band, Bill to and Quote details boxes, the bill of
+ * quantities with totals and amount in words, bank details with the UPI QR; then terms, the central contact, the
+ * verification QR and signatures. FA / FE techno-commercial offers add the covering letter and Annexures A to C.
  * Built only from loadOfferDocument (customer-safe: no cost, markup or margin; central contact, not the salesperson).
  */
 export default async function PrintQuotationPage({ params }: { params: Promise<{ id: string }> }) {
@@ -30,44 +32,31 @@ export default async function PrintQuotationPage({ params }: { params: Promise<{
   const db = await getDb();
   const doc = await loadOfferDocument(db, id);
   if (!doc || !(await quoteIdInScope(db, id))) notFound(); // v5: sales prints only its own quotations
-  const branding = await getDocPrintBranding(db, doc.companyKey); // owner's logo, signatory and (when switched on) signature and stamp
+  const [branding, pc] = await Promise.all([getFormatBranding(db, doc.companyKey), getPrintCompany(db, doc.companyKey)]);
   const { quote: q, customer: cust, company, template, offerType } = doc;
   const isOffer = offerType !== "standard";
 
-  const meta: [ReactNode, ReactNode][] = [];
-  if (isOffer) meta.push(["Revision", String(q.revision).padStart(2, "0")]);
-  meta.push(["Valid until", fmtDate(q.validUntil)]);
-  if (q.projectName) meta.push(["Project", q.projectName]);
-  if (q.siteLocation) meta.push(["Site", q.siteLocation]);
-  if (q.system) meta.push(["System", SYSTEMS[q.system as SystemKey] ?? q.system]);
-  const extra: ReactNode[] = [];
-  if (cust?.contactPerson) extra.push(`Kind attention: ${cust.contactPerson}`);
-  if (cust?.phone) extra.push(`Phone ${cust.phone}`);
   // Annexure A shows which lines still carry a specification to confirm (from the technical BOQ).
   const lines = doc.lines.map((l) => (l.specToConfirm ? { ...l, remarks: ["Spec to confirm", l.remarks].filter(Boolean).join(": ") } : l));
   const totals = { ...doc.totals, cost: 0, marginPct: 0 };
   const blocked = techBoqBlocksIssue(q);
   const letters = { amc: "B", refill: doc.amcOptions.length ? "C" : "B" };
+  const custState = gstState(cust?.gstin, cust?.state || "Tamil Nadu");
+  const intra = custState.code && pc.stateCode ? custState.code === pc.stateCode : custState.name.toLowerCase() === pc.state.toLowerCase();
+  const payment = paymentTerm(doc.terms);
+  const band = [doc.brand !== company.name ? doc.brand : "", company.tagline].filter(Boolean).join(" | ");
+
+  const details: [string, string][] = [["Quote No.", q.number]];
+  if (isOffer) details.push(["Revision", String(q.revision).padStart(2, "0")]);
+  details.push(["Date", fmtDate(q.quoteDate)], ["Valid Until", fmtDate(q.validUntil)], ["Place of Supply", custState.name || "-"], ["GST Type", intra ? "CGST + SGST" : "IGST"]);
+  if (payment) details.push(["Payment", payment]);
+  if (q.projectName) details.push(["Project", q.projectName]);
+  if (q.siteLocation) details.push(["Site", q.siteLocation]);
+  if (q.system) details.push(["System", SYSTEMS[q.system as SystemKey] ?? q.system]);
 
   return (
-    <DocumentSheet
-      company={{
-        // Offer letterhead: the brand (quotation's own, else settings company.brand) over the legal name.
-        name: doc.brand,
-        logo: branding.logo,
-        tagline: [company.name !== doc.brand ? company.name : "", company.tagline].filter(Boolean).join(" | "),
-        address: company.address,
-        gstin: company.gstin,
-        phone: company.phone,
-        email: company.email,
-        website: company.website,
-      }}
-      title={template.title}
-      numberLabel={isOffer ? "Reference" : "Quotation no."}
-      number={q.number}
-      date={fmtDate(q.quoteDate)}
-      meta={meta}
-      party={{ label: isOffer ? "Customer" : "To", name: cust?.name ?? "-", address: cust?.address, city: cust?.city, state: cust?.state, gstin: cust?.gstin, extra }}
+    <PrintFormat
+      variant="q"
       watermark={blocked ? "Draft: specs to confirm" : undefined}
       screenControls={blocked ? (
         <Callout tone="warning" title="Technical BOQ not approved yet">
@@ -89,40 +78,98 @@ export default async function PrintQuotationPage({ params }: { params: Promise<{
         ),
       }}
     >
-      <p>Dear Sir or Madam,<br />{template.intro}</p>
+      {/* Letterhead */}
+      <div className="lh-top">
+        <div className="lh-band" title={band || undefined}>{band && <span style={{ display: "block", color: "#fff", fontSize: "6.5pt", fontWeight: 700, lineHeight: "2.6mm", paddingLeft: "2mm", whiteSpace: "nowrap", overflow: "hidden" }}>{band}</span>}</div>
+        {/* eslint-disable-next-line @next/next/no-img-element -- validated data URL from settings */}
+        {branding.partners && <img className="lh-partners" src={branding.partners} alt="Partner brands" />}
+      </div>
+      <header className="lh">
+        {/* eslint-disable-next-line @next/next/no-img-element -- validated data URL from settings or a bundled brand file */}
+        <img className="lh-logo" src={branding.letterhead} alt="" />
+        <div style={{ minWidth: 0, flex: 1 }}>
+          <div className="lh-name">{company.name}</div>
+          <div className="lh-grid">
+            <div className="it"><MapPin aria-hidden /><span className="pre">{company.address}</span></div>
+            <div className="it">{phones(pc) && <><Phone aria-hidden /><span>{phones(pc)}</span></>}</div>
+            <div className="it">{company.email && <><Mail aria-hidden /><span>{company.email}</span></>}</div>
+            <div className="it">{company.website && <><Globe aria-hidden /><span>{company.website.replace(/^https?:\/\//, "")}</span></>}</div>
+          </div>
+          {company.gstin && <div style={{ fontSize: "8.5pt", marginTop: "1mm", color: "#333" }}>GSTIN: <b>{company.gstin}</b></div>}
+        </div>
+      </header>
+
+      {isOffer && <h1 className="pf-title" style={{ fontSize: "12pt", margin: "4mm 0 0" }}>{template.title}</h1>}
+
+      <div className="boxes pf-keep">
+        <section className="rbox bill">
+          <div className="rtitle">BILL TO</div>
+          <p className="nm">{cust?.name ?? "-"}</p>
+          {cust?.gstin && <p>GSTIN: {cust.gstin}</p>}
+          {(cust?.address || cust?.city) && <p className="pre">{[cust?.address, cust?.city].filter(Boolean).join(", ")}</p>}
+          {cust?.contactPerson && <p>Attn: {cust.contactPerson}</p>}
+          {cust?.phone && <p><Phone aria-hidden />{cust.phone}</p>}
+        </section>
+        <section className="rbox">
+          <div className="rtitle">QUOTE DETAILS</div>
+          <table className="qd"><tbody>{details.map(([k, v]) => <tr key={k}><td>{k}</td><td>{v}</td></tr>)}</tbody></table>
+        </section>
+      </div>
 
       {isOffer && (
-        <>
+        <div style={{ marginTop: "4mm" }}>
+          <p>Dear Sir or Madam,<br />{template.intro}</p>
           <AnnexureHeading>Annexure A - New supply / project BOQ</AnnexureHeading>
           <p>{template.boqIntro}</p>
-        </>
+        </div>
       )}
-      <QuoteLinesTable lines={lines} totals={totals} discountPct={q.discountPct} gstPct={q.gstPct} print
+
+      <p className="sect">BILL OF QUANTITIES</p>
+      <QuotePrintBoq lines={lines} totals={totals} discountPct={q.discountPct} gstPct={q.gstPct} intra={intra}
         lump={{ lumpSum: q.lumpSum, lumpSumSections: q.lumpSumSections }} options={doc.options} />
-      {template.boqNote && <p className="text-[0.75rem] text-[var(--doc-soft)]">{template.boqNote}</p>}
+      {template.boqNote && <p style={{ fontSize: "8pt", color: "#555", marginTop: "2mm" }}>{template.boqNote}</p>}
 
-      {doc.terms.length > 0 && (
-        <DocNotes title={isOffer ? "Commercial terms" : "Terms and conditions"}>
-          <ol className="list-decimal space-y-0.5 pl-5 font-semibold text-[var(--doc-ink)]">
-            {doc.terms.map((t, i) => <li key={i}>{t}</li>)}
-          </ol>
-        </DocNotes>
-      )}
-      {company.bankDetails && (
-        <DocNotes title="Bank details">
-          <p className="whitespace-pre-line">{company.bankDetails}</p>
-        </DocNotes>
-      )}
-      {/* v5: the central office contact, never the salesperson's phone or email */}
-      <CentralContactNote contact={doc.contact} />
+      {(pc.bank.bankName || pc.bank.accountNo) ? (
+        <section className="bank pf-keep">
+          <div className="bd">
+            <div className="t">Bank Details{pc.bank.bankName ? `: ${pc.bank.bankName}` : ""}</div>
+            <table><tbody>
+              <tr><td>Beneficiary</td><td>: {(pc.bank.accountName || company.name).toUpperCase()}</td></tr>
+              {pc.bank.accountNo && <tr><td>A/C No.</td><td>: {pc.bank.accountNo}</td></tr>}
+              {pc.bank.ifsc && <tr><td>IFSC Code</td><td>: {pc.bank.ifsc}</td></tr>}
+              {pc.bank.branch && <tr><td>Branch</td><td>: {pc.bank.branch}</td></tr>}
+            </tbody></table>
+          </div>
+          {pc.upiId && (
+            <div className="qr">
+              <UpiQr upiId={pc.upiId} payee={company.name} amount={totals.grand} size="24mm" />
+              <div>Scan &amp; Pay<br />(UPI)</div>
+            </div>
+          )}
+        </section>
+      ) : company.bankDetails ? (
+        <section className="bank pf-keep"><div className="bd"><div className="t">Bank Details</div><p className="pre">{company.bankDetails}</p></div></section>
+      ) : null}
 
-      {/* verify-qr: Agent D's verification QR block lives here, above the signature */}
-      <VerifyQr quotation={q} />
+      <div className="after">
+        {doc.terms.length > 0 && (
+          <DocNotes title={isOffer ? "Commercial terms" : "Terms and conditions"}>
+            <ol className="list-decimal space-y-0.5 pl-5 font-semibold text-[var(--doc-ink)]">
+              {doc.terms.map((t, i) => <li key={i}>{t.replace(/^\d+[.)]\s*/, "")}</li>)}
+            </ol>
+          </DocNotes>
+        )}
+        {/* v5: the central office contact, never the salesperson's phone or email */}
+        <CentralContactNote contact={doc.contact} />
 
-      <DocSignature company={company.name} signatory={branding.signatory} left="Customer acceptance (name, signature and seal)" />
+        {/* verify-qr: the verification QR block lives here, above the signature */}
+        <VerifyQr quotation={q} />
 
-      <AnnexureAmcPrint options={doc.amcOptions} technicalScope={template.technicalScope} coverage={template.coverage} letter={letters.amc} />
-      <AnnexureRefillPrint rows={doc.refillRows} totals={doc.refillTotals} letter={letters.refill} />
-    </DocumentSheet>
+        <DocSignature company={company.name} signatory={branding.signatory} left="Customer acceptance (name, signature and seal)" />
+
+        <AnnexureAmcPrint options={doc.amcOptions} technicalScope={template.technicalScope} coverage={template.coverage} letter={letters.amc} />
+        <AnnexureRefillPrint rows={doc.refillRows} totals={doc.refillTotals} letter={letters.refill} />
+      </div>
+    </PrintFormat>
   );
 }

@@ -6,9 +6,9 @@
  */
 import { parseCompany, type CompanyKey } from "@/lib/companies";
 import "server-only";
-import { asc, eq } from "drizzle-orm";
+import { asc, eq, inArray } from "drizzle-orm";
 import type { DB } from "@/db";
-import { customers, quotationAmcOptions, quotationLines, quotationOptionLines, quotationRefillSchedule, quotations } from "@/db/schema";
+import { customers, items, quotationAmcOptions, quotationLines, quotationOptionLines, quotationRefillSchedule, quotations } from "@/db/schema";
 import { computeQuoteTotals } from "@/lib/pricing";
 import { getCompanySettings } from "@/lib/quotations";
 import { cleanSections } from "@/lib/quote-options";
@@ -37,7 +37,8 @@ export type OfferDocument = {
   brand: string;
   template: OfferTemplate;
   terms: string[];
-  lines: CustomerLine[];
+  /** customer fields plus the linked item's HSN/SAC */
+  lines: (CustomerLine & { hsn: string | null })[];
   totals: CustomerTotals;
   /** v6: alternative options (customer fields only), printed apart from the scope and never in the totals */
   options: CustomerOptionLine[];
@@ -68,7 +69,9 @@ export async function loadOfferDocument(db: DB, id: number): Promise<OfferDocume
   ]);
   const offerType = parseOfferType(q.offerType);
   const template = offerTemplate(offerType, overrides);
-  const lines = rawLines.filter((l) => l.qty > 0).map(toCustomerLine);
+  const itemIds = [...new Set(rawLines.map((l) => l.itemId).filter((v): v is number => v != null))];
+  const hsnOf = new Map((itemIds.length ? await db.select({ id: items.id, hsn: items.hsn }).from(items).where(inArray(items.id, itemIds)) : []).map((r) => [r.id, r.hsn]));
+  const lines = rawLines.filter((l) => l.qty > 0).map((l) => ({ ...toCustomerLine(l), hsn: (l.itemId != null ? hsnOf.get(l.itemId) : null) ?? null }));
   const t = computeQuoteTotals(lines, q.discountPct, q.gstPct);
   const refillRows = refill.map((r) => ({
     id: r.id, extinguisherType: r.extinguisherType, capacity: r.capacity, qty: r.qty, refillRate: r.refillRate, hptRate: r.hptRate,

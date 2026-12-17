@@ -1,7 +1,7 @@
 /**
  * BOQ table in the client's quotation format: BOQ ref | Description | Qty | UOM | Supply (rate, amount) | Erection (rate, amount) | Remarks.
  * Screen mode: a bordered sheet from 640px and a stacked card list on phones, with MoneySummary for totals.
- * Print mode: the same table on the DocumentSheet `doc-table` styles (black on white, header repeats per page).
+ * Print mode (QuotePrintBoq): the client's "Bill of quantities" format on the .pf-q print styles (header repeats per page).
  * v6: lump sum (whole quotation or chosen sections print one amount, lines keep quantities without rates) and
  * alternative options (their own block and subtotal, never in the grand total). Totals are always line-based.
  */
@@ -17,6 +17,8 @@ import { uomLabel } from "@/lib/units";
 export type TableLine = {
   id: number; section: string | null; boqRef: string | null; description: string; qty: number; uom: string;
   supplyRate: number; erectionRate: number; remarks: string | null;
+  /** HSN/SAC of the linked item (customer copy only) */
+  hsn?: string | null;
 };
 
 /** An alternative-option line (customer fields only). */
@@ -42,7 +44,7 @@ export function QuoteLinesTable<T extends TableLine>({ lines, totals, discountPc
   const l = lump ?? NO_LUMP;
   const opts = options ?? [];
   return print
-    ? <><PrintTable groups={groups} totals={totals} discountPct={discountPct} gstPct={gstPct} lump={l} />{opts.length > 0 && <PrintOptions options={opts} lump={l} />}</>
+    ? <><PrintTable groups={groups} totals={totals} discountPct={discountPct} gstPct={gstPct} lump={l} intra />{opts.length > 0 && <PrintOptions options={opts} lump={l} />}</>
     : <ScreenTable groups={groups} totals={totals} discountPct={discountPct} gstPct={gstPct} renderMeta={renderMeta} lump={l} options={opts} renderOptionActions={renderOptionActions} />;
 }
 
@@ -52,34 +54,88 @@ const sectionSums = (ls: TableLine[]) => ({
   erection: ls.reduce((s, l) => s + l.qty * l.erectionRate, 0),
 });
 
-// ---------------------------------------------------------------- print (DocumentSheet)
+// ---------------------------------------------------------------- print (client quotation format, .pf-q styles)
 
-function PrintTable<T extends TableLine>({ groups, totals, discountPct, gstPct, lump }: { groups: Groups<T>; totals: QuoteTotals; discountPct: number; gstPct: number; lump: LumpSumSettings }) {
-  const view = lumpSumView(lump);
-  if (view.whole) return <WholeLumpSumTable groups={groups} totals={totals} discountPct={discountPct} gstPct={gstPct} />;
-  const sumRow = (label: string, value: ReactNode, strong?: boolean) => (
-    <tr className={cx(strong && "font-bold")}>
-      <td colSpan={7} className="text-right">{label}</td>
-      <td colSpan={2} className="num">{value}</td>
-    </tr>
-  );
+/** "Rupees X Only" to "X Rupees Only", as the client's quotation prints it. */
+const wordsAfter = (w: string) => {
+  const m = /^Rupees\s+(.+?)(?:\s+and\s+(.+?)\s+Paise)?\s+Only$/.exec(w);
+  return m ? `${m[1]} Rupees${m[2] ? ` and ${m[2]} Paise` : ""} Only` : w;
+};
+const pctTxt = (r: number) => `${Number.isInteger(r) ? r : Number(r.toFixed(2))}%`;
+
+/** Subtotal, discount, GST split (CGST + SGST or IGST) and the grand total, right aligned under the BOQ. */
+function PrintTotals({ totals, discountPct, gstPct, intra, rows = [], subtotalLabel = "Subtotal" }: {
+  totals: QuoteTotals; discountPct: number; gstPct: number; intra: boolean; rows?: [string, number][]; subtotalLabel?: string;
+}) {
+  const cgst = Math.round((totals.tax / 2) * 100) / 100;
   return (
-    <div className="overflow-x-auto">
-      <table className="doc-table min-w-max text-[0.75rem] sm:min-w-0">
+    <div className="pf-keep">
+      <table className="tots">
+        <tbody>
+          {rows.map(([k, v]) => <tr key={k}><td>{k}</td><td>{money(v)}</td></tr>)}
+          <tr><td>{subtotalLabel}</td><td>{money(totals.gross)}</td></tr>
+          {totals.discount > 0 && <tr><td>Less: Discount @ {pctTxt(discountPct)}</td><td>- {money(totals.discount)}</td></tr>}
+          {totals.discount > 0 && <tr><td>Net taxable value</td><td>{money(totals.taxable)}</td></tr>}
+          {intra ? (
+            <>
+              <tr><td>CGST @ {pctTxt(gstPct / 2)}</td><td>{money(cgst)}</td></tr>
+              <tr><td>SGST @ {pctTxt(gstPct / 2)}</td><td>{money(Math.round((totals.tax - cgst) * 100) / 100)}</td></tr>
+            </>
+          ) : <tr><td>IGST @ {pctTxt(gstPct)}</td><td>{money(totals.tax)}</td></tr>}
+          <tr className="grand"><td>Grand Total</td><td>{money(totals.grand)}</td></tr>
+        </tbody>
+      </table>
+      <div className="words"><b>Amount in Words:</b> {wordsAfter(numberToIndianWords(totals.grand))}</div>
+    </div>
+  );
+}
+
+/**
+ * BOQ on the customer copy in the client's "BILL OF QUANTITIES" format: Sl, Description, HSN/SAC, Qty, Unit,
+ * Rate, Amount. When any line carries erection, Supply and Erection get their own rate and amount columns.
+ * Sections print as heading rows with a section total; lump-sum sections print one amount.
+ */
+export function QuotePrintBoq<T extends TableLine>({ lines, totals, discountPct, gstPct, intra, lump, options }: {
+  lines: T[]; totals: QuoteTotals; discountPct: number; gstPct: number; intra: boolean; lump?: LumpSumSettings; options?: OptionTableLine[];
+}) {
+  const groups = groupBySection(lines.filter((l) => l.qty > 0));
+  const l = lump ?? NO_LUMP;
+  const opts = options ?? [];
+  return (
+    <>
+      <PrintTable groups={groups} totals={totals} discountPct={discountPct} gstPct={gstPct} lump={l} intra={intra} />
+      {opts.length > 0 && <PrintOptions options={opts} lump={l} />}
+    </>
+  );
+}
+
+function PrintTable<T extends TableLine>({ groups, totals, discountPct, gstPct, lump, intra }: { groups: Groups<T>; totals: QuoteTotals; discountPct: number; gstPct: number; lump: LumpSumSettings; intra: boolean }) {
+  const view = lumpSumView(lump);
+  if (view.whole) return <WholeLumpSumTable groups={groups} totals={totals} discountPct={discountPct} gstPct={gstPct} intra={intra} />;
+  const split = groups.some((g) => g.lines.some((x) => x.erectionRate > 0));
+  const cols = split ? 9 : 7;
+  let n = 0;
+  return (
+    <>
+      <table className={split ? "boq split" : "boq"}>
+        <colgroup>
+          <col style={{ width: "9mm" }} /><col /><col style={{ width: split ? "14mm" : "20mm" }} /><col style={{ width: split ? "10mm" : "13mm" }} /><col style={{ width: split ? "10mm" : "14mm" }} />
+          {split
+            ? <><col style={{ width: "20mm" }} /><col style={{ width: "22mm" }} /><col style={{ width: "20mm" }} /><col style={{ width: "22mm" }} /></>
+            : <><col style={{ width: "27mm" }} /><col style={{ width: "29mm" }} /></>}
+        </colgroup>
         <thead>
-          <tr>
-            <th rowSpan={2} className="w-14">BOQ ref</th>
-            <th rowSpan={2}>Description</th>
-            <th rowSpan={2} className="num w-12">Qty</th>
-            <th rowSpan={2} className="w-10">UOM</th>
-            <th colSpan={2} className="text-center">Supply</th>
-            <th colSpan={2} className="text-center">Erection</th>
-            <th rowSpan={2} className="w-20">Remarks</th>
-          </tr>
-          <tr>
-            <th className="num">Rate</th><th className="num">Amount</th>
-            <th className="num">Rate</th><th className="num">Amount</th>
-          </tr>
+          {split ? (
+            <>
+              <tr>
+                <th rowSpan={2}>Sl</th><th rowSpan={2}>Description</th><th rowSpan={2}>HSN/<wbr />SAC</th><th rowSpan={2} className="r">Qty</th><th rowSpan={2}>Unit</th>
+                <th colSpan={2} className="c" style={{ paddingBottom: 0 }}>Supply (₹)</th><th colSpan={2} className="c" style={{ paddingBottom: 0 }}>Erection (₹)</th>
+              </tr>
+              <tr><th className="r">Rate</th><th className="r">Amount</th><th className="r">Rate</th><th className="r">Amount</th></tr>
+            </>
+          ) : (
+            <tr><th>Sl</th><th>Description</th><th>HSN/SAC</th><th className="r">Qty</th><th>Unit</th><th className="r">Rate (₹)</th><th className="r">Amount (₹)</th></tr>
+          )}
         </thead>
         <tbody>
           {groups.map((g) => {
@@ -88,120 +144,98 @@ function PrintTable<T extends TableLine>({ groups, totals, discountPct, gstPct, 
             const lumpSec = !!g.section && view.isSection(g.section);
             return (
               <Fragment key={g.section || "_"}>
-                {g.section && (
-                  <tr>
-                    <td className="font-semibold">{code}</td>
-                    <td colSpan={8} className="font-semibold">{title}</td>
+                {g.section && <tr className="sec"><td>{code}</td><td colSpan={cols - 1}>{title}</td></tr>}
+                {g.lines.map((x) => {
+                  n += 1;
+                  const desc = (
+                    <td>
+                      <span className="pre">{x.description}</span>
+                      {x.remarks && <span className="rem pre">{x.remarks}</span>}
+                    </td>
+                  );
+                  const head = (<><td>{x.boqRef || n}</td>{desc}<td>{x.hsn ?? ""}</td><td className="r tab">{qty(x.qty)}</td><td>{uomLabel(x.uom)}</td></>);
+                  const cls = x.description.length + (x.remarks?.length ?? 0) > 500 ? "long" : undefined;
+                  if (lumpSec) return <tr key={x.id} className={cls}>{head}<td colSpan={cols - 5} className="c soft">In lump sum</td></tr>;
+                  // service lines (installation and commissioning) carry no supply: show a dash, like erection
+                  const showSupply = !!x.supplyRate || !x.erectionRate;
+                  return split ? (
+                    <tr key={x.id} className={cls}>
+                      {head}
+                      <td className="r tab nw">{showSupply ? money(x.supplyRate) : "-"}</td>
+                      <td className="r tab nw">{showSupply ? money(x.qty * x.supplyRate) : "-"}</td>
+                      <td className="r tab nw">{x.erectionRate ? money(x.erectionRate) : "-"}</td>
+                      <td className="r tab nw">{x.erectionRate ? money(x.qty * x.erectionRate) : "-"}</td>
+                    </tr>
+                  ) : (
+                    <tr key={x.id} className={cls}>
+                      {head}
+                      <td className="r tab nw">{money(x.supplyRate)}</td>
+                      <td className="r tab nw">{money(x.qty * x.supplyRate)}</td>
+                    </tr>
+                  );
+                })}
+                {lumpSec && (
+                  <tr className="sect-tot">
+                    <td colSpan={cols - 1} className="r">Lump sum: {title} (supply and erection)</td>
+                    <td className="r tab nw">{money(s.supply + s.erection)}</td>
                   </tr>
                 )}
-                {g.lines.map((l) => lumpSec ? (
-                  <tr key={l.id}>
-                    <td className="whitespace-nowrap">{l.boqRef}</td>
-                    <td className="whitespace-pre-line">{l.description}</td>
-                    <td className="num">{qty(l.qty)}</td>
-                    <td>{uomLabel(l.uom)}</td>
-                    <td colSpan={4} className="text-center text-[var(--doc-soft)]">In lump sum</td>
-                    <td className="whitespace-pre-line text-[0.6875rem]">{l.remarks}</td>
+                {!lumpSec && g.section && groups.length > 1 && (split ? (
+                  <tr className="sect-tot">
+                    <td colSpan={6} className="r">Total: {title}</td>
+                    <td className="r tab nw">{money(s.supply)}</td><td />
+                    <td className="r tab nw">{money(s.erection)}</td>
                   </tr>
                 ) : (
-                  <tr key={l.id}>
-                    <td className="whitespace-nowrap">{l.boqRef}</td>
-                    <td className="whitespace-pre-line">{l.description}</td>
-                    <td className="num">{qty(l.qty)}</td>
-                    <td>{uomLabel(l.uom)}</td>
-                    {/* service lines (installation and commissioning) carry no supply: show a dash, like erection */}
-                    <td className="num">{l.supplyRate || !l.erectionRate ? money(l.supplyRate) : "-"}</td>
-                    <td className="num">{l.supplyRate || !l.erectionRate ? money(l.qty * l.supplyRate) : "-"}</td>
-                    <td className="num">{l.erectionRate ? money(l.erectionRate) : "-"}</td>
-                    <td className="num">{l.erectionRate ? money(l.qty * l.erectionRate) : "-"}</td>
-                    <td className="whitespace-pre-line text-[0.6875rem]">{l.remarks}</td>
+                  <tr className="sect-tot">
+                    <td colSpan={6} className="r">Total: {title}</td>
+                    <td className="r tab nw">{money(s.supply)}</td>
                   </tr>
                 ))}
-                {lumpSec && (
-                  <tr className="font-semibold">
-                    <td colSpan={5} className="text-right">Lump sum: {title} (supply and erection)</td>
-                    <td colSpan={3} className="num">{money(s.supply + s.erection)}</td><td />
-                  </tr>
-                )}
-                {!lumpSec && g.section && groups.length > 1 && (
-                  <tr className="font-semibold">
-                    <td colSpan={5} className="text-right">Total: {title}</td>
-                    <td className="num">{money(s.supply)}</td><td />
-                    <td className="num">{money(s.erection)}</td><td />
-                  </tr>
-                )}
               </Fragment>
             );
           })}
-          <tr className="font-bold">
-            <td colSpan={5} className="text-right">Total (supply and erection)</td>
-            <td className="num">{money(totals.supply)}</td><td />
-            <td className="num">{money(totals.erection)}</td><td />
-          </tr>
-          {sumRow("Total basic value (supply + erection)", money(totals.gross))}
-          {totals.discount > 0 && sumRow(`Less: discount @ ${discountPct}%`, `- ${money(totals.discount)}`)}
-          {totals.discount > 0 && sumRow("Net taxable value", money(totals.taxable))}
-          {sumRow(`GST @ ${gstPct}%`, money(totals.tax))}
-          {sumRow("Grand total", money(totals.grand), true)}
-          <tr><td colSpan={9}><span className="text-[var(--doc-soft)]">Amount in words: </span><strong>{numberToIndianWords(totals.grand)}</strong></td></tr>
         </tbody>
       </table>
-    </div>
+      <PrintTotals totals={totals} discountPct={discountPct} gstPct={gstPct} intra={intra}
+        rows={split ? [["Total supply", totals.supply], ["Total erection", totals.erection]] : []} />
+    </>
   );
 }
 
 /** Whole quotation as one lump sum: quantities and units only, then one price and the usual discount, GST and total. */
-function WholeLumpSumTable<T extends TableLine>({ groups, totals, discountPct, gstPct }: { groups: Groups<T>; totals: QuoteTotals; discountPct: number; gstPct: number }) {
-  const sumRow = (label: string, value: ReactNode, strong?: boolean) => (
-    <tr className={cx(strong && "font-bold")}>
-      <td colSpan={4} className="text-right">{label}</td>
-      <td className="num">{value}</td>
-    </tr>
-  );
+function WholeLumpSumTable<T extends TableLine>({ groups, totals, discountPct, gstPct, intra }: { groups: Groups<T>; totals: QuoteTotals; discountPct: number; gstPct: number; intra: boolean }) {
+  let n = 0;
   return (
-    <div className="overflow-x-auto">
-      <table className="doc-table min-w-max text-[0.75rem] sm:min-w-0">
-        <thead>
-          <tr>
-            <th className="w-14">BOQ ref</th>
-            <th>Description</th>
-            <th className="num w-12">Qty</th>
-            <th className="w-16">UOM</th>
-            <th className="w-32">Remarks</th>
-          </tr>
-        </thead>
+    <>
+      <table className="boq">
+        <colgroup><col style={{ width: "9mm" }} /><col /><col style={{ width: "22mm" }} /><col style={{ width: "16mm" }} /><col style={{ width: "18mm" }} /></colgroup>
+        <thead><tr><th>Sl</th><th>Description</th><th>HSN/SAC</th><th className="r">Qty</th><th>Unit</th></tr></thead>
         <tbody>
           {groups.map((g) => {
             const { code, title } = splitSection(g.section);
             return (
               <Fragment key={g.section || "_"}>
-                {g.section && (
-                  <tr>
-                    <td className="font-semibold">{code}</td>
-                    <td colSpan={4} className="font-semibold">{title}</td>
-                  </tr>
-                )}
-                {g.lines.map((l) => (
-                  <tr key={l.id}>
-                    <td className="whitespace-nowrap">{l.boqRef}</td>
-                    <td className="whitespace-pre-line">{l.description}</td>
-                    <td className="num">{qty(l.qty)}</td>
-                    <td>{uomLabel(l.uom)}</td>
-                    <td className="whitespace-pre-line text-[0.6875rem]">{l.remarks}</td>
-                  </tr>
-                ))}
+                {g.section && <tr className="sec"><td>{code}</td><td colSpan={4}>{title}</td></tr>}
+                {g.lines.map((x) => {
+                  n += 1;
+                  return (
+                    <tr key={x.id}>
+                      <td>{x.boqRef || n}</td>
+                      <td><span className="pre">{x.description}</span>{x.remarks && <span className="rem pre">{x.remarks}</span>}</td>
+                      <td>{x.hsn ?? ""}</td>
+                      <td className="r tab">{qty(x.qty)}</td>
+                      <td>{uomLabel(x.uom)}</td>
+                    </tr>
+                  );
+                })}
               </Fragment>
             );
           })}
-          {sumRow("Lump sum price (supply and erection)", money(totals.gross), true)}
-          {totals.discount > 0 && sumRow(`Less: discount @ ${discountPct}%`, `- ${money(totals.discount)}`)}
-          {totals.discount > 0 && sumRow("Net taxable value", money(totals.taxable))}
-          {sumRow(`GST @ ${gstPct}%`, money(totals.tax))}
-          {sumRow("Grand total", money(totals.grand), true)}
-          <tr><td colSpan={5}><span className="text-[var(--doc-soft)]">Amount in words: </span><strong>{numberToIndianWords(totals.grand)}</strong></td></tr>
         </tbody>
       </table>
-    </div>
+      <PrintTotals totals={totals} discountPct={discountPct} gstPct={gstPct} intra={intra} subtotalLabel="Lump sum price (supply and erection)" />
+    </>
   );
 }
 
@@ -211,58 +245,48 @@ function PrintOptions({ options, lump }: { options: OptionTableLine[]; lump: Lum
   const groups = groupOptions(options);
   if (!groups.length) return null;
   return (
-    <div className="mt-4 space-y-2">
-      <p className="font-semibold text-[var(--doc-ink)]">Alternative options (not included in the grand total above)</p>
-      <div className="overflow-x-auto">
-        <table className="doc-table min-w-max text-[0.75rem] sm:min-w-0">
-          <thead>
-            <tr>
-              <th className="w-14">BOQ ref</th>
-              <th>Description</th>
-              <th className="num w-12">Qty</th>
-              <th className="w-10">UOM</th>
-              <th className="num">Supply rate</th>
-              <th className="num">Erection rate</th>
-              <th className="num">Amount</th>
-              <th className="w-20">Remarks</th>
-            </tr>
-          </thead>
-          <tbody>
-            {groups.map((g) => {
-              const lumpOpt = view.isSection(g.group);
-              return (
-                <Fragment key={g.group}>
-                  <tr>
-                    <td colSpan={8} className="font-semibold">
-                      {g.group}{g.replacesSection && <span className="font-normal text-[var(--doc-soft)]"> (in place of {g.replacesSection})</span>}
-                    </td>
+    <div style={{ marginTop: "5mm" }}>
+      <p className="sect" style={{ marginTop: 0 }}>ALTERNATIVE OPTIONS <span style={{ fontWeight: 400, color: "#555", letterSpacing: 0 }}>(not included in the grand total above)</span></p>
+      <table className="boq">
+        <colgroup>
+          <col style={{ width: "11mm" }} /><col /><col style={{ width: "12mm" }} /><col style={{ width: "12mm" }} />
+          <col style={{ width: "22mm" }} /><col style={{ width: "22mm" }} /><col style={{ width: "26mm" }} />
+        </colgroup>
+        <thead>
+          <tr><th>Ref</th><th>Description</th><th className="r">Qty</th><th>Unit</th><th className="r">Supply rate</th><th className="r">Erection rate</th><th className="r">Amount (₹)</th></tr>
+        </thead>
+        <tbody>
+          {groups.map((g) => {
+            const lumpOpt = view.isSection(g.group);
+            return (
+              <Fragment key={g.group}>
+                <tr className="sec">
+                  <td colSpan={7}>{g.group}{g.replacesSection && <span style={{ fontWeight: 400 }}> (in place of {g.replacesSection})</span>}</td>
+                </tr>
+                {g.lines.map((x) => (
+                  <tr key={x.id}>
+                    <td>{x.boqRef}</td>
+                    <td><span className="pre">{x.description}</span>{x.remarks && <span className="rem pre">{x.remarks}</span>}</td>
+                    <td className="r tab">{qty(x.qty)}</td>
+                    <td>{uomLabel(x.uom)}</td>
+                    {lumpOpt ? <td colSpan={3} className="c soft">In lump sum</td> : (
+                      <>
+                        <td className="r tab nw">{money(x.supplyRate)}</td>
+                        <td className="r tab nw">{x.erectionRate ? money(x.erectionRate) : "-"}</td>
+                        <td className="r tab nw">{money(x.qty * (x.supplyRate + x.erectionRate))}</td>
+                      </>
+                    )}
                   </tr>
-                  {g.lines.map((l) => (
-                    <tr key={l.id}>
-                      <td className="whitespace-nowrap">{l.boqRef}</td>
-                      <td className="whitespace-pre-line">{l.description}</td>
-                      <td className="num">{qty(l.qty)}</td>
-                      <td>{uomLabel(l.uom)}</td>
-                      {lumpOpt ? <td colSpan={3} className="text-center text-[var(--doc-soft)]">In lump sum</td> : (
-                        <>
-                          <td className="num">{money(l.supplyRate)}</td>
-                          <td className="num">{l.erectionRate ? money(l.erectionRate) : "-"}</td>
-                          <td className="num">{money(l.qty * (l.supplyRate + l.erectionRate))}</td>
-                        </>
-                      )}
-                      <td className="whitespace-pre-line text-[0.6875rem]">{l.remarks}</td>
-                    </tr>
-                  ))}
-                  <tr className="font-semibold">
-                    <td colSpan={6} className="text-right">{lumpOpt ? "Lump sum" : "Total"} for {g.group} (before discount and GST)</td>
-                    <td className="num">{money(g.total)}</td><td />
-                  </tr>
-                </Fragment>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
+                ))}
+                <tr className="sect-tot">
+                  <td colSpan={6} className="r">{lumpOpt ? "Lump sum" : "Total"} for {g.group} (before discount and GST)</td>
+                  <td className="r tab nw">{money(g.total)}</td>
+                </tr>
+              </Fragment>
+            );
+          })}
+        </tbody>
+      </table>
     </div>
   );
 }

@@ -15,6 +15,8 @@ const IMAGES = [
   { key: "logo", label: "Logo", hint: "Printed at the top of quotations, invoices and the public verification page. Wide PNG with a transparent or white background works best." },
   { key: "signature", label: "Signature", hint: "Printed above “Authorised signatory” when printing is switched on below." },
   { key: "stamp", label: "Company stamp", hint: "Printed next to the signature when printing is switched on below." },
+  { key: "wordmark", label: "Purchase order and challan logo", hint: "Printed at the top left of purchase orders and delivery challans. Blank uses the Chakraa Fire wordmark." },
+  { key: "partners", label: "Partner brand logos (optional)", hint: "One wide image with the partner brand logos, printed at the top right of quotations. Leave blank to print none." },
 ] as const;
 
 /**
@@ -51,7 +53,7 @@ export default async function DocumentSettingsPage({ searchParams }: { searchPar
             </span>
           </label>
         </FormSection>
-        <FormSection title="Logo, signature and stamp" description="PNG, JPEG or WebP, up to 300 KB each. SVG is not accepted.">
+        <FormSection title="Logos, signature and stamp" description="PNG, JPEG or WebP, up to 300 KB each. SVG is not accepted.">
           {IMAGES.map((im) => {
             const current = b[im.key];
             return (

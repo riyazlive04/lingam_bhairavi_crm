@@ -199,12 +199,13 @@ describe("logo, signatory, signature and stamp", () => {
     expect(json).toContain(sigUrl);
     expect(json).toContain(stampUrl);
 
-    // removing the logo returns the letterhead to text only
+    // removing the logo returns the letterhead to the company's default mark
     as("admin");
     await redirectOf(settingsActions.saveDocBranding(fd({ signatoryName: "R. Sundaram", remove_logo: true, printSignature: true })));
     as("sales");
     json = JSON.stringify(await PrintQuotationPage({ params: Promise.resolve({ id: String(qid) }) }));
-    expect(json).toContain('"logo":null');
+    expect(json).not.toContain(logoUrl);
+    expect(json).toContain('"src":"/brand/lbe-logo.png"');
     expect(json).toContain(stampUrl); // the stamp is still printed
     expect((await setting("documentBranding"))!.logo).toBeNull();
   });
