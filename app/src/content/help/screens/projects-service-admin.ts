@@ -1335,6 +1335,25 @@ export const projectsServiceAdminScreens: HelpScreen[] = [
         ],
       },
       {
+        id: "settings-evening-report",
+        title: "Get the day's report by email every evening",
+        summary: "The Owner's report for the day, emailed to the admins at the time you choose.",
+        roles: ADMIN,
+        captureAs: "admin",
+        capturePath: "/settings",
+        steps: [
+          click("settings-evening-enabled", "Tick Email the day's report every evening."),
+          look("settings-evening-recipients", "Leave Send to blank for every active admin, or type the emails, separated by commas."),
+          look("settings-evening-time", "Pick the time. The default is 7:30 in the evening."),
+          look("settings-evening-save", "Tap Save evening report."),
+          look("settings-evening-send-now", "Tap Send today's report now to check that it arrives."),
+        ],
+        tips: [
+          "The email needs the server's email settings. Until they are added, the screen says so and nothing is sent.",
+          "Addresses ending in .local are demo accounts and are skipped.",
+        ],
+      },
+      {
         id: "settings-company-profile",
         title: "Update company and bank details",
         summary: "These print on quotations, invoices and emails.",

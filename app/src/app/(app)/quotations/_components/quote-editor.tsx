@@ -6,7 +6,7 @@
  * Both views edit the same state; the inputs have no `name`, only the hidden JSON payload is posted.
  */
 import { Fragment, useMemo, useState } from "react";
-import { Link2, Plus, RotateCcw, Search, Trash2 } from "lucide-react";
+import { HardHat, Link2, Plus, RotateCcw, Search, Trash2 } from "lucide-react";
 import { Button, Field, Input, Select, Textarea, cx, inputClass } from "@/components/ui";
 import { useKeepOnError } from "@/components/form-restore";
 import { Callout, ConfirmButton, FormFooter, FormSection, LineItemsTable, MoneySummary, StatusPill, SummaryRows, li } from "@/components/patterns";
@@ -16,6 +16,7 @@ import { fmtDate, money, pct, round2 } from "@/lib/format";
 import { approvalReasons, computeQuoteTotals, isLineCostStale, lineMarginPct, linePriceWarning, type ApprovalMode, type CostSource } from "@/lib/pricing";
 import { groupBySection, numberToIndianWords } from "@/lib/quotations";
 import { COMMON_UOMS, isLumpSumUom } from "@/lib/units";
+import { INSTALL_SECTION, isInstallSection, missingInstallLines } from "@/lib/install-commission";
 import { CostMeta } from "./cost-meta";
 import { ItemPicker } from "./item-picker";
 import type { CatalogItem, CustomerPrice } from "../_lib/data";
@@ -232,6 +233,19 @@ export function QuoteEditor({
     }]);
     setOnlyQty(false);
   }
+  /**
+   * REQ-121: the installation and commissioning section with its ready service lines (no item, so never bought or stocked).
+   * They start at quantity 0; only the ones given a quantity are saved. The charge goes in the Erection rate.
+   */
+  function addInstall() {
+    setLines((ls) => [...ls, ...missingInstallLines(ls).map((l): GridLine => ({
+      key: newKey(), lineId: null, section: INSTALL_SECTION, boqRef: "", itemId: null, description: l.description, uom: l.uom, qty: 0,
+      costRate: showCost ? 0 : null, supplyRate: 0, erectionRate: 0, remarks: "", manual: true,
+      costDate: null, costVendorName: null, costSource: "manual", volatile: false,
+    }))]);
+    setOnlyQty(false);
+  }
+  const installComplete = missingInstallLines(lines).length === 0;
 
   const payload = JSON.stringify(lines.filter((l) => l.qty > 0).map((l) => ({
     lineId: l.lineId, section: l.section || null, boqRef: l.boqRef || null, itemId: l.itemId, description: l.description,
@@ -252,7 +266,9 @@ export function QuoteEditor({
       <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-caption text-ink-faint">
         {c ? (
           <span className="inline-flex items-center gap-1"><Link2 className="icon-xs" aria-hidden />{c.code}{c.make ? ` · ${c.make}` : ""}</span>
-        ) : l.itemId != null ? <span>Item #{l.itemId}</span> : <span className="text-warning">Free text, enter rates</span>}
+        ) : l.itemId != null ? <span>Item #{l.itemId}</span> : isInstallSection(l.section)
+          ? <span className="text-ink-soft">Service charge: enter the rate under Erection. Not bought or stocked.</span>
+          : <span className="text-warning">Free text, enter rates</span>}
         {(l.itemId != null || l.costSource === "manual") && (
           <CostMeta cost={showCost ? l.costRate : null} costDate={l.costDate} vendorName={l.costVendorName}
             source={l.costSource} volatile={l.volatile} today={today} />
@@ -599,8 +615,12 @@ export function QuoteEditor({
             <ItemPicker items={catalog} systemFilter={header.system || undefined} onPick={addItem}
               renderMeta={(c) => <>{showCost && c.cost != null ? `cost ${money(c.cost)} · ` : ""}sell {money(c.cost != null ? priceFor(c.cost, markup) : c.supply)}</>} />
           </Field></div>
-          <div className="md:pt-7">
+          <div className="flex flex-col gap-2 md:pt-7">
             <Button type="button" variant="secondary" onClick={addFree} className="max-md:w-full" data-help="quote-add-free-line"><Plus className="icon-sm" aria-hidden /> Add free-text line</Button>
+            <Button type="button" variant="secondary" onClick={addInstall} disabled={installComplete} className="max-md:w-full" data-help="quote-add-install"
+              title="Adds painting, electrical cabling, testing and commissioning, manpower and transport as service lines. Fill in the quantity and the Erection rate for the ones this job needs.">
+              <HardHat className="icon-sm" aria-hidden /> Add installation and commissioning
+            </Button>
           </div>
         </div>
       </section>

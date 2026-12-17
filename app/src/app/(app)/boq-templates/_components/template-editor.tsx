@@ -2,7 +2,8 @@
 /** BOQ template editor: header + ordered line editor (section, BOQ ref, item link, description, UOM, default qty). */
 import { COMMON_UOMS } from "@/lib/units";
 import { useMemo, useState } from "react";
-import { ArrowDown, ArrowUp, Link2, Plus, Trash2, Unlink } from "lucide-react";
+import { ArrowDown, ArrowUp, HardHat, Link2, Plus, Trash2, Unlink } from "lucide-react";
+import { INSTALL_SECTION, isInstallSection, missingInstallLines } from "@/lib/install-commission";
 import { Button, Field, Input, Select, Textarea } from "@/components/ui";
 import { FormFooter, FormSection, LineItemsTable, StatusPill, li } from "@/components/patterns";
 import { SubmitButton } from "@/components/submit-button";
@@ -65,6 +66,13 @@ export function TemplateEditor({
   function addFree() {
     setLines((ls) => [...ls, { key: newKey(), section: targetSection, boqRef: "", itemId: null, description: "", uom: "Nos", defaultQty: 0 }]);
   }
+  /** REQ-121: the installation and commissioning section with its ready service lines (free text, priced in the quotation). */
+  function addInstall() {
+    setLines((ls) => [...ls, ...missingInstallLines(ls).map((l) => ({
+      key: newKey(), section: INSTALL_SECTION, boqRef: "", itemId: null, description: l.description, uom: l.uom, defaultQty: 0,
+    }))]);
+  }
+  const installComplete = missingInstallLines(lines).length === 0;
 
   const payload = JSON.stringify(lines.map((l) => ({
     section: l.section || null, boqRef: l.boqRef || null, itemId: l.itemId, description: l.description, uom: l.uom || "Nos", defaultQty: l.defaultQty || 0,
@@ -137,7 +145,9 @@ export function TemplateEditor({
                             </button>
                           </>
                         ) : (
-                          <StatusPill semantic="warning" label="Free text, priced manually in the quotation" noDot />
+                          isInstallSection(l.section)
+                            ? <StatusPill semantic="info" label="Service charge, priced under Erection in the quotation" noDot />
+                            : <StatusPill semantic="warning" label="Free text, priced manually in the quotation" noDot />
                         )}
                         <button type="button" className="font-medium text-brand-700 hover:underline dark:text-brand-300" onClick={() => setLinkingKey(linkingKey === l.key ? null : l.key)}>
                           {l.itemId != null ? "Change item" : "Link item"}
@@ -182,8 +192,12 @@ export function TemplateEditor({
           <div data-help="boq-add-item"><Field label="Add item from item master">
             <ItemPicker items={items} systemFilter={system} onPick={addFromItem} />
           </Field></div>
-          <div className="sm:pt-7">
+          <div className="flex flex-col gap-2 sm:pt-7">
             <Button type="button" variant="secondary" onClick={addFree} className="max-sm:w-full" data-help="boq-add-free-line"><Plus className="icon-sm" aria-hidden /> Add free text line</Button>
+            <Button type="button" variant="secondary" onClick={addInstall} disabled={installComplete} className="max-sm:w-full" data-help="boq-add-install"
+              title="Adds painting, electrical cabling, testing and commissioning, manpower and transport as service lines in their own section.">
+              <HardHat className="icon-sm" aria-hidden /> Add installation and commissioning
+            </Button>
           </div>
         </div>
       </FormSection>

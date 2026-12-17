@@ -16,6 +16,8 @@ import { UserError, errMsg, flashUrl, isUniqueViolation, zId } from "../projects
 import { formatBankDetails, readSetting } from "./_lib/settings";
 import { cleanSystems } from "@/lib/site-visits";
 import { settingsFormFailure, type SettingsFormState } from "./_lib/form-state";
+import { parseRecipients } from "@/lib/agents/security-rules";
+import { EVENING_EARLIEST, EVENING_LATEST, EVENING_REPORT_KEY, validEveningTime } from "@/lib/evening-report";
 
 const ROLE_KEYS = Object.keys(ROLES) as [Role, ...Role[]];
 const t = (max: number) => z.preprocess((v) => (typeof v === "string" ? v.trim() : ""), z.string().max(max));
@@ -97,6 +99,55 @@ export async function savePricing(prev: SettingsFormState, form: FormData): Prom
     return settingsFormFailure(prev, e);
   }
   revalidatePath("/", "layout");
+  redirect(target);
+}
+
+// ---------------------------------------------------------------- evening report email
+const EveningInput = z.object({
+  enabled: z.boolean(),
+  recipients: z.preprocess((v) => (typeof v === "string" ? v : ""), z.string().max(2000)).transform((raw, ctx) => {
+    const { valid, invalid } = parseRecipients(raw);
+    if (invalid.length) ctx.addIssue({ code: "custom", message: `Not an email address: ${invalid.slice(0, 3).join(", ")}` });
+    const local = valid.filter((e) => e.toLowerCase().endsWith(".local"));
+    if (local.length) ctx.addIssue({ code: "custom", message: `This address can't receive email: ${local[0]}` });
+    return valid.join(", ");
+  }),
+  time: z.preprocess((v) => (typeof v === "string" ? v.trim().slice(0, 5) : ""),
+    z.string().refine(validEveningTime, `Pick a time between ${EVENING_EARLIEST} and ${EVENING_LATEST}`)),
+});
+
+/** Evening report email settings (settings key "reports.evening"). Same form pattern as company and pricing. */
+export async function saveEveningReport(prev: SettingsFormState, form: FormData): Promise<SettingsFormState> {
+  const user = await requireWrite("settings");
+  const db = await getDb();
+  let target = "/settings";
+  try {
+    const d = EveningInput.parse({ enabled: form.get("enabled") === "on", recipients: form.get("recipients"), time: form.get("time") });
+    await upsertSetting(db, EVENING_REPORT_KEY, d);
+    await audit(db, user.id, "update", "settings", null, { key: EVENING_REPORT_KEY, enabled: d.enabled, time: d.time, recipients: d.recipients || "all admins" });
+    target = `${flashUrl("/settings", "ok", d.enabled ? `The day's report will be emailed every evening after ${d.time}` : "Evening report email switched off")}#evening-report`;
+  } catch (e) {
+    return settingsFormFailure(prev, e);
+  }
+  revalidatePath("/settings");
+  redirect(target);
+}
+
+/** Sends today's report now to the chosen people (a test, or a day the owner wants it early). */
+export async function sendEveningReportNow() {
+  const user = await requireWrite("settings");
+  const db = await getDb();
+  let target: string;
+  try {
+    const { runEveningReport } = await import("@/lib/evening-report-server");
+    const r = await runEveningReport(db, { force: true });
+    await audit(db, user.id, "email", "settings", null, { key: EVENING_REPORT_KEY, manual: true, sent: r.sent });
+    target = r.sent
+      ? `${flashUrl("/settings", "ok", `Today's report sent to ${r.recipients} ${r.recipients === 1 ? "person" : "people"}${r.failed ? `, ${r.failed} could not be delivered (see Emails)` : ""}`)}#evening-report`
+      : `${flashUrl("/settings", "err", r.note)}#evening-report`;
+  } catch (e) {
+    target = `${flashUrl("/settings", "err", errMsg(e))}#evening-report`;
+  }
   redirect(target);
 }
 
