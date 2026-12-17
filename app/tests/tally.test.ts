@@ -314,6 +314,9 @@ describe("masters and envelopes", () => {
     expect(r).toContain("<SVFROMDATE>20261101</SVFROMDATE><SVTODATE>20261130</SVTODATE>");
     expect(r).toContain("<TYPE>Voucher</TYPE>");
     expect(r).toContain("$$IsReceipt:$VoucherTypeName");
+    // Tally may ignore SVFROMDATE/SVTODATE on a Voucher collection, so the range is also in the filter (as yyyymmdd numbers)
+    expect(r).toContain("$$DayOfDate:$Date) &gt;= 20261101 AND");
+    expect(r).toContain("&lt;= 20261130");
     expect(r).toContain("BILLALLOCATIONS".slice(0, 0) + "ALLLEDGERENTRIES.LIST");
     const b = ledgerBalancesExportRequest("LBE");
     expect(b).toContain("<CHILDOF>Sundry Debtors</CHILDOF>");

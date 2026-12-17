@@ -562,13 +562,24 @@ export function companyListRequest(): string {
   return collectionEnvelope("LBE Company List", {}, `<TYPE>Company</TYPE><FETCH>NAME, STARTINGFROM, BOOKSFROM</FETCH>`);
 }
 
+/**
+ * A filter formula that keeps vouchers dated fromIso..toIso (inclusive). Tally does not always narrow a Voucher
+ * collection by SVFROMDATE/SVTODATE (it sent every voucher for a one-day request, so each request timed out), and in
+ * Educational mode it cannot even parse most date literals. Comparing the date as a yyyymmdd number works everywhere.
+ */
+export function dateRangeFormula(fromIso: string, toIso: string): string {
+  const n = (iso: string) => Number(iso.slice(0, 10).replace(/-/g, ""));
+  const k = "(($$YearOfDate:$Date * 10000) + ($$MonthOfDate:$Date * 100) + $$DayOfDate:$Date)";
+  return `${k} >= ${n(fromIso)} AND ${k} <= ${n(toIso)}`;
+}
+
 /** Receipt vouchers between two ISO dates (inclusive), with ledger entries and bill-wise details. */
 export function receiptsExportRequest(company: string, fromIso: string, toIso: string): string {
   return collectionEnvelope(
     "LBE Receipts",
     { SVCURRENTCOMPANY: company, SVFROMDATE: tallyDate(fromIso), SVTODATE: tallyDate(toIso) },
     `<TYPE>Voucher</TYPE><FETCH>GUID, MASTERID, DATE, VOUCHERTYPENAME, VOUCHERNUMBER, REFERENCE, PARTYLEDGERNAME, NARRATION, AMOUNT, ISCANCELLED, ALLLEDGERENTRIES.LIST</FETCH><FILTER>LBEIsReceipt</FILTER>`,
-    `<SYSTEM TYPE="Formulae" NAME="LBEIsReceipt">$$IsReceipt:$VoucherTypeName AND NOT $IsCancelled</SYSTEM>`,
+    `<SYSTEM TYPE="Formulae" NAME="LBEIsReceipt">$$IsReceipt:$VoucherTypeName AND NOT $IsCancelled AND ${xmlEscape(dateRangeFormula(fromIso, toIso))}</SYSTEM>`,
   );
 }
 
@@ -617,7 +628,7 @@ export function vouchersExportRequest(company: string, fromIso: string, toIso: s
     "LBE Import Vouchers",
     { SVCURRENTCOMPANY: company, SVFROMDATE: tallyDate(fromIso), SVTODATE: tallyDate(toIso) },
     `<TYPE>Voucher</TYPE><FETCH>GUID, ALTERID, REMOTEID, DATE, VOUCHERTYPENAME, VOUCHERNUMBER, REFERENCE, PARTYLEDGERNAME, NARRATION, ISCANCELLED, ISOPTIONAL, ALLLEDGERENTRIES.LIST, LEDGERENTRIES.LIST, ALLINVENTORYENTRIES.LIST, INVENTORYENTRIES.LIST</FETCH><FILTER>LBENotOptional</FILTER>`,
-    `<SYSTEM TYPE="Formulae" NAME="LBENotOptional">NOT $IsOptional</SYSTEM>`,
+    `<SYSTEM TYPE="Formulae" NAME="LBENotOptional">NOT $IsOptional AND ${xmlEscape(dateRangeFormula(fromIso, toIso))}</SYSTEM>`,
   );
 }
 
