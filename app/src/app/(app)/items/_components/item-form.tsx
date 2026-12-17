@@ -3,6 +3,7 @@ import { FormFooter, FormSection } from "@/components/patterns";
 import { SubmitButton } from "@/components/submit-button";
 import { SYSTEMS } from "@/lib/constants";
 import type { items } from "@/db/schema";
+import { SimilarItems } from "./similar-items";
 
 type Item = typeof items.$inferSelect;
 
@@ -48,6 +49,7 @@ export function ItemForm({ action, item, groups, makes, cancelHref, showMarkup =
           <Field label="HSN code">
             <Input name="hsn" maxLength={20} defaultValue={item?.hsn ?? ""} inputMode="numeric" />
           </Field>
+          <SimilarItems excludeId={item?.id} />
           <Field label="Description" className="sm:col-span-2">
             <Textarea name="description" defaultValue={item?.description ?? ""} />
           </Field>

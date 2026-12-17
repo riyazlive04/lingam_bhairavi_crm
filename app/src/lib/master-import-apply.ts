@@ -52,7 +52,7 @@ const LINE_FIELDS = ["section", "boqRef", "uom", "defaultQty"] as const;
 export type ImportResult = { created: number; updated: number; unchanged: number; skipped: number; templatesCreated: number };
 
 /** Next free automatic item codes: ITM-00001, ITM-00002, ... after the highest one in use. */
-async function nextItemCodes(db: DB, n: number): Promise<string[]> {
+export async function nextItemCodes(db: DB, n: number): Promise<string[]> {
   const used = await db.select({ code: items.code }).from(items).where(like(items.code, "ITM-%"));
   let max = 0;
   for (const u of used) { const m = /^ITM-(\d+)$/.exec(u.code); if (m) max = Math.max(max, Number(m[1])); }

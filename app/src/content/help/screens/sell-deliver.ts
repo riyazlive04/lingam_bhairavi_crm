@@ -733,6 +733,17 @@ export const sellDeliverScreens: HelpScreen[] = [
           { target: null, text: "No longer used? Deactivate it from More actions.", action: { kind: "look" } },
         ],
       },
+      {
+        id: "boq-template-link-items",
+        title: "Link free text lines to items",
+        summary: "Linked lines bring cost, stock and budget into quotations; the CRM suggests the closest items.",
+        roles: ["admin", "sales"],
+        captureAs: "sales",
+        capturePath: ANY_TEMPLATE,
+        steps: [
+          { target: "boq-link-items", text: "Click Link lines to items. Clear matches are already chosen; check each one, pick another, type a code, or make a new item from the line, then Save links.", action: { kind: "click" } },
+        ],
+      },
     ],
   },
   {

@@ -192,6 +192,16 @@ After you approve a survey, the site engineer creates the BOQ in **Technical BOQ
 ### Additional quote on a running project
 On a project, **Additional quote** makes a quote for extra items without a new survey. When it is won, its order and value join the same project (a completing project becomes active again).
 
+### Link Master BOQ lines to items
+Master BOQ lines came from the client's sheet as free text, so a quotation made from them has no cost, stock or budget for those lines. Open a template under **BOQ templates** and click **Link lines to items**.
+- Clear matches are already chosen. Check each one, pick another suggestion, or type an item code.
+- Where two makes fit equally (for example Safex and Chakraa), nothing is chosen for you.
+- **Make a new item from this line** adds the item with an ITM code. Add its price later on the item page.
+- Lines you leave alone stay as free text. Nothing is deleted.
+
+### Similar item warning
+When you type a new item's name, size and make, the form lists items already in the master that look the same (same name in another order, a spelling slip, same size). Use the existing item if it is the same thing. It is a warning only.
+
 ## Quick help
 
 

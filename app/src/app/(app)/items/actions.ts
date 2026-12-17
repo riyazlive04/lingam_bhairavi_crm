@@ -12,6 +12,8 @@ import { SYSTEMS, type Role } from "@/lib/constants";
 import { canSeeBuyingCost } from "@/lib/rbac";
 import { fmtDate, round2, todayIST } from "@/lib/format";
 import { recordLatestCost } from "@/lib/items";
+import { loadMatchItems } from "@/lib/boq-link";
+import { similarItems } from "@/lib/item-match";
 
 const optStr = (max: number) => z.string().trim().max(max).optional().transform((v) => (v ? v : null));
 const optNum = z.union([z.literal(""), z.coerce.number().min(0)]).optional().transform((v) => (v === "" || v === undefined ? null : v));
@@ -119,4 +121,15 @@ export async function updateListPrice(id: number, fd: FormData) {
   revalidatePath(`/items/${id}`);
   revalidatePath("/items");
   redirect(target);
+}
+
+/** Items that look like the one being typed on the item form (name, size, make), for the duplicate warning. */
+export async function findSimilarItems(input: { name: string; size?: string; make?: string; excludeId?: number }): Promise<{ id: number; code: string; name: string; size: string | null; make: string | null; reason: string }[]> {
+  await requireWrite("items");
+  const name = String(input.name ?? "").trim().slice(0, 200);
+  if (name.length < 3) return [];
+  const db = await getDb();
+  const list = await loadMatchItems(db);
+  return similarItems({ name, size: input.size?.slice(0, 40) || null, make: input.make?.slice(0, 80) || null }, list, input.excludeId)
+    .map((s) => ({ id: s.item.id, code: s.item.code, name: s.item.name, size: s.item.size, make: s.item.make, reason: s.reason }));
 }

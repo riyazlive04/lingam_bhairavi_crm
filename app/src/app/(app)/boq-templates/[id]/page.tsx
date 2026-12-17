@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { asc, count, eq, inArray } from "drizzle-orm";
-import { Copy, Eye, EyeOff, FileText, Pencil, Trash2 } from "lucide-react";
+import { Copy, Eye, EyeOff, FileText, Link2, Pencil, Trash2 } from "lucide-react";
 import { getDb } from "@/db";
 import { boqTemplateLines, boqTemplates, items, quotations } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
@@ -97,8 +97,9 @@ export default async function TemplateDetailPage({ params, searchParams }: { par
       notices={<>
         <Flash ok={sp.ok} err={sp.err} />
         {unlinked > 0 && (
-          <Callout tone="info" title={`${unlinked} free text line${unlinked === 1 ? "" : "s"}`}>
-            These lines are not linked to the item master, so they are priced by hand in each quotation.
+          <Callout tone="info" title={`${unlinked} free text line${unlinked === 1 ? "" : "s"}`}
+            action={writable && <LinkButton href={`/boq-templates/${t.id}/link`} size="sm" variant="secondary" data-help="boq-link-items"><Link2 className="icon-sm" aria-hidden /> Link lines to items</LinkButton>}>
+            These lines are not linked to the item master, so quotations made from this template have no cost, stock or budget for them and they are priced by hand.
           </Callout>
         )}
       </>}
