@@ -119,6 +119,16 @@ export function StatusBadge({ status, label, className }: { status: string; labe
   return <Badge tone={tone} dot className={className}>{text}</Badge>;
 }
 
+/** Spoken name for a clickable KPI card: "Customers 940, open". Falls back to the visible text when values are rich nodes. */
+export function cardAriaLabel(label: string, value: ReactNode, hint?: ReactNode): string | undefined {
+  const plain = (n: ReactNode) => (typeof n === "string" || typeof n === "number" ? String(n) : null);
+  const v = plain(value);
+  if (v === null) return undefined;
+  const h = hint === undefined || hint === null ? "" : plain(hint);
+  if (h === null) return undefined;
+  return `${label} ${v}${h ? `, ${h}` : ""}, open`;
+}
+
 type StatTone = "default" | "good" | "warn" | "bad";
 const statIconTone: Record<StatTone, string> = {
   default: "bg-brand-50 text-brand-700 dark:bg-brand-950/60 dark:text-brand-300",
@@ -161,7 +171,10 @@ export function Stat({ label, value, hint, tone, href, icon: Icon, trend }: {
       )}
     </div>
   );
-  return href ? <Link href={href} className="ui-rise block h-full rounded-2xl">{body}</Link> : body;
+  return href ? (
+    <Link href={href} aria-label={trend ? undefined : cardAriaLabel(label, value, hint)}
+      className="ui-rise block h-full cursor-pointer rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 focus-visible:ring-offset-2 focus-visible:ring-offset-bg print:text-inherit print:no-underline">{body}</Link>
+  ) : body;
 }
 
 /**

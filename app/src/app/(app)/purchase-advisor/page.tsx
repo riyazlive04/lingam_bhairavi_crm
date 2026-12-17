@@ -74,7 +74,7 @@ export default async function PurchaseAdvisorPage({ searchParams }: { searchPara
   const stats = (
     <MetricStrip>
       <Metric dataHelp="advisor-metric-short" label="Items short now" value={short.length} tone={short.length ? "bad" : "good"} href={href("short")} hint="Open orders need more than you have and have ordered" />
-      <Metric label="Orders going short" value={shortOrders.size} tone={shortOrders.size ? "warn" : "good"} />
+      <Metric href={href("short")} label="Orders going short" value={shortOrders.size} tone={shortOrders.size ? "warn" : "good"} />
       <Metric label="Quotes that need more" value={comingExtra.length} href={href("coming")} hint="Extra stock needed if they are won" />
       <Metric label="Stock to consider" value={plans.length} href={href("plan")} hint={`For the next ${PLAN_HORIZON_MONTHS} months`} />
     </MetricStrip>

@@ -5,7 +5,7 @@ import { getDb } from "@/db";
 import { customers } from "@/db/schema";
 import { customerOutstanding } from "@/lib/billing";
 import { requireUser } from "@/lib/auth";
-import { canSeeSellingValues, canWrite } from "@/lib/rbac";
+import { canSeeSellingValues, canWrite, hrefIfReadable } from "@/lib/rbac";
 import { money, todayIST } from "@/lib/format";
 import { Badge, Flash, LinkButton, Select, cx } from "@/components/ui";
 import {
@@ -132,8 +132,8 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
         <div data-help="customer-metrics"><MetricStrip>
           <Metric label="Customers" value={all.length} />
           {vals && <Metric label="Invoices due" value={money(totalOut)} href={qs({ due: "1", page: undefined })} />}
-          {vals && <Metric label="Net due" value={money(totalNet)} hint="After credit notes and advances" />}
-          {vals && <Metric label="Overdue" value={money(totalOverdue)} tone={totalOverdue > 0 ? "bad" : "default"} />}
+          {vals && <Metric href={hrefIfReadable(user, "/billing/receivables") ?? qs({ due: "1", page: undefined })} label="Net due" value={money(totalNet)} hint="After credit notes and advances" />}
+          {vals && <Metric href={hrefIfReadable(user, "/billing/invoices?overdue=1") ?? qs({ due: "1", page: undefined })} label="Overdue" value={money(totalOverdue)} tone={totalOverdue > 0 ? "bad" : "default"} />}
         </MetricStrip></div>
       }
       filters={

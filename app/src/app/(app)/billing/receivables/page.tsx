@@ -30,7 +30,7 @@ export default async function ReceivablesPage({ searchParams }: { searchParams: 
       stats={
         <div data-help="recv-metrics"><MetricStrip>
           <Metric label="Net due" value={moneyShort(t.netDue)} hint={`Invoices ${moneyShort(t.outstanding)} · credits ${moneyShort(t.creditNotes)} · advances ${moneyShort(t.advances)}`} />
-          <Metric label="Overdue" value={moneyShort(t.overdue)} tone={t.overdue ? "bad" : "good"} />
+          <Metric href={"/billing/invoices?overdue=1"} label="Overdue" value={moneyShort(t.overdue)} tone={t.overdue ? "bad" : "good"} />
           <Metric label="Due in 7 days" value={moneyShort(t.dueNext7)} tone="warn" />
           <Metric label="Over 90 days" value={moneyShort(t.d90p)} tone={t.d90p ? "bad" : "default"} />
         </MetricStrip></div>

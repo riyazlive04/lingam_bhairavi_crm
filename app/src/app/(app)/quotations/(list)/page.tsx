@@ -174,8 +174,8 @@ export default async function QuotationsPage({ searchParams }: { searchParams: P
         <div data-help="quote-metrics"><MetricStrip>
           <Metric label="Open pipeline" value={moneyShort(openV)} hint={`${openN} sent or in negotiation`} href={qs({ status: "sent", page: undefined })} />
           <Metric label="Won" value={moneyShort(stat("won").value)} hint={`${won} quotation${won === 1 ? "" : "s"}`} tone="good" href={qs({ status: "won", page: undefined })} />
-          <Metric label="Conversion" value={conversion == null ? "-" : pct(conversion, 0)} hint={`Won out of won plus lost · ${lost} lost`} tone={conversion != null && conversion < 25 ? "warn" : "default"} />
-          <Metric label="Average days to close" value={avgClose == null ? "-" : Math.round(avgClose)} hint="From quote date to won" />
+          <Metric href={qs({ status: "lost", page: undefined })} label="Conversion" value={conversion == null ? "-" : pct(conversion, 0)} hint={`Won out of won plus lost · ${lost} lost`} tone={conversion != null && conversion < 25 ? "warn" : "default"} />
+          <Metric href={qs({ status: "won", page: undefined })} label="Average days to close" value={avgClose == null ? "-" : Math.round(avgClose)} hint="From quote date to won" />
         </MetricStrip></div>
       }
       filters={

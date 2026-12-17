@@ -162,10 +162,10 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
           <Metric label="Pending lines" value={pending.length} hint={`Across ${pendingOrderIds.size} open order${pendingOrderIds.size === 1 ? "" : "s"}`}
             tone={pending.length ? "warn" : "good"} href={qs({ tab: "pending" })} />
           <Metric label="Overdue lines" value={overdueCount} hint="Expected date has passed" tone={overdueCount ? "bad" : "good"} href={qs({ tab: "pending" })} />
-          <Metric label="In transit" value={inTransit} hint="Waiting for vendor supply" />
+          <Metric href={qs({ tab: "pending" })} label="In transit" value={inTransit} hint="Waiting for vendor supply" />
           {money
-            ? <Metric label="Pending value" value={money0(pending.reduce((s, l) => s + l.pendingQty * l.rate, 0))} hint="Ex-GST, yet to deliver" />
-            : <Metric label="Open orders" value={pendingOrderIds.size} hint="With lines still to deliver" />}
+            ? <Metric href={qs({ tab: "pending" })} label="Pending value" value={money0(pending.reduce((s, l) => s + l.pendingQty * l.rate, 0))} hint="Ex-GST, yet to deliver" />
+            : <Metric href={qs({ tab: "orders", pending: "1" })} label="Open orders" value={pendingOrderIds.size} hint="With lines still to deliver" />}
         </MetricStrip></div>
       }
       tabs={

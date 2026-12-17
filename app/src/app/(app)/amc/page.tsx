@@ -148,10 +148,10 @@ export default async function AmcPage({ searchParams }: { searchParams: Promise<
           <Metric label="Active contracts" value={summary.activeContracts} icon={FileSignature}
             hint={summary.expiredNotRenewed ? `${summary.expiredNotRenewed} lapsed, not renewed` : "All current"} href="/amc?status=active" />
           {acc.money
-            ? <Metric label="Annual AMC value" value={moneyShort(summary.annualValue)} icon={IndianRupee} hint="Excl. GST, active contracts" />
+            ? <Metric href={"/amc?status=active"} label="Annual AMC value" value={moneyShort(summary.annualValue)} icon={IndianRupee} hint="Excl. GST, active contracts" />
             : <Metric label="Open service calls" value={summary.openCalls} icon={Wrench} hint={summary.breachedCalls ? `${summary.breachedCalls} past SLA` : "None past SLA"}
                 tone={summary.breachedCalls ? "bad" : "default"} href="/service-calls" />}
-          <div data-help="amc-metric-visits-due"><Metric label="Visits due this week" value={summary.visitsDueThisWeek} icon={CalendarClock}
+          <div data-help="amc-metric-visits-due"><Metric href={"/amc?status=active"} label="Visits due this week" value={summary.visitsDueThisWeek} icon={CalendarClock}
             hint={summary.visitsOverdue ? `${summary.visitsOverdue} overdue` : "None overdue"} tone={summary.visitsOverdue ? "warn" : "default"} /></div>
           <div data-help="amc-metric-renewals"><Metric label="Renewals due in 30 days" value={summary.renewalsDue30} icon={RefreshCw} tone={summary.renewalsDue30 ? "warn" : "default"} href="/amc?expiring=30" /></div>
         </MetricStrip></div>

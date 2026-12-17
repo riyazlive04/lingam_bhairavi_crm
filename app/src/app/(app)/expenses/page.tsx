@@ -5,7 +5,7 @@ import { Check, FolderKanban, Plus, Tags, X } from "lucide-react";
 import { getDb } from "@/db";
 import { expenseAllocations, expenses, projects, users } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
-import { canApproveExpenses, canRead } from "@/lib/rbac";
+import { canApproveExpenses, canRead, hrefIfReadable } from "@/lib/rbac";
 import { EXPENSE_CATEGORIES } from "@/lib/constants";
 import { fmtDate, money, money0, todayIST } from "@/lib/format";
 import { Flash, LinkButton, Select, cx } from "@/components/ui";
@@ -197,9 +197,9 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
       notices={<Flash ok={sp.ok} err={sp.err} />}
       stats={
         <MetricStrip>
-          <div data-help="expenses-metric-approved"><Metric label="Approved" value={money0(approvedTotal)} hint={periodLabel} tone="good" /></div>
+          <div data-help="expenses-metric-approved"><Metric href={href({ status: "approved" })} label="Approved" value={money0(approvedTotal)} hint={periodLabel} tone="good" /></div>
           <div data-help="expenses-metric-pending"><Metric label="Awaiting approval" value={money0(pendingTotal)} hint={`${pendingCount} voucher${pendingCount === 1 ? "" : "s"}`} tone={pendingCount ? "warn" : "default"} href={`/expenses?status=pending&month=${month}`} /></div>
-          <div data-help="expenses-metric-projects"><Metric label="Charged to projects" value={money0(allocatedTotal)} /></div>
+          <div data-help="expenses-metric-projects"><Metric href={hrefIfReadable(user, "/projects")} label="Charged to projects" value={money0(allocatedTotal)} /></div>
           <div data-help="expenses-metric-overhead"><Metric label="Office overhead" value={money0(overhead)} hint="Not allocated to any project" /></div>
         </MetricStrip>
       }

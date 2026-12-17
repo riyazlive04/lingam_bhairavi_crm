@@ -1,4 +1,5 @@
 import Link from "@/components/link";
+import { hrefIfReadable } from "@/lib/rbac";
 import { notFound } from "next/navigation";
 import { and, asc, desc, eq, ne } from "drizzle-orm";
 import { Ban, CalendarClock, ClipboardCheck, FileText, Printer, Receipt, RefreshCw, UserCog, Wrench } from "lucide-react";
@@ -292,10 +293,10 @@ export default async function ContractPage({ params, searchParams }: { params: P
           actions={canBill && nextPer && <LinkButton size="sm" href={invoiceHrefFor(nextPer.index)}>Create invoice</LinkButton>}
           empty={Number(c.value) <= 0 && "No contract value set, so there is nothing to bill."}>
           <div data-help="amc-billing-due" className="grid gap-3 sm:grid-cols-3">
-            <Metric label="Due to bill" value={nextPer ? money(nextPer.amount) : "-"}
+            <Metric href={canBill && nextPer ? invoiceHrefFor(nextPer.index) : undefined} label="Due to bill" value={nextPer ? money(nextPer.amount) : "-"}
               hint={nextPer ? `Period ${nextPer.index} of ${periods.length}: ${fmtDate(nextPer.from)} to ${fmtDate(nextPer.to)}` : billedOn.size >= periods.length ? "Every period is billed" : "Every period so far is billed"} />
-            <Metric label={`Per ${c.billingFrequency === "one_time" ? "contract" : "period"}`} value={money(periods[0]?.amount ?? 0)} hint={`${freqLabel}, excl. GST`} />
-            <Metric label="Periods billed" value={`${billedOn.size} of ${periods.length}`} hint={`Contract value ${money(c.value)}`} />
+            <Metric href={hrefIfReadable(user, `/billing/invoices?customer=${c.customerId}`)} label={`Per ${c.billingFrequency === "one_time" ? "contract" : "period"}`} value={money(periods[0]?.amount ?? 0)} hint={`${freqLabel}, excl. GST`} />
+            <Metric href={hrefIfReadable(user, `/billing/invoices?customer=${c.customerId}`)} label="Periods billed" value={`${billedOn.size} of ${periods.length}`} hint={`Contract value ${money(c.value)}`} />
           </div>
           {unlinked.length > 0 && (
             <div className="mt-4">

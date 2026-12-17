@@ -3,7 +3,7 @@ import { getActiveCompany } from "@/lib/active-company";
 import { Download, FileText, X } from "lucide-react";
 import { getDb } from "@/db";
 import { requireUser } from "@/lib/auth";
-import { canRead, canWrite } from "@/lib/rbac";
+import { canRead, canWrite, hrefIfReadable } from "@/lib/rbac";
 import { PAYMENT_MODES } from "@/lib/constants";
 import { fmtDate, money, moneyShort, todayIST } from "@/lib/format";
 import { openPurchaseInvoices, sumAgeing, vendorOutstanding } from "@/lib/billing";
@@ -63,8 +63,8 @@ export default async function PayablesPage({ searchParams }: { searchParams: Pro
       notices={<Flash ok={sp.ok} err={sp.err} />}
       stats={
         <div data-help="pay-metrics"><MetricStrip>
-          <Metric label="Net payable" value={moneyShort(t.netDue)} hint={t.debitNotes ? `Bills ${moneyShort(t.outstanding)} less debit notes ${moneyShort(t.debitNotes)}` : undefined} />
-          <Metric label="Overdue" value={moneyShort(t.overdue)} tone={t.overdue ? "warn" : "good"} />
+          <Metric href={hrefIfReadable(user, "/purchases?status=unpaid")} label="Net payable" value={moneyShort(t.netDue)} hint={t.debitNotes ? `Bills ${moneyShort(t.outstanding)} less debit notes ${moneyShort(t.debitNotes)}` : undefined} />
+          <Metric href={hrefIfReadable(user, "/purchases?status=overdue")} label="Overdue" value={moneyShort(t.overdue)} tone={t.overdue ? "warn" : "good"} />
           <Metric label="Due in 7 days" value={moneyShort(t.dueNext7)} />
           <Metric label="Over 90 days" value={moneyShort(t.d90p)} tone={t.d90p ? "bad" : "default"} />
         </MetricStrip></div>

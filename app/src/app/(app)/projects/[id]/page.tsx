@@ -277,14 +277,14 @@ export default async function ProjectSheetPage({ params, searchParams }: { param
       {tab === "costing" && (
         <>
           <MetricStrip>
-            {acc.full && <div data-help="project-metric-contract"><Metric label="Contract value" value={money0(c.contractValue)} hint="Excl. GST" /></div>}
+            {acc.full && <div data-help="project-metric-contract"><Metric href={`${base}?tab=billing`} label="Contract value" value={money0(c.contractValue)} hint="Excl. GST" /></div>}
             <div data-help="project-metric-budget"><Metric label="Budget" value={money0(c.budget)} hint={c.budget ? `Remaining ${money0(remainingBudget)}` : "Not set"} tone={c.budget && remainingBudget < 0 ? "bad" : "default"} /></div>
-            <div data-help="project-metric-actual"><Metric label="Actual cost" value={money0(c.actualCost)} hint={c.pendingExpenses ? `Plus ${money0(c.pendingExpenses)} in vouchers awaiting approval` : "Materials and approved expenses"} /></div>
+            <div data-help="project-metric-actual"><Metric href={`${base}?tab=materials`} label="Actual cost" value={money0(c.actualCost)} hint={c.pendingExpenses ? `Plus ${money0(c.pendingExpenses)} in vouchers awaiting approval` : "Materials and approved expenses"} /></div>
             {acc.full ? (
-              <div data-help="project-metric-margin"><Metric label="Margin" value={money0(c.margin)} hint={c.contractValue ? `${pct(c.marginPct)} of contract` : "Set the contract value"}
+              <div data-help="project-metric-margin"><Metric href={`${base}?tab=buy-vs-sell`} label="Margin" value={money0(c.margin)} hint={c.contractValue ? `${pct(c.marginPct)} of contract` : "Set the contract value"}
                 tone={c.margin < 0 ? "bad" : c.contractValue && c.marginPct < 10 ? "warn" : "good"} /></div>
             ) : (
-              <div data-help="project-metric-budget-used"><Metric label="Budget used" value={c.budget ? pct(c.budgetUsedPct, 0) : "-"} tone={c.budgetUsedPct > 100 ? "bad" : c.budgetUsedPct >= 80 ? "warn" : "default"} /></div>
+              <div data-help="project-metric-budget-used"><Metric href={`${base}?tab=expenses`} label="Budget used" value={c.budget ? pct(c.budgetUsedPct, 0) : "-"} tone={c.budgetUsedPct > 100 ? "bad" : c.budgetUsedPct >= 80 ? "warn" : "default"} /></div>
             )}
           </MetricStrip>
 

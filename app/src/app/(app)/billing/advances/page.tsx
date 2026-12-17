@@ -96,8 +96,8 @@ export default async function AdvancesPage({ searchParams }: { searchParams: Pro
       stats={
         <>
           <MetricStrip className="lg:grid-cols-3">
-            <Metric label="Advances received" value={moneyShort(totalAmt)} hint={`${rows.length} receipt${rows.length === 1 ? "" : "s"}${openOnly ? " with a balance" : ""}`} />
-            <div data-help="adv-metric-unused"><Metric label="Not yet applied" value={moneyShort(unused)} tone={unused > 0 ? "warn" : "default"} hint="Apply these on the invoice page" /></div>
+            <Metric href={listHref(false)} label="Advances received" value={moneyShort(totalAmt)} hint={`${rows.length} receipt${rows.length === 1 ? "" : "s"}${openOnly ? " with a balance" : ""}`} />
+            <div data-help="adv-metric-unused"><Metric href={listHref(true)} label="Not yet applied" value={moneyShort(unused)} tone={unused > 0 ? "warn" : "default"} hint="Apply these on the invoice page" /></div>
             <Metric label="Applied to invoices" value={moneyShort(round2(totalAmt - unused))} tone="good" />
           </MetricStrip>
 

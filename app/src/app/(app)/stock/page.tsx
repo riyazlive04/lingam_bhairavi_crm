@@ -66,8 +66,8 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
     notices: <Flash ok={sp.ok} err={sp.err} />,
     stats: (
       <MetricStrip>
-        <Metric label="Items in stock" value={inStock} />
-        {seeCost ? <Metric label="Stock value (latest cost)" value={money(totalValue)} /> : <Metric label="Tracked items" value={tracked.length} />}
+        <Metric href={stockHref({ q: sp.q, system })} label="Items in stock" value={inStock} />
+        {seeCost ? <Metric href={stockHref({ q: sp.q, system })} label="Stock value (latest cost)" value={money(totalValue)} /> : <Metric href={stockHref({ q: sp.q, system })} label="Tracked items" value={tracked.length} />}
         <div data-help="stock-metric-low"><Metric label="Low stock" value={lowCount} tone={lowCount > 0 ? "bad" : "good"} href={stockHref({ low: 1 })} hint="Available at or below reorder level" /></div>
         <Metric label="Items with reservations" value={reservedLines} href={stockHref({ view: "allocations" })} />
       </MetricStrip>

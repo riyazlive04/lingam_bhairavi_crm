@@ -5,7 +5,7 @@ import { CalendarClock, CheckCircle2, MessageCircle, Phone, XCircle } from "luci
 import { getDb } from "@/db";
 import { customers, followUps, quotations, users } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
-import { canWrite } from "@/lib/rbac";
+import { canWrite, hrefIfReadable } from "@/lib/rbac";
 import { addDays, daysBetween, fmtDate, money, moneyShort, pct, todayIST } from "@/lib/format";
 import { FOLLOWUP_MODE_LABEL, FOLLOWUP_OUTCOME_LABEL, istDate, telLink, whatsappLink } from "@/lib/quotations";
 import { Flash, LinkButton, Select, buttonClass } from "@/components/ui";
@@ -207,9 +207,9 @@ export default async function FollowUpsPage({ searchParams }: { searchParams: Pr
             href={qs({ bucket: "overdue" })} />
           <Metric label="Due today" value={dueToday.length} tone={dueToday.length ? "warn" : "default"} hint={moneyShort(sum(dueToday))}
             href={qs({ bucket: "today" })} />
-          <Metric label={`Won in ${monthLabel}`} value={wonN} tone="good"
+          <Metric href={hrefIfReadable(user, "/quotations?status=won")} label={`Won in ${monthLabel}`} value={wonN} tone="good"
             hint={`${moneyShort(wonM?.value ?? 0)} · ${lostN} lost · ${conv == null ? "no closes yet" : `${pct(conv, 0)} conversion`}`} />
-          <Metric label="Activity this month" value={Number(fuMonth)} hint={`Follow-ups logged · ${Number(sentMonth)} quotations sent`} />
+          <Metric href={qs({ bucket: undefined })} label="Activity this month" value={Number(fuMonth)} hint={`Follow-ups logged · ${Number(sentMonth)} quotations sent`} />
         </MetricStrip></div>
       }
       filters={

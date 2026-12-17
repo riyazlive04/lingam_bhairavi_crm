@@ -7,7 +7,7 @@ import { History, Mail, Play, ShieldAlert, ShieldCheck, ShieldX } from "lucide-r
 import { getDb } from "@/db";
 import { securityChecks } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
-import { canWrite } from "@/lib/rbac";
+import { canWrite, hrefIfReadable } from "@/lib/rbac";
 import { fmtDateTime } from "@/lib/format";
 import { loadCompany } from "@/lib/agents";
 import { smtpConfigured } from "@/lib/email";
@@ -39,6 +39,8 @@ export default async function SecurityPage({ searchParams }: { searchParams: Pro
   const sp = await searchParams;
   const db = await getDb();
   const admin = canWrite(user, "security");
+  /** The report email card opens the outbox filtered to these reports, or the recipients box for people without the outbox. */
+  const emailHref = hrefIfReadable(user, `/emails?agent=${SECURITY_AGENT_KEY}`) ?? "/security#recipients";
   const [history, company] = await Promise.all([
     db.select().from(securityChecks).orderBy(desc(securityChecks.ranAt), desc(securityChecks.id)).limit(30),
     loadCompany(db),
@@ -98,10 +100,10 @@ export default async function SecurityPage({ searchParams }: { searchParams: Pro
       }
       stats={latest && (
         <div data-help="security-status"><MetricStrip>
-          <Metric label="Last result" value={STATUS_TEXT[status ?? "ok"]} icon={status === "critical" ? ShieldX : status === "warning" ? ShieldAlert : ShieldCheck}
+          <Metric href={"/security#findings"} label="Last result" value={STATUS_TEXT[status ?? "ok"]} icon={status === "critical" ? ShieldX : status === "warning" ? ShieldAlert : ShieldCheck}
             tone={status === "critical" ? "bad" : status === "warning" ? "warn" : "good"} hint={`Checked ${fmtDateTime(latest.ranAt)}`} />
-          <Metric label="Needs attention" value={bad.length} tone={bad.length ? "warn" : "good"} hint={`Out of ${findings.length} checks`} />
-          <Metric label="Report email" value={latest.emailed ? sentWord : "Not sent"} icon={Mail}
+          <Metric href={"/security#findings"} label="Needs attention" value={bad.length} tone={bad.length ? "warn" : "good"} hint={`Out of ${findings.length} checks`} />
+          <Metric href={emailHref} label="Report email" value={latest.emailed ? sentWord : "Not sent"} icon={Mail}
             hint={latest.emailed && !smtpConfigured() ? "Email is not set up yet, so nothing left the system" : latest.emailed ? "For this result" : dailySummary ? "Sent after every daily check" : "Sent when something is wrong, and once a week"} />
         </MetricStrip></div>
       )}
@@ -109,13 +111,13 @@ export default async function SecurityPage({ searchParams }: { searchParams: Pro
     >
       <div className="space-y-4">
         {latest && (
-          <SectionCard dataHelp="security-findings" title="Latest findings" icon={ShieldCheck} count={findings.length} flush
+          <SectionCard id="findings" dataHelp="security-findings" title="Latest findings" icon={ShieldCheck} count={findings.length} flush
             description="Urgent and check items first. Each one says what to do.">
             <ul className="divide-y divide-line">{[...bad, ...good].map(finding)}</ul>
           </SectionCard>
         )}
 
-        <SectionCard dataHelp="security-recipients" title="Who gets the report" icon={Mail}
+        <SectionCard id="recipients" dataHelp="security-recipients" title="Who gets the report" icon={Mail}
           description="Add Sirah Digital and your own team. Separate addresses with commas.">
           {admin ? (
             <form action={saveSecurityRecipientsAction} className="space-y-3">

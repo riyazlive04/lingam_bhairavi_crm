@@ -5,7 +5,7 @@
 import Link from "@/components/link";
 import type { ReactNode } from "react";
 import { AlertTriangle, CheckCircle2, Info, OctagonAlert, TrendingDown, TrendingUp, type LucideIcon } from "lucide-react";
-import { cx } from "../ui";
+import { cardAriaLabel, cx } from "../ui";
 import { statusSemantic, type StatusSemantic } from "./status-tones";
 
 // ---------------------------------------------------------------- SectionCard
@@ -166,7 +166,10 @@ export function Metric({ label, value, hint, tone = "default", href, icon: Icon,
       )}
     </div>
   );
-  return href ? <Link href={href} data-help={dataHelp} className="ui-rise block h-full rounded-2xl">{body}</Link> : body;
+  return href ? (
+    <Link href={href} data-help={dataHelp} aria-label={trend ? undefined : cardAriaLabel(label, value, hint)}
+      className="ui-rise block h-full cursor-pointer rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 focus-visible:ring-offset-2 focus-visible:ring-offset-bg print:text-inherit print:no-underline">{body}</Link>
+  ) : body;
 }
 
 /** 2 columns on phones, up to 4 on desktop. */

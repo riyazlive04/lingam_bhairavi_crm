@@ -6,7 +6,7 @@ import { FileText, Package, Pencil, Plus, Trash2 } from "lucide-react";
 import { getDb } from "@/db";
 import { items, projects, purchaseInvoices, vendorItems, vendors } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
-import { canRead, canWrite } from "@/lib/rbac";
+import { canRead, canWrite, hrefIfReadable } from "@/lib/rbac";
 import { SYSTEMS } from "@/lib/constants";
 import { fmtDate, money, moneyShort, pct, round2, todayIST } from "@/lib/format";
 import { purchaseOutstanding } from "@/lib/purchasing";
@@ -207,10 +207,10 @@ export default async function VendorDetailPage({ params, searchParams }: { param
       }
     >
       <MetricStrip>
-        <div data-help="vendor-metric-outstanding"><Metric label="Outstanding payable" value={moneyShort(outstanding)} tone={overdue > 0 ? "bad" : outstanding > 0 ? "warn" : "default"} hint={overdue > 0 ? `${money(overdue)} overdue` : "Posted invoices less payments"} /></div>
-        <Metric label="Purchases this FY" value={moneyShort(fyPurchases)} hint={`${posted.length} posted invoice${posted.length === 1 ? "" : "s"} in total`} />
-        <Metric label="Items supplied" value={supplied.length} hint={`${cheapestCount} where this vendor is cheapest`} />
-        <div data-help="vendor-metric-price"><Metric label="Price competitiveness" value={avgDiff == null ? "-" : `${avgDiff > 0 ? "+" : ""}${pct(avgDiff)}`}
+        <div data-help="vendor-metric-outstanding"><Metric href={hrefIfReadable(user, `/billing/payables?vendor=${v.id}`) ?? `${base}?tab=invoices`} label="Outstanding payable" value={moneyShort(outstanding)} tone={overdue > 0 ? "bad" : outstanding > 0 ? "warn" : "default"} hint={overdue > 0 ? `${money(overdue)} overdue` : "Posted invoices less payments"} /></div>
+        <Metric href={`${base}?tab=invoices`} label="Purchases this FY" value={moneyShort(fyPurchases)} hint={`${posted.length} posted invoice${posted.length === 1 ? "" : "s"} in total`} />
+        <Metric href={`${base}?tab=items`} label="Items supplied" value={supplied.length} hint={`${cheapestCount} where this vendor is cheapest`} />
+        <div data-help="vendor-metric-price"><Metric href={`${base}?tab=items`} label="Price competitiveness" value={avgDiff == null ? "-" : `${avgDiff > 0 ? "+" : ""}${pct(avgDiff)}`}
           tone={avgDiff == null ? "default" : avgDiff <= 0 ? "good" : avgDiff > 5 ? "bad" : "warn"}
           hint={avgDiff == null ? "No other vendor supplies the same items" : `Average vs other vendors on ${diffs.length} common item${diffs.length === 1 ? "" : "s"} (negative is cheaper)`} /></div>
       </MetricStrip>

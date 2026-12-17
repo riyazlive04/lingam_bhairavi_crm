@@ -8,7 +8,7 @@ import { BookOpen, Cable, Download, Eye, History, MonitorSmartphone, PlugZap, Re
 import { getDb } from "@/db";
 import { customers, tallyAgentJobs, tallyLinks } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
-import { canWrite } from "@/lib/rbac";
+import { canWrite, hrefIfReadable } from "@/lib/rbac";
 import { customerOutstanding } from "@/lib/billing";
 import { fmtDate, fmtDateTime, money, round2 } from "@/lib/format";
 import { loadTallyConfig, maskSecret } from "@/lib/tally/config";
@@ -170,10 +170,10 @@ export default async function TallyPage({ searchParams }: { searchParams: Promis
       {tab === "overview" && (
         <>
           <div data-help="tally-metrics"><MetricStrip>
-            <Metric label="Last sync" value={<span className="text-base leading-8">{last ? fmtDateTime(last.startedAt) : "Never"}</span>} hint={last ? triggerLabel(last.trigger) : isAgent ? AUTO_LABEL[cfg.autoSyncMinutes] : "Daily at 08:00 IST"} />
-            <Metric label="Sent in last run" value={pushedTotal(lastCounts)} hint={`${lastCounts.skipped ?? 0} unchanged`} />
-            <Metric label="Receipts from Tally" value={lastCounts.pulled?.applied ?? 0} hint={lastCounts.pulled?.amount ? money(lastCounts.pulled.amount) : "In the last run"} />
-            <Metric label="Balance differences" value={balances ? diffs : "-"} tone={balances ? (diffs ? "warn" : "good") : "default"} hint={balances ? "Customers that differ" : "After the first sync"} />
+            <Metric href={"/integrations/tally#tally-history"} label="Last sync" value={<span className="text-base leading-8">{last ? fmtDateTime(last.startedAt) : "Never"}</span>} hint={last ? triggerLabel(last.trigger) : isAgent ? AUTO_LABEL[cfg.autoSyncMinutes] : "Daily at 08:00 IST"} />
+            <Metric href={"/integrations/tally#tally-history"} label="Sent in last run" value={pushedTotal(lastCounts)} hint={`${lastCounts.skipped ?? 0} unchanged`} />
+            <Metric href={hrefIfReadable(user, "/billing/payments?direction=in") ?? "/integrations/tally#tally-history"} label="Receipts from Tally" value={lastCounts.pulled?.applied ?? 0} hint={lastCounts.pulled?.amount ? money(lastCounts.pulled.amount) : "In the last run"} />
+            <Metric href={"/integrations/tally#tally-recon"} label="Balance differences" value={balances ? diffs : "-"} tone={balances ? (diffs ? "warn" : "good") : "default"} hint={balances ? "Customers that differ" : "After the first sync"} />
           </MetricStrip></div>
 
           <SectionCard title="Connection" icon={Cable} dataHelp="tally-connection"
@@ -280,7 +280,7 @@ export default async function TallyPage({ searchParams }: { searchParams: Promis
             </div>
           )}
 
-          <SectionCard title="Run history" icon={History} count={runs.length} dataHelp="tally-history" flush={runs.length > 0}
+          <SectionCard id="tally-history" title="Run history" icon={History} count={runs.length} dataHelp="tally-history" flush={runs.length > 0}
             description="The latest 20 runs. Open a run to see each record that failed."
             empty={runs.length === 0 && "No runs yet. Use Sync now, or wait for the daily sync at 8:00 AM."}>
             <ul className="divide-y divide-line">
@@ -340,7 +340,7 @@ export default async function TallyPage({ searchParams }: { searchParams: Promis
             </ul>
           </SectionCard>
 
-          <SectionCard title="Reconciliation" icon={Scale} dataHelp="tally-recon" flush={recon.length > 0}
+          <SectionCard id="tally-recon" title="Reconciliation" icon={Scale} dataHelp="tally-recon" flush={recon.length > 0}
             description={balances ? `CRM outstanding today against each customer's Tally balance at ${fmtDateTime(balances.asOf)}. Differences of ₹1 or more are marked.` : undefined}
             empty={!balances ? "No Tally balances yet. They are read at the end of every sync." : recon.length === 0 && "Nothing is outstanding in the CRM or in Tally."}>
             <ResponsiveTable flush rows={recon} columns={reconCols} rowKey={(r) => r.key} caption="CRM outstanding against Tally balance"

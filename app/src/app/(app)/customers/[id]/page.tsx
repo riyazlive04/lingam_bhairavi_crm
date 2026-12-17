@@ -100,6 +100,8 @@ export default async function CustomerDetailPage({ params, searchParams }: { par
     { id: "prices", label: <span data-help="customer-tab-prices">Price history</span>, count: prices.length },
   ];
   const tabItems = allTabItems.filter((t) => vals || (PLAIN_TABS as readonly string[]).includes(t.id));
+  /** Summary cards open the matching section tab, when this role sees it. */
+  const tabHref = (id: string) => (tabItems.some((t) => t.id === id) ? `${base}?tab=${id}` : undefined);
   /** Drops money columns for roles without selling values. */
   const plain = <T,>(cols: Column<T>[]) => (vals ? cols : cols.filter((col) => !["total", "value"].includes(col.key)));
 
@@ -216,12 +218,12 @@ export default async function CustomerDetailPage({ params, searchParams }: { par
         <div className="space-y-4">
           <div data-help="customer-metrics"><MetricStrip>
             {vals
-              ? <Metric label="Net due" value={money(netDue)} tone={overdue > 0 ? "bad" : netDue > 0.5 ? "warn" : "default"}
+              ? <Metric href={tabHref("invoices")} label="Net due" value={money(netDue)} tone={overdue > 0 ? "bad" : netDue > 0.5 ? "warn" : "default"}
                 hint={`Invoices due ${money(outstanding)}${lessText ? `, less ${lessText}` : ""}${overdue > 0 ? ` · ${money(overdue)} overdue` : ""}`} />
-              : <Metric label="Orders" value={orders.length} hint={`${orders.filter((o) => ["open", "partial"].includes(o.status)).length} still to deliver`} />}
-            <Metric label="Quotations" value={quotes.length} hint={`${openQuotes.length} open · ${won.length} won${vals ? ` (${money(won.reduce((s, q) => s + q.grandTotal, 0))})` : ""}`} />
-            <Metric label="Extinguishers" value={qty(assetQty)} tone={dueSoon > 0 ? "warn" : "default"} hint={nextDue ? `Next refill due ${fmtDate(nextDue)}${dueSoon ? ` · ${dueSoon} due now` : ""}` : "None tracked yet"} />
-            <Metric label="Projects" value={projs.length} hint={`${projs.filter((p) => p.status === "active").length} active`} />
+              : <Metric href={tabHref("orders")} label="Orders" value={orders.length} hint={`${orders.filter((o) => ["open", "partial"].includes(o.status)).length} still to deliver`} />}
+            <Metric href={tabHref("quotations")} label="Quotations" value={quotes.length} hint={`${openQuotes.length} open · ${won.length} won${vals ? ` (${money(won.reduce((s, q) => s + q.grandTotal, 0))})` : ""}`} />
+            <Metric href={tabHref("assets")} label="Extinguishers" value={qty(assetQty)} tone={dueSoon > 0 ? "warn" : "default"} hint={nextDue ? `Next refill due ${fmtDate(nextDue)}${dueSoon ? ` · ${dueSoon} due now` : ""}` : "None tracked yet"} />
+            <Metric href={tabHref("projects")} label="Projects" value={projs.length} hint={`${projs.filter((p) => p.status === "active").length} active`} />
           </MetricStrip></div>
           <Tabs label="Customer sections" basePath={base} params={{ tab: sp.tab }} active={tab} items={tabItems} />
         </div>

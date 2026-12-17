@@ -207,3 +207,13 @@ export function moduleForPath(path: string): Module | null {
   for (const [p, m] of ROUTE_MODULES) if (path === p || path.startsWith(p + "/")) return m;
   return path === "/" ? "dashboard" : null;
 }
+
+/**
+ * The href when the user may open it (route module read access, per-user overrides included), else undefined.
+ * Used to make summary and KPI cards clickable only for people who can see the target list.
+ * @example <Stat label="Customers" value={n} href={hrefIfReadable(user, "/customers")} />
+ */
+export function hrefIfReadable(who: Who, href: string): string | undefined {
+  const m = moduleForPath(href.split(/[?#]/)[0]);
+  return !m || canRead(who, m) ? href : undefined;
+}

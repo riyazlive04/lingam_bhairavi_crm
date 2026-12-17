@@ -13,6 +13,7 @@ import {
   FilterPills, ListEmpty, ListFilters, ListPage, Metric, MetricStrip, ResponsiveTable, StatusPill, statusLabel, type Column, type FilterPillItem,
 } from "@/components/patterns";
 import { BillingTabs } from "../_components/billing-tabs";
+import { outstandingQuery } from "@/lib/outstanding-filter";
 import { INVOICE_STATUSES, PERIODS, invoiceQuery, invoiceWhere, parseInvoiceFilters, type InvoiceSearch } from "./_lib/filters";
 
 export const metadata = { title: "Sales invoices" };
@@ -118,8 +119,8 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
         <div data-help="inv-totals">
           <MetricStrip>
             <Metric label={rangeLabel ? `Invoiced, ${rangeLabel}` : "Invoiced"} value={money(invoiced)} />
-            <Metric label="Received against these" value={money(received)} tone="good" />
-            <Metric label="Still outstanding" value={money(round2(invoiced - received))} tone={invoiced - received > 0 ? "warn" : "default"} />
+            <Metric href={`/billing/payments?direction=in${from ? `&from=${from}` : ""}${to ? `&to=${to}` : ""}${f.gst ? `&gst=${f.gst}` : ""}`} label="Received against these" value={money(received)} tone="good" />
+            <Metric href={`/billing/receivables${outstandingQuery({ from, to })}`} label="Still outstanding" value={money(round2(invoiced - received))} tone={invoiced - received > 0 ? "warn" : "default"} />
             <Metric label="Invoices" value={count} hint={filtered ? "Matching these filters" : "All invoices"} />
           </MetricStrip>
         </div>

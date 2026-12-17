@@ -276,16 +276,16 @@ export default async function ItemDetailPage({ params, searchParams }: { params:
         <>
           <MetricStrip>
             {seeCost && (
-              <Metric label="Latest cost" value={money(cost.rate)} tone={cost.source !== "purchase" || stale ? "warn" : "default"}
+              <Metric href={`${base}?tab=purchases`} label="Latest cost" value={money(cost.rate)} tone={cost.source !== "purchase" || stale ? "warn" : "default"}
                 hint={cost.source === "purchase"
                   ? <>{fmtDate(cost.date)} · {row.vendorName ?? "-"} · {age}d old{stale && ` (stale after ${it.volatilePrice ? STALE_DAYS_VOLATILE : STALE_DAYS_DEFAULT}d)`}</>
                   : cost.source === "list" ? "From list price (no purchase yet)" : "No price available"} />
             )}
             {seeCost && it.landedCost != null && (
-              <Metric label="Landed cost" value={money(it.landedCost)} hint="Rate plus freight, handling and non-recoverable tax. Quotations use this as cost" />
+              <Metric href={`${base}?tab=purchases`} label="Landed cost" value={money(it.landedCost)} hint="Rate plus freight, handling and non-recoverable tax. Quotations use this as cost" />
             )}
-            {seeSell && <Metric label="Suggested sell" value={money(sell)} hint={seeMarkup ? `Cost plus ${pct(it.markupPct, 0)} markup` : `Per ${it.uom}`} />}
-            {seeSell && <Metric label="Last sale rate" value={money(it.lastSaleRate)}
+            {seeSell && <Metric href={`${base}?tab=sales`} label="Suggested sell" value={money(sell)} hint={seeMarkup ? `Cost plus ${pct(it.markupPct, 0)} markup` : `Per ${it.uom}`} />}
+            {seeSell && <Metric href={`${base}?tab=sales`} label="Last sale rate" value={money(it.lastSaleRate)}
               hint={it.lastSaleRate != null ? <>{fmtDate(it.lastSaleDate)}{seeMarkup && cost.rate ? ` · margin ${pct(marginPct(it.lastSaleRate, cost.rate))}` : ""}</> : "Not sold yet"} />}
             <Metric label="Stock available" value={`${qty(stock.available)} ${it.uom}`} href={can.stock ? `/stock/${it.id}` : undefined}
               tone={lowStock ? "bad" : "default"}

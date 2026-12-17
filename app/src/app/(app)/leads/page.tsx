@@ -167,7 +167,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
           <Metric label="New this week" value={newThisWeek} icon={Inbox} hint="Since Monday" href={href({ status: "new", page: undefined })} />
           <Metric dataHelp="leads-metric-due" label="Follow-ups due today" value={dueToday} icon={CalendarClock} tone={overdueN ? "bad" : dueToday ? "warn" : "good"}
             hint={overdueN ? `${overdueN} overdue` : "Nothing overdue"} href={`/leads${toQs({ due: "due" })}`} />
-          <Metric label="Conversion (90 days)" value={conv90 == null ? "-" : pct(conv90, 0)} icon={Target}
+          <Metric href={href({ status: "won", page: undefined })} label="Conversion (90 days)" value={conv90 == null ? "-" : pct(conv90, 0)} icon={Target}
             hint={closed90.length ? `${won90} won of ${closed90.length} closed` : "No leads closed yet"} />
           <Metric label="Best source (90 days)" value={bestSource ? LEAD_SOURCE_LABEL[bestSource.source] : "-"} icon={TrendingUp}
             hint={bestSource ? `${bestSource.won} won${bestSource.conversion != null ? ` · ${pct(bestSource.conversion, 0)} conversion` : ""}` : "No wins yet"}
