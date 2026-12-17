@@ -45,6 +45,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
             <Field label="Address" className="sm:col-span-2"><Textarea data-help="settings-company-address" name="address" rows={2} maxLength={1000} defaultValue={c.address} /></Field>
             <Field label="GSTIN"><Input data-help="settings-gstin" name="gstin" maxLength={15} defaultValue={c.gstin} className="uppercase" autoCapitalize="characters" /></Field>
             <Field label="Phone"><Input name="phone" type="tel" maxLength={60} defaultValue={c.phone} /></Field>
+            <Field label="Second phone"><Input name="phone2" type="tel" maxLength={60} defaultValue={c.phone2} /></Field>
             <Field label="Email"><Input name="email" type="email" maxLength={160} defaultValue={c.email} /></Field>
             <Field label="Website"><Input name="website" maxLength={200} defaultValue={c.website} placeholder="https://" /></Field>
             <Field label="Brand on offers" hint="Printed as the letterhead on quotations and offers. Blank uses Chakraa Fire."><Input data-help="settings-brand" name="brand" maxLength={60} defaultValue={c.brand} placeholder="Chakraa Fire" /></Field>
@@ -56,10 +57,20 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
             <Field label="Account number"><Input name="bankAccountNo" maxLength={40} defaultValue={c.bank.accountNo} inputMode="numeric" /></Field>
             <Field label="IFSC"><Input name="bankIfsc" maxLength={11} defaultValue={c.bank.ifsc} className="uppercase" autoCapitalize="characters" /></Field>
             <Field label="Branch"><Input name="bankBranch" maxLength={120} defaultValue={c.bank.branch} /></Field>
+            <Field label="UPI ID" hint="Optional. When set, invoices and quotations print a “Scan to pay” UPI QR for the amount."><Input data-help="settings-upi" name="upiId" maxLength={120} defaultValue={c.upiId} placeholder="name@bank" autoCapitalize="none" /></Field>
           </FormSection>
-          <FormSection title="Quotation terms" columns={1}>
+          <FormSection title="Document terms" columns={1}>
             <Field label="Default quotation terms" hint="One term per line. Copied into each new quotation, where it can still be edited.">
               <Textarea data-help="settings-quote-terms" name="quoteTerms" rows={8} maxLength={10000} defaultValue={c.quoteTerms} />
+            </Field>
+            <Field label="Purchase order terms" hint="One term per line. Copied into each new purchase order. Blank uses the standard purchase order terms.">
+              <Textarea data-help="settings-po-terms" name="poTerms" rows={4} maxLength={5000} defaultValue={c.poTerms} />
+            </Field>
+            <Field label="Delivery challan terms" hint="Printed under Terms and Conditions on every delivery challan. Blank prints “This DC Raised as per Quotation”.">
+              <Textarea data-help="settings-dc-terms" name="dcTerms" rows={2} maxLength={5000} defaultValue={c.dcTerms} />
+            </Field>
+            <Field label="Invoice declaration" hint="Printed under Declaration on tax invoices. Blank prints the standard declaration.">
+              <Textarea data-help="settings-declaration" name="declaration" rows={2} maxLength={1000} defaultValue={c.declaration} />
             </Field>
           </FormSection>
           <FormFooter note="Changes apply to documents created from now on.">

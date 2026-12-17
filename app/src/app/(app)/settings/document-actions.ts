@@ -38,6 +38,8 @@ const BrandingInput = z.object({
   signatoryDesignation: t(120),
 });
 
+const IMAGE_LABEL: Record<BrandImageKey, string> = { logo: "Logo", signature: "Signature", stamp: "Stamp", wordmark: "Purchase order and challan logo", partners: "Partner brand logos" };
+
 const docsFor = (co: CompanyKey) => (co === "lbe" ? DOCS : `${DOCS}?company=${co}`);
 
 export async function saveDocBranding(form: FormData) {
@@ -53,7 +55,7 @@ export async function saveDocBranding(form: FormData) {
     key = companySettingKey("documentBranding", co);
     const raw = await readSetting(db, key);
     const before = parseDocBranding(raw);
-    const images: Record<BrandImageKey, string | null> = { logo: before.logo, signature: before.signature, stamp: before.stamp };
+    const images: Record<BrandImageKey, string | null> = { logo: before.logo, signature: before.signature, stamp: before.stamp, wordmark: before.wordmark, partners: before.partners };
     for (const k of BRAND_IMAGE_KEYS) {
       if (form.get(`remove_${k}`) === "on") images[k] = null;
       const f = form.get(k);
@@ -61,15 +63,15 @@ export async function saveDocBranding(form: FormData) {
         try {
           images[k] = imageToDataUrl(new Uint8Array(await f.arrayBuffer()));
         } catch (e) {
-          if (e instanceof BrandImageError) throw new BrandImageError(`${k[0].toUpperCase()}${k.slice(1)}: ${e.message}`);
+          if (e instanceof BrandImageError) throw new BrandImageError(`${IMAGE_LABEL[k]}: ${e.message}`);
           throw e;
         }
       }
     }
     const after = { ...d, ...images, printSignature: form.get("printSignature") === "on" };
     await writeSetting(db, key, { ...raw, ...after });
-    const view = (b: typeof after) => ({ ...b, logo: imgNote(b.logo), signature: imgNote(b.signature), stamp: imgNote(b.stamp) });
-    const changes = diffFields(view(before), view(after), ["signatoryName", "signatoryDesignation", "printSignature", "logo", "signature", "stamp"]);
+    const view = (b: typeof after) => ({ ...b, logo: imgNote(b.logo), signature: imgNote(b.signature), stamp: imgNote(b.stamp), wordmark: imgNote(b.wordmark), partners: imgNote(b.partners) });
+    const changes = diffFields(view(before), view(after), ["signatoryName", "signatoryDesignation", "printSignature", "logo", "signature", "stamp", "wordmark", "partners"]);
     await audit(db, user.id, "update", "settings", null, { key, company: co }, changes);
     target = flashUrl(docsFor(co), "ok", `Logo and signatory saved for ${companyName(co)}`);
   } catch (e) {

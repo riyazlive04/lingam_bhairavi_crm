@@ -15,8 +15,17 @@ export type CompanyForm = {
   address: string;
   gstin: string;
   phone: string;
+  /** second phone, printed beside the first on the quotation letterhead and invoice */
+  phone2: string;
   email: string;
   website: string;
+  /** UPI ID for the "Scan to pay" QR on invoices and quotations (blank = no QR) */
+  upiId: string;
+  /** declaration printed on tax invoices */
+  declaration: string;
+  /** default terms printed on purchase orders and delivery challans */
+  poTerms: string;
+  dcTerms: string;
   bank: { accountName: string; bankName: string; accountNo: string; ifsc: string; branch: string };
   quoteTerms: string;
   /** v5: brand printed on offers (blank = "Chakraa Fire") and the central office contact printed on customer documents */
@@ -49,8 +58,13 @@ export function toCompanyForm(o: Record<string, unknown>, company: CompanyKey = 
     address: s(o.address),
     gstin: s(o.gstin),
     phone: s(o.phone),
+    phone2: s(o.phone2),
     email: s(o.email),
     website: s(o.website),
+    upiId: s(o.upiId),
+    declaration: s(o.declaration),
+    poTerms: s(o.poTerms),
+    dcTerms: s(o.dcTerms),
     bank: { accountName: s(b.accountName), bankName: s(b.bankName), accountNo: s(b.accountNo), ifsc: s(b.ifsc), branch: s(b.branch) },
     quoteTerms: s(o.quoteTerms ?? o.terms),
     brand: s(o.brand),

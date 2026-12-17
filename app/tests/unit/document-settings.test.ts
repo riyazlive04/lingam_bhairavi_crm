@@ -23,7 +23,7 @@ const PDF = new TextEncoder().encode("%PDF-1.7 fake");
 describe("settings parsers default safely", () => {
   it("document branding: blank, junk and non-objects give the defaults (no logo, toggle off)", () => {
     for (const raw of [undefined, null, "x", 42, [], {}]) {
-      expect(parseDocBranding(raw)).toEqual({ signatoryName: "", signatoryDesignation: "", logo: null, signature: null, stamp: null, printSignature: false });
+      expect(parseDocBranding(raw)).toEqual({ signatoryName: "", signatoryDesignation: "", logo: null, signature: null, stamp: null, wordmark: null, partners: null, printSignature: false });
     }
     const b = parseDocBranding({ signatoryName: "  R. Sundaram ", printSignature: "yes", logo: "data:image/svg+xml;base64,PHN2Zz4=", signature: 5 });
     expect(b.signatoryName).toBe("R. Sundaram");
@@ -95,7 +95,7 @@ describe("brand image validation", () => {
 describe("signature block", () => {
   const sig = imageToDataUrl(PNG);
   const stamp = imageToDataUrl(JPEG);
-  const branding = { signatoryName: "R. Sundaram", signatoryDesignation: "Managing Director", logo: null, signature: sig, stamp, printSignature: false };
+  const branding = { signatoryName: "R. Sundaram", signatoryDesignation: "Managing Director", logo: null, signature: sig, stamp, wordmark: null, partners: null, printSignature: false };
   it("prints the signature and stamp only when the toggle is on", () => {
     const off = JSON.stringify(DocSignature({ company: "LBE", signatory: docSignatory(branding) }));
     expect(off).toContain("R. Sundaram");
