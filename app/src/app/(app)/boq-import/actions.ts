@@ -11,7 +11,7 @@ import { boqTemplateLines, boqTemplates, customers, items, quotationLines, quota
 import { requireWrite } from "@/lib/auth";
 import { audit } from "@/lib/audit";
 import {
-  BOQ_MAX_DESCRIPTION, BOQ_MAX_FILE_BYTES, BOQ_MAX_ITEM_ROWS, cleanText, dominantSystem, fileTypeProblem, matchDescription,
+  BOQ_MAX_DESCRIPTION, BOQ_MAX_ITEM_ROWS, cleanText, dominantSystem, fileSizeProblem, fileTypeProblem, matchDescription,
   prepareItem, shortText,
 } from "@/lib/boq-import";
 import { publicError } from "@/lib/errors";
@@ -39,20 +39,21 @@ export async function analyseBoq(_prev: AnalyseState, form: FormData): Promise<A
     const h = analyseSchema.parse({ customerId: form.get("customerId"), projectName: form.get("projectName"), siteLocation: form.get("siteLocation") });
     const file = form.get("file");
     if (!(file instanceof File) || file.size === 0) throw new BoqFileError("Choose the BOQ file to upload.");
-    if (file.size > BOQ_MAX_FILE_BYTES) throw new BoqFileError("The file is larger than 8 MB. Remove pictures or extra sheets and try again.");
     const fileName = (shortText(file.name, 160) ?? "BOQ").replace(/[\\/]/g, "_");
-    const typeProblem = fileTypeProblem(fileName);
+    const typeProblem = fileTypeProblem(fileName, file.type);
     if (typeProblem) throw new BoqFileError(typeProblem);
+    const sizeProblem = fileSizeProblem(fileName, file.type, file.size);
+    if (sizeProblem) throw new BoqFileError(sizeProblem);
 
     const db = await getDb();
     const [cust] = await db.select({ id: customers.id, name: customers.name }).from(customers).where(eq(customers.id, h.customerId));
     if (!cust) throw new BoqFileError("That customer was not found. Please choose again.");
 
     const bytes = new Uint8Array(await file.arrayBuffer());
-    const parsed = await readBoqFile(fileName, bytes);
+    const parsed = await readBoqFile(fileName, bytes, { mime: file.type, db });
     const itemRows = parsed.sheets.reduce((n, s) => n + s.rows.filter((r) => r.kind === "item").length, 0);
     if (!itemRows) {
-      throw new BoqFileError("We could not find any BOQ rows in this file. Check that it has a header row with Description and Quantity (or Unit) columns.");
+      throw new BoqFileError("We could not find any BOQ rows in this file. Check that it has a header row with Description and Quantity (or Unit) columns. For a photo, take it straight on, in good light, with the whole table in view.");
     }
 
     const [catalogue, history] = await Promise.all([loadMatchItems(db), loadQuoteHistory(db)]);

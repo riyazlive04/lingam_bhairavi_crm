@@ -378,7 +378,7 @@ export const sellDeliverScreens: HelpScreen[] = [
   {
     route: "/boq-import",
     title: "Import BOQ",
-    intro: "Upload the consultant's Excel BOQ. Each row is matched to your items with the latest price, you check it, and a draft quotation is ready.",
+    intro: "Upload the consultant's BOQ in Excel, as a PDF or as a photo. Each row is matched to your items with the latest price, you check it, and a draft quotation is ready.",
     topics: [
       {
         id: "boq-import-upload",
@@ -395,6 +395,25 @@ export const sellDeliverScreens: HelpScreen[] = [
           { target: "boq-import-how", text: "Next you check the matches before anything is saved.", action: { kind: "look" } },
         ],
         tips: ["Every sheet in the file is read, with its sections and BOQ refs."],
+      },
+      {
+        id: "boq-import-pdf-photo",
+        title: "Import a BOQ from a PDF or a photo",
+        summary: "When the BOQ came as a PDF or on paper, upload the PDF or take a photo of it.",
+        roles: ["admin", "sales"],
+        captureAs: "sales",
+        capturePath: "/boq-import",
+        steps: [
+          { target: "boq-import-customer", text: "Choose the customer the quotation is for.", action: { kind: "click" } },
+          { target: "boq-import-file", text: "Choose the PDF, or a photo already on your phone.", action: { kind: "click" } },
+          { target: "boq-import-photo", text: "Or tap Take a photo and photograph the BOQ page straight on.", action: { kind: "look" } },
+          { target: "boq-import-read", text: "Click Read BOQ and match items and wait while the document is read.", action: { kind: "click" } },
+          { target: "boq-import-how", text: "Check every row against the paper before you create the quotation.", action: { kind: "look" } },
+        ],
+        tips: [
+          "PDFs exported from Excel or AutoCAD are read straight away. Scans and photos need the document reading key, which an admin adds in Settings, System.",
+          "For photos, use good light, keep the page flat and fit the whole table in the picture.",
+        ],
       },
       {
         id: "boq-import-review",

@@ -5,7 +5,7 @@
 		header_up X-Forwarded-Proto {scheme}
 	}
 	request_body {
-		max_size 12MB
+		max_size 24MB
 	}
 }
 

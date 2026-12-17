@@ -25,7 +25,7 @@ export const taSellDeliver: HelpTranslations = {
     },
     "/boq-import": {
       "title": "Import BOQ",
-      "intro": "Consultant அனுப்பிய Excel BOQ-ஐ Upload செய்யுங்கள். ஒவ்வொரு row-ம் உங்கள் items-உடன் சமீபத்திய விலையுடன் match செய்யப்படும், நீங்கள் சரிபார்த்தவுடன் ஒரு Draft Quotation தயார்."
+      "intro": "Consultant அனுப்பிய BOQ-ஐ Excel, PDF அல்லது photo-வாக Upload செய்யுங்கள். ஒவ்வொரு row-ம் உங்கள் items-உடன் சமீபத்திய விலையுடன் match செய்யப்படும், நீங்கள் சரிபார்த்தவுடன் ஒரு Draft Quotation தயார்."
     },
     "/follow-ups": {
       "title": "Follow-ups",
@@ -381,6 +381,21 @@ export const taSellDeliver: HelpTranslations = {
       ],
       "tips": [
         "File-ல் உள்ள எல்லா sheets-ம் அவற்றின் sections மற்றும் BOQ refs-உடன் படிக்கப்படும்."
+      ]
+    },
+    "boq-import-pdf-photo": {
+      "title": "PDF அல்லது photo-வில் இருந்து BOQ-ஐ Import செய்வது",
+      "summary": "BOQ PDF-ஆகவோ காகிதத்திலோ வந்தால், PDF-ஐ Upload செய்யுங்கள் அல்லது அதை photo எடுங்கள்.",
+      "steps": [
+        "இந்த Quotation எந்த Customer-க்கு என்று தேர்ந்தெடுங்கள்.",
+        "PDF-ஐ, அல்லது phone-ல் ஏற்கனவே உள்ள photo-வை தேர்ந்தெடுங்கள்.",
+        "அல்லது “Take a photo” tap செய்து BOQ page-ஐ நேராக photo எடுங்கள்.",
+        "“Read BOQ and match items” கிளிக் செய்து, document படிக்கப்படும் வரை காத்திருங்கள்.",
+        "Quotation உருவாக்கும் முன் ஒவ்வொரு row-ஐயும் காகிதத்துடன் ஒப்பிட்டு சரிபார்க்கவும்."
+      ],
+      "tips": [
+        "Excel அல்லது AutoCAD-ல் இருந்து export செய்த PDF-கள் உடனே படிக்கப்படும். Scan மற்றும் photo-க்கு document reading key தேவை, அதை Admin Settings, System-ல் சேர்ப்பார்.",
+        "Photo-க்கு நல்ல வெளிச்சம், page தட்டையாக, முழு table-ம் படத்தில் வரும்படி எடுங்கள்."
       ]
     },
     "boq-import-review": {

@@ -10,9 +10,12 @@
  */
 import { round2 } from "./format";
 import { computeQuoteTotals, type QuoteTotals } from "./pricing";
+import { DOC_MAX_BYTES, docKind } from "./doc-reader-core";
 
 // ---------------------------------------------------------------- limits
 export const BOQ_MAX_FILE_BYTES = 8 * 1024 * 1024;
+/** PDFs and photos (read by the document reader) may be larger than spreadsheets. */
+export const BOQ_MAX_DOC_BYTES = DOC_MAX_BYTES;
 export const BOQ_MAX_ITEM_ROWS = 2000;
 /** Hard cap on scanned rows / columns per sheet and sheets per workbook (protects against huge or padded files). */
 export const BOQ_MAX_SCAN_ROWS = 6000;
@@ -993,15 +996,32 @@ export function dominantSystem(systems: readonly (string | null | undefined)[]):
   return best;
 }
 
-/** File name checks shared by the upload form and the server action. Returns an error message or null. */
-export function fileTypeProblem(name: string): string | null {
+/** Where the rows come from: a spreadsheet (.xlsx, .csv), a PDF, or a photo. Null when the file is not accepted. */
+export function boqSourceKind(name: string, mime = ""): "sheet" | "pdf" | "photo" | null {
   const ext = (/\.([a-z0-9]+)$/i.exec(name)?.[1] ?? "").toLowerCase();
-  if (ext === "xlsx" || ext === "csv") return null;
+  if (ext === "xlsx" || ext === "csv") return "sheet";
+  const k = docKind(mime, name).kind;
+  return k === "pdf" ? "pdf" : k === "image" ? "photo" : null;
+}
+
+/** File name (and type) checks shared by the upload form and the server action. Returns an error message or null. */
+export function fileTypeProblem(name: string, mime = ""): string | null {
+  if (boqSourceKind(name, mime)) return null;
+  const ext = (/\.([a-z0-9]+)$/i.exec(name)?.[1] ?? "").toLowerCase();
   if (ext === "xlsm" || ext === "xltm" || ext === "xlam") return "Macro-enabled workbooks are not accepted. In Excel use File, Save As, choose \"Excel Workbook (.xlsx)\" and upload that file.";
   if (ext === "xls") return "This is an old Excel 97-2003 file. Open it in Excel, save it as .xlsx and upload it again.";
   if (ext === "xlsb") return "Binary workbooks (.xlsb) are not supported. Save it as .xlsx and upload it again.";
   if (ext === "ods") return "OpenDocument sheets are not supported. Save it as .xlsx and upload it again.";
-  return "Please upload an Excel workbook (.xlsx) or a CSV file.";
+  return "Please upload an Excel workbook (.xlsx), a CSV file, a PDF or a photo of the BOQ.";
+}
+
+/** Size check for the chosen file: 8 MB for spreadsheets, 20 MB for PDFs and photos. */
+export function fileSizeProblem(name: string, mime: string, size: number): string | null {
+  if (size === 0) return "The file is empty.";
+  const kind = boqSourceKind(name, mime);
+  if (kind === "sheet" && size > BOQ_MAX_FILE_BYTES) return "The file is larger than 8 MB. Remove pictures or extra sheets and try again.";
+  if (kind !== "sheet" && size > BOQ_MAX_DOC_BYTES) return "The file is larger than 20 MB. Split the PDF, or take the photo at a lower size, and try again.";
+  return null;
 }
 
 /** Byte-level checks: password-protected / old .xls (OLE), not a zip, or contains a VBA project. */

@@ -7,8 +7,13 @@ import { requireUser } from "@/lib/auth";
 import { smtpConfigured } from "@/lib/email";
 import { aiReviewConfigured } from "@/lib/ai-review";
 import { fmtDateTime } from "@/lib/format";
-import { Flash } from "@/components/ui";
-import { KeyValueGrid, Metric, MetricStrip, SectionCard, StatusPill, statusLabel } from "@/components/patterns";
+import { docReaderStatus } from "@/lib/doc-reader";
+import { canWrite } from "@/lib/rbac";
+import { Field, Flash, Input } from "@/components/ui";
+import { Callout, FormFooter, FormSection, KeyValueGrid, Metric, MetricStrip, SectionCard, StatusPill, statusLabel } from "@/components/patterns";
+import { SubmitButton } from "@/components/submit-button";
+import { SettingsForm } from "../_components/settings-form";
+import { saveDocReader, testDocReader } from "../doc-reader-actions";
 
 export const metadata = { title: "System" };
 
@@ -17,7 +22,7 @@ function Check({ ok, yes, no }: { ok: boolean; yes: string; no: string }) {
 }
 
 export default async function SystemPage({ searchParams }: { searchParams: Promise<{ ok?: string; err?: string }> }) {
-  await requireUser("settings");
+  const user = await requireUser("settings");
   const sp = await searchParams;
   const db = await getDb();
   const demo = isDemoDatabase();
@@ -27,6 +32,9 @@ export default async function SystemPage({ searchParams }: { searchParams: Promi
   const authSecret = !!process.env.AUTH_SECRET && process.env.AUTH_SECRET.length >= 32;
   const leadHook = !!process.env.LEADS_WEBHOOK_SECRET;
   const ai = aiReviewConfigured();
+  const reader = await docReaderStatus(db);
+  const readerOn = reader.enabled && reader.keyReadable;
+  const canEdit = canWrite(user, "settings");
 
   const cnt = (rows: { n: number }[]) => Number(rows[0]?.n ?? 0);
   const [nUsers, nCustomers, nItems, nQuotes, nProjects, nEmails, lastRun] = await Promise.all([
@@ -56,6 +64,10 @@ export default async function SystemPage({ searchParams }: { searchParams: Promi
               { label: "Session signing secret", value: <Check ok={authSecret} yes="Set" no="Using the development default. Set AUTH_SECRET" /> },
               { label: "Enquiry webhook secret", value: <Check ok={leadHook} yes="Set, the website can send leads" no="Not set, so the website cannot send leads. Set LEADS_WEBHOOK_SECRET" /> },
               { label: "AI survey review", value: <Check ok={ai} yes="Configured" no="Not configured. Set ANTHROPIC_API_KEY" /> },
+              {
+                label: "Document reading (scans and photos)",
+                value: <Check ok={readerOn} yes="On, scans and photos can be read" no={reader.hasKey && !reader.enabled ? "Switched off" : "Not set up. Text PDFs still work"} />,
+              },
               { label: "Environment", value: deployEnvironment() },
               {
                 label: "Last agent run",
@@ -66,6 +78,7 @@ export default async function SystemPage({ searchParams }: { searchParams: Promi
             ]}
           />
         </SectionCard></div>
+        {canEdit && <DocReaderCard status={reader} />}
         <div data-help="system-data"><SectionCard title="Data" icon={Database} description="Record counts in this database.">
           <MetricStrip className="lg:grid-cols-3">
             <Metric label="Users" value={nUsers} />
@@ -78,5 +91,46 @@ export default async function SystemPage({ searchParams }: { searchParams: Promi
         </SectionCard></div>
       </div>
     </>
+  );
+}
+
+type ReaderStatus = Awaited<ReturnType<typeof docReaderStatus>>;
+
+/** Admin card: the Google Gemini key that reads scanned PDFs and photos (BOQ import and other imports). */
+function DocReaderCard({ status }: { status: ReaderStatus }) {
+  const keyHint = !status.hasKey ? "No key saved yet."
+    : status.keyReadable ? `Saved key ends in ${status.hint.replace(/^\W+/, "")}. Leave blank to keep it, or type a new key to replace it.`
+    : "A key is saved but cannot be read any more (the server's secret changed). Type the key again.";
+  return (
+    <SettingsForm action={saveDocReader} id="doc-reader" data-help="system-doc-reader" className="scroll-mt-24 space-y-4">
+      <FormSection title="Document reading (scans and photos)"
+        description="Reads BOQs and registers from scanned PDFs and phone photos. PDFs exported from Excel or AutoCAD are read without this.">
+        <Callout tone="info" title="How it works" className="sm:col-span-2">
+          Scans and photos are sent to Google (Gemini) to be read, and nothing is saved until the person checks the rows and confirms.
+          The cost is per page, charged by Google to the Google account that owns the key (see Google&apos;s Gemini API pricing).
+          Create a key at aistudio.google.com, under Get API key.
+        </Callout>
+        <label className="inline-flex items-center gap-2 text-sm text-ink sm:col-span-2" data-help="system-doc-reader-enabled">
+          <input type="checkbox" name="enabled" defaultChecked={status.enabled} className="icon-sm accent-brand-600" /> Read scans and photos
+        </label>
+        <Field label="API key" hint={keyHint}>
+          <Input data-help="system-doc-reader-key" name="apiKey" type="password" autoComplete="off" spellCheck={false} maxLength={200}
+            placeholder={status.keyReadable ? status.hint : "Paste the Gemini API key"} className="font-mono" />
+        </Field>
+        <Field label="Model" hint="gemini-2.5-flash is quick and low cost. Change it only if Google retires it.">
+          <Input data-help="system-doc-reader-model" name="model" maxLength={80} defaultValue={status.model} spellCheck={false} className="font-mono" />
+        </Field>
+        {status.hasKey && (
+          <label className="inline-flex items-center gap-2 text-sm text-ink sm:col-span-2">
+            <input type="checkbox" name="removeKey" className="icon-sm accent-brand-600" /> Remove the saved key
+          </label>
+        )}
+      </FormSection>
+      <FormFooter note={status.updatedAt ? `Last changed ${fmtDateTime(status.updatedAt)}.` : undefined}>
+        <SubmitButton variant="secondary" formAction={testDocReader} formNoValidate pendingText="Testing…" data-help="system-doc-reader-test"
+          title="Checks the key typed above, or the saved key, with Google. Reads no document and costs nothing">Test key</SubmitButton>
+        <SubmitButton data-help="system-doc-reader-save" pendingText="Saving…">Save</SubmitButton>
+      </FormFooter>
+    </SettingsForm>
   );
 }
