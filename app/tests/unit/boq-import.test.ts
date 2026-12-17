@@ -4,7 +4,7 @@ import { deflateRawSync } from "node:zlib";
 import ExcelJS from "exceljs";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
-  boqTotals, BOQ_MAX_ITEM_ROWS, cleanText, detectHeader, extractSizes, fileTypeProblem, historyKey, isSizeOnly, KNOWN_MAKES,
+  boqSourceKind, boqTotals, BOQ_MAX_ITEM_ROWS, fileSizeProblem, cleanText, detectHeader, extractSizes, fileTypeProblem, historyKey, isSizeOnly, KNOWN_MAKES,
   matchDescription, normaliseSize, parseBoqGrid, parseBoqSheets, parseCsv, parseNumberish, prepareDescription, prepareItem,
   scoreItem, summariseRows, supplyFromCost, workbookBytesProblem, worksheetToGrid,
   type BoqParseResult, type BoqSheet, type MatchItem, type WorksheetLike,
@@ -254,12 +254,26 @@ describe("parsing helpers", () => {
 
 // ---------------------------------------------------------------- file checks
 describe("file checks", () => {
-  it("accepts .xlsx and .csv, explains everything else", () => {
+  it("accepts .xlsx, .csv, PDFs and photos, explains everything else", () => {
     expect(fileTypeProblem("BOQ.xlsx")).toBeNull();
     expect(fileTypeProblem("boq.CSV")).toBeNull();
+    expect(fileTypeProblem("boq.pdf")).toBeNull();
+    expect(fileTypeProblem("IMG_0042.HEIC")).toBeNull();
+    expect(fileTypeProblem("photo", "image/jpeg")).toBeNull();
     expect(fileTypeProblem("boq.xlsm")).toMatch(/Macro-enabled/);
     expect(fileTypeProblem("boq.xls")).toMatch(/97-2003/);
-    expect(fileTypeProblem("boq.pdf")).toMatch(/\.xlsx/);
+    expect(fileTypeProblem("boq.docx")).toMatch(/\.xlsx/);
+    expect(boqSourceKind("a.csv")).toBe("sheet");
+    expect(boqSourceKind("a.pdf")).toBe("pdf");
+    expect(boqSourceKind("a.png")).toBe("photo");
+  });
+
+  it("allows 8 MB for spreadsheets and 20 MB for PDFs and photos", () => {
+    const MB = 1024 * 1024;
+    expect(fileSizeProblem("a.xlsx", "", 9 * MB)).toMatch(/8 MB/);
+    expect(fileSizeProblem("a.pdf", "", 9 * MB)).toBeNull();
+    expect(fileSizeProblem("a.jpg", "image/jpeg", 21 * MB)).toMatch(/20 MB/);
+    expect(fileSizeProblem("a.csv", "", 0)).toMatch(/empty/);
   });
 
   it("spots password-protected, corrupt and macro workbooks from their bytes", () => {

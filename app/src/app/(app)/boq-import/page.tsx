@@ -6,6 +6,7 @@ import { requireUser } from "@/lib/auth";
 import { todayIST } from "@/lib/format";
 import { getPricingSettings } from "@/lib/pricing";
 import { canSeeBuyingCost, canWrite } from "@/lib/rbac";
+import { docReaderConfigured } from "@/lib/doc-reader";
 import { EmptyState, Flash, LinkButton } from "@/components/ui";
 import { FormPage } from "@/components/patterns";
 import { BoqImport } from "./_components/boq-import";
@@ -18,7 +19,7 @@ type SP = { ok?: string; err?: string; customerId?: string };
 export default async function BoqImportPage({ searchParams }: { searchParams: Promise<SP> }) {
   const user = await requireUser("quotations", "boqImport");
   const sp = await searchParams;
-  const intro = "Upload the bill of quantities you received in Excel. We match each row to your items with the latest price and date, you check it, and a draft quotation is ready.";
+  const intro = "Upload the bill of quantities you received, in Excel, as a PDF or as a photo. We match each row to your items with the latest price and date, you check it, and a draft quotation is ready.";
   const back = { href: "/quotations", label: "Quotations" };
 
   if (!canWrite(user, "quotations")) {
@@ -34,9 +35,10 @@ export default async function BoqImportPage({ searchParams }: { searchParams: Pr
   const db = await getDb();
   const pricing = await getPricingSettings(db);
   const showCost = canSeeBuyingCost(user.role);
-  const [custs, catalog] = await Promise.all([
+  const [custs, catalog, docReaderReady] = await Promise.all([
     db.select({ id: customers.id, name: customers.name, city: customers.city }).from(customers).where(eq(customers.active, true)).orderBy(asc(customers.name)),
     loadImportCatalog(db, { withCost: showCost, markupPct: pricing.defaultMarkupPct }),
+    docReaderConfigured(db),
   ]);
   const wanted = Number(sp.customerId);
   const initialCustomerId = Number.isInteger(wanted) && custs.some((c) => c.id === wanted) ? wanted : null;
@@ -63,6 +65,7 @@ export default async function BoqImportPage({ searchParams }: { searchParams: Pr
       today={todayIST()}
       canTemplate={canWrite(user, "boq")}
       initialCustomerId={initialCustomerId}
+      docReaderReady={docReaderReady}
     />
   );
 }

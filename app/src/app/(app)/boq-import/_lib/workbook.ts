@@ -1,11 +1,17 @@
-/** Reads an uploaded BOQ file (.xlsx via exceljs, or .csv) into parsed sheets. Server only. Maintainer: Sirah Digital. */
+/**
+ * Reads an uploaded BOQ file into parsed sheets. Server only. Maintainer: Sirah Digital.
+ * .xlsx via exceljs, .csv as text, PDFs and photos through the document reader (src/lib/doc-reader.ts),
+ * which gives the same rows of cells, so every source goes through the same BOQ parser and review screen.
+ */
 import "server-only";
 import { inflateRawSync } from "node:zlib";
 import ExcelJS from "exceljs";
+import type { DB } from "@/db";
 import {
-  BOQ_MAX_FILE_BYTES, BOQ_MAX_SHEETS, BOQ_MAX_UNZIPPED_BYTES, fileTypeProblem, parseBoqSheets, parseCsv, workbookBytesProblem, worksheetToGrid,
-  type BoqParseResult, type Grid, type WorksheetLike,
+  BOQ_MAX_FILE_BYTES, BOQ_MAX_SHEETS, BOQ_MAX_UNZIPPED_BYTES, boqSourceKind, fileSizeProblem, fileTypeProblem, parseBoqSheets, parseCsv,
+  workbookBytesProblem, worksheetToGrid, type BoqParseResult, type Grid, type WorksheetLike,
 } from "@/lib/boq-import";
+import { DocReadError, docReaderConfigured, readTable, type ReadTableResult } from "@/lib/doc-reader";
 
 /** A problem with the file itself; the message is safe to show to the user. */
 export class BoqFileError extends Error {}
@@ -51,10 +57,13 @@ export function zipInflatesWithin(bytes: Uint8Array, budget: number): boolean {
  * Parses BOQ bytes. Formulas are never executed: exceljs only reads the results Excel cached in the file.
  * Hidden sheets are skipped with a warning.
  */
-export async function readBoqFile(name: string, bytes: Uint8Array): Promise<BoqParseResult> {
-  const typeProblem = fileTypeProblem(name);
+export async function readBoqFile(name: string, bytes: Uint8Array, opts: { mime?: string; db?: DB } = {}): Promise<BoqParseResult> {
+  const mime = opts.mime ?? "";
+  const typeProblem = fileTypeProblem(name, mime);
   if (typeProblem) throw new BoqFileError(typeProblem);
-  if (bytes.length === 0) throw new BoqFileError("The file is empty.");
+  const sizeProblem = fileSizeProblem(name, mime, bytes.length);
+  if (sizeProblem) throw new BoqFileError(sizeProblem);
+  if (boqSourceKind(name, mime) !== "sheet") return readBoqDocument(name, bytes, mime, opts.db);
   if (bytes.length > BOQ_MAX_FILE_BYTES) throw new BoqFileError("The file is larger than 8 MB. Remove pictures or extra sheets and try again.");
 
   if (/\.csv$/i.test(name)) {
@@ -94,4 +103,33 @@ export async function readBoqFile(name: string, bytes: Uint8Array): Promise<BoqP
   const result = parseBoqSheets(sheets);
   if (hidden.length) result.warnings.push(`Hidden sheet${hidden.length === 1 ? "" : "s"} skipped: ${hidden.join(", ")}.`);
   return result;
+}
+
+const BOQ_HINT = "a bill of quantities (BOQ) for fire-fighting, fire-alarm or fire-safety work, with item descriptions, units and quantities";
+
+/**
+ * PDF or photo: read the table with the document reader, then parse it like a one-sheet workbook.
+ * When a text PDF gives no BOQ rows (odd layout) and the AI reader is set up, it tries once more with the AI reader.
+ */
+async function readBoqDocument(name: string, bytes: Uint8Array, mime: string, db?: DB): Promise<BoqParseResult> {
+  const sheetName = name.replace(/\.[a-z0-9]+$/i, "").slice(0, 60) || "Document";
+  const read = (mode: "auto" | "ai") => readTable({ bytes, mime, name }, { hint: BOQ_HINT, mode, db });
+  const parse = (r: ReadTableResult) => parseBoqSheets([{ name: sheetName, grid: r.rows }]);
+  const hasItems = (p: BoqParseResult) => p.sheets.some((s) => s.rows.some((r) => r.kind === "item"));
+  try {
+    let r = await read("auto");
+    let parsed = parse(r);
+    if (r.source === "text-pdf" && !hasItems(parsed) && db && (await docReaderConfigured(db))) {
+      r = await read("ai");
+      parsed = parse(r);
+    }
+    parsed.warnings.push(...(r.warnings ?? []));
+    if (r.source === "ai") {
+      parsed.warnings.unshift("This BOQ was read from a scan or photo. Check the quantities and descriptions against the original before you create the quotation.");
+    }
+    return parsed;
+  } catch (e) {
+    if (e instanceof DocReadError) throw new BoqFileError(e.message);
+    throw e;
+  }
 }

@@ -1,10 +1,10 @@
 "use client";
 /** Upload step of the consultant BOQ import (step 1 of 2). After a successful analysis it shows the review screen. */
-import { startTransition, useActionState, useState, type ReactNode } from "react";
-import { FileSpreadsheet, ListChecks, Upload, WandSparkles } from "lucide-react";
+import { startTransition, useActionState, useRef, useState, type ReactNode } from "react";
+import { Camera, FileSpreadsheet, ListChecks, Upload, WandSparkles } from "lucide-react";
 import { Button, Field, Input } from "@/components/ui";
 import { Callout, FormFooter, FormPage, FormSection, SectionCard } from "@/components/patterns";
-import { BOQ_MAX_FILE_BYTES, fileTypeProblem } from "@/lib/boq-import";
+import { boqSourceKind, fileSizeProblem, fileTypeProblem } from "@/lib/boq-import";
 import { analyseBoq } from "../actions";
 import type { AnalyseState, ImportCatalogItem } from "../_lib/types";
 import { BoqReview } from "./boq-review";
@@ -25,7 +25,11 @@ export type BoqImportProps = {
   today: string;
   canTemplate: boolean;
   initialCustomerId: number | null;
+  /** an admin has saved the document reading key, so scans and photos can be read */
+  docReaderReady: boolean;
 };
+
+const ACCEPT = ".xlsx,.csv,.pdf,image/*,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv,application/pdf";
 
 export function BoqImport(props: BoqImportProps) {
   const [state, formAction, pending] = useActionState(analyseBoq, INITIAL);
@@ -33,8 +37,22 @@ export function BoqImport(props: BoqImportProps) {
   const [customerId, setCustomerId] = useState<number | null>(props.initialCustomerId);
   const [projectName, setProjectName] = useState("");
   const [siteLocation, setSiteLocation] = useState("");
-  const [file, setFile] = useState<{ name: string; size: number } | null>(null);
+  const [file, setFile] = useState<{ name: string; size: number; kind: "sheet" | "pdf" | "photo" } | null>(null);
   const [fileError, setFileError] = useState<string | null>(null);
+  // the chosen file, from either the file picker or the camera button; sent with the form on submit
+  const chosen = useRef<File | null>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
+
+  const choose = (f: File | undefined, input: HTMLInputElement) => {
+    if (!f) { chosen.current = null; setFile(null); setFileError(null); return; }
+    const problem = fileTypeProblem(f.name, f.type) ?? fileSizeProblem(f.name, f.type, f.size);
+    setFileError(problem);
+    chosen.current = problem ? null : f;
+    setFile(problem ? null : { name: f.name || "Photo", size: f.size, kind: boqSourceKind(f.name, f.type) ?? "sheet" });
+    if (problem) input.value = "";
+    // a photo from the camera button replaces whatever the file picker held
+    if (input !== fileInput.current && fileInput.current) fileInput.current.value = "";
+  };
 
   if (state.status === "ok" && state.token !== dismissed) {
     return (
@@ -67,10 +85,11 @@ export function BoqImport(props: BoqImportProps) {
             e.preventDefault();
             if (!ready || pending) return;
             const fd = new FormData(e.currentTarget);
+            if (chosen.current) fd.set("file", chosen.current, chosen.current.name || "photo.jpg");
             startTransition(() => formAction(fd));
           }}
         >
-          <FormSection title="Upload the consultant's BOQ" description="Excel (.xlsx) or CSV, up to 8 MB.">
+          <FormSection title="Upload the consultant's BOQ" description="Excel (.xlsx) or CSV up to 8 MB, or a PDF or photo of the BOQ up to 20 MB.">
             <Field label="Customer" required className="sm:col-span-2" hint="The quotation is made out to this customer">
               <div data-help="boq-import-customer"><CustomerPicker customers={props.customers} value={customerId} onChange={setCustomerId} /></div>
             </Field>
@@ -80,23 +99,36 @@ export function BoqImport(props: BoqImportProps) {
             <Field label="Site location">
               <Input name="siteLocation" maxLength={200} value={siteLocation} onChange={(e) => setSiteLocation(e.target.value)} placeholder="For example: SIPCOT Phase II, Hosur" />
             </Field>
-            <Field label="BOQ file" required className="sm:col-span-2" hint="All sheets are read. Formulas are not run; we read the values Excel saved.">
-              <Input
-                data-help="boq-import-file"
-                name="file"
-                type="file"
-                required
-                accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv"
-                className="file:mr-3 file:rounded-md file:border-0 file:bg-muted file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-ink"
-                onChange={(e) => {
-                  const f = e.target.files?.[0];
-                  if (!f) { setFile(null); setFileError(null); return; }
-                  const problem = fileTypeProblem(f.name) ?? (f.size > BOQ_MAX_FILE_BYTES ? "The file is larger than 8 MB. Remove pictures or extra sheets and try again." : f.size === 0 ? "The file is empty." : null);
-                  setFileError(problem);
-                  setFile(problem ? null : { name: f.name, size: f.size });
-                  if (problem) e.target.value = "";
-                }}
-              />
+            <Field label="BOQ file" required className="sm:col-span-2"
+              hint={props.docReaderReady
+                ? "Every Excel sheet is read (formulas are not run; we read the values Excel saved). PDFs and photos are read into the same rows for you to check."
+                : "Every Excel sheet is read. PDFs exported from Excel or AutoCAD work too. Scans and photos need the document reading key, which an admin adds in Settings, System."}>
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                <Input
+                  ref={fileInput}
+                  data-help="boq-import-file"
+                  name="file"
+                  type="file"
+                  required={!file}
+                  accept={ACCEPT}
+                  className="min-w-0 flex-1 file:mr-3 file:rounded-md file:border-0 file:bg-muted file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-ink"
+                  onChange={(e) => choose(e.target.files?.[0], e.target)}
+                />
+                <label data-help="boq-import-photo"
+                  className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-line bg-surface px-3 py-2 text-sm font-medium text-ink hover:bg-muted focus-within:ring-3 focus-within:ring-brand-500/30">
+                  <Camera className="icon-sm" aria-hidden />
+                  Take a photo
+                  <input type="file" accept="image/*" capture="environment" className="sr-only" onChange={(e) => choose(e.target.files?.[0], e.target)} />
+                </label>
+              </div>
+              {file && file.kind !== "sheet" && (
+                <p className="mt-1.5 text-caption text-ink-soft">
+                  {file.kind === "photo" ? `Photo chosen: ${file.name}. ` : `PDF chosen: ${file.name}. `}
+                  {file.kind === "photo" && !props.docReaderReady
+                    ? "Photos can only be read once an admin adds the document reading key in Settings, System."
+                    : "Reading can take up to a minute for scans and photos."}
+                </p>
+              )}
             </Field>
             {error && (
               <div id="boq-upload-error" className="sm:col-span-2">
@@ -107,7 +139,7 @@ export function BoqImport(props: BoqImportProps) {
           <FormFooter cancelHref="/quotations" note={!ready && !pending ? "Choose a customer and a file to continue." : undefined}>
             <Button type="submit" disabled={!ready || pending} data-help="boq-import-read">
               <FileSpreadsheet className="icon-sm" aria-hidden />
-              {pending ? "Reading the BOQ…" : "Read BOQ and match items"}
+              {pending ? (file && file.kind !== "sheet" ? "Reading the document…" : "Reading the BOQ…") : "Read BOQ and match items"}
             </Button>
           </FormFooter>
         </form>
@@ -115,7 +147,7 @@ export function BoqImport(props: BoqImportProps) {
         <div data-help="boq-import-how"><SectionCard title="How it works" className="h-fit">
           <ol className="space-y-4">
             <Step n={1} icon={Upload} title="Upload the BOQ">
-              Use the Excel file exactly as the customer or consultant sent it. Every sheet is read, with its sections and BOQ refs.
+              Use the Excel file exactly as the customer or consultant sent it. Every sheet is read, with its sections and BOQ refs. A PDF or a clear photo of the BOQ works too.
             </Step>
             <Step n={2} icon={WandSparkles} title="Check the matches">
               Each row is matched to an item in your catalogue with the latest purchase price and date. Matched rows are ready, rows marked &ldquo;Check&rdquo; need a quick look, and rows with no match are priced by hand.

@@ -1476,6 +1476,25 @@ export const projectsServiceAdminScreens: HelpScreen[] = [
           look("system-data", "Emails in outbox counts every email queued."),
         ],
       },
+      {
+        id: "settings-doc-reader",
+        title: "Turn on reading of scans and photos",
+        summary: "Add the Google Gemini key so staff can import BOQs and registers from scanned PDFs and phone photos.",
+        roles: ADMIN,
+        captureAs: "admin",
+        capturePath: "/settings/system",
+        steps: [
+          click("settings-tab-system", "Open System."),
+          look("system-doc-reader-key", "Paste the API key you created at aistudio.google.com."),
+          look("system-doc-reader-model", "Leave the model as gemini-2.5-flash unless Sirah Digital tells you otherwise."),
+          click("system-doc-reader-test", "Click Test key to check it with Google. It reads no document."),
+          click("system-doc-reader-save", "Click Save. Scans and photos can now be read."),
+        ],
+        tips: [
+          "Documents are sent to Google to be read. Google charges per page to the account that owns the key.",
+          "Only the last 4 characters of the key are ever shown again. Untick Read scans and photos to pause it.",
+        ],
+      },
     ],
   },
   {

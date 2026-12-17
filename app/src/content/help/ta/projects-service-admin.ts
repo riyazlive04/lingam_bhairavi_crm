@@ -105,7 +105,7 @@ export const taProjectsServiceAdmin: HelpTranslations = {
     },
     "/settings/system": {
       "title": "System",
-      "intro": "Email, database, காலை agents set up ஆகியிருக்கிறதா, எவ்வளவு data சேமிக்கப்பட்டுள்ளது."
+      "intro": "Email, database, காலை agents set up ஆகியிருக்கிறதா, எவ்வளவு data சேமிக்கப்பட்டுள்ளது, scan மற்றும் photo படிக்கும் key."
     },
     "/settings/audit": {
       "title": "Audit log",
@@ -1042,6 +1042,21 @@ export const taProjectsServiceAdmin: HelpTranslations = {
         "Email “Configured, emails are sent” என்று காட்ட வேண்டும்.",
         "இல்லையென்றால், mail server-ஐ set up செய்ய Sirah Digital-இடம் கேளுங்கள்.",
         "“Emails in outbox” queue ஆன ஒவ்வொரு Email-ஐயும் எண்ணும்."
+      ]
+    },
+    "settings-doc-reader": {
+      "title": "Scan மற்றும் photo படிப்பதை on செய்யுங்கள்",
+      "summary": "Scan செய்த PDF மற்றும் phone photo-வில் இருந்து staff BOQ, register-களை Import செய்ய Google Gemini key-ஐ சேர்க்கவும்.",
+      "steps": [
+        "“System” திறங்கள்.",
+        "aistudio.google.com-ல் நீங்கள் உருவாக்கிய API key-ஐ paste செய்யுங்கள்.",
+        "Sirah Digital வேறு சொல்லாத வரை model-ஐ gemini-2.5-flash என்றே விடுங்கள்.",
+        "Google-உடன் சரிபார்க்க “Test key” கிளிக் செய்யுங்கள். இது எந்த document-ஐயும் படிக்காது.",
+        "“Save” கிளிக் செய்யுங்கள். இனி scan மற்றும் photo-க்களை படிக்க முடியும்."
+      ],
+      "tips": [
+        "Document-கள் படிப்பதற்காக Google-க்கு அனுப்பப்படும். Key-க்கு சொந்தமான Google account-க்கு page வாரியாக Google கட்டணம் வசூலிக்கும்.",
+        "Key-ன் கடைசி 4 எழுத்துகள் மட்டுமே மீண்டும் காட்டப்படும். தற்காலிகமாக நிறுத்த “Read scans and photos” untick செய்யுங்கள்."
       ]
     },
     "settings-audit-record": {
