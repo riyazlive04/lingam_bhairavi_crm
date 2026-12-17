@@ -24,7 +24,9 @@ const nextConfig: NextConfig = {
   // A second `next dev` (screenshots on a fresh demo DB) needs its own build folder.
   distDir: process.env.NEXT_DIST_DIR || ".next",
   // PGlite ships WASM + data files; keep it external so its assets resolve at runtime.
-  serverExternalPackages: ["@electric-sql/pglite", "exceljs", "nodemailer"],
+  serverExternalPackages: ["@electric-sql/pglite", "exceljs", "nodemailer", "pg"],
+  // Self-hosting (deploy/Dockerfile): a standalone server bundle with only the files it needs. Vercel ignores this.
+  ...(process.env.BUILD_STANDALONE === "1" ? { output: "standalone" as const } : {}),
   outputFileTracingIncludes: {
     "/**": ["./node_modules/@electric-sql/pglite/dist/**/*.{wasm,data}"],
   },

@@ -1,7 +1,8 @@
 /**
  * Database access. Maintainer: Sirah Digital.
  *
- * - Production: Neon serverless Postgres when DATABASE_URL is set.
+ * - Production: Neon serverless Postgres when DATABASE_URL points at Neon; any other DATABASE_URL (self-hosted
+ *   Supabase on the VPS, see deploy/) uses node-postgres. DB_DRIVER=neon|pg overrides the guess.
  * - Local / demo: embedded PGlite (Postgres compiled to WASM). Data dir: PGLITE_DIR or ./.data/pglite
  *   (on Vercel without DATABASE_URL it uses /tmp, i.e. an ephemeral demo database that re-seeds on cold start).
  *
@@ -10,6 +11,7 @@
 import "server-only";
 import * as schema from "./schema";
 import { MIGRATIONS } from "./migrations.generated";
+import { databaseDriver } from "@/lib/deploy-env";
 import type { PgliteDatabase } from "drizzle-orm/pglite";
 
 export type DB = PgliteDatabase<typeof schema>;
@@ -27,7 +29,30 @@ export function isDemoDatabase() {
 }
 
 async function connect(): Promise<{ db: DB; exec: RawExec; query: RawQuery; session: OnOneConnection }> {
-  if (process.env.DATABASE_URL) {
+  const driver = databaseDriver(process.env.DATABASE_URL);
+  if (driver === "pg") {
+    // Self-hosted Postgres (Supabase on the VPS, or any standard server): node-postgres over TCP
+    const { Pool } = await import("pg");
+    const { drizzle } = await import("drizzle-orm/node-postgres");
+    const ssl = /sslmode=(require|verify-full|verify-ca)/.test(process.env.DATABASE_URL!) ? { rejectUnauthorized: false } : undefined;
+    const pool = new Pool({ connectionString: process.env.DATABASE_URL, max: Number(process.env.DB_POOL_MAX) || 10, ssl });
+    pool.on("error", (e) => console.error("[db] idle client error", e));
+    const db = drizzle(pool, { schema }) as unknown as DB;
+    return {
+      db,
+      exec: async (sql) => { await pool.query(sql); },
+      query: async (sql, params) => { const r = await pool.query(sql, params as unknown[]); return { rows: r.rows }; },
+      session: async (fn) => {
+        const client = await pool.connect();
+        try {
+          return await fn(async (sql) => { await client.query(sql); }, async (sql, params) => ({ rows: (await client.query(sql, params as unknown[])).rows }));
+        } finally {
+          client.release();
+        }
+      },
+    };
+  }
+  if (driver === "neon") {
     const { Pool, neonConfig } = await import("@neondatabase/serverless");
     if (typeof WebSocket !== "undefined") neonConfig.webSocketConstructor = WebSocket;
     const { drizzle } = await import("drizzle-orm/neon-serverless");

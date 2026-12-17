@@ -1,4 +1,5 @@
 import { count, desc } from "drizzle-orm";
+import { deployEnvironment } from "@/lib/deploy-env";
 import { Database, Settings2 } from "lucide-react";
 import { getDb, isDemoDatabase } from "@/db";
 import { agentRuns, customers, emailOutbox, items, projects, quotations, users } from "@/db/schema";
@@ -55,7 +56,7 @@ export default async function SystemPage({ searchParams }: { searchParams: Promi
               { label: "Session signing secret", value: <Check ok={authSecret} yes="Set" no="Using the development default. Set AUTH_SECRET" /> },
               { label: "Enquiry webhook secret", value: <Check ok={leadHook} yes="Set, the website can send leads" no="Not set, so the website cannot send leads. Set LEADS_WEBHOOK_SECRET" /> },
               { label: "AI survey review", value: <Check ok={ai} yes="Configured" no="Not configured. Set ANTHROPIC_API_KEY" /> },
-              { label: "Environment", value: process.env.VERCEL_ENV ?? process.env.NODE_ENV ?? "unknown" },
+              { label: "Environment", value: deployEnvironment() },
               {
                 label: "Last agent run",
                 value: lastRun[0]

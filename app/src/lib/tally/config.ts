@@ -6,6 +6,7 @@
  * from AUTH_SECRET, and are never sent back to the browser in full (see maskSecret).
  */
 import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import { isLiveDeployment } from "../deploy-env";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 import type { DB } from "@/db";
@@ -150,7 +151,7 @@ export async function saveTallyConfig(db: DB, cfg: TallyConfig): Promise<void> {
 function rootSecret(): string {
   const s = process.env.AUTH_SECRET;
   if (s && s.length >= 32) return s;
-  if (process.env.VERCEL_ENV === "production" || process.env.VERCEL_ENV === "preview") throw new Error("AUTH_SECRET must be set");
+  if (isLiveDeployment()) throw new Error("AUTH_SECRET must be set");
   return "dev-only-insecure-secret-change-me-0123456789";
 }
 const key = (purpose: string) => createHash("sha256").update(`${purpose}:${rootSecret()}`).digest();

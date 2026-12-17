@@ -27,5 +27,5 @@ export async function middleware(req: NextRequest) {
 export const config = {
   // everything except login, auth API, cron API, the lead webhook (own bearer secret), the public quotation
   // verification page (v5: /verify/<token>, no login, unguessable token), the Tally Connector API (v6, own key), static assets
-  matcher: ["/((?!login|forbidden|api/auth|api/cron|api/leads/webhook|api/tally-agent/|verify/|_next/static|_next/image|favicon.ico|robots.txt).*)"],
+  matcher: ["/((?!login|forbidden|api/auth|api/cron|api/health|api/leads/webhook|api/tally-agent/|verify/|_next/static|_next/image|favicon.ico|robots.txt).*)"],
 };

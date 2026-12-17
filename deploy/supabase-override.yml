@@ -1,0 +1,11 @@
+# Added to /opt/supabase as docker-compose.lbe.yml by setup-vps.sh.
+# Docker publishes ports past the firewall, so Supabase's gateway (Studio, REST) and pooler listen on this
+# server only. Open Studio through an SSH tunnel: ssh -L 8000:127.0.0.1:8000 root@SERVER, then http://localhost:8000
+services:
+  api-gw:
+    ports: !override
+      - "127.0.0.1:8000:8000/tcp"
+  supavisor:
+    ports: !override
+      - "127.0.0.1:5432:5432"
+      - "127.0.0.1:6543:6543"

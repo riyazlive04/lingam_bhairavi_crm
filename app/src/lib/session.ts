@@ -1,5 +1,6 @@
 /** JWT session token helpers, edge-safe (used by middleware and server). Maintainer: Sirah Digital. */
 import { SignJWT, jwtVerify } from "jose";
+import { isLiveDeployment } from "./deploy-env";
 import type { Role } from "./constants";
 import { parseOverrides, type AccessOverrides } from "./rbac";
 
@@ -23,7 +24,7 @@ function secret() {
   const s = process.env.AUTH_SECRET;
   if (!s || s.length < 32) {
     // Fail closed on every internet-reachable deployment (production AND preview): the fallback below is public in source.
-    if (process.env.VERCEL_ENV === "production" || process.env.VERCEL_ENV === "preview") {
+    if (isLiveDeployment()) {
       throw new Error("AUTH_SECRET (>=32 chars) must be set for this deployment");
     }
     return new TextEncoder().encode("dev-only-insecure-secret-change-me-0123456789");

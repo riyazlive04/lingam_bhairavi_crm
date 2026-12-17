@@ -18,3 +18,7 @@ work/proposal.txt
 
 # Client-supplied documents (WhatsApp); never committed
 Report_by_clients/
+
+# server settings (secrets)
+deploy/.env
+!deploy/.env.example

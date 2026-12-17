@@ -6,6 +6,7 @@
  * Maintainer: Sirah Digital.
  */
 import "server-only";
+import { deployCommit, deployEnvironment } from "../deploy-env";
 import bcrypt from "bcryptjs";
 import { and, desc, eq, gte, inArray } from "drizzle-orm";
 import { isDemoDatabase, type DB } from "@/db";
@@ -110,7 +111,7 @@ export async function collectSecurityFindings(db: DB, params: Params, now = new 
     cronSecret: !!process.env.CRON_SECRET,
     smtp: smtpConfigured(),
   }));
-  findings.push(versionFinding({ version: pkg.version, commit: process.env.VERCEL_GIT_COMMIT_SHA ?? null, environment: process.env.VERCEL_ENV ?? null }));
+  findings.push(versionFinding({ version: pkg.version, commit: deployCommit(), environment: deployEnvironment() }));
   return findings;
 }
 
