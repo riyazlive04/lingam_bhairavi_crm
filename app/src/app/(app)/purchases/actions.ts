@@ -9,9 +9,10 @@ import { items, projects, purchaseInvoiceLines, purchaseInvoices, purchaseOrderL
 import { requireWrite } from "@/lib/auth";
 import { audit } from "@/lib/audit";
 import { PAYMENT_MODES } from "@/lib/constants";
-import { round2, todayIST } from "@/lib/format";
+import { fmtDate, round2, todayIST } from "@/lib/format";
 import { PO_STATUS_LABEL, isPoStatus } from "@/lib/purchase-orders";
 import { PurchaseError, computePurchaseTotals, duplicateInvoiceNo, lineAmount, postPurchaseInvoice, postSummary, recordPurchasePayment } from "@/lib/purchasing";
+import { findTallyPurchaseDuplicates, pulledPurchaseWithSameNo, tallyDuplicateConfirmed, tallyDuplicateMessage } from "@/lib/tally-duplicates";
 
 const dateStr = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Invalid date");
 const lineSchema = z.object({
@@ -47,7 +48,11 @@ async function auditPoReceipts(db: Awaited<ReturnType<typeof getDb>>, userId: nu
   for (const p of pos) await audit(db, userId, "update", "purchase_order", p.poId, { received: true, purchaseInvoiceId: invoiceId, status: p.status, statusChanged: p.changed });
 }
 
-type Parsed = { header: z.infer<typeof headerSchema>; lines: z.infer<typeof lineSchema>[] };
+type Parsed = {
+  header: z.infer<typeof headerSchema>; lines: z.infer<typeof lineSchema>[];
+  /** ids of Tally-pulled bills the user chose to save past in the popup (for the audit entry) */
+  tallyDuplicateConfirmed?: number[];
+};
 
 async function parseAndValidate(fd: FormData, exceptId?: number): Promise<Parsed> {
   const header = headerSchema.parse({
@@ -98,14 +103,21 @@ async function parseAndValidate(fd: FormData, exceptId?: number): Promise<Parsed
     for (const l of lines) l.poLineId = null;
   }
   if (await duplicateInvoiceNo(db, header.vendorId, header.invoiceNo, exceptId)) {
+    const fromTally = await pulledPurchaseWithSameNo(db, header.vendorId, header.invoiceNo, exceptId);
+    if (fromTally) throw new PurchaseError(`Bill ${fromTally.invoiceNo} from this vendor was already brought in from Tally on ${fmtDate(fromTally.broughtInOn)}; open it instead`);
     throw new PurchaseError(`Invoice ${header.invoiceNo} from this vendor is already entered`);
   }
+  // a near match on a bill brought in from Tally (number written differently, or same total and close date) needs the popup's "Save anyway"
+  const tallyDups = await findTallyPurchaseDuplicates(db, {
+    vendorId: header.vendorId, invoiceNo: header.invoiceNo, invoiceDate: header.invoiceDate, total: computePurchaseTotals(lines).total, exceptId,
+  });
+  if (tallyDups.length && !tallyDuplicateConfirmed(fd)) throw new PurchaseError(tallyDuplicateMessage("purchase", tallyDups));
   if (!header.dueDate) {
     const d = new Date(header.invoiceDate + "T00:00:00Z");
     d.setUTCDate(d.getUTCDate() + v.terms);
     header.dueDate = d.toISOString().slice(0, 10);
   }
-  return { header, lines };
+  return { header, lines, tallyDuplicateConfirmed: tallyDups.length ? tallyDups.map((d) => d.id) : undefined };
 }
 
 function lineRows(invoiceId: number, lines: Parsed["lines"]) {
@@ -121,7 +133,7 @@ export async function createPurchase(fd: FormData) {
   let target: string;
   let id: number | null = null;
   try {
-    const { header, lines } = await parseAndValidate(fd);
+    const { header, lines, tallyDuplicateConfirmed: tallyConfirmed } = await parseAndValidate(fd);
     const db = await getDb();
     const totals = computePurchaseTotals(lines);
     id = await db.transaction(async (tx) => {
@@ -134,7 +146,7 @@ export async function createPurchase(fd: FormData) {
       return inv.id;
     });
     await audit(db, user.id, "create", "purchase_invoice", id, { invoiceNo: header.invoiceNo, vendorId: header.vendorId, total: totals.total, purchaseOrderId: header.purchaseOrderId,
-      freightAmount: header.freightAmount, handlingAmount: header.handlingAmount, nonRecoverableTaxAmount: header.nonRecoverableTaxAmount });
+      freightAmount: header.freightAmount, handlingAmount: header.handlingAmount, nonRecoverableTaxAmount: header.nonRecoverableTaxAmount, tallyDuplicateConfirmed: tallyConfirmed });
     if (header.intent === "post") {
       try {
         const r = await postPurchaseInvoice(db, id, user.id);
@@ -163,7 +175,7 @@ export async function updatePurchase(invoiceId: number, fd: FormData) {
   const user = await requireWrite("purchases");
   let target: string;
   try {
-    const { header, lines } = await parseAndValidate(fd, invoiceId);
+    const { header, lines, tallyDuplicateConfirmed: tallyConfirmed } = await parseAndValidate(fd, invoiceId);
     const db = await getDb();
     const totals = computePurchaseTotals(lines);
     await db.transaction(async (tx) => {
@@ -177,7 +189,7 @@ export async function updatePurchase(invoiceId: number, fd: FormData) {
       await tx.insert(purchaseInvoiceLines).values(lineRows(invoiceId, lines));
     });
     await audit(db, user.id, "update", "purchase_invoice", invoiceId, { invoiceNo: header.invoiceNo, total: totals.total,
-      freightAmount: header.freightAmount, handlingAmount: header.handlingAmount, nonRecoverableTaxAmount: header.nonRecoverableTaxAmount });
+      freightAmount: header.freightAmount, handlingAmount: header.handlingAmount, nonRecoverableTaxAmount: header.nonRecoverableTaxAmount, tallyDuplicateConfirmed: tallyConfirmed });
     if (header.intent === "post") {
       try {
         const r = await postPurchaseInvoice(db, invoiceId, user.id);

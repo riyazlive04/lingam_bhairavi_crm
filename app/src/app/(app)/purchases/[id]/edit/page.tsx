@@ -34,6 +34,7 @@ export default async function EditPurchasePage({ params, searchParams }: { param
       notices={sp.err ? <Flash err={sp.err} /> : undefined}>
       <PurchaseForm
         editing
+        invoiceId={inv.id}
         action={updatePurchase.bind(null, inv.id)}
         vendors={data.vendors.filter((v) => v.active || v.id === inv.vendorId)}
         projects={data.projects}
