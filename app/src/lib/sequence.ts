@@ -10,6 +10,8 @@ const PREFIX: Record<string, string> = {
   purchase_order: "LBE/PO", sales_return: "LBE/CN", purchase_return: "LBE/DN", amc: "LBE/AMC", service_call: "LBE/SC", receipt: "LBE/RCPT", lead: "LBE/LD", site_survey: "LBE/SS",
   // v8: cash bills (a bill of supply in LBE's own cash bill format) and fire fighting training reports
   cash_bill: "LBE/CB", training_report: "LBE/TR",
+  // v8: proforma invoice (not a tax invoice) raised after order acceptance
+  proforma: "LBE/PI",
 };
 
 export async function nextSeq(db: DB, key: string): Promise<number> {

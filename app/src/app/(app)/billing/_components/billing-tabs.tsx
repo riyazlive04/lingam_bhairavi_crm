@@ -5,6 +5,7 @@ import { canOpen } from "@/lib/rbac";
 const TABS = [
   { id: "overview", href: "/billing", label: "Overview" },
   { id: "invoices", href: "/billing/invoices", label: "Invoices" },
+  { id: "proformas", href: "/billing/proformas", label: "Proformas" },
   { id: "receivables", href: "/billing/receivables", label: "Receivables" },
   { id: "payables", href: "/billing/payables", label: "Payables" },
   { id: "payments", href: "/billing/payments", label: "Payments" },

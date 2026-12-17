@@ -1386,3 +1386,57 @@ export const trainingAttendees = pgTable("training_attendees", {
   /** phone number or ID number, as the customer's list gives it */
   phone: varchar("phone", { length: 60 }),
 }, (t) => [index("tra_report_idx").on(t.reportId, t.sortOrder)]);
+
+// ---------------------------------------------------------------- v8 proforma invoice (migration 0023)
+/**
+ * Proforma invoice raised by Accounts after an order is accepted, usually to collect an advance before supply.
+ * NOT a tax invoice: its own table, so it never counts in receivables, outstanding, GST reports, P&L, reminders or Tally.
+ */
+export const proformaInvoices = pgTable("proforma_invoices", {
+  id: serial("id").primaryKey(),
+  /** lbe | chakraa, from the order */
+  company: varchar("company", { length: 12 }).default("lbe").notNull(),
+  /** LBE/PI/2026-27/0001 (Chakraa: CF/PI/...) */
+  number: varchar("number", { length: 40 }).notNull(),
+  orderId: integer("order_id").notNull(),
+  customerId: integer("customer_id").notNull(),
+  proformaDate: date("proforma_date").notNull(),
+  validUntil: date("valid_until"),
+  /** full = the lines as priced | percent = an advance of billPct % of the lines' value */
+  billMode: varchar("bill_mode", { length: 10 }).default("full").notNull(),
+  billPct: doublePrecision("bill_pct"),
+  /** buyer in the company's state (CGST + SGST) or not (IGST), worked out when raised */
+  intraState: boolean("intra_state").default(true).notNull(),
+  /** value of the lines before GST (the full order value the percentage is taken from) */
+  orderValue: doublePrecision("order_value").default(0).notNull(),
+  /** billed amount before GST, its GST and the total */
+  subtotal: doublePrecision("subtotal").default(0).notNull(),
+  taxAmount: doublePrecision("tax_amount").default(0).notNull(),
+  total: doublePrecision("total").default(0).notNull(),
+  notes: text("notes"),
+  terms: text("terms"),
+  /** issued | cancelled | converted */
+  status: varchar("status", { length: 20 }).default("issued").notNull(),
+  cancelReason: text("cancel_reason"),
+  cancelledBy: integer("cancelled_by"),
+  cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
+  /** the tax invoice this proforma was converted into (optional) */
+  salesInvoiceId: integer("sales_invoice_id"),
+  createdBy: integer("created_by"),
+  createdAt: ts(),
+}, (t) => [uniqueIndex("pi_number_uq").on(t.number), index("pi_order_idx").on(t.orderId), index("pi_customer_idx").on(t.customerId)]);
+
+export const proformaInvoiceLines = pgTable("proforma_invoice_lines", {
+  id: serial("id").primaryKey(),
+  proformaId: integer("proforma_id").notNull().references(() => proformaInvoices.id, { onDelete: "cascade" }),
+  sortOrder: integer("sort_order").default(0).notNull(),
+  orderLineId: integer("order_line_id"),
+  itemId: integer("item_id"),
+  description: text("description").notNull(),
+  hsn: varchar("hsn", { length: 20 }),
+  qty: doublePrecision("qty").notNull(),
+  unit: varchar("unit", { length: 20 }),
+  rate: doublePrecision("rate").notNull(),
+  gstRate: doublePrecision("gst_rate").default(18).notNull(),
+  amount: doublePrecision("amount").notNull(),
+}, (t) => [index("pil_proforma_idx").on(t.proformaId, t.sortOrder)]);
