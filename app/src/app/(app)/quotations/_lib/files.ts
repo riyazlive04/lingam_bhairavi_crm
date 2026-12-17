@@ -51,3 +51,8 @@ export async function readQuoteFile(db: DB, quotationId: number, fileId: number)
     .from(quotationFiles).where(and(eq(quotationFiles.id, fileId), eq(quotationFiles.quotationId, quotationId)));
   return f ?? null;
 }
+
+/** v6: a won or lost quotation's sketches are part of the record: no new files, and only the owner (admin) may remove one. */
+export function quoteFilesLocked(status: string): boolean {
+  return status === "won" || status === "lost";
+}

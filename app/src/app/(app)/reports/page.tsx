@@ -12,6 +12,8 @@ import {
   type CustomerProfit, type ItemMargin, type OrderPnl, type PnlReport, type ProjectProfit,
 } from "@/lib/reports";
 import { quotedVsActual, type QuotedVsActualRow } from "@/lib/estimate-data";
+import { lossReport, type LossRow, type LossSummary } from "@/lib/loss-report";
+import { LOST_CATEGORY_LABEL } from "@/lib/lost-reasons";
 import { EmptyState, Flash, Select, buttonClass, cx } from "@/components/ui";
 import {
   BarChart, Callout, ListEmpty, ListFilters, ListPage, Metric, MetricStrip, ProgressBar, ResponsiveTable, SectionCard, StatusPill, Tabs, statusLabel,
@@ -57,6 +59,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   else if (p.tab === "projects") view = projectsView(await projectProfitability(db, { status: p.status }), p);
   else if (p.tab === "customers") view = customersView(await customerProfitability(db, { q: p.q }), p, canRead(user.role, "customers"));
   else if (p.tab === "quoted") view = quotedView(await quotedVsActual(db, { q: p.q }), p, canRead(user.role, "quotations"));
+  else if (p.tab === "losses") view = lossesView(await lossReport(db, p.range), p, today, canRead(user.role, "quotations"), canRead(user.role, "leads"));
   else view = itemsView(await itemMargins(db, { q: p.q, system: p.system, today, onlyFlagged: p.flagged }), p);
 
   return (
@@ -438,6 +441,77 @@ function quotedView(rows: QuotedVsActualRow[], p: ReportParams, canQuotes: boole
           Gap is actual minus estimated, in percentage points. Jobs still running show the result so far.
         </Footnote>
       </>
+    ),
+  };
+}
+
+// ------------------------------------------------------------------------------------------------ g) lost business (REQ-077)
+function lossesView({ rows, summary }: { rows: LossRow[]; summary: LossSummary }, p: ReportParams, today: string, canQuotes: boolean, canLeads: boolean): TabView {
+  const top = [...summary.byCategory].sort((a, b) => b.value - a.value)[0];
+  const legacy = rows.filter((r) => r.legacy).length;
+  const cols: Column<LossRow>[] = [
+    { key: "rec", header: "Quotation or lead", card: "title",
+      cell: (r) => {
+        const href = r.kind === "quotation" ? (canQuotes ? `/quotations/${r.id}?tab=details` : null) : (canLeads ? `/leads/${r.id}` : null);
+        return (
+          <>
+            {href ? <Link href={href} className={linkCls}>{r.number}</Link> : <span className="font-medium">{r.number}</span>}
+            <div className="max-w-72 truncate text-caption font-normal text-ink-soft">{r.kind === "lead" ? "Lead · " : ""}{r.name}</div>
+          </>
+        );
+      } },
+    { key: "date", header: "Lost on", nowrap: true, cell: (r) => fmtDate(r.date) },
+    { key: "cat", header: "Reason", cell: (r) => <><span className="font-medium text-ink">{LOST_CATEGORY_LABEL[r.category]}</span>{r.reason && <div className="max-w-80 text-caption text-ink-soft">{r.reason}</div>}</> },
+    { key: "by", header: "Salesperson", priority: 3, cell: (r) => r.salesperson ?? <span className="text-ink-faint">Not assigned</span> },
+    { key: "value", header: "Value", align: "right", card: "amount", nowrap: true, cell: (r) => money0(r.value) },
+  ];
+  const catCols: Column<LossSummary["byCategory"][number]>[] = [
+    { key: "label", header: "Reason", card: "title", cell: (c) => c.label },
+    { key: "count", header: "Lost", align: "right", cell: (c) => qty(c.count) },
+    { key: "value", header: "Value lost", align: "right", card: "amount", nowrap: true, cell: (c) => money0(c.value) },
+    { key: "share", header: "Share of value", align: "right", priority: 3, cell: (c) => (summary.value ? pct((c.value / summary.value) * 100) : "-") },
+  ];
+  const monthCols: Column<LossSummary["byMonth"][number]>[] = [
+    { key: "month", header: "Month", card: "title", nowrap: true, cell: (m) => monthLabel(m.month) },
+    { key: "count", header: "Lost", align: "right", cell: (m) => qty(m.count) },
+    { key: "value", header: "Value lost", align: "right", card: "amount", nowrap: true, cell: (m) => money0(m.value) },
+  ];
+  const personCols: Column<LossSummary["bySalesperson"][number]>[] = [
+    { key: "name", header: "Salesperson", card: "title", cell: (s) => s.name },
+    { key: "count", header: "Lost", align: "right", cell: (s) => qty(s.count) },
+    { key: "value", header: "Value lost", align: "right", card: "amount", nowrap: true, cell: (s) => money0(s.value) },
+  ];
+  return {
+    stats: (
+      <MetricStrip>
+        <Metric label="Lost" value={qty(summary.count)} hint="Quotations and leads" />
+        <Metric label="Value lost" value={money0(summary.value)} hint="Quoted value, or the lead's estimate" tone={summary.value ? "warn" : "default"} />
+        <Metric label="Biggest reason" value={top && top.value > 0 ? top.label : "-"} hint={top && top.value > 0 ? money0(top.value) : undefined} />
+      </MetricStrip>
+    ),
+    filters: (
+      <form className="flex flex-wrap items-end gap-2" action="/reports">
+        <input type="hidden" name="tab" value="losses" />
+        <PeriodSelect p={p} today={today} all />
+        <button type="submit" className={buttonClass("secondary")}>Show</button>
+      </form>
+    ),
+    isEmpty: rows.length === 0,
+    empty: <ListEmpty filtered={p.fy !== "all"} noun="lost quotations or leads" clearHref={clearHref("losses")}>When a quotation or lead is marked lost, it appears here by reason.</ListEmpty>,
+    summary: `${rows.length} lost, ${periodLabel(p.fy).toLowerCase()}`,
+    content: (
+      <div className="space-y-4" data-help="reports-losses">
+        <div className="grid gap-4 xl:grid-cols-3">
+          <SectionCard title="By reason"><ResponsiveTable rows={summary.byCategory} columns={catCols} rowKey={(c) => c.category} caption="Losses by reason" /></SectionCard>
+          <SectionCard title="By month"><ResponsiveTable rows={summary.byMonth} columns={monthCols} rowKey={(m) => m.month} caption="Losses by month" /></SectionCard>
+          <SectionCard title="By salesperson"><ResponsiveTable rows={summary.bySalesperson} columns={personCols} rowKey={(s) => s.name} caption="Losses by salesperson" /></SectionCard>
+        </div>
+        <ResponsiveTable tall rows={rows} columns={cols} rowKey={(r) => `${r.kind}-${r.id}`} caption="Lost quotations and leads" />
+        <Footnote>
+          A lead that already had a quotation is counted once, through the quotation.
+          {legacy > 0 && ` ${legacy} older record${legacy === 1 ? " was" : "s were"} lost before reason categories existed and ${legacy === 1 ? "is" : "are"} counted as Other (the note is kept).`}
+        </Footnote>
+      </div>
     ),
   };
 }

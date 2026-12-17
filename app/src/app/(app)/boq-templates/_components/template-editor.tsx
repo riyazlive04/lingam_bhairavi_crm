@@ -1,5 +1,6 @@
 "use client";
 /** BOQ template editor: header + ordered line editor (section, BOQ ref, item link, description, UOM, default qty). */
+import { COMMON_UOMS } from "@/lib/units";
 import { useMemo, useState } from "react";
 import { ArrowDown, ArrowUp, Link2, Plus, Trash2, Unlink } from "lucide-react";
 import { Button, Field, Input, Select, Textarea } from "@/components/ui";
@@ -107,6 +108,7 @@ export function TemplateEditor({
               </tr>
             </thead>
             <tbody>
+                <tr hidden><td><datalist id="template-uoms">{COMMON_UOMS.map((u) => <option key={u.value} value={u.value}>{u.label}</option>)}</datalist></td></tr>
               {lines.map((l, idx) => {
                 const it = l.itemId != null ? itemById.get(l.itemId) : undefined;
                 return (
@@ -149,7 +151,7 @@ export function TemplateEditor({
                       )}
                     </td>
                     <td>
-                      <input aria-label={`UOM, line ${idx + 1}`} className={li.input} value={l.uom} maxLength={20}
+                      <input aria-label={`UOM, line ${idx + 1}`} list="template-uoms" className={li.input} value={l.uom} maxLength={20}
                         onChange={(e) => update(l.key, { uom: e.target.value })} />
                     </td>
                     <td>

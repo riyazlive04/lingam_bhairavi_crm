@@ -192,6 +192,15 @@ After you approve a survey, the site engineer creates the BOQ in **Technical BOQ
 ### Additional quote on a running project
 On a project, **Additional quote** makes a quote for extra items without a new survey. When it is won, its order and value join the same project (a completing project becomes active again).
 
+### Lost business report
+**Reports → Lost business** shows lost quotations and leads by reason (Price or cost, Delivery time, Competitor, Customer not interested, Project dropped, Other), by month and by salesperson, with the value lost. **Download Excel** gives the same figures. A lead that already had a quotation is counted once, through the quotation. Quotes lost before reason categories existed keep their note and count as Other.
+
+### Lump sum and alternative options on quotes
+Sales can print a section, or the whole quote, as one lump-sum amount. The lines keep their quantities but show no rates. Your approvals, margins, orders and invoices still use the line prices. An **Alternative option** prints with its own total and is never in the grand total. **Use this option** swaps it into the scope (on a draft, or on a revision once the quote was sent), and that rechecks the approval like any price change.
+
+### Sketches on closed quotes
+Once a quote is won or lost, its sketches and drawings are locked, like PO documents. Only you (admin) can remove a file.
+
 ## Quick help
 
 

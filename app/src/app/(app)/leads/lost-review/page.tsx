@@ -1,4 +1,5 @@
 /** v5: lost leads and quotations waiting for an independent check (coordinator, operations, owner). */
+import { lostCategoryLabel } from "@/lib/lost-reasons";
 import Link from "@/components/link";
 import { redirect } from "next/navigation";
 import { and, desc, eq, inArray } from "drizzle-orm";
@@ -18,7 +19,7 @@ import { LostVerificationBadge, LostVerifyForm } from "../_components/lost-verif
 export const metadata = { title: "Lost verification" };
 
 type Row = {
-  kind: "lead" | "quotation"; id: number; number: string; name: string; phone: string | null; reason: string | null; value: number;
+  kind: "lead" | "quotation"; id: number; number: string; name: string; phone: string | null; reason: string | null; category?: string | null; value: number;
   closedAt: Date | null; owner: string | null; status: string; note: string | null; verifiedBy: string | null; verifiedAt: Date | null;
 };
 
@@ -36,12 +37,12 @@ export default async function LostReviewPage({ searchParams }: { searchParams: P
 
   const [leadRows, quoteRows, counts] = await Promise.all([
     db.select({
-      id: leads.id, number: leads.number, name: leads.name, company: leads.company, phone: leads.phone, reason: leads.lostReason, value: leads.estValue,
+      id: leads.id, number: leads.number, name: leads.name, company: leads.company, phone: leads.phone, reason: leads.lostReason, category: leads.lostCategory, value: leads.estValue,
       closedAt: leads.closedAt, owner: owner.name, status: leads.lostVerificationStatus, note: leads.lostVerificationNote, verifiedBy: verifier.name, verifiedAt: leads.lostVerifiedAt,
     }).from(leads).leftJoin(owner, eq(owner.id, leads.ownerId)).leftJoin(verifier, eq(verifier.id, leads.lostVerifiedBy))
       .where(and(eq(leads.status, "lost"), inArray(leads.lostVerificationStatus, statuses))).orderBy(desc(leads.closedAt)).limit(200),
     db.select({
-      id: quotations.id, number: quotations.number, name: customers.name, phone: customers.phone, reason: quotations.lostReason, value: quotations.grandTotal,
+      id: quotations.id, number: quotations.number, name: customers.name, phone: customers.phone, reason: quotations.lostReason, category: quotations.lostCategory, value: quotations.grandTotal,
       closedAt: quotations.closedAt, owner: owner.name, status: quotations.lostVerificationStatus, note: quotations.lostVerificationNote, verifiedBy: verifier.name, verifiedAt: quotations.lostVerifiedAt,
     }).from(quotations).innerJoin(customers, eq(customers.id, quotations.customerId))
       .leftJoin(owner, eq(owner.id, quotations.preparedBy)).leftJoin(verifier, eq(verifier.id, quotations.lostVerifiedBy))
@@ -96,7 +97,7 @@ export default async function LostReviewPage({ searchParams }: { searchParams: P
                       <LostVerificationBadge status={r.status} />
                     </div>
                     <p className="mt-0.5 text-sm text-ink">{r.name}{tel && <> · <a href={tel} className="text-brand-700 hover:underline dark:text-brand-300">{r.phone}</a></>}</p>
-                    <p className="text-caption text-ink-soft">Lost reason: {r.reason || "none given"}</p>
+                    <p className="text-caption text-ink-soft">Lost reason: {lostCategoryLabel(r.category)}{r.reason ? `: ${r.reason}` : ""}</p>
                   </div>
                   <div className="shrink-0 text-caption text-ink-soft sm:text-right">
                     {showValue && r.value > 0 && <p className="text-sm font-semibold tabular-nums text-ink">{money0(r.value)}</p>}

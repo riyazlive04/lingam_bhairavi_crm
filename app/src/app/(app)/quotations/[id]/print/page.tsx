@@ -97,7 +97,8 @@ export default async function PrintQuotationPage({ params }: { params: Promise<{
           <p>{template.boqIntro}</p>
         </>
       )}
-      <QuoteLinesTable lines={lines} totals={totals} discountPct={q.discountPct} gstPct={q.gstPct} print />
+      <QuoteLinesTable lines={lines} totals={totals} discountPct={q.discountPct} gstPct={q.gstPct} print
+        lump={{ lumpSum: q.lumpSum, lumpSumSections: q.lumpSumSections }} options={doc.options} />
       {template.boqNote && <p className="text-[0.75rem] text-[var(--doc-soft)]">{template.boqNote}</p>}
 
       {doc.terms.length > 0 && (

@@ -1,5 +1,6 @@
 "use server";
 /** Consultant BOQ import: analyse an uploaded file, then create a draft quotation (and optionally a BOQ template). */
+import { normalizeUom } from "@/lib/units";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { eq, inArray } from "drizzle-orm";
@@ -87,7 +88,7 @@ const lineSchema = z.object({
     return t.length > BOQ_MAX_DESCRIPTION ? t.slice(0, BOQ_MAX_DESCRIPTION - 1) + "…" : t;
   }),
   qty: num(1e8),
-  uom: z.string().nullish().transform((v) => shortText(v ?? "", 20)),
+  uom: z.string().nullish().transform((v) => normalizeUom(shortText(v ?? "", 20), "")), // "Lump sum" / "L.S." → LS
   supplyRate: num(1e10),
   erectionRate: num(1e10),
   remarks: z.string().nullish().transform((v) => shortText(v ?? "", 1000)),

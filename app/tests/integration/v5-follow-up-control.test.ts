@@ -125,7 +125,7 @@ describe("lost verification", () => {
     const qid = await newDraft("sales", "v5B lost quote");
     as("sales");
     await redirectOf(markSent(fd({ id: qid })));
-    expect(await redirectOf(markLost(fd({ id: qid, reason: "Customer went with a cheaper vendor" })))).toContain("ok=");
+    expect(await redirectOf(markLost(fd({ id: qid, category: "price_cost", reason: "Customer went with a cheaper vendor" })))).toContain("ok=");
     const read = async () => (await t.db.select().from(quotations).where(eq(quotations.id, qid)))[0];
     expect((await read()).lostVerificationStatus).toBe("pending");
 
@@ -144,7 +144,7 @@ describe("lost verification", () => {
   it("a lost lead goes to pending and operations can flag it as an exception; reopening clears it", async () => {
     const [l] = await t.db.insert(leads).values({ number: "LBE/LD/TEST/B1", name: "Test enquiry", phone: "9000000001", source: "phone", ownerId: ids.sales, createdBy: ids.sales }).returning({ id: leads.id });
     as("sales");
-    expect(await redirectOf(markLeadLost(fd({ id: l.id, reason: "No budget this year" })))).toContain("ok=");
+    expect(await redirectOf(markLeadLost(fd({ id: l.id, category: "price_cost", reason: "No budget this year" })))).toContain("ok=");
     expect((await t.db.select().from(leads).where(eq(leads.id, l.id)))[0].lostVerificationStatus).toBe("pending");
     expect(await redirectOf(verifyLost(fd({ entity: "lead", id: l.id, decision: "verified", note: "trying" })))).toContain("err=");
     as("operations");
@@ -158,7 +158,7 @@ describe("sales sees only its own records", () => {
     const other = await newDraft("sales2", "v5B other salesperson");
     as("sales");
     await expect(QuotationDetailPage({ params: Promise.resolve({ id: String(other) }), searchParams: Promise.resolve({}) })).rejects.toThrow("NOT_FOUND");
-    expect(await redirectOf(markLost(fd({ id: other, reason: "Not mine to lose" })))).toContain("belongs to another salesperson");
+    expect(await redirectOf(markLost(fd({ id: other, category: "other", reason: "Not mine to lose" })))).toContain("belongs to another salesperson");
     expect((await t.db.select({ s: quotations.status }).from(quotations).where(eq(quotations.id, other)))[0].s).toBe("draft");
     expect(await redirectOf(logFollowUp(fd({ quotationId: other, mode: "call", outcome: "positive" })))).toContain("err=");
     const visible = await t.db.select({ id: quotations.id }).from(quotations).where(quoteScope(session));
@@ -180,7 +180,7 @@ describe("sales sees only its own records", () => {
     as("sales");
     const visible = await t.db.select({ id: leads.id }).from(leads).where(leadScope(session));
     expect(visible.some((r) => r.id === l.id)).toBe(false);
-    expect(await redirectOf(markLeadLost(fd({ id: l.id, reason: "Not mine" })))).toContain("belongs to another salesperson");
+    expect(await redirectOf(markLeadLost(fd({ id: l.id, category: "price_cost", reason: "Not mine" })))).toContain("belongs to another salesperson");
   });
 });
 

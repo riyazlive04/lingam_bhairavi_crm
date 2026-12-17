@@ -1,4 +1,5 @@
 "use server";
+import { normalizeUom } from "@/lib/units";
 import { publicError } from "@/lib/errors";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -23,7 +24,7 @@ const itemSchema = z.object({
   groupName: z.string().trim().min(1, "Group is required").max(120),
   size: optStr(40),
   make: optStr(80),
-  uom: z.string().trim().min(1).max(20),
+  uom: z.string().trim().min(1).max(20).transform((u) => normalizeUom(u)),
   hsn: optStr(20),
   gstRate: z.coerce.number().min(0).max(28),
   // optional: the field is shown only to roles that may see markup (canSeeBuyingCost)

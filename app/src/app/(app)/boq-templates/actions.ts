@@ -1,4 +1,5 @@
 "use server";
+import { normalizeUom } from "@/lib/units";
 import { publicError } from "@/lib/errors";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -20,7 +21,7 @@ const lineSchema = z.object({
   boqRef: optText(20),
   itemId: z.coerce.number().int().positive().nullish().transform((v) => v ?? null),
   description: z.string().trim().min(1, "Every line needs a description").max(4000),
-  uom: z.string().trim().min(1).max(20).default("Nos"),
+  uom: z.string().trim().min(1).max(20).default("Nos").transform((u) => normalizeUom(u)),
   defaultQty: z.coerce.number().min(0).max(1e7).default(0),
 });
 

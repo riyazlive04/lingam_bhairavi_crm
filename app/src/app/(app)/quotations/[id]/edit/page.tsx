@@ -15,7 +15,8 @@ import { Callout, FormPage, StatusPill } from "@/components/patterns";
 import { saveQuotation } from "../../actions";
 import { QuoteEditor } from "../../_components/quote-editor";
 import { customerLastPrices, loadCatalog } from "../../_lib/data";
-import { quotationGridLines } from "../../_lib/grid";
+import { optionGridLines, quotationGridLines } from "../../_lib/grid";
+import { cleanSections } from "@/lib/quote-options";
 
 export const metadata = { title: "Edit quotation" };
 
@@ -37,13 +38,14 @@ export default async function EditQuotationPage({ params, searchParams }: { para
   const [company, overrides] = await Promise.all([getCompanySettings(db), getOfferTemplateOverrides(db)]);
   const offerType = parseOfferType(q.offerType);
   const printedTerms = resolveOfferTerms({ offerType, quoteTerms: q.terms, companyTerms: company.quoteTerms, template: offerTemplate(offerType, overrides) }).join("\n");
-  const [[cust], tmplRows, pricing, catalog, lines, customerPrices] = await Promise.all([
+  const [[cust], tmplRows, pricing, catalog, lines, customerPrices, opt] = await Promise.all([
     db.select({ name: customers.name, city: customers.city }).from(customers).where(eq(customers.id, q.customerId)),
     q.templateId ? db.select({ name: boqTemplates.name }).from(boqTemplates).where(eq(boqTemplates.id, q.templateId)) : Promise.resolve([]),
     getPricingSettings(db),
     loadCatalog(db, { withCost: showCost, markupPct: q.markupPct }),
     quotationGridLines(db, q, showCost),
     customerLastPrices(db, q.customerId, q.id),
+    optionGridLines(db, q.id, showCost),
   ]);
 
   return (
@@ -75,8 +77,9 @@ export default async function EditQuotationPage({ params, searchParams }: { para
           projectName: q.projectName ?? "", siteLocation: q.siteLocation ?? "", system: q.system ?? "",
           quoteDate: q.quoteDate, validUntil: q.validUntil ?? "", markupPct: showCost ? q.markupPct : 0, discountPct: q.discountPct, gstPct: q.gstPct,
           terms: printedTerms, notes: q.notes ?? "",
+          lumpSum: q.lumpSum, lumpSumSections: cleanSections(q.lumpSumSections), options: opt.options,
         }}
-        initialLines={lines}
+        initialLines={[...lines, ...opt.lines]}
         catalog={catalog}
         showCost={showCost}
         minMarginPct={pricing.minMarginPct}

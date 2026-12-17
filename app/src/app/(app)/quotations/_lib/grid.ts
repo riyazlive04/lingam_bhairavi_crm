@@ -2,7 +2,7 @@
 import "server-only";
 import { and, asc, eq, inArray } from "drizzle-orm";
 import type { DB } from "@/db";
-import { boqTemplateLines, extinguisherAssets, items, quotationLines } from "@/db/schema";
+import { boqTemplateLines, extinguisherAssets, items, quotationLines, quotationOptionLines } from "@/db/schema";
 import { round2 } from "@/lib/format";
 import { costSnapshot, parseCostSource, suggestRates } from "@/lib/pricing";
 import { itemPricing, vendorNames } from "./data";
@@ -115,4 +115,28 @@ export async function quotationGridLines(db: DB, q: { id: number; templateId: nu
     else out.splice(idx + 1, 0, u);
   }
   return out;
+}
+
+/** v6: saved alternative-option lines → grid lines (section = option heading) plus the option definitions for the editor. */
+export async function optionGridLines(db: DB, quotationId: number, showCost: boolean): Promise<{ lines: GridLine[]; options: { section: string; replacesSection: string }[] }> {
+  const rows = await db.select().from(quotationOptionLines).where(eq(quotationOptionLines.quotationId, quotationId))
+    .orderBy(asc(quotationOptionLines.sortOrder), asc(quotationOptionLines.id));
+  if (!rows.length) return { lines: [], options: [] };
+  const [names, its] = await Promise.all([
+    vendorNames(db, rows.map((l) => l.costVendorId)),
+    itemPricing(db, rows.map((l) => l.itemId).filter((x): x is number => x != null)),
+  ]);
+  const options = new Map<string, string>();
+  const lines: GridLine[] = rows.map((l) => {
+    if (!options.has(l.optionGroup)) options.set(l.optionGroup, l.replacesSection ?? "");
+    return {
+      key: `o${l.id}`, lineId: null, section: l.optionGroup, boqRef: l.boqRef ?? "", itemId: l.itemId, description: l.description,
+      uom: l.uom, qty: l.qty, costRate: showCost ? l.costRate : null, supplyRate: l.supplyRate, erectionRate: l.erectionRate,
+      remarks: l.remarks ?? "", manual: true, costDate: l.costDate ?? null,
+      costVendorName: l.costVendorId != null ? names.get(l.costVendorId) ?? null : null,
+      costSource: parseCostSource(l.costSource) ?? (l.itemId == null ? "manual" : null),
+      volatile: l.itemId != null ? its.get(l.itemId)?.volatilePrice ?? false : false,
+    };
+  });
+  return { lines, options: [...options.entries()].map(([section, replacesSection]) => ({ section, replacesSection })) };
 }

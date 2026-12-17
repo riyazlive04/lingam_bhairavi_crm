@@ -9,14 +9,17 @@ import { PHONE_MESSAGE, isValidPhone } from "@/lib/phone";
 import { getDb } from "@/db";
 import {
   boqTemplates, customers, followUps, priceHistory, projects, quotationLines, quotations, salesOrderLines, salesOrders,
-  quotationAmcOptions, quotationRefillSchedule,
+  quotationAmcOptions, quotationOptionLines, quotationRefillSchedule,
 } from "@/db/schema";
+import { LOST_CATEGORIES, LOST_CATEGORY_LABEL } from "@/lib/lost-reasons";
+import { cleanSections, replacedGroupName, unappliedDiscount } from "@/lib/quote-options";
+import { lumpSumQty, normalizeUom } from "@/lib/units";
 import { requireWrite } from "@/lib/auth";
 import { audit } from "@/lib/audit";
 import { getCustomerDefaults } from "@/lib/document-settings";
 import { SYSTEMS } from "@/lib/constants";
 import { queueEmail } from "@/lib/email";
-import { addDays, round2, todayIST } from "@/lib/format";
+import { addDays, money, round2, todayIST } from "@/lib/format";
 import { canSeeBuyingCost } from "@/lib/rbac";
 import { nextNumber } from "@/lib/sequence";
 import {
@@ -27,7 +30,7 @@ import { getCompanySettings, isEditableStatus, revisionNumber } from "@/lib/quot
 import { nextTechBoqStatus, parseTechBoqStatus, techBoqBlocksIssue } from "@/lib/offer-templates"; // v5 customer documents
 import { isQuoteLocked } from "@/lib/price-controls"; // v5 price controls
 import {
-  assertPriceControls, auditChange, carryNegotiations, checkEditorDiscount, customerCredit, recordAutoDiscount, refreshLineFloors, withLineFloors,
+  assertPriceControls, auditChange, carryNegotiations, checkEditorDiscount, customerCredit, quoteNegotiations, recordAutoDiscount, refreshLineFloors, withLineFloors,
 } from "@/lib/price-controls-server";
 import { linkQuotationToLead } from "@/lib/leads"; // Leads (v3): link a new quotation to its lead
 import { diffFields } from "@/lib/audit-diff"; // v5 follow-up and control
@@ -185,7 +188,7 @@ const lineSchema = z.object({
   boqRef: optText(20),
   itemId: z.coerce.number().int().positive().nullish().transform((v) => v ?? null),
   description: z.string().trim().min(1, "Every line needs a description").max(4000),
-  uom: z.string().trim().min(1).max(20).catch("Nos"),
+  uom: z.string().trim().min(1).max(20).catch("Nos").transform((u) => normalizeUom(u)),
   qty: z.coerce.number().min(0, "Quantity cannot be negative").max(1e8),
   supplyRate: z.coerce.number().min(0, "Rates cannot be negative").max(1e10),
   erectionRate: z.coerce.number().min(0, "Rates cannot be negative").max(1e10),
@@ -211,6 +214,9 @@ const saveSchema = z.object({
   notes: optText(4000),
 });
 
+/** v6: an alternative option group in the editor (a section ticked "Alternative option"). */
+const optionSchema = z.object({ section: z.string().trim().min(1).max(120), replacesSection: optText(120) });
+
 export async function saveQuotation(form: FormData) {
   const user = await requireWrite("quotations");
   const rawId = form.get("id");
@@ -222,10 +228,18 @@ export async function saveQuotation(form: FormData) {
       quoteDate: form.get("quoteDate"), validUntil: form.get("validUntil"), markupPct: form.get("markupPct"),
       discountPct: form.get("discountPct"), gstPct: form.get("gstPct"), terms: form.get("terms"), notes: form.get("notes"),
     });
-    const all = z.array(lineSchema).max(2000).parse(JSON.parse(String(form.get("lines") ?? "[]")));
+    const all = z.array(lineSchema).max(2000).parse(JSON.parse(String(form.get("lines") ?? "[]")))
+      .map((l) => ({ ...l, qty: lumpSumQty(l.uom, l.qty) })); // a lump-sum (LS) line is always quantity 1
+    // v6: sections ticked "Alternative option" are saved apart and never counted in the totals
+    const optionDefs = z.array(optionSchema).max(50).parse(JSON.parse(String(form.get("options") ?? "[]")));
+    const optionOf = new Map(optionDefs.map((o) => [o.section, o.replacesSection]));
+    const isOption = (l: { section: string | null }) => !!l.section && optionOf.has(l.section);
+    const lumpSum = form.get("lumpSum") === "on";
+    const lumpSumSections = cleanSections(JSON.parse(String(form.get("lumpSumSections") ?? "[]")));
     // Rule 3: lines with qty 0 are never saved.
-    const lines = all.filter((l) => l.qty > 0);
-    if (!lines.length) throw new Error("Enter a quantity for at least one line. Lines with zero quantity are not saved");
+    const lines = all.filter((l) => l.qty > 0 && !isOption(l));
+    const optionLines = all.filter((l) => l.qty > 0 && isOption(l));
+    if (!lines.length) throw new Error("Enter a quantity for at least one line. Lines with zero quantity are not saved (alternative options do not count as the main scope)");
     if (h.validUntil && h.validUntil < h.quoteDate) throw new Error("Valid-until date must be on or after the quotation date");
 
     const db = await getDb();
@@ -246,7 +260,7 @@ export async function saveQuotation(form: FormData) {
     }
 
     // Cost snapshot is always computed server-side (never trusted from the client for item-linked lines).
-    const priceMap = await itemPricing(db, lines.map((l) => l.itemId).filter((x): x is number => x != null));
+    const priceMap = await itemPricing(db, [...lines, ...optionLines].map((l) => l.itemId).filter((x): x is number => x != null));
     // v5: only buying-cost roles may type a cost on a manual line or change the markup (enforced here, not only in the UI)
     const showCost = canSeeBuyingCost(user.role);
     if (!showCost) h.markupPct = existing?.markupPct ?? (await getPricingSettings(db)).defaultMarkupPct;
@@ -282,6 +296,19 @@ export async function saveQuotation(form: FormData) {
         categoryId: prev?.itemId == null && l.itemId == null ? prev?.categoryId ?? null : null,
       };
     }));
+    // v6: option lines take their cost snapshot now (item cost, or the typed cost on a free-text line)
+    const optionRows = optionLines.map((l, i) => {
+      const it = l.itemId != null ? priceMap.get(l.itemId) : undefined;
+      if (l.itemId != null && !it) throw new Error(`Item on option line ${i + 1} no longer exists`);
+      const snap = it ? costSnapshot(it) : null;
+      return {
+        optionGroup: l.section!, replacesSection: optionOf.get(l.section!) ?? null, sortOrder: i + 1, boqRef: l.boqRef, itemId: l.itemId,
+        description: l.description, qty: l.qty, uom: l.uom,
+        costRate: it ? suggestRates(it, h.markupPct).costRate : showCost && l.costRate != null ? round2(l.costRate) : 0,
+        costDate: snap ? snap.costDate : today, costVendorId: snap ? snap.costVendorId : null, costSource: snap ? snap.costSource : "manual",
+        supplyRate: round2(l.supplyRate), erectionRate: round2(l.erectionRate), remarks: l.remarks,
+      };
+    });
     // v5: discount authority. Within the user's own limit it is recorded as an auto negotiation; above it is refused here.
     const autoTier = await checkEditorDiscount(db, user.role, existing ?? null, h.discountPct);
     const t = computeQuoteTotals(rows, h.discountPct, h.gstPct);
@@ -290,7 +317,7 @@ export async function saveQuotation(form: FormData) {
     const header = {
       customerId: h.customerId, projectName: h.projectName, siteLocation: h.siteLocation, system: h.system || null,
       templateId: typeof h.templateId === "number" ? h.templateId : null, quoteDate: h.quoteDate, validUntil: h.validUntil,
-      markupPct: h.markupPct, discountPct: h.discountPct, gstPct: h.gstPct, terms: h.terms, notes: h.notes,
+      markupPct: h.markupPct, discountPct: h.discountPct, gstPct: h.gstPct, terms: h.terms, notes: h.notes, lumpSum, lumpSumSections,
       subtotalSupply: t.supply, subtotalErection: t.erection, costTotal: t.cost, taxAmount: t.tax, grandTotal: t.grand,
     };
 
@@ -310,6 +337,8 @@ export async function saveQuotation(form: FormData) {
         await tx.update(quotations).set({ ...header, ...patch, ...techPatch }).where(eq(quotations.id, id));
         await tx.delete(quotationLines).where(eq(quotationLines.quotationId, id));
         await tx.insert(quotationLines).values(rows.map((r) => ({ ...r, quotationId: id })));
+        await tx.delete(quotationOptionLines).where(eq(quotationOptionLines.quotationId, id));
+        if (optionRows.length) await tx.insert(quotationOptionLines).values(optionRows.map((r) => ({ ...r, quotationId: id })));
       });
       qid = id;
       await audit(db, user.id, "update", "quotation", qid, { lines: rows.length, grandTotal: t.grand },
@@ -324,6 +353,7 @@ export async function saveQuotation(form: FormData) {
       qid = await db.transaction(async (tx) => {
         const [q] = await tx.insert(quotations).values({ ...header, number, revision: 0, status: "draft", preparedBy: user.id, fixedOverheadAmount: pricing.defaultFixedOverhead }).returning({ id: quotations.id });
         await tx.insert(quotationLines).values(rows.map((r) => ({ ...r, quotationId: q.id })));
+        if (optionRows.length) await tx.insert(quotationOptionLines).values(optionRows.map((r) => ({ ...r, quotationId: q.id })));
         return q.id;
       });
       await audit(db, user.id, "create", "quotation", qid, { number, lines: rows.length, grandTotal: t.grand });
@@ -352,7 +382,8 @@ export async function saveQuotation(form: FormData) {
     if (autoTier) await recordAutoDiscount(db, user.id, qid, h.discountPct, autoTier, "Discount entered in the quotation editor");
     revalidateQuote(qid);
     const skipped = all.length - lines.length;
-    target = `/quotations/${qid}?ok=${encodeURIComponent(`Quotation saved with ${rows.length} line${rows.length === 1 ? "" : "s"}${skipped ? ` (${skipped} zero-qty lines left out)` : ""}${approvalNote}`)}`;
+    const optNote = optionRows.length ? ` and ${optionRows.length} alternative option line${optionRows.length === 1 ? "" : "s"}` : "";
+    target = `/quotations/${qid}?ok=${encodeURIComponent(`Quotation saved with ${rows.length} line${rows.length === 1 ? "" : "s"}${optNote}${skipped ? ` (${skipped} zero-qty lines left out)` : ""}${approvalNote}`)}`;
   } catch (e) {
     const back = rawId ? `/quotations/${rawId}/edit` : safeBack(form.get("back"), "/quotations/new");
     target = withMsg(back, "err", errMsg(e));
@@ -402,7 +433,11 @@ export async function markNegotiation(form: FormData) {
   redirect(target);
 }
 
-const lostSchema = z.object({ id: idSchema, reason: z.string().trim().min(3, "Please give the reason the quotation was lost").max(1000) });
+const lostSchema = z.object({
+  id: idSchema,
+  category: z.enum(LOST_CATEGORIES, { message: "Choose why the quotation was lost" }),
+  reason: z.string().trim().max(1000).nullish().transform((v) => v ?? ""),
+}).refine((p) => p.category !== "other" || p.reason.length >= 3, { message: "Please describe the reason (Other needs a note)", path: ["reason"] });
 
 export async function markLost(form: FormData) {
   const user = await requireWrite("quotations");
@@ -410,12 +445,13 @@ export async function markLost(form: FormData) {
   const back = safeBack(form.get("back"), `/quotations/${id}`);
   let target: string;
   try {
-    const p = lostSchema.parse({ id: form.get("id"), reason: form.get("reason") });
+    const p = lostSchema.parse({ id: form.get("id"), category: form.get("category") || undefined, reason: form.get("reason") });
     const { db, q } = await loadQuote(p.id);
     if (!isEditableStatus(q.status)) throw new Error(`Quotation is already ${q.status}`);
-    await db.update(quotations).set({ status: "lost", lostReason: p.reason, closedAt: new Date(), nextFollowUpDate: null,
+    const reason = p.reason || LOST_CATEGORY_LABEL[p.category];
+    await db.update(quotations).set({ status: "lost", lostCategory: p.category, lostReason: reason, closedAt: new Date(), nextFollowUpDate: null,
       lostVerificationStatus: "pending", lostVerifiedBy: null, lostVerifiedAt: null, lostVerificationNote: null }).where(eq(quotations.id, id)); // v5: waits for independent verification
-    await audit(db, user.id, "update", "quotation", id, { status: "lost", reason: p.reason });
+    await audit(db, user.id, "update", "quotation", id, { status: "lost", category: p.category, reason });
     revalidateQuote(id);
     target = withMsg(back, "ok", `${q.number} marked as lost`);
   } catch (e) {
@@ -448,6 +484,11 @@ export async function markWon(form: FormData) {
     });
     const { db, q } = await loadQuote(p.id);
     if (!isEditableStatus(q.status)) throw new Error(`Quotation is already ${q.status}`);
+    // v6: a discount approved after the quotation was issued is not on it yet; the order must carry the agreed price
+    const waiting = unappliedDiscount(q, await quoteNegotiations(db, q.id));
+    if (waiting != null) {
+      throw new Error(`A ${waiting}% discount was approved after this quotation was sent, so its price is not the agreed price yet. Use Revise first (the revision carries the discount), then mark the revision won`);
+    }
     await assertApprovedToSend(db, q, "mark it as won");
     await assertPriceControls(db, q, "mark it as won"); // v5
     // v5: an order needs PO evidence
@@ -561,7 +602,7 @@ async function copyQuotation(userId: number, srcId: number, mode: "revise" | "du
       // a copy for another customer or job does not inherit the discount approved on the original: ask again if needed
       preparedBy: userId, markupPct: q.markupPct, discountPct: mode === "duplicate" ? 0 : q.discountPct, gstPct: q.gstPct,
       subtotalSupply: q.subtotalSupply, subtotalErection: q.subtotalErection, costTotal: q.costTotal, taxAmount: q.taxAmount,
-      grandTotal: q.grandTotal, terms: q.terms,
+      grandTotal: q.grandTotal, terms: q.terms, lumpSum: q.lumpSum, lumpSumSections: cleanSections(q.lumpSumSections),
       // v5 customer documents: same offer template; a revision keeps the engineer decision on the identical technical BOQ
       offerType: q.offerType, brand: q.brand,
       // v6: a revision of an additional quotation stays with its project
@@ -579,6 +620,9 @@ async function copyQuotation(userId: number, srcId: number, mode: "revise" | "du
         specToConfirm: l.specToConfirm,
       })));
     }
+    // v6: alternative options travel with the copy
+    const optRows = await tx.select().from(quotationOptionLines).where(eq(quotationOptionLines.quotationId, srcId));
+    if (optRows.length) await tx.insert(quotationOptionLines).values(optRows.map((o) => ({ ...o, id: undefined, quotationId: n.id })));
     // v5: Annexure B (AMC options) and Annexure C (refill schedule) travel with the copy
     const [amcRows, refillRows] = await Promise.all([
       tx.select().from(quotationAmcOptions).where(eq(quotationAmcOptions.quotationId, srcId)),
@@ -643,6 +687,7 @@ export async function deleteDraft(form: FormData) {
     if (q.status !== "draft") throw new Error("Only draft quotations can be deleted");
     await db.transaction(async (tx) => {
       await tx.delete(quotationLines).where(eq(quotationLines.quotationId, id));
+      await tx.delete(quotationOptionLines).where(eq(quotationOptionLines.quotationId, id));
       await tx.delete(followUps).where(eq(followUps.quotationId, id));
       await tx.delete(quotations).where(and(eq(quotations.id, id), eq(quotations.status, "draft")));
     });
@@ -705,7 +750,8 @@ export async function emailQuotation(form: FormData) {
     const [cust] = await db.select().from(customers).where(eq(customers.id, q.customerId));
     const lines = await db.select().from(quotationLines).where(eq(quotationLines.quotationId, id)).orderBy(asc(quotationLines.sortOrder));
     const company = await getCompanySettings(db);
-    const html = quotationEmailHtml({ q, customer: cust, lines, company, message: p.message, senderName: user.name });
+    const options = await db.select().from(quotationOptionLines).where(eq(quotationOptionLines.quotationId, id)).orderBy(asc(quotationOptionLines.sortOrder), asc(quotationOptionLines.id));
+    const html = quotationEmailHtml({ q, customer: cust, lines, company, message: p.message, senderName: user.name, options });
     await queueEmail(db, {
       to: p.to, cc: p.cc || undefined, subject: `Quotation ${q.number}${q.projectName ? `: ${q.projectName}` : ""} | ${company.name}`.slice(0, 250),
       html, entityType: "quotation", entityId: id,
@@ -814,6 +860,74 @@ export async function rejectQuotation(form: FormData) {
     target = withMsg(`/quotations/${id}`, "ok", "Marked as not approved. Sales can see your note");
   } catch (e) {
     target = withMsg(`/quotations/${id}`, "err", errMsg(e));
+  }
+  redirect(target);
+}
+
+// ---------------------------------------------------------------- v6: alternative options (REQ-098)
+const useOptionSchema = z.object({ id: idSchema, group: z.string().trim().min(1).max(120) });
+
+/**
+ * "Use this option": the option group joins the main scope. When it replaces a section, that section's lines move out
+ * as an option named "Original: <section>" (so the swap can be undone the same way). Only on a quotation that can still
+ * be edited (a draft not yet issued); a sent quotation is revised first. Prices and approvals are re-checked like an edit.
+ */
+export async function useQuoteOption(form: FormData) {
+  const user = await requireWrite("quotations");
+  const id = idSchema.parse(form.get("id"));
+  const back = `/quotations/${id}`;
+  let target: string;
+  try {
+    const p = useOptionSchema.parse({ id: form.get("id"), group: form.get("group") });
+    const { db, q } = await loadQuote(p.id);
+    if (!isEditableStatus(q.status) || isQuoteLocked(q)) {
+      throw new Error("This quotation has been issued. Use Revise first, then use the option on the new revision");
+    }
+    const [main, opts] = await Promise.all([
+      db.select().from(quotationLines).where(eq(quotationLines.quotationId, id)).orderBy(asc(quotationLines.sortOrder), asc(quotationLines.id)),
+      db.select().from(quotationOptionLines).where(eq(quotationOptionLines.quotationId, id)).orderBy(asc(quotationOptionLines.sortOrder), asc(quotationOptionLines.id)),
+    ]);
+    const chosen = opts.filter((o) => o.optionGroup.trim() === p.group);
+    if (!chosen.length) throw new Error("Option not found");
+    const replaces = chosen[0].replacesSection?.trim() || null;
+    const outgoing = replaces ? main.filter((l) => (l.section ?? "").trim() === replaces) : [];
+    const staying = main.filter((l) => !outgoing.includes(l));
+    const section = replaces ?? p.group;
+    const nextMain = [
+      ...staying.map((l) => ({ ...l, id: undefined })),
+      ...chosen.map((o) => ({
+        quotationId: id, sortOrder: 0, boqRef: o.boqRef, section, itemId: o.itemId, description: o.description, qty: o.qty, uom: o.uom,
+        costRate: o.costRate, costDate: o.costDate, costVendorId: o.costVendorId, costSource: o.costSource,
+        supplyRate: o.supplyRate, erectionRate: o.erectionRate, remarks: o.remarks, categoryId: o.categoryId, specToConfirm: false, lineFloor: null,
+      })),
+    ].map((l, i) => ({ ...l, sortOrder: i + 1 }));
+    const outName = replacedGroupName(replaces ?? "");
+    const newOptions = outgoing.map((l, i) => ({
+      quotationId: id, optionGroup: outName, replacesSection: replaces, sortOrder: i + 1,
+      boqRef: l.boqRef, itemId: l.itemId, description: l.description, qty: l.qty, uom: l.uom, costRate: l.costRate, costDate: l.costDate,
+      costVendorId: l.costVendorId, costSource: l.costSource, supplyRate: l.supplyRate, erectionRate: l.erectionRate, remarks: l.remarks, categoryId: l.categoryId,
+    }));
+    const t = computeQuoteTotals(nextMain, q.discountPct, q.gstPct);
+    const pricing = await getPricingSettings(db);
+    const needs = approvalReasons(nextMain, { mode: pricing.approvalMode, noApprovalBelow: pricing.noApprovalBelow, minMarginPct: pricing.minMarginPct, discountPct: q.discountPct, gstPct: q.gstPct }).length > 0;
+    const prevStatus = parseApprovalStatus(q.approvalStatus);
+    const nextStatus = approvalAfterChange(prevStatus, needs);
+    await db.transaction(async (tx) => {
+      await tx.delete(quotationLines).where(eq(quotationLines.quotationId, id));
+      await tx.insert(quotationLines).values(nextMain);
+      await tx.delete(quotationOptionLines).where(and(eq(quotationOptionLines.quotationId, id), inArray(quotationOptionLines.id, chosen.map((o) => o.id))));
+      if (newOptions.length) await tx.insert(quotationOptionLines).values(newOptions);
+      await tx.update(quotations).set({
+        subtotalSupply: t.supply, subtotalErection: t.erection, costTotal: t.cost, taxAmount: t.tax, grandTotal: t.grand,
+        ...approvalPatch(nextStatus, prevStatus, user.id),
+      }).where(eq(quotations.id, id));
+    });
+    await refreshLineFloors(db, id);
+    await audit(db, user.id, "update", "quotation", id, { useOption: p.group, replaces, grandTotal: t.grand, ...(nextStatus !== prevStatus ? { approval: nextStatus, from: prevStatus, reason: "option used" } : {}) });
+    revalidateQuote(id);
+    target = withMsg(back, "ok", `${p.group} is now in the scope${replaces ? ` in place of ${replaces} (kept as an option)` : ""}. New total ${money(t.grand)}${nextStatus === "pending" ? ". It needs a fresh approval" : ""}`);
+  } catch (e) {
+    target = withMsg(back, "err", errMsg(e));
   }
   redirect(target);
 }

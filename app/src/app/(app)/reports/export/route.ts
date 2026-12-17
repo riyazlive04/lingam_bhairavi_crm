@@ -8,6 +8,8 @@ import {
   customerProfitability, itemMargins, monthLabel, monthlyPnl, orderProfitability, projectProfitability,
 } from "@/lib/reports";
 import { quotedVsActual } from "@/lib/estimate-data";
+import { lossReport } from "@/lib/loss-report";
+import { LOST_CATEGORY_LABEL } from "@/lib/lost-reasons";
 import { REPORT_TABS, parseReportParams, periodLabel, type ReportSP } from "../_lib/params";
 
 export const runtime = "nodejs";
@@ -105,6 +107,19 @@ export async function GET(req: Request) {
     ], rows.map((r) => [r.number, r.customerName, r.projectName, r.estimate.quoted, r.estimate.totalCost, r.estimate.marginPct,
       r.actual ? (r.actual.kind === "project" ? "Project" : "Sales order") : "", r.actual?.status ?? "", r.actual?.value ?? null, r.actual?.cost ?? null,
       r.actual?.hasActual ? r.actual.marginPct : null, r.gapPts]));
+  } else if (p.tab === "losses") {
+    const { rows, summary } = await lossReport(db, p.range);
+    sheet("Lost business", `Lost quotations and leads, ${periodLabel(p.fy)}`, [
+      { header: "Type", width: 11 }, { header: "Number", width: 24 }, { header: "Customer or lead", width: 34 }, { header: "Lost on", width: 12 },
+      { header: "Reason", width: 24 }, { header: "Note", width: 44 }, { header: "Salesperson", width: 20 }, { header: "Value", fmt: "inr", width: 16 },
+    ], rows.map((r) => [r.kind === "quotation" ? "Quotation" : "Lead", r.number, r.name, r.date, LOST_CATEGORY_LABEL[r.category], r.reason, r.salesperson ?? "", r.value]),
+    ["Total", "", "", "", "", "", "", summary.value]);
+    sheet("By reason", "Losses by reason", [{ header: "Reason", width: 26 }, { header: "Lost" }, { header: "Value lost", fmt: "inr", width: 16 }],
+      summary.byCategory.map((c) => [c.label, c.count, c.value]), ["Total", summary.count, summary.value]);
+    sheet("By month", "Losses by month", [{ header: "Month", width: 12 }, { header: "Lost" }, { header: "Value lost", fmt: "inr", width: 16 }],
+      summary.byMonth.map((m) => [monthLabel(m.month), m.count, m.value]), ["Total", summary.count, summary.value]);
+    sheet("By salesperson", "Losses by salesperson", [{ header: "Salesperson", width: 24 }, { header: "Lost" }, { header: "Value lost", fmt: "inr", width: 16 }],
+      summary.bySalesperson.map((s) => [s.name, s.count, s.value]), ["Total", summary.count, summary.value]);
   } else {
     const rows = await itemMargins(db, { q: p.q, system: p.system, today, onlyFlagged: p.flagged });
     sheet("Item margins", "Item margins: buying rate vs selling rate", [

@@ -54,7 +54,7 @@ Open the quotation and add a follow-up: the date (today), mode (call, visit, ema
 3. If quantities changed in the PO, edit the order lines.
 
 ### When you lose
-Click **Mark lost** and give a reason (price, competitor, project dropped or other). This helps the owner see why quotes are lost.
+Click **Mark lost**, pick the **Reason category** (Price or cost, Delivery time, Went with a competitor, Customer not interested, Project dropped, Other) and add a short note, for example "competitor quoted 8% lower". The note is optional, except for Other. Leads work the same way. The owner sees all losses by reason, month and salesperson in **Reports → Lost business**.
 
 ### Revising a quote
 **Revise** creates a new version such as `LBE/Q/2026-27/0012-R1`. The original stays for reference.
@@ -156,13 +156,29 @@ The owner can set a limit in Settings: **No approval needed below (₹, grand to
 The quote's **Terms and conditions** box shows exactly what prints. Change it for this customer if needed; one term per line. The owner sets the default terms in Settings. Terms print in bold.
 
 ### Sketches and drawings on the quote
-The engineer's sketch or drawing goes with the quote. Open the quotation, then the **Documents** tab, card **Sketches and drawings** → **Attach sketch or drawing** (PDF or photo, up to 4 MB). The site survey's drawings and photos are shown there too.
+The engineer's sketch or drawing goes with the quote. Open the quotation, then the **Documents** tab, card **Sketches and drawings** → **Attach sketch or drawing** (PDF or photo, up to 4 MB). The site survey's drawings and photos are shown there too. Once the quote is won or lost its sketches are locked: nothing can be added, and only the owner can remove a file.
 
 ### Additional quote on a running project
 When a customer asks for extra items near the end of a project, no new survey or engineer is needed.
 1. Open the project (**Projects & site → Projects**) and click **Additional quote**. The customer, site and project are filled in.
 2. Add the items and save. It follows the usual approval rule, so a small one may go straight out.
 3. When you mark it won, its order and value join the same project. A project that was completing becomes active again. No new project is made.
+
+### Lump sum
+- **As a unit:** type **LS** (or "Lump sum") as the unit on an item, a quote line or a BOQ template line. It prints as "Lump sum" and the quantity is always 1.
+- **As a price:** in the quote editor, tick **Show as lump sum** on a section heading, or **Show whole quote as lump sum** above the grid. The print, PDF, Excel and email then show one amount for that section (or the whole quote). The lines still show their quantities, but no rates or amounts. Totals, GST, margin, approvals, the order and the invoice still use the line prices, so nothing else changes.
+
+### Long descriptions
+Descriptions print in full on the quote, the PDF, the Excel file and the email. Nothing is cut off. You can press Enter inside a description to start a new line. When you add an item, its long description from the item master is added under the name.
+
+### Alternative options (for example a budget option)
+1. In the quote editor, put the option lines in their own section, for example "Option B: 80 mm main (budget)". Type the name in **Add to section**, then add the lines.
+2. Tick **Alternative option** on that section heading. Under **In place of**, choose the section it would replace, or leave it as an addition.
+3. The option prints after the scope with its own total and the words "not included in the grand total". It is never added to the grand total, the approval, the order or the invoice.
+4. If the customer picks it, click **Use this option** on the quotation page. The option moves into the scope. The section it replaces is kept as an option named "Original: ...", so you can swap back the same way. A quote that has already gone to the customer must be revised first. Use the option on the new revision.
+
+### Discount approved after the quote was sent
+A quote that has gone to the customer is locked. So when a discount is approved after sending, the quote still shows the old price, and **Mark won** stops with a message. Click **Revise**: the revision carries the approved discount. Then mark the revision won, so the order is made at the agreed price.
 
 ## Quick help
 

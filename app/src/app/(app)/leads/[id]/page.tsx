@@ -21,6 +21,8 @@ import {
 } from "@/lib/leads";
 import { telLink, whatsappLink } from "@/lib/quotations";
 import { Field, Flash, Input, LinkButton, Select, Textarea, cx } from "@/components/ui";
+import { LostCategoryField } from "@/components/lost-category-field";
+import { lostCategoryLabel } from "@/lib/lost-reasons";
 import {
   Callout, DetailPage, KeyValueGrid, MenuLink, MetaChip, SectionCard, StatusPill, StatusTimeline, type TimelineItem,
 } from "@/components/patterns";
@@ -253,7 +255,7 @@ export default async function LeadPage({ params, searchParams }: { params: Promi
               Call {l.name}{l.phone ? ` on ${l.phone}` : ""}, then log the call with the next date.
             </Callout>
           )}
-          {l.status === "lost" && <Callout tone="danger" title="Lost" action={<LostVerificationBadge status={l.lostVerificationStatus} />}>{l.lostReason || "No reason was given."}</Callout>}
+          {l.status === "lost" && <Callout tone="danger" title="Lost" action={<LostVerificationBadge status={l.lostVerificationStatus} />}><span className="font-medium">{lostCategoryLabel(l.lostCategory)}</span>{l.lostReason ? `: ${l.lostReason}` : ""}</Callout>}
           {l.status === "won" && <Callout tone="success" title="Won">{project ? `Now project ${project.code}.` : order ? `Order ${order.number} is open.` : "Well done."} Track delivery and payment below.</Callout>}
           {dupes.length > 0 && (
             <Callout tone="info" title="Another open lead has this phone number">
@@ -361,8 +363,9 @@ export default async function LeadPage({ params, searchParams }: { params: Promi
               </summary>
               <form action={markLeadLost} className="space-y-3 border-t border-line p-3">
                 <input type="hidden" name="id" value={l.id} />
-                <Field label="Why was it lost?" required>
-                  <Textarea data-help="lead-lost-reason" name="reason" required minLength={3} maxLength={1000} rows={2} placeholder="e.g. Chose a cheaper local vendor, no budget this year, duplicate enquiry" />
+                <LostCategoryField id="lead-lost-category" help="lead-lost-category" />
+                <Field label="Note" hint="Optional, but needed when the category is Other.">
+                  <Textarea data-help="lead-lost-reason" name="reason" maxLength={1000} rows={2} placeholder="e.g. Chose a cheaper local vendor, no budget this year, duplicate enquiry" />
                 </Field>
                 <div className="flex justify-end">
                   <SubmitButton data-help="lead-lost-save" variant="danger" pendingText="Saving…" className="w-full sm:w-auto">Mark lead lost</SubmitButton>

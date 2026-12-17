@@ -63,5 +63,9 @@ export const MIGRATIONS: { name: string; sql: string }[] = [
   {
     "name": "0015_v6_quotation_project.sql",
     "sql": "ALTER TABLE \"quotations\" ADD COLUMN \"project_id\" integer;"
+  },
+  {
+    "name": "0016_v6_quote_options.sql",
+    "sql": "CREATE TABLE \"quotation_option_lines\" (\n\t\"id\" serial PRIMARY KEY NOT NULL,\n\t\"quotation_id\" integer NOT NULL,\n\t\"option_group\" varchar(120) NOT NULL,\n\t\"replaces_section\" varchar(120),\n\t\"sort_order\" integer NOT NULL,\n\t\"boq_ref\" varchar(20),\n\t\"item_id\" integer,\n\t\"description\" text NOT NULL,\n\t\"qty\" double precision NOT NULL,\n\t\"uom\" varchar(20) DEFAULT 'Nos' NOT NULL,\n\t\"cost_rate\" double precision DEFAULT 0 NOT NULL,\n\t\"cost_date\" date,\n\t\"cost_vendor_id\" integer,\n\t\"cost_source\" varchar(10),\n\t\"supply_rate\" double precision DEFAULT 0 NOT NULL,\n\t\"erection_rate\" double precision DEFAULT 0 NOT NULL,\n\t\"remarks\" text,\n\t\"category_id\" integer\n);\n--> statement-breakpoint\nALTER TABLE \"leads\" ADD COLUMN \"lost_category\" varchar(20);--> statement-breakpoint\nALTER TABLE \"quotations\" ADD COLUMN \"lump_sum\" boolean DEFAULT false NOT NULL;--> statement-breakpoint\nALTER TABLE \"quotations\" ADD COLUMN \"lump_sum_sections\" jsonb DEFAULT '[]'::jsonb NOT NULL;--> statement-breakpoint\nALTER TABLE \"quotations\" ADD COLUMN \"lost_category\" varchar(20);--> statement-breakpoint\nCREATE INDEX \"quotation_option_lines_quote_idx\" ON \"quotation_option_lines\" USING btree (\"quotation_id\");"
   }
 ];

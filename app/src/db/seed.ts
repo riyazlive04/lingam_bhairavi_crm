@@ -7,6 +7,7 @@
  *   so it is deterministic EXCEPT that every date is computed relative to "today" so the demo always looks current.
  * - No transaction (works the same on PGlite and Neon). Inserts are batched in chunks of 200.
  */
+import { guessLostCategory } from "../lib/lost-reasons";
 import { hashSync } from "bcryptjs";
 import { eq } from "drizzle-orm";
 import type { DB } from "./index";
@@ -288,7 +289,7 @@ export async function seed(db: DB): Promise<void> {
       costTotal: q.tot.costTotal, taxAmount: q.tot.taxAmount, grandTotal: q.tot.grandTotal, terms: COMPANY_SETTINGS.quoteTerms,
       notes: sp.notes ?? null,
       nextFollowUpDate: sp.status === "sent" || sp.status === "negotiation" ? (sp.next == null ? null : day(sp.next)) : null,
-      lostReason: sp.lostReason ?? null, sentAt: sent ? at(addDays(q.quoteDate, 1), 15) : null,
+      lostReason: sp.lostReason ?? null, lostCategory: guessLostCategory(sp.lostReason), sentAt: sent ? at(addDays(q.quoteDate, 1), 15) : null,
       closedAt: q.closedDate ? at(q.closedDate, 17) : null,
     };
   })).returning({ id: s.quotations.id });

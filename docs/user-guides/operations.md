@@ -41,6 +41,12 @@ When the site engineer saves a BOQ, you and Sales get an alert and the **BOQs to
 ### Small quotations and additional quotes
 A quote under the owner's **No approval needed below** amount goes straight to the customer. On a running project, **Additional quote** adds extra items to the same project.
 
+### Discounts approved after sending
+If you approve a discount on a quote that was already sent, it reaches the customer through **Revise**. Until then **Mark won** is stopped, so the order is never made at the old price.
+
+### Lost reasons
+Sales picks a reason category (Price or cost, Delivery time, Competitor, Customer not interested, Project dropped, Other) and a note when marking a lead or quotation lost. You see the category in **Leads > Lost to verify** when you call the customer.
+
 ## 2. What you do not see
 - Buying cost, markup %, margin and the project estimate.
 - Vendor rates on purchase orders and purchase history.
