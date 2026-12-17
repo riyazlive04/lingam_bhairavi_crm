@@ -95,5 +95,9 @@ export const MIGRATIONS: { name: string; sql: string }[] = [
   {
     "name": "0024_v8_proforma_advance.sql",
     "sql": "ALTER TABLE \"proforma_invoices\" ADD COLUMN \"advance_amount\" double precision;"
+  },
+  {
+    "name": "0025_v8_invoice_line_refill_date.sql",
+    "sql": "ALTER TABLE \"sales_invoice_lines\" ADD COLUMN \"next_refill_date\" date;"
   }
 ];

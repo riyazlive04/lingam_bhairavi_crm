@@ -5,6 +5,7 @@ import { customers, items } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
 import { canWrite } from "@/lib/rbac";
 import { todayIST } from "@/lib/format";
+import { isExtinguisherItem } from "@/lib/refill-invoice-match";
 import { PAYMENT_MODES } from "@/lib/constants";
 import { WALK_IN_CUSTOMER } from "@/lib/cash-bill";
 import { Field, Flash, Input } from "@/components/ui";
@@ -23,11 +24,11 @@ export default async function NewCashBillPage({ searchParams }: { searchParams: 
   const sp = await searchParams;
   const db = await getDb();
   const [itemRows, custRows] = await Promise.all([
-    db.select({ id: items.id, code: items.code, name: items.name, uom: items.uom, lastSaleRate: items.lastSaleRate, listPrice: items.listPrice })
+    db.select({ id: items.id, code: items.code, name: items.name, uom: items.uom, system: items.system, groupName: items.groupName, size: items.size, make: items.make, lastSaleRate: items.lastSaleRate, listPrice: items.listPrice })
       .from(items).where(eq(items.active, true)).orderBy(asc(items.code)),
     db.select({ id: customers.id, name: customers.name, phone: customers.phone }).from(customers).where(eq(customers.active, true)).orderBy(asc(customers.name)),
   ]);
-  const pick: CashPickItem[] = itemRows.map((i) => ({ id: i.id, code: i.code, name: i.name, uom: i.uom, rate: Number(i.lastSaleRate ?? i.listPrice ?? 0) }));
+  const pick: CashPickItem[] = itemRows.map((i) => ({ id: i.id, code: i.code, name: i.name, uom: i.uom, rate: Number(i.lastSaleRate ?? i.listPrice ?? 0), ext: isExtinguisherItem(i) }));
 
   return (
     <FormPage title="New cash bill" width="wide"

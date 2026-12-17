@@ -20,6 +20,7 @@ import { CASH_BILL_FORMAT, CASH_BILL_MAX_LINES, WALK_IN_CUSTOMER, priceCashBill 
 import { findTallySalesDuplicates, tallyDuplicateConfirmed, tallyDuplicateMessage, type TallyCheckResult } from "@/lib/tally-duplicates";
 import { normalizeUom } from "@/lib/units";
 import type { Tx } from "@/lib/orders";
+import { applyInvoiceRefills, auditInvoiceRefills, refillSafely } from "@/lib/refill-invoice";
 
 class UserError extends Error {}
 function errMsg(e: unknown): string {
@@ -37,6 +38,8 @@ const Line = z.object({
   qty: z.number().positive("Quantity must be greater than 0").max(1e7),
   unit: z.string().trim().max(20).default("Nos"),
   rate: z.number().min(0, "Cost cannot be negative").max(1e9),
+  /** extinguisher lines: optional next refill date (blank = bill date + 12 months) */
+  nextRefillDate: z.preprocess((v) => (v === "" || v == null ? null : v), z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Invalid next refill date").nullable()).optional(),
 });
 const Header = z.object({
   customerMode: z.enum(["existing", "walk_in"]).default("walk_in"),
@@ -95,6 +98,8 @@ export async function createCashBill(form: FormData) {
     const h = Header.parse(Object.fromEntries(form));
     const lines = parseLines(form);
     if (h.invoiceDate > todayIST(1)) throw new UserError("The bill date cannot be in the future");
+    const early = lines.find((l) => l.nextRefillDate && l.nextRefillDate <= h.invoiceDate);
+    if (early) throw new UserError(`"${early.description.slice(0, 60)}": the next refill date must be after the bill date`);
     if (h.customerMode === "walk_in" && !h.walkInName) throw new UserError("Enter the buyer's name, or pick a customer");
     if (h.customerMode === "existing" && !h.customerId) throw new UserError("Pick a customer, or choose Walk-in buyer");
     const priced = priceCashBill(lines);
@@ -125,6 +130,7 @@ export async function createCashBill(form: FormData) {
       }).returning({ id: salesInvoices.id });
       await tx.insert(salesInvoiceLines).values(priced.lines.map((l) => ({
         invoiceId: inv.id, itemId: l.itemId, description: l.description, qty: l.qty, rate: l.rate, gstRate: 0, amount: l.amount, unit: l.unit,
+        nextRefillDate: l.nextRefillDate ?? null,
       })));
       // rule 6: sale price history and each item's last sale rate
       for (const l of priced.lines) {
@@ -141,14 +147,18 @@ export async function createCashBill(form: FormData) {
         }).returning({ id: payments.id });
         paymentId = p.id;
       }
-      return { id: inv.id, number, paymentId, tallyDuplicateConfirmed: dups.length ? dups.map((d) => d.id) : undefined };
+      // refills and new extinguishers on the bill go into the refill tracker (never fails the bill)
+      const refill = await refillSafely(tx, (sp) => applyInvoiceRefills(sp, inv.id, user.id));
+      return { id: inv.id, number, paymentId, refill, tallyDuplicateConfirmed: dups.length ? dups.map((d) => d.id) : undefined };
     });
     await audit(db, user.id, "create", "sales_invoice", res.id, {
       number: res.number, docType: "bill_of_supply", billFormat: CASH_BILL_FORMAT, total: priced.total, lines: lines.length,
       walkIn: h.customerMode === "walk_in", tallyDuplicateConfirmed: res.tallyDuplicateConfirmed,
     });
+    await auditInvoiceRefills(db, user.id, res.id, res.refill);
     if (res.paymentId) await audit(db, user.id, "create", "payment", res.paymentId, { direction: "in", invoiceId: res.id, amount: priced.total, mode: h.mode, status: "paid", cashBill: true });
     revalidatePath("/billing", "layout");
+    if (res.refill?.changes.length) revalidatePath("/refills");
     target = withMsg(`/billing/invoices/${res.id}`, "ok", `Cash bill ${res.number} issued${res.paymentId ? " and marked paid" : ""}`);
   } catch (e) {
     target = withMsg("/billing/invoices/cash-bill", "err", errMsg(e));

@@ -13,7 +13,11 @@
  */
 import { round2 } from "./format";
 
-export type InvoiceEditLine = { orderLineId: number | null; itemId: number | null; description: string; qty: number; rate: number; gstRate: number };
+export type InvoiceEditLine = {
+  orderLineId: number | null; itemId: number | null; description: string; qty: number; rate: number; gstRate: number;
+  /** extinguisher lines: next refill date (null = invoice date + 12 months) */
+  nextRefillDate?: string | null;
+};
 export type InvoiceEditProposal = { invoiceDate: string; dueDate: string; notes: string | null; lines: InvoiceEditLine[] };
 
 export type PricedLine = InvoiceEditLine & { amount: number };
@@ -38,7 +42,8 @@ export function invoiceEditBlocker(s: {
   return null;
 }
 
-const lineText = (l: InvoiceEditLine) => `${l.description.slice(0, 60)}: ${round2(l.qty)} x ${round2(l.rate)}${l.gstRate ? ` @${l.gstRate}%` : ""}`;
+const lineText = (l: InvoiceEditLine) =>
+  `${l.description.slice(0, 60)}: ${round2(l.qty)} x ${round2(l.rate)}${l.gstRate ? ` @${l.gstRate}%` : ""}${l.nextRefillDate ? `, next refill ${l.nextRefillDate}` : ""}`;
 
 /** Before and after, one short sentence per change, for the owner's approval and the history. */
 export function summariseInvoiceEdit(before: InvoiceEditProposal & { total: number }, after: InvoiceEditProposal & { total: number }): string[] {

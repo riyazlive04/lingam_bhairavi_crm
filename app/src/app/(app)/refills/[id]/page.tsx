@@ -2,11 +2,14 @@ import { notFound } from "next/navigation";
 import { asc, desc, eq, or } from "drizzle-orm";
 import { Archive, CalendarClock, History, Phone, RefreshCw, RotateCcw } from "lucide-react";
 import { getDb } from "@/db";
-import { customers, extinguisherAssets, refillServices, users } from "@/db/schema";
+import { customers, extinguisherAssets, refillServices, salesInvoices, users } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
 import { canSeeSellingValues, canWrite } from "@/lib/rbac";
 import { daysBetween, fmtDate, fmtDateTime, money, todayIST } from "@/lib/format";
-import { BUCKET_LABELS, REFILL_KINDS, refillBucket } from "@/lib/refills";
+import { BUCKET_LABELS, REFILL_KINDS, SERVICE_KIND_LABELS, lastInvoiceByAsset, refillBucket } from "@/lib/refills";
+import { serviceNoteText } from "@/lib/refill-invoice-match";
+import { canOpen } from "@/lib/rbac";
+import Link from "@/components/link";
 import { Field, Flash, Input, LinkButton, Select, Textarea } from "@/components/ui";
 import {
   Callout, ConfirmButton, DetailPage, KeyValueGrid, MetaChip, SectionCard, StatusPill, StatusTimeline, Tabs, activeTab, type StatusSemantic,
@@ -18,7 +21,7 @@ import { recordRefill, setAssetStatus } from "../actions";
 export const metadata = { title: "Extinguisher" };
 
 const BUCKET_SEMANTIC: Record<string, StatusSemantic> = { overdue: "danger", due10: "warning", due30: "info", later: "neutral" };
-const KIND_SEMANTIC: Record<string, StatusSemantic> = { refill: "success", replacement: "success", hpt: "info", service: "neutral" };
+const KIND_SEMANTIC: Record<string, StatusSemantic> = { refill: "success", replacement: "success", supply: "success", hpt: "info", service: "neutral" };
 
 export default async function AssetPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ ok?: string; err?: string; tab?: string }> }) {
   const user = await requireUser("refills");
@@ -41,9 +44,13 @@ export default async function AssetPage({ params, searchParams }: { params: Prom
   const seeAmounts = canSeeSellingValues(user.role);
   const [history, customerList] = await Promise.all([
     db
-      .select({ id: refillServices.id, date: refillServices.date, kind: refillServices.kind, amount: refillServices.amount, notes: refillServices.notes, userName: users.name, createdAt: refillServices.createdAt })
+      .select({
+        id: refillServices.id, date: refillServices.date, kind: refillServices.kind, amount: refillServices.amount, notes: refillServices.notes, userName: users.name,
+        createdAt: refillServices.createdAt, invoiceId: refillServices.salesInvoiceId, invoiceNumber: salesInvoices.number,
+      })
       .from(refillServices)
       .leftJoin(users, eq(users.id, refillServices.userId))
+      .leftJoin(salesInvoices, eq(salesInvoices.id, refillServices.salesInvoiceId))
       .where(eq(refillServices.assetId, a.id))
       .orderBy(desc(refillServices.date), desc(refillServices.id)),
     writable
@@ -55,6 +62,8 @@ export default async function AssetPage({ params, searchParams }: { params: Prom
   const active = a.status === "active";
   const dueText = days < 0 ? `${-days} days overdue` : `${BUCKET_LABELS[bucket]} (${days} d)`;
   const base = `/refills/${a.id}`;
+  const openInvoices = canOpen(user, "/billing/invoices");
+  const lastInvoice = (await lastInvoiceByAsset(db, [a.id])).get(a.id);
   const tab = activeTab(sp.tab, writable ? (["history", "edit"] as const) : (["history"] as const));
 
   const more = writable && (
@@ -105,6 +114,9 @@ export default async function AssetPage({ params, searchParams }: { params: Prom
             { label: "Next refill due", value: fmtDate(a.nextDueDate) },
             { label: "Interval", value: a.refillIntervalMonths % 12 === 0 ? `${a.refillIntervalMonths / 12} year${a.refillIntervalMonths === 12 ? "" : "s"}` : `${a.refillIntervalMonths} months` },
             { label: "Last refill", value: fmtDate(a.lastRefillDate) },
+            { label: "Last invoice", value: lastInvoice ? <span data-help="refill-last-invoice">{openInvoices
+              ? <Link href={`/billing/invoices/${lastInvoice.invoiceId}`} className="text-brand-700 hover:underline dark:text-brand-300">{lastInvoice.number}</Link>
+              : lastInvoice.number}, {fmtDate(lastInvoice.date)}</span> : null },
             { label: "Install date", value: fmtDate(a.installDate) },
             { label: "HPT due", value: fmtDate(a.hptDueDate) },
             { label: "Make / serial", value: `${a.make || "-"}${a.serialNo ? ` · #${a.serialNo}` : ""}` },
@@ -143,11 +155,18 @@ export default async function AssetPage({ params, searchParams }: { params: Prom
             empty={history.length === 0 && (writable && active ? "No refills recorded yet. Record one above after the next visit." : "No refills recorded yet.")}>
             <StatusTimeline items={history.map((h) => ({
               id: h.id,
-              title: <>{REFILL_KINDS[h.kind as keyof typeof REFILL_KINDS] ?? h.kind}{seeAmounts && h.amount != null && <span className="font-normal text-ink-soft"> · {money(h.amount)}</span>}</>,
+              title: <>{SERVICE_KIND_LABELS[h.kind] ?? h.kind}{seeAmounts && h.amount != null && <span className="font-normal text-ink-soft"> · {money(h.amount)}</span>}</>,
               at: fmtDate(h.date),
               by: h.userName ? `By ${h.userName} · logged ${fmtDateTime(h.createdAt)}` : undefined,
               semantic: KIND_SEMANTIC[h.kind] ?? "neutral",
-              body: h.notes ? <span className="whitespace-pre-wrap">{h.notes}</span> : undefined,
+              body: h.notes || h.invoiceId ? (
+                <span className="whitespace-pre-wrap">
+                  {serviceNoteText(h.notes)}
+                  {h.invoiceId && h.invoiceNumber && openInvoices && (
+                    <> <Link href={`/billing/invoices/${h.invoiceId}`} className="text-brand-700 hover:underline dark:text-brand-300">Open invoice {h.invoiceNumber}</Link></>
+                  )}
+                </span>
+              ) : undefined,
             }))} />
           </SectionCard></div>
         </>

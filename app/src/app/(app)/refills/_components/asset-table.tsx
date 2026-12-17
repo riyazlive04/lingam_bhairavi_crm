@@ -25,6 +25,8 @@ export type AssetRow = {
   bucket: "overdue" | "due10" | "due30" | "later";
   status: string;
   hptDue: boolean;
+  /** the invoice the unit was last refilled or supplied on */
+  lastInvoice?: { invoiceId: number; number: string; date: string } | null;
 };
 
 const BUCKET_SEMANTIC: Record<AssetRow["bucket"], StatusSemantic> = { overdue: "danger", due10: "warning", due30: "info", later: "neutral" };
@@ -38,7 +40,9 @@ function dueLabel(r: AssetRow) {
 }
 
 /** Asset list with multi-select: refill quotation link, WhatsApp reminder text and bulk "record refill". */
-export function AssetTable({ rows, canWrite, today, recordAction, back }: {
+export function AssetTable({ rows, canWrite, today, recordAction, back, openInvoices = false }: {
+  /** the user can open invoices: "Last invoice" is a link */
+  openInvoices?: boolean;
   rows: AssetRow[];
   canWrite: boolean;
   today: string;
@@ -104,7 +108,14 @@ export function AssetTable({ rows, canWrite, today, recordAction, back }: {
       ) },
     { key: "qty", header: "Qty", align: "right", card: "amount", cell: (r) => r.qty },
     { key: "make", header: "Make / serial", priority: 3, cell: (r) => <>{r.make || "-"}{r.serialNo && <div className="text-caption text-ink-soft">#{r.serialNo}</div>}</> },
-    { key: "last", header: "Last refill", nowrap: true, cell: (r) => fmtDate(r.lastRefillDate) },
+    { key: "last", header: "Last refill", nowrap: true, cell: (r) => <>
+      {fmtDate(r.lastRefillDate)}
+      {r.lastInvoice && <div className="text-caption text-ink-soft">Last invoice:{" "}
+        {openInvoices
+          ? <Link href={`/billing/invoices/${r.lastInvoice.invoiceId}`} className="relative z-[1] text-brand-700 hover:underline dark:text-brand-300">{r.lastInvoice.number}</Link>
+          : r.lastInvoice.number}
+      </div>}
+    </> },
     { key: "interval", header: "Interval", priority: 3, nowrap: true,
       cell: (r) => (r.refillIntervalMonths % 12 === 0 ? `${r.refillIntervalMonths / 12} yr` : `${r.refillIntervalMonths} mo`) },
     { key: "hpt", header: "HPT due", nowrap: true,

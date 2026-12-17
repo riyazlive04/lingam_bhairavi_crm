@@ -46,7 +46,7 @@ export async function getCashBillSettings(db: DB, company: CompanyKey = "lbe"): 
 
 export const isCashBill = (inv: { billFormat?: string | null }) => inv.billFormat === CASH_BILL_FORMAT;
 
-export type CashBillLine = { itemId: number | null; description: string; qty: number; unit: string; rate: number };
+export type CashBillLine = { itemId: number | null; description: string; qty: number; unit: string; rate: number; nextRefillDate?: string | null };
 
 /** Amount per line (qty x rate, 2 decimals), total quantity and bill total. No GST on a cash bill. */
 export function priceCashBill(lines: CashBillLine[]) {

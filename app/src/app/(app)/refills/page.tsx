@@ -4,9 +4,9 @@ import { AlarmClock, CalendarCheck, CalendarClock, CalendarRange, MailCheck, Plu
 import { getDb } from "@/db";
 import { customers, extinguisherAssets } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
-import { canWrite } from "@/lib/rbac";
+import { canOpen, canWrite } from "@/lib/rbac";
 import { addDays, daysBetween, fmtDate, todayIST } from "@/lib/format";
-import { BUCKET_LABELS, refillBucket, reminderHistory, type RefillBucket } from "@/lib/refills";
+import { BUCKET_LABELS, lastInvoiceByAsset, refillBucket, reminderHistory, type RefillBucket } from "@/lib/refills";
 import { Flash, LinkButton, Select, cx } from "@/components/ui";
 import {
   FilterPills, ListEmpty, ListFilters, ListPage, Metric, MetricStrip, ResponsiveTable, SectionCard, type Column,
@@ -105,8 +105,10 @@ export default async function RefillsPage({ searchParams }: { searchParams: Prom
   ]);
   const c = counts[0] ?? { overdue: 0, due10: 0, due30: 0, later: 0 };
 
+  const invOf = await lastInvoiceByAsset(db, rows.map((r) => r.id));
   const assetRows: AssetRow[] = rows.map((r) => ({
     ...r,
+    lastInvoice: invOf.get(r.id) ?? null,
     qty: Number(r.qty),
     daysLeft: daysBetween(today, r.nextDueDate),
     bucket: refillBucket(r.nextDueDate, today),
@@ -188,7 +190,7 @@ export default async function RefillsPage({ searchParams }: { searchParams: Prom
       }
     >
       <div className="space-y-4">
-        <AssetTable rows={assetRows} canWrite={writable} today={today} recordAction={recordRefill} back={keep({})} />
+        <AssetTable rows={assetRows} openInvoices={canOpen(user, "/billing/invoices")} canWrite={writable} today={today} recordAction={recordRefill} back={keep({})} />
         {rows.length >= 1000 && <p className="text-caption text-ink-soft">Showing the first 1,000 assets. Use the filters to narrow things down.</p>}
 
         {reminders && (

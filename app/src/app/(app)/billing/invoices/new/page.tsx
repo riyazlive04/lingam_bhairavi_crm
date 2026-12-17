@@ -8,6 +8,7 @@ import { amcPeriodInvoices } from "@/lib/amc-billing";
 import { requireUser } from "@/lib/auth";
 import { canWrite } from "@/lib/rbac";
 import { addDays, fmtDate, fmtDateTime, qty, round2, todayIST } from "@/lib/format";
+import { isExtinguisherItem } from "@/lib/refill-invoice-match";
 import { Field, Flash, Input, LinkButton, Select, Textarea } from "@/components/ui";
 import { Callout, FormFooter, FormPage, FormSection, KeyValueGrid } from "@/components/patterns";
 import { SubmitButton } from "@/components/submit-button";
@@ -29,9 +30,9 @@ export default async function NewInvoicePage({ searchParams }: { searchParams: P
   const db = await getDb();
   const today = todayIST();
 
-  const itemRows = await db.select({ id: items.id, code: items.code, name: items.name, uom: items.uom, gstRate: items.gstRate, lastSaleRate: items.lastSaleRate, listPrice: items.listPrice })
+  const itemRows = await db.select({ id: items.id, code: items.code, name: items.name, uom: items.uom, system: items.system, groupName: items.groupName, size: items.size, make: items.make, gstRate: items.gstRate, lastSaleRate: items.lastSaleRate, listPrice: items.listPrice })
     .from(items).where(eq(items.active, true)).orderBy(asc(items.code));
-  const pick: InvPickItem[] = itemRows.map((i) => ({ id: i.id, code: i.code, name: i.name, uom: i.uom, gstRate: Number(i.gstRate), rate: Number(i.lastSaleRate ?? i.listPrice ?? 0) }));
+  const pick: InvPickItem[] = itemRows.map((i) => ({ id: i.id, code: i.code, name: i.name, uom: i.uom, gstRate: Number(i.gstRate), rate: Number(i.lastSaleRate ?? i.listPrice ?? 0), ext: isExtinguisherItem(i) }));
   const gstOf = new Map(itemRows.map((i) => [i.id, Number(i.gstRate)]));
 
   const orderId = Number(sp.orderId) || undefined;
@@ -204,7 +205,7 @@ export default async function NewInvoicePage({ searchParams }: { searchParams: P
         <FormSection title="Lines" columns={1}
           description={order && initial.length > 0 ? "Goods default to delivered (less returns) minus already invoiced (less credit notes). Erection, labour and service lines are billed with the goods once the order is fully delivered." : undefined}>
           {order && initial.length === 0 && <Callout tone="info">All order lines are fully invoiced. You can still add extra lines, such as transport.</Callout>}
-          <InvoiceLineEditor items={pick} initial={initial} initialDocType={sp.type === "without_gst" ? "bill_of_supply" : "tax_invoice"} />
+          <InvoiceLineEditor items={pick} initial={initial} invoiceDate={today} initialDocType={sp.type === "without_gst" ? "bill_of_supply" : "tax_invoice"} />
         </FormSection>
         <FormFooter cancelHref={order ? `/orders/${order.o.id}` : "/billing/invoices"} note="Issuing updates price history and the order's invoiced quantities.">
           <SubmitButton data-help="inv-issue" pendingText="Issuing…" confirm={early

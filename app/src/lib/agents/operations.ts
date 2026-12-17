@@ -6,6 +6,8 @@ import {
   refillReminders, salesOrderLines, salesOrders, stockAllocations, stockMovements,
 } from "@/db/schema";
 import { queueEmail } from "@/lib/email";
+import { lastInvoiceByAsset } from "@/lib/refills";
+import { canOpen } from "@/lib/rbac";
 import { addDays, daysBetween, fmtDate, qty } from "@/lib/format";
 import { netDeliveredQty, pendingQtyOf } from "@/lib/orders";
 import { defineAgent, numericParams } from "./define";
@@ -122,7 +124,7 @@ export const refillDueAgent = defineAgent({
     const horizon = addDays(today, Math.max(params.leadDays, ladder[0] ?? 0));
     const rows = await db
       .select({
-        id: extinguisherAssets.id, customerId: extinguisherAssets.customerId, extType: extinguisherAssets.extType,
+        id: extinguisherAssets.id, customerId: extinguisherAssets.customerId, extType: extinguisherAssets.extType, make: extinguisherAssets.make,
         location: extinguisherAssets.location, qty: extinguisherAssets.qty, nextDueDate: extinguisherAssets.nextDueDate,
         hptDueDate: extinguisherAssets.hptDueDate, customer: customers.name, phone: customers.phone, email: customers.email,
         contactPerson: customers.contactPerson, autoReminders: customers.autoReminders,
@@ -134,6 +136,8 @@ export const refillDueAgent = defineAgent({
         or(sql`${extinguisherAssets.nextDueDate} <= ${horizon}`, sql`${extinguisherAssets.hptDueDate} <= ${horizon}`),
       ));
 
+    // the invoice each unit was last refilled or supplied on, so alerts and e-mails carry it
+    const invOf = await lastInvoiceByAsset(db, rows.map((r) => r.id));
     // reminders already recorded for the customers in scope (unique per customer + kind + due date + stage)
     const customerIds = [...new Set(rows.map((r) => r.customerId))];
     const sentBy = new Map<string, Set<number>>();
@@ -163,7 +167,17 @@ export const refillDueAgent = defineAgent({
       const daysLeft = daysBetween(today, due);
       const late = -daysLeft;
       const label = KIND_LABEL[kind];
-      const preview = listPreview(list.map((r) => `${r.qty > 1 ? r.qty + "× " : ""}${r.extType}${r.location ? " @ " + r.location : ""}`), 6);
+      const preview = listPreview(list.map((r) => {
+        const inv = invOf.get(r.id);
+        return `${r.qty > 1 ? r.qty + "× " : ""}${r.extType}${r.make ? ", " + r.make : ""}${r.location ? " @ " + r.location : ""}${inv ? ` (invoice ${inv.number} of ${fmtDate(inv.date)})` : ""}`;
+      }), 6);
+      // who to call: customer, contact person and phone
+      const who = [first.contactPerson, first.phone].filter(Boolean).join(", ");
+      // one invoice behind the whole group: the alert opens it (its Refill tracker card lists the units); else the customer's units
+      const invIds = new Set(list.map((r) => invOf.get(r.id)?.invoiceId ?? 0));
+      const oneInv = invIds.size === 1 && !invIds.has(0) ? invOf.get(list[0].id) : undefined;
+      const linkFor = (role: "sales" | "admin") =>
+        oneInv && canOpen(role, `/billing/invoices/${oneInv.invoiceId}`) ? `/billing/invoices/${oneInv.invoiceId}` : `/refills?customer=${first.customerId}`;
 
       // ---- internal to-do for sales (same as before: from leadDays before due, one alert per group)
       if (daysLeft <= params.leadDays) {
@@ -171,10 +185,10 @@ export const refillDueAgent = defineAgent({
           dedupeKey: `${kind === "refill" ? "rf" : "hpt"}:${first.customerId}:${due}`,
           severity: late > 0 ? "critical" : late >= -3 ? "warning" : "info",
           title: `${kind === "refill" ? "Refill" : "HPT (pressure test)"} ${describeDue(due, today)} · ${first.customer}: ${plural(units, "extinguisher")}`,
-          message: `${preview}. Due ${fmtDate(due)}.${first.phone ? ` Call ${first.phone} to schedule the visit.` : ""}`,
+          message: `${first.customer}${who ? ` (${who})` : ""}: ${preview}. Due ${fmtDate(due)}.${first.phone ? ` Call ${first.phone} to schedule the visit.` : ""}`,
           entityType: "customer",
           entityId: first.customerId,
-          link: `/refills?customer=${first.customerId}`,
+          link: linkFor("sales"),
           assignedRole: "sales",
           dueDate: due,
         });
@@ -186,10 +200,10 @@ export const refillDueAgent = defineAgent({
           dedupeKey: `rfx:${kind}:${first.customerId}:${due}`,
           severity: "critical",
           title: `Expired: ${label.toLowerCase()} for ${first.customer} was due ${fmtDate(due)} (${plural(units, "extinguisher")})`,
-          message: `${preview}. Still not ${kind === "refill" ? "refilled" : "tested"} ${plural(late, "day")} after the due date. Check with sales why the visit is not booked.`,
+          message: `${first.customer}${who ? ` (${who})` : ""}: ${preview}. Still not ${kind === "refill" ? "refilled" : "tested"} ${plural(late, "day")} after the due date. Check with sales why the visit is not booked.`,
           entityType: "customer",
           entityId: first.customerId,
-          link: `/refills?customer=${first.customerId}`,
+          link: linkFor("admin"),
           assignedRole: "admin",
           dueDate: due,
         });
@@ -210,7 +224,10 @@ export const refillDueAgent = defineAgent({
       const tooOld = stage < 0 && late > EXPIRED_EMAIL_MAX_DAYS;
       if (params.emailCustomer === 1 && first.autoReminders && email && !tooOld) {
         const e = toEmail.get(first.customerId) ?? { first, groups: [], ids: [] };
-        e.groups.push({ kind, dueDate: due, daysLeft, stage, units: list.map((r) => ({ extType: r.extType, qty: Number(r.qty || 1), location: r.location })) });
+        e.groups.push({ kind, dueDate: due, daysLeft, stage, units: list.map((r) => {
+          const inv = invOf.get(r.id);
+          return { extType: r.extType, make: r.make, qty: Number(r.qty || 1), location: r.location, invoiceNumber: inv?.number ?? null, invoiceDate: inv?.date ?? null };
+        }) });
         e.ids.push(claimed.id);
         toEmail.set(first.customerId, e);
         notes.push(`${stageLabel(stage)}: ${label.toLowerCase()} for ${first.customer}`);

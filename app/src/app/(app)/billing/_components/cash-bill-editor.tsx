@@ -3,10 +3,12 @@ import { useId, useMemo, useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { Button, Field, Input, Select, cx } from "@/components/ui";
 import { LineItemsTable, MoneySummary, li } from "@/components/patterns";
-import { money, round2 } from "@/lib/format";
+import { money, round2, todayIST } from "@/lib/format";
+import { NextRefillField, isExtinguisherLine, refillDateToPost, useFormInvoiceDate } from "./next-refill";
 
-export type CashPickItem = { id: number; code: string; name: string; uom: string; rate: number };
-type Line = { itemId: number | null; description: string; qty: number; unit: string; rate: number };
+/** ext: the item refills or supplies fire extinguishers (lines get an optional next refill date) */
+export type CashPickItem = { id: number; code: string; name: string; uom: string; rate: number; ext?: boolean };
+type Line = { itemId: number | null; description: string; qty: number; unit: string; rate: number; nextRefillDate?: string };
 
 const label = (i: CashPickItem) => `${i.code} · ${i.name}`;
 const blank = (): Line => ({ itemId: null, description: "", qty: 1, unit: "Nos", rate: 0 });
@@ -23,6 +25,7 @@ export function CashBillEditor({ customers, items, paymentModes, initialCustomer
 }) {
   const listId = useId();
   const unitList = useId();
+  const [invDate, rootRef] = useFormInvoiceDate(todayIST());
   const [mode, setMode] = useState<"walk_in" | "existing">(initialCustomerId ? "existing" : "walk_in");
   const [lines, setLines] = useState<Line[]>([blank()]);
   const [paidNow, setPaidNow] = useState(true);
@@ -33,13 +36,17 @@ export function CashBillEditor({ customers, items, paymentModes, initialCustomer
     if (it) set(idx, { itemId: it.id, description: it.name, unit: it.uom || "Nos", rate: it.rate || lines[idx].rate });
     else set(idx, { itemId: null, description: text });
   };
+  const isExt = (l: Line) => isExtinguisherLine(l, l.itemId ? items.find((i) => i.id === l.itemId)?.ext : undefined);
   const valid = lines.filter((l) => l.description.trim() && l.qty > 0);
   const total = round2(valid.reduce((s, l) => s + round2(l.qty * (l.rate || 0)), 0));
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4" ref={rootRef}>
       <input type="hidden" name="customerMode" value={mode} />
-      <input type="hidden" name="lines" value={JSON.stringify(valid.map((l) => ({ itemId: l.itemId, description: l.description.trim(), qty: l.qty, unit: l.unit.trim() || "Nos", rate: l.rate || 0 })))} />
+      <input type="hidden" name="lines" value={JSON.stringify(valid.map((l) => ({
+        itemId: l.itemId, description: l.description.trim(), qty: l.qty, unit: l.unit.trim() || "Nos", rate: l.rate || 0,
+        nextRefillDate: isExt(l) ? refillDateToPost(l.nextRefillDate) : null,
+      })))} />
 
       <fieldset className="rounded-xl border border-line p-3" data-help="cb-customer-mode">
         <legend className="px-1 text-sm font-semibold text-ink">Bill to</legend>
@@ -91,6 +98,7 @@ export function CashBillEditor({ customers, items, paymentModes, initialCustomer
                 <td>
                   <input className={li.input} list={listId} value={it ? label(it) : l.description} aria-label={`Product or service, line ${idx + 1}`}
                     onChange={(e) => pickText(idx, e.target.value)} placeholder="Item code or name, or type, for example ABC 6 kg refilling" />
+                  {isExt(l) && <NextRefillField value={l.nextRefillDate} invoiceDate={invDate} line={idx + 1} help={idx === lines.findIndex(isExt)} onChange={(v) => set(idx, { nextRefillDate: v })} />}
                 </td>
                 <td>
                   <input className={li.numInput} type="number" inputMode="decimal" step="any" min={0} value={Number.isFinite(l.qty) ? l.qty : ""}

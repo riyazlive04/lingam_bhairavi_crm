@@ -1,0 +1,1 @@
+ALTER TABLE "sales_invoice_lines" ADD COLUMN "next_refill_date" date;

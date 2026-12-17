@@ -63,7 +63,20 @@ export function stageLabel(stage: number): string {
 
 export const KIND_LABEL: Record<ReminderKind, string> = { refill: "Refill", hpt: "Pressure test (HPT)" };
 
-export type ReminderUnit = { extType: string; qty: number; location: string | null };
+export type ReminderUnit = {
+  extType: string; qty: number; location: string | null;
+  /** make, when known */
+  make?: string | null;
+  /** the invoice the unit was last refilled or supplied on, when there is one */
+  invoiceNumber?: string | null;
+  invoiceDate?: string | null;
+};
+
+/** "ABC 6 Kg, Safex" */
+export const unitName = (u: ReminderUnit) => `${u.extType}${u.make ? `, ${u.make}` : ""}`;
+/** "LBE/INV/2026-27/0012 dated 17 Dec 2026", or "" */
+export const unitInvoice = (u: ReminderUnit) => (u.invoiceNumber ? `${u.invoiceNumber}${u.invoiceDate ? ` dated ${fmtDate(u.invoiceDate)}` : ""}` : "");
+const INV_TH = `<th style="padding:6px 8px;text-align:left">Our invoice</th>`;
 
 const esc = (s: string) =>
   s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
@@ -106,14 +119,16 @@ export function refillReminderEmail(opts: {
     : "Please reply to this email or call us to book a convenient date for our team to visit.";
   const contactBits = [company.phone && `Phone: ${company.phone}`, company.email && `Email: ${company.email}`].filter(Boolean) as string[];
   const cell = "padding:6px 8px;border-bottom:1px solid #e3e6eb";
+  const withInv = units.some((u) => u.invoiceNumber);
   const rows = units
-    .map((u) => `<tr><td style="${cell}">${esc(u.extType)}</td><td style="${cell};text-align:right">${Number(u.qty) || 1}</td><td style="${cell}">${esc(u.location || "-")}</td></tr>`)
+    .map((u) => `<tr><td style="${cell}">${esc(unitName(u))}</td><td style="${cell};text-align:right">${Number(u.qty) || 1}</td><td style="${cell}">${esc(u.location || "-")}</td>` +
+      `${withInv ? `<td style="${cell}">${esc(unitInvoice(u) || "-")}</td>` : ""}</tr>`)
     .join("");
   const html = `<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#16191f;line-height:1.5">
 <p>${esc(greet)}</p>
 <p>${esc(intro)}</p>
 <table style="border-collapse:collapse;width:100%;max-width:620px;font-size:13px">
-<thead><tr style="background:#f1f3f6"><th style="padding:6px 8px;text-align:left">Extinguisher</th><th style="padding:6px 8px;text-align:right">Qty</th><th style="padding:6px 8px;text-align:left">Location</th></tr></thead>
+<thead><tr style="background:#f1f3f6"><th style="padding:6px 8px;text-align:left">Extinguisher</th><th style="padding:6px 8px;text-align:right">Qty</th><th style="padding:6px 8px;text-align:left">Location</th>${withInv ? INV_TH : ""}</tr></thead>
 <tbody>${rows}</tbody>
 </table>
 <p style="margin-top:16px"><b>Due date:</b> ${esc(fmtDate(dueDate))} (${esc(describeDaysLeft(daysLeft))})</p>
@@ -123,7 +138,7 @@ export function refillReminderEmail(opts: {
 </div>`;
   const text = [
     greet, "", intro, "",
-    ...units.map((u) => `- ${Number(u.qty) || 1} x ${u.extType}${u.location ? `, ${u.location}` : ""}`),
+    ...units.map((u) => `- ${Number(u.qty) || 1} x ${unitName(u)}${u.location ? `, ${u.location}` : ""}${u.invoiceNumber ? ` (our invoice ${unitInvoice(u)})` : ""}`),
     "", `Due date: ${fmtDate(dueDate)} (${describeDaysLeft(daysLeft)})`, "", ask, "", "Thank you,", company.name,
   ].join("\n");
   return { subject: subject.slice(0, 250), html, text };
@@ -152,13 +167,15 @@ export function refillDigestEmail(opts: { customerName: string; contactPerson?: 
   const cell = "padding:6px 8px;border-bottom:1px solid #e3e6eb";
   const what = (k: ReminderKind) => (k === "refill" ? "Refill" : "Pressure test (HPT)");
   const lines = sorted.flatMap((g) => g.units.map((u) => ({ g, u })));
+  const withInv = lines.some(({ u }) => u.invoiceNumber);
   const rows = lines.map(({ g, u }) => `<tr><td style="${cell}">${esc(fmtDate(g.dueDate))} (${esc(describeDaysLeft(g.daysLeft))})</td><td style="${cell}">${what(g.kind)}</td>` +
-    `<td style="${cell}">${esc(u.extType)}</td><td style="${cell};text-align:right">${Number(u.qty) || 1}</td><td style="${cell}">${esc(u.location || "-")}</td></tr>`).join("");
+    `<td style="${cell}">${esc(unitName(u))}</td><td style="${cell};text-align:right">${Number(u.qty) || 1}</td><td style="${cell}">${esc(u.location || "-")}</td>` +
+    `${withInv ? `<td style="${cell}">${esc(unitInvoice(u) || "-")}</td>` : ""}</tr>`).join("");
   const html = `<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#16191f;line-height:1.5">
 <p>${esc(greet)}</p>
 <p>${esc(intro)}</p>
 <table style="border-collapse:collapse;width:100%;max-width:720px;font-size:13px">
-<thead><tr style="background:#f1f3f6"><th style="padding:6px 8px;text-align:left">Due</th><th style="padding:6px 8px;text-align:left">Service</th><th style="padding:6px 8px;text-align:left">Extinguisher</th><th style="padding:6px 8px;text-align:right">Qty</th><th style="padding:6px 8px;text-align:left">Location</th></tr></thead>
+<thead><tr style="background:#f1f3f6"><th style="padding:6px 8px;text-align:left">Due</th><th style="padding:6px 8px;text-align:left">Service</th><th style="padding:6px 8px;text-align:left">Extinguisher</th><th style="padding:6px 8px;text-align:right">Qty</th><th style="padding:6px 8px;text-align:left">Location</th>${withInv ? INV_TH : ""}</tr></thead>
 <tbody>${rows}</tbody>
 </table>
 <p style="margin-top:16px">${esc(ask)}</p>
@@ -166,7 +183,7 @@ export function refillDigestEmail(opts: { customerName: string; contactPerson?: 
 <p style="color:#9aa3af;font-size:11px">This is an automatic reminder from ${esc(company.name)}. If the work is already booked or done, please ignore this email.</p>
 </div>`;
   const text = [greet, "", intro, "",
-    ...lines.map(({ g, u }) => `- ${fmtDate(g.dueDate)} (${describeDaysLeft(g.daysLeft)}): ${what(g.kind)}, ${Number(u.qty) || 1} x ${u.extType}${u.location ? `, ${u.location}` : ""}`),
+    ...lines.map(({ g, u }) => `- ${fmtDate(g.dueDate)} (${describeDaysLeft(g.daysLeft)}): ${what(g.kind)}, ${Number(u.qty) || 1} x ${unitName(u)}${u.location ? `, ${u.location}` : ""}${u.invoiceNumber ? ` (our invoice ${unitInvoice(u)})` : ""}`),
     "", ask, "", "Thank you,", company.name].join("\n");
   return { subject: subject.slice(0, 250), html, text };
 }
