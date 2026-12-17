@@ -71,6 +71,43 @@ export const tallyHelpScreens: HelpScreen[] = [
         ],
         tips: ["Common causes: a receipt entered in only one system, an opening balance in Tally, or a sale dated before the sync start date."],
       },
+      {
+        id: "tally-connector-controls",
+        title: "Fix the Tally PC from the CRM",
+        summary: "Check, start Tally, restart or update the connector on the Tally PC without going to it.",
+        roles: ["admin"],
+        captureAs: "admin",
+        capturePath: PAGE,
+        steps: [
+          { target: "tally-connector-controls", text: "Connector controls shows whether the Tally PC is online, whether Tally answers and which company is open.", action: { kind: "look" } },
+          { target: "tally-cmd-check", text: "Press Check now. The PC tests Tally and reports back in a few seconds.", action: { kind: "click" } },
+          { target: "tally-cmd-start_tally", text: "Tally closed? Press Start Tally to open it on the PC.", action: { kind: "click" } },
+          { target: "tally-cmd-restart", text: "Restart connector closes the connector; Windows starts it again within a minute.", action: { kind: "look" } },
+          { target: "tally-cmd-update", text: "Update connector puts the newest version on the PC. It also updates by itself.", action: { kind: "look" } },
+        ],
+        tips: [
+          "Switch to read-only or 2-way sends the Sync direction from Settings to the PC. No new file is needed.",
+          "The connector starts Tally by itself when Tally stops answering, at most once every 10 minutes.",
+          "Every button press is kept in the audit log.",
+        ],
+      },
+      {
+        id: "tally-connector-repair",
+        title: "When the Tally PC stays offline",
+        summary: "Use the repair file when the connector does not come back by itself.",
+        roles: ["admin", "accounts"],
+        captureAs: "admin",
+        capturePath: PAGE,
+        steps: [
+          { target: "tally-connector-offline", text: "First check that the Tally PC is on, logged in to Windows and online.", action: { kind: "look" } },
+          { target: "tally-connector-repair", text: "Still offline after 5 minutes? Download the repair file.", action: { kind: "click" } },
+          { target: null, text: "On the Tally PC, right-click the file and choose Run with PowerShell. It reinstalls the connector with the same key." },
+        ],
+        tips: [
+          "The admin and the accounts team get an alert when the Tally PC has been offline for 10 minutes in office hours. It clears by itself when the PC is back.",
+          "Office hours and the minutes are set on the Agents page, under Tally PC watch.",
+        ],
+      },
     ],
   },
 ];

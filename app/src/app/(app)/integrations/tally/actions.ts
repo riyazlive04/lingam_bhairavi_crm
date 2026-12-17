@@ -11,7 +11,8 @@ import { publicError } from "@/lib/errors";
 import { loadTallyConfig, saveTallyConfig, sealSecret, tallyConfigSchema, type TallyConfig } from "@/lib/tally/config";
 import { runTallySync, testTallyConnection } from "@/lib/tally/sync";
 import { resetImportState } from "@/lib/tally/import";
-import { agentOnline, createAgentKey, loadAgentState, removeAgentKey, requestAgentRun } from "@/lib/tally/agent";
+import { agentOnline, createAgentKey, loadAgentState, patchAgentState, queueConnectorCommand, removeAgentKey, repairKey, requestAgentRun } from "@/lib/tally/agent";
+import { COMMAND_LABEL, COMMAND_TYPES, takesCommands, type CommandType } from "@/lib/tally/connector";
 
 const PAGE = "/integrations/tally";
 const back = (kind: "ok" | "err", msg: string, tab?: string) => `${PAGE}?${tab ? `tab=${tab}&` : ""}${kind}=${encodeURIComponent(msg.slice(0, 400))}`;
@@ -151,22 +152,105 @@ async function requestThroughConnector(db: Db, kind: "manual" | "preview", userI
  * Makes a new connector key (replacing the old one) and returns it once, with this CRM's address,
  * so the browser can put both into the connector file it downloads. The key is stored only as a hash.
  */
-export async function setupConnectorAction(): Promise<{ ok: true; key: string; crmUrl: string; readOnly: boolean } | { ok: false; error: string }> {
+export async function setupConnectorAction(): Promise<ConnectorFile> {
   const user = await requireWrite("integrations");
   try {
-    const h = await headers();
-    const host = h.get("x-forwarded-host") ?? h.get("host") ?? "";
-    const proto = h.get("x-forwarded-proto") ?? (host.startsWith("localhost") || host.startsWith("127.") ? "http" : "https");
-    if (!/^[a-z0-9.-]+(:\d+)?$/i.test(host)) throw new Error("Could not work out this CRM's address");
+    const crmUrl = await crmAddress();
     const db = await getDb();
     const key = await createAgentKey(db);
     const readOnly = (await loadTallyConfig(db)).direction === "pull";
     await audit(db, user.id, "connector_key_created", "tally_config", null, { hint: key.slice(-4) });
     revalidatePath(PAGE);
-    return { ok: true, key, crmUrl: `${proto}://${host}`, readOnly };
+    return { ok: true, key, crmUrl, readOnly, renewed: true };
   } catch (e) {
     return { ok: false, error: errMsg(e) };
   }
+}
+
+type ConnectorFile = { ok: true; key: string; crmUrl: string; readOnly: boolean; renewed: boolean } | { ok: false; error: string };
+
+async function crmAddress(): Promise<string> {
+  const h = await headers();
+  const host = h.get("x-forwarded-host") ?? h.get("host") ?? "";
+  const proto = h.get("x-forwarded-proto") ?? (host.startsWith("localhost") || host.startsWith("127.") ? "http" : "https");
+  if (!/^[a-z0-9.-]+(:\d+)?$/i.test(host)) throw new Error("Could not work out this CRM's address");
+  return `${proto}://${host}`;
+}
+
+/**
+ * v1.2 repair file: the same connector file with the key already in use, so running it on the Tally PC reinstalls the
+ * program and its Windows task without breaking anything. A key made before v1.2 was never kept, so then a new key is
+ * made (the old connector is offline anyway; the repair file replaces it).
+ */
+export async function repairConnectorAction(): Promise<ConnectorFile> {
+  const user = await requireWrite("integrations");
+  try {
+    const crmUrl = await crmAddress();
+    const db = await getDb();
+    if (!(await loadAgentState(db)).tokenHash) throw new Error("Set up the connector first");
+    const { key, renewed } = await repairKey(db);
+    const readOnly = (await loadTallyConfig(db)).direction === "pull";
+    await audit(db, user.id, "connector_repair_file", "tally_config", null, { hint: key.slice(-4), renewed });
+    revalidatePath(PAGE);
+    return { ok: true, key, crmUrl, readOnly, renewed };
+  } catch (e) {
+    return { ok: false, error: errMsg(e) };
+  }
+}
+
+// ---------------------------------------------------------------- v1.2: connector controls (admin only)
+
+const COMMAND_DONE: Record<CommandType, string> = {
+  check: "Check sent to the Tally PC. The result shows below in a few seconds",
+  start_tally: "Start Tally sent to the Tally PC",
+  restart: "Restart sent. The connector closes and Windows starts it again within a minute",
+  update: "Update sent. The connector downloads the new version and restarts",
+  apply_direction: "The sync direction from Settings was sent to the Tally PC",
+};
+
+const adminOnly = (role: string) => {
+  if (role !== "admin") throw new Error("Only the admin can use the connector controls");
+};
+
+export async function connectorCommandAction(form: FormData) {
+  const user = await requireWrite("integrations");
+  let target: string;
+  try {
+    adminOnly(user.role);
+    const type = z.enum(COMMAND_TYPES).parse(str(form, "command"));
+    const db = await getDb();
+    const st = await loadAgentState(db);
+    if (!st.tokenHash) throw new Error("Set up the connector first");
+    if (st.version && !takesCommands(st.version)) throw new Error(`The connector on the Tally PC is version ${st.version}, which does not take commands. Download the repair file and run it once on the Tally PC`);
+    const cmd = await queueConnectorCommand(db, type, user.id);
+    await audit(db, user.id, "connector_command", "tally_config", null, { command: type, label: COMMAND_LABEL[type], id: cmd.id });
+    target = back("ok", agentOnline(st) ? COMMAND_DONE[type] : `${COMMAND_LABEL[type]} is waiting. The Tally PC is offline, so it runs when the connector checks in again`);
+  } catch (e) {
+    target = back("err", errMsg(e));
+  }
+  revalidatePath(PAGE);
+  redirect(`${target}#connector-controls`);
+}
+
+const exeSchema = z.string().trim().max(260, "The path is too long")
+  .refine((p) => !p || /^[a-zA-Z]:\\[^"<>|?*]+\.exe$/i.test(p), "Enter the full path of tally.exe, for example C:\\Program Files\\TallyPrime\\tally.exe");
+
+/** Where tally.exe is on the Tally PC, for Start Tally and the automatic start. Blank: the connector looks for it. */
+export async function saveTallyExeAction(form: FormData) {
+  const user = await requireWrite("integrations");
+  let target: string;
+  try {
+    adminOnly(user.role);
+    const tallyExe = exeSchema.parse(str(form, "tallyExe"));
+    const db = await getDb();
+    await patchAgentState(db, { tallyExe });
+    await audit(db, user.id, "update", "tally_config", null, { tallyExe });
+    target = back("ok", tallyExe ? "Tally program path saved" : "Tally program path cleared. The connector looks for Tally by itself");
+  } catch (e) {
+    target = back("err", errMsg(e));
+  }
+  revalidatePath(PAGE);
+  redirect(`${target}#connector-controls`);
 }
 
 /** Removes the connector key: the connector on the PC stops working at once. */

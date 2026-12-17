@@ -61,6 +61,35 @@ export const taTally: HelpTranslations = {
       "tips": [
         "பொதுவான காரணங்கள்: ஒரு system-ல் மட்டும் போட்ட Receipt, Tally-ல் உள்ள opening balance, அல்லது sync start தேதிக்கு முன் தேதியிட்ட sale."
       ]
+    },
+    "tally-connector-controls": {
+      "title": "Tally PC-ஐ CRM-ல் இருந்தே சரி செய்யுங்கள்",
+      "summary": "Tally PC-க்கு போகாமலே check செய்யலாம், Tally-ஐ start செய்யலாம், connector-ஐ restart அல்லது update செய்யலாம்.",
+      "steps": [
+        "Tally PC online-ஆ, Tally பதில் தருகிறதா, எந்த company திறந்திருக்கிறது என்று “Connector controls” காட்டும்.",
+        "“Check now” அழுத்துங்கள். PC Tally-ஐ test செய்து சில விநாடிகளில் பதில் அனுப்பும்.",
+        "Tally மூடியிருக்கிறதா? PC-ல் திறக்க “Start Tally” அழுத்துங்கள்.",
+        "“Restart connector” connector-ஐ மூடும்; Windows ஒரு நிமிடத்துக்குள் மீண்டும் start செய்யும்.",
+        "“Update connector” புதிய version-ஐ PC-ல் போடும். அது தானாகவும் update ஆகும்."
+      ],
+      "tips": [
+        "“Switch to read-only” அல்லது “Switch to 2-way” Settings-ல் உள்ள Sync direction-ஐ PC-க்கு அனுப்பும். புதிய file தேவையில்லை.",
+        "Tally பதில் தருவது நின்றால் connector தானாக Tally-ஐ start செய்யும், 10 நிமிடத்துக்கு ஒரு முறைக்கு மேல் இல்லை.",
+        "ஒவ்வொரு button அழுத்தலும் audit log-ல் பதிவாகும்."
+      ]
+    },
+    "tally-connector-repair": {
+      "title": "Tally PC offline-ஆகவே இருந்தால்",
+      "summary": "Connector தானாக திரும்ப வரவில்லை என்றால் repair file-ஐ பயன்படுத்துங்கள்.",
+      "steps": [
+        "முதலில் Tally PC on-ஆக, Windows-ல் login ஆகி, internet-உடன் இருக்கிறதா என்று பாருங்கள்.",
+        "5 நிமிடம் கழித்தும் offline-ஆ? Repair file-ஐ download செய்யுங்கள்.",
+        "Tally PC-ல் அந்த file-ஐ right-click செய்து “Run with PowerShell” தேர்ந்தெடுங்கள். அதே key-உடன் connector மீண்டும் install ஆகும்."
+      ],
+      "tips": [
+        "Office நேரத்தில் Tally PC 10 நிமிடம் offline-ஆக இருந்தால் admin-க்கும் accounts team-க்கும் alert வரும். PC திரும்ப வந்ததும் அது தானாக clear ஆகும்.",
+        "Office நேரமும் நிமிடங்களும் Agents page-ல் “Tally PC watch”-ல் அமைக்கலாம்."
+      ]
     }
   }
 };
