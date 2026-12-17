@@ -3,17 +3,17 @@ import { inheritCompany, parseCompany } from "@/lib/companies";
 import { getActiveCompany } from "@/lib/active-company";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { and, eq, isNull, ne, or } from "drizzle-orm";
+import { and, eq, gte, isNull, ne, notInArray, or } from "drizzle-orm";
 import { z } from "zod";
 import { getDb, type DB } from "@/db";
-import { amcContracts, amcVisits, projects, serviceCalls } from "@/db/schema";
-import { requireWrite } from "@/lib/auth";
+import { amcContracts, amcExtinguisherChecks, amcVisits, projects, serviceCalls } from "@/db/schema";
+import { requireUser, requireWrite } from "@/lib/auth";
 import type { SessionUser } from "@/lib/session";
 import { audit } from "@/lib/audit";
 import { addDays, round2, todayIST } from "@/lib/format";
 import { nextNumber } from "@/lib/sequence";
 import {
-  AMC_SYSTEM_KEYS, BILLING_FREQUENCIES, COVERAGE, OPEN_CALL_STATUSES, defaultEndDate, renewalDates, serviceDueBy, visitFollowUpText, type BillingFrequency, type Coverage,
+  AMC_SYSTEM_KEYS, BILLING_FREQUENCIES, COVERAGE, OPEN_CALL_STATUSES, defaultEndDate, renewalDates, replanVisitDates, serviceDueBy, visitFollowUpText, type BillingFrequency, type Coverage,
 } from "@/lib/amc";
 import { UserError, errMsg, flashUrl, zDate, zId, zMoney, zOptDate, zOptId, zOptText } from "../projects/_lib/forms";
 import { amcAccess } from "./_lib/access";
@@ -157,6 +157,71 @@ export async function cancelContract(form: FormData) {
   redirect(target);
 }
 
+type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
+
+/** Scheduled visits that had no engineer or the old one move to the new engineer. */
+async function moveScheduledVisits(tx: Tx, contractId: number, oldEngineerId: number | null, engineerId: number | null) {
+  await tx.update(amcVisits).set({ engineerId }).where(and(
+    eq(amcVisits.contractId, contractId), eq(amcVisits.status, "scheduled"),
+    oldEngineerId ? or(isNull(amcVisits.engineerId), eq(amcVisits.engineerId, oldEngineerId)) : isNull(amcVisits.engineerId),
+  ));
+}
+
+/**
+ * Edit a saved contract: every field of the new-contract form except the customer. A new engineer takes over the
+ * upcoming visits. With "replan" (dates or visits per year changed), scheduled visits from today on are planned again;
+ * done and missed visits, and visits with extinguisher checks saved, are never touched. Owner, sales and coordinator.
+ */
+export async function updateContract(form: FormData) {
+  const user = await requireUser("amc");
+  const db = await getDb();
+  const id = Number(form.get("id")) || 0;
+  let target = `/amc/${id}/edit`;
+  try {
+    if (!amcAccess(user).edit) throw new UserError("Only the owner, sales or the coordinator can edit contracts");
+    const [old] = await db.select().from(amcContracts).where(eq(amcContracts.id, id)).limit(1);
+    if (!old) throw new UserError("Contract not found");
+    if (old.status === "cancelled" || old.status === "renewed") throw new UserError(`A ${old.status} contract cannot be edited`);
+    const d = ContractInput.parse({ ...Object.fromEntries(form), customerId: old.customerId, systems: form.getAll("systems") });
+    if (d.projectId) await assertProjectOf(db, d.projectId, old.customerId);
+    const engineerId = d.engineerId ?? null;
+    if (engineerId && engineerId !== old.engineerId) await assertEngineer(db, engineerId);
+    const today = todayIST();
+    const planChanged = d.startDate !== old.startDate || d.endDate !== old.endDate || d.visitsPerYear !== old.visitsPerYear;
+    const replan = planChanged && form.get("replan") === "1";
+    const values = {
+      projectId: d.projectId ?? null, siteAddress: d.siteAddress ?? null, systems: [...new Set(d.systems)], scope: d.scope ?? null,
+      startDate: d.startDate, endDate: d.endDate, value: round2(d.value), billingFrequency: d.billingFrequency, visitsPerYear: d.visitsPerYear,
+      coverage: d.coverage, responseHours: d.responseHours, engineerId, notes: d.notes ?? null,
+      // a lapsed contract whose end date moves forward runs again
+      status: old.status === "expired" && d.endDate >= today ? "active" : old.status,
+    };
+    const plan = await db.transaction(async (tx) => {
+      await tx.update(amcContracts).set(values).where(eq(amcContracts.id, id));
+      if (engineerId !== old.engineerId) await moveScheduledVisits(tx, id, old.engineerId, engineerId);
+      if (!replan) return null;
+      const withChecks = tx.select({ v: amcExtinguisherChecks.visitId }).from(amcExtinguisherChecks)
+        .innerJoin(amcVisits, eq(amcVisits.id, amcExtinguisherChecks.visitId)).where(eq(amcVisits.contractId, id));
+      const removed = await tx.delete(amcVisits).where(and(
+        eq(amcVisits.contractId, id), eq(amcVisits.status, "scheduled"), gte(amcVisits.scheduledDate, today), notInArray(amcVisits.id, withChecks),
+      )).returning({ id: amcVisits.id });
+      const kept = await tx.select({ d: amcVisits.scheduledDate }).from(amcVisits).where(and(eq(amcVisits.contractId, id), ne(amcVisits.status, "cancelled")));
+      const dates = replanVisitDates(d.startDate, d.endDate, d.visitsPerYear, today, kept.map((k) => k.d));
+      if (dates.length) await tx.insert(amcVisits).values(dates.map((date) => ({ contractId: id, scheduledDate: date, status: "scheduled", engineerId })));
+      return { removed: removed.length, added: dates.length };
+    });
+    const changed = Object.fromEntries(Object.entries(values).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify((old as Record<string, unknown>)[k]))
+      .map(([k, v]) => [k, [(old as Record<string, unknown>)[k], v]]));
+    await audit(db, user.id, "update", "amc_contract", id, { ...changed, ...(plan ? { visitsReplanned: plan } : {}) });
+    target = flashUrl(`/amc/${id}`, "ok", plan ? `Contract saved. Upcoming visits planned again: ${plan.added} scheduled` : "Contract saved");
+  } catch (e) {
+    target = flashUrl(`/amc/${id}/edit`, "err", errMsg(e));
+  }
+  revalidatePath("/amc");
+  revalidatePath(`/amc/${id}`);
+  redirect(target);
+}
+
 /** Change the contract engineer; scheduled visits that had no engineer or the old one move to the new engineer. */
 export async function assignContractEngineer(form: FormData) {
   const user = await requireWrite("amc");
@@ -171,10 +236,7 @@ export async function assignContractEngineer(form: FormData) {
     if (!c) throw new UserError("Contract not found");
     await db.transaction(async (tx) => {
       await tx.update(amcContracts).set({ engineerId }).where(eq(amcContracts.id, id));
-      await tx.update(amcVisits).set({ engineerId }).where(and(
-        eq(amcVisits.contractId, id), eq(amcVisits.status, "scheduled"),
-        c.engineerId ? or(isNull(amcVisits.engineerId), eq(amcVisits.engineerId, c.engineerId)) : isNull(amcVisits.engineerId),
-      ));
+      await moveScheduledVisits(tx, id, c.engineerId, engineerId);
     });
     await audit(db, user.id, "update", "amc_contract", id, { engineerId: [c.engineerId, engineerId] });
     target = flashUrl(`/amc/${id}`, "ok", engineerId ? "Engineer assigned" : "Engineer removed");
