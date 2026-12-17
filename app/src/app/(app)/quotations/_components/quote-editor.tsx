@@ -60,6 +60,8 @@ export type QuoteHeader = {
   system: string;
   quoteDate: string;
   validUntil: string;
+  /** next follow-up with the customer (required): alert to the salesperson on the day, Home priorities, Follow-ups */
+  nextFollowUpDate?: string;
   markupPct: number;
   discountPct: number;
   gstPct: number;
@@ -382,6 +384,9 @@ export function QuoteEditor({
           </Field>
           <Field label="Valid until">
             <Input type="date" name="validUntil" defaultValue={header.validUntil} />
+          </Field>
+          <Field label="Next follow-up date" required hint="You get a reminder on this date, and it shows on your Home and in Follow-ups">
+            <Input type="date" name="nextFollowUpDate" defaultValue={header.nextFollowUpDate ?? ""} min={today} required data-help="quote-next-followup" />
           </Field>
           {/* v5: markup is a buying-cost figure, so the field is not shown to sales at all */}
           {canChangeMarkup && (

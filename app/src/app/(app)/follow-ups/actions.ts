@@ -9,7 +9,8 @@ import { followUps, quotations } from "@/db/schema";
 import { requireWrite } from "@/lib/auth";
 import { audit } from "@/lib/audit";
 import { FOLLOWUP_MODES } from "@/lib/constants";
-import { todayIST } from "@/lib/format";
+import { addDays, todayIST } from "@/lib/format";
+import { followUpEveryDays } from "@/lib/follow-up-gap";
 import { FOLLOWUP_OUTCOMES } from "@/lib/quotations";
 import { dueOpenSlot, isIndependentRole } from "@/lib/follow-up-cadence"; // v5 independent follow-up
 import { canSeeQuote } from "@/lib/record-scope";
@@ -54,20 +55,22 @@ export async function logFollowUp(form: FormData) {
     const open = q.status === "sent" || q.status === "negotiation";
     // v5: a coordinator / operations / owner call is independent; it fills the day 1 / 5 / 15 slot that is due, if any
     const indep = isIndependentRole(user.role);
+    // no next date typed: follow up again after the owner's gap (Automation agents > Follow-up Agent)
+    const nextByGap = addDays(p.date, await followUpEveryDays(db));
     const slot = indep ? await dueOpenSlot(db, p.quotationId) : null;
     const [row] = await db.transaction(async (tx) => {
       const values = { date: p.date, mode: p.mode, outcome: p.outcome, notes: p.notes, nextDate: p.nextDate, userId: user.id, independent: indep, outcomeVerified: indep && !!p.outcome };
       const r = slot
         ? await tx.update(followUps).set(values).where(eq(followUps.id, slot.id)).returning({ id: followUps.id })
         : await tx.insert(followUps).values({ quotationId: p.quotationId, ...values }).returning({ id: followUps.id });
-      if (open && (!indep || p.nextDate)) await tx.update(quotations).set({ nextFollowUpDate: p.nextDate }).where(eq(quotations.id, p.quotationId));
+      if (open && (!indep || p.nextDate)) await tx.update(quotations).set({ nextFollowUpDate: p.nextDate ?? nextByGap }).where(eq(quotations.id, p.quotationId));
       return r;
     });
     await audit(db, user.id, slot ? "update" : "create", "follow_up", row.id, { quotationId: p.quotationId, mode: p.mode, outcome: p.outcome, nextDate: p.nextDate, ...(indep ? { independent: true, dayOffset: slot?.dayOffset ?? null } : {}) });
     revalidatePath("/follow-ups");
     revalidatePath("/quotations");
     revalidatePath(`/quotations/${p.quotationId}`);
-    target = withMsg(back, "ok", `Follow-up logged for ${q.number}${p.nextDate && open ? `. Next follow-up on ${p.nextDate}` : ""}`);
+    target = withMsg(back, "ok", `Follow-up logged for ${q.number}${open && (p.nextDate || !indep) ? `. Next follow-up on ${p.nextDate ?? nextByGap}` : ""}`);
   } catch (e) {
     const msg = publicError(e, "Could not log follow-up");
     target = withMsg(back, "err", msg);

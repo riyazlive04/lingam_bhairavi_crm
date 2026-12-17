@@ -13,6 +13,7 @@ import type { AlertDraft } from "./types";
 const followupMeta = {
   overdueDays: { label: "Alert when follow-up is overdue by (days)", hint: "0 = alert on the due date itself", min: 0, max: 60, unit: "days" },
   noFollowUpDays: { label: "Alert when a sent quote has no follow-up logged after (days)", min: 1, max: 90, unit: "days" },
+  followUpEveryDays: { label: "Follow up every (days)", hint: "The next follow-up date when none is typed: new quotations, Mark as sent, and after each logged follow-up", min: 1, max: 60, unit: "days" },
 };
 
 export const followupAgent = defineAgent({
@@ -20,7 +21,7 @@ export const followupAgent = defineAgent({
   name: "Follow-up Agent",
   description: "Watches every sent / under-negotiation quotation. Flags follow-ups that are due or overdue, and quotes that were sent but never followed up.",
   ownerRole: "sales",
-  defaultParams: { overdueDays: 0, noFollowUpDays: 3 },
+  defaultParams: { overdueDays: 0, noFollowUpDays: 3, followUpEveryDays: 3 },
   paramSchema: numericParams(followupMeta),
   paramMeta: followupMeta,
   minutesSavedPerAlert: 5,
@@ -45,7 +46,7 @@ export const followupAgent = defineAgent({
       .from(quotations)
       .innerJoin(customers, eq(customers.id, quotations.customerId))
       .leftJoin(fu, eq(fu.qid, quotations.id))
-      .where(inArray(quotations.status, ["sent", "negotiation"]));
+      .where(inArray(quotations.status, ["draft", "sent", "negotiation"]));
 
     const out: AlertDraft[] = [];
     const dueCutoff = addDays(today, -params.overdueDays);

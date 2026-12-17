@@ -58,8 +58,8 @@ async function quoteKpis(db: DB, today: string, company: CompanyKey) {
       prevMonthValue: sql<number>`coalesce(sum(${quotations.grandTotal}) filter (where ${quotations.quoteDate} >= ${monthStart(addMonths(today, -1))}::date and ${quotations.quoteDate} <= ${addMonths(today, -1)}::date),0)`.mapWith(Number),
       won: sql<number>`count(*) filter (where ${quotations.status} = 'won' and ${quotations.quoteDate} >= ${yearAgo}::date)`.mapWith(Number),
       decided: sql<number>`count(*) filter (where ${quotations.status} in ('won','lost','expired') and ${quotations.quoteDate} >= ${yearAgo}::date)`.mapWith(Number),
-      fuOverdue: sql<number>`count(*) filter (where ${quotations.status} in ('sent','negotiation') and ${quotations.nextFollowUpDate} < ${today}::date)`.mapWith(Number),
-      fuToday: sql<number>`count(*) filter (where ${quotations.status} in ('sent','negotiation') and ${quotations.nextFollowUpDate} = ${today}::date)`.mapWith(Number),
+      fuOverdue: sql<number>`count(*) filter (where ${quotations.status} in ('draft','sent','negotiation') and ${quotations.nextFollowUpDate} < ${today}::date)`.mapWith(Number),
+      fuToday: sql<number>`count(*) filter (where ${quotations.status} in ('draft','sent','negotiation') and ${quotations.nextFollowUpDate} = ${today}::date)`.mapWith(Number),
     })
     .from(quotations).where(eq(quotations.company, company));
   return r;

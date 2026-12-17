@@ -56,7 +56,7 @@ export async function myPriorities(db: DB, user: Who, today: string, limit = 15)
     canReadArea(user, "quotations", "quotations")
       ? db.select({ id: quotations.id, number: quotations.number, customer: customers.name, due: quotations.nextFollowUpDate, value: quotations.grandTotal })
         .from(quotations).innerJoin(customers, eq(customers.id, quotations.customerId))
-        .where(and(ownQuote, inArray(quotations.status, ["sent", "negotiation"]), lte(quotations.nextFollowUpDate, today)))
+        .where(and(ownQuote, inArray(quotations.status, ["draft", "sent", "negotiation"]), lte(quotations.nextFollowUpDate, today)))
         .orderBy(asc(quotations.nextFollowUpDate)).limit(10)
       : none,
     canReadArea(user, "quotations", "quotations")

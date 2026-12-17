@@ -48,7 +48,7 @@ export async function followUpsDue(db: DB, today: string, limit = 10) {
     })
     .from(quotations)
     .innerJoin(customers, eq(customers.id, quotations.customerId))
-    .where(and(inArray(quotations.status, ["sent", "negotiation"]), lte(quotations.nextFollowUpDate, today)))
+    .where(and(inArray(quotations.status, ["draft", "sent", "negotiation"]), lte(quotations.nextFollowUpDate, today)))
     .orderBy(asc(quotations.nextFollowUpDate))
     .limit(limit);
 }

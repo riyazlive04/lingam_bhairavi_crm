@@ -91,7 +91,7 @@ export default async function EditQuotationPage({ params, searchParams }: { para
           id: q.id, number: q.number, customerId: q.customerId, customerName: cust ? cust.name + (cust.city ? `, ${cust.city}` : "") : `Customer #${q.customerId}`,
           templateId: q.templateId, templateName: tmplRows[0]?.name ?? null,
           projectName: q.projectName ?? "", siteLocation: q.siteLocation ?? "", system: q.system ?? "",
-          quoteDate: q.quoteDate, validUntil: q.validUntil ?? "", markupPct: showCost ? q.markupPct : 0, discountPct: q.discountPct, gstPct: q.gstPct,
+          quoteDate: q.quoteDate, validUntil: q.validUntil ?? "", nextFollowUpDate: q.nextFollowUpDate ?? "", markupPct: showCost ? q.markupPct : 0, discountPct: q.discountPct, gstPct: q.gstPct,
           terms: printedTerms, notes: q.notes ?? "",
           lumpSum: q.lumpSum, lumpSumSections: cleanSections(q.lumpSumSections), options: opt.options,
         }}

@@ -25,6 +25,7 @@ import { getCustomerDefaults } from "@/lib/document-settings";
 import { SYSTEMS } from "@/lib/constants";
 import { queueEmail } from "@/lib/email";
 import { addDays, money, round2, todayIST } from "@/lib/format";
+import { followUpEveryDays } from "@/lib/follow-up-gap";
 import { canSeeBuyingCost } from "@/lib/rbac";
 import { nextNumber } from "@/lib/sequence";
 import {
@@ -217,6 +218,7 @@ const saveSchema = z.object({
   system: z.union([z.enum(systemKeys), z.literal("")]).nullish(),
   quoteDate: dateStr,
   validUntil: optDate,
+  nextFollowUpDate: optDate,
   markupPct: z.coerce.number().min(0).max(500),
   discountPct: z.coerce.number().min(0, "Discount cannot be negative").max(100),
   gstPct: z.coerce.number().min(0).max(100),
@@ -235,7 +237,7 @@ export async function saveQuotation(form: FormData) {
     const h = saveSchema.parse({
       id: form.get("id"), customerId: form.get("customerId"), templateId: form.get("templateId"),
       projectName: form.get("projectName"), siteLocation: form.get("siteLocation"), system: form.get("system"),
-      quoteDate: form.get("quoteDate"), validUntil: form.get("validUntil"), markupPct: form.get("markupPct"),
+      quoteDate: form.get("quoteDate"), validUntil: form.get("validUntil"), nextFollowUpDate: form.get("nextFollowUpDate"), markupPct: form.get("markupPct"),
       discountPct: form.get("discountPct"), gstPct: form.get("gstPct"), terms: form.get("terms"), notes: form.get("notes"),
     });
     const all = z.array(lineSchema).max(2000).parse(JSON.parse(String(form.get("lines") ?? "[]")))
@@ -251,6 +253,8 @@ export async function saveQuotation(form: FormData) {
     const optionLines = all.filter((l) => l.qty > 0 && isOption(l));
     if (!lines.length) throw new Error("Enter a quantity for at least one line. Lines with zero quantity are not saved (alternative options do not count as the main scope)");
     if (h.validUntil && h.validUntil < h.quoteDate) throw new Error("Valid-until date must be on or after the quotation date");
+    // the form asks for it; a save without one (older screens, imports) follows up in 2 days
+    if (!h.nextFollowUpDate) h.nextFollowUpDate = addDays(todayIST(), await followUpEveryDays(await getDb()));
 
     const db = await getDb();
     const [cust] = await db.select({ id: customers.id }).from(customers).where(eq(customers.id, h.customerId));
@@ -332,7 +336,7 @@ export async function saveQuotation(form: FormData) {
     }).length > 0;
     const header = {
       customerId: h.customerId, projectName: h.projectName, siteLocation: h.siteLocation, system,
-      templateId: typeof h.templateId === "number" ? h.templateId : null, quoteDate: h.quoteDate, validUntil: h.validUntil,
+      templateId: typeof h.templateId === "number" ? h.templateId : null, quoteDate: h.quoteDate, validUntil: h.validUntil, nextFollowUpDate: h.nextFollowUpDate,
       markupPct: h.markupPct, discountPct: h.discountPct, gstPct: h.gstPct, terms: h.terms, notes: h.notes, lumpSum, lumpSumSections,
       subtotalSupply: t.supply, subtotalErection: t.erection, costTotal: t.cost, taxAmount: t.tax, grandTotal: t.grand,
     };
@@ -421,7 +425,7 @@ export async function markSent(form: FormData) {
     if (q.status !== "draft") throw new Error("Only a draft quotation can be marked as sent");
     await assertApprovedToSend(db, q, "mark it as sent");
     await assertPriceControls(db, q, "mark it as sent"); // v5: floors and discount approval, every role
-    const next = q.nextFollowUpDate && q.nextFollowUpDate >= todayIST() ? q.nextFollowUpDate : addDays(todayIST(), 2);
+    const next = q.nextFollowUpDate && q.nextFollowUpDate >= todayIST() ? q.nextFollowUpDate : addDays(todayIST(), await followUpEveryDays(db));
     await db.update(quotations).set({ status: "sent", sentAt: new Date(), nextFollowUpDate: next, issuedAt: q.issuedAt ?? new Date() }).where(eq(quotations.id, id));
     await closeBoqReady(db, id);
     await audit(db, user.id, "update", "quotation", id, { status: "sent", nextFollowUpDate: next });
@@ -442,7 +446,7 @@ export async function markNegotiation(form: FormData) {
   try {
     const { db, q } = await loadQuote(id);
     if (q.status !== "sent") throw new Error("Only a sent quotation can move to negotiation");
-    await db.update(quotations).set({ status: "negotiation", nextFollowUpDate: q.nextFollowUpDate ?? addDays(todayIST(), 2) }).where(eq(quotations.id, id));
+    await db.update(quotations).set({ status: "negotiation", nextFollowUpDate: q.nextFollowUpDate ?? addDays(todayIST(), await followUpEveryDays(db)) }).where(eq(quotations.id, id));
     await audit(db, user.id, "update", "quotation", id, { status: "negotiation" });
     revalidateQuote(id);
     target = withMsg(back, "ok", "Moved to negotiation");
@@ -794,7 +798,7 @@ export async function emailQuotation(form: FormData) {
     });
     let extra = "";
     if (q.status === "draft") {
-      const next = addDays(todayIST(), 2);
+      const next = addDays(todayIST(), await followUpEveryDays(db));
       await db.update(quotations).set({ status: "sent", sentAt: new Date(), nextFollowUpDate: q.nextFollowUpDate ?? next, issuedAt: q.issuedAt ?? new Date() }).where(eq(quotations.id, id));
       await closeBoqReady(db, id);
       extra = " and marked as sent";

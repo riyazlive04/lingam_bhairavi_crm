@@ -9,6 +9,7 @@ import { canSeeBuyingCost, canWrite } from "@/lib/rbac";
 import { SYSTEMS, type SystemKey } from "@/lib/constants";
 import { addDays, todayIST } from "@/lib/format";
 import { getPricingSettings } from "@/lib/pricing";
+import { followUpEveryDays } from "@/lib/follow-up-gap";
 import { getCompanySettings } from "@/lib/quotations";
 import { Field, Flash, Input, LinkButton, Select } from "@/components/ui";
 import { Callout, FormFooter, FormPage, FormSection } from "@/components/patterns";
@@ -96,7 +97,7 @@ export default async function NewQuotationPage({ searchParams }: { searchParams:
             customerId: cust.id, customerName: cust.name + (cust.city ? `, ${cust.city}` : ""),
             templateId: tmpl?.id ?? null, templateName: tmpl?.name ?? null,
             projectName: sp.projectName ?? "", siteLocation: sp.site ?? cust.city ?? "",
-            system: refillAssetIds.length ? "extinguisher_refill" : tmpl?.system ?? "", quoteDate: today, validUntil: addDays(today, validity),
+            system: refillAssetIds.length ? "extinguisher_refill" : tmpl?.system ?? "", quoteDate: today, validUntil: addDays(today, validity), nextFollowUpDate: addDays(today, await followUpEveryDays(db)),
             markupPct: showCost ? markup : 0, discountPct: 0, gstPct: pricing.gstPct, terms: company.quoteTerms, notes: "",
           }}
           templates={await editorTemplates(db)}

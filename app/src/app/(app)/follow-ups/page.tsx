@@ -1,6 +1,6 @@
 import Link from "@/components/link";
 import { getActiveCompany } from "@/lib/active-company";
-import { and, asc, count, desc, eq, gte, inArray, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, inArray, isNotNull, or, sql, type SQL } from "drizzle-orm";
 import { CalendarClock, CheckCircle2, MessageCircle, Phone, XCircle } from "lucide-react";
 import { getDb } from "@/db";
 import { customers, followUps, quotations, users } from "@/db/schema";
@@ -39,7 +39,7 @@ export default async function FollowUpsPage({ searchParams }: { searchParams: Pr
   const quoteWritable = canWrite(user, "quotations");
   const spId = sp.sp === "me" ? user.id : sp.sp && /^\d+$/.test(sp.sp) ? Number(sp.sp) : null;
 
-  const conds: SQL[] = [eq(quotations.company, company), inArray(quotations.status, ["sent", "negotiation"])];
+  const conds: SQL[] = [eq(quotations.company, company), or(inArray(quotations.status, ["sent", "negotiation"]), and(eq(quotations.status, "draft"), isNotNull(quotations.nextFollowUpDate)))!];
   if (spId) conds.push(eq(quotations.preparedBy, spId));
   const own = quoteScope(user); // v5: sales sees only its own quotations
   if (own) conds.push(own);
