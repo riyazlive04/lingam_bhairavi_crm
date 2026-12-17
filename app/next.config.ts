@@ -30,8 +30,9 @@ const nextConfig: NextConfig = {
   outputFileTracingIncludes: {
     "/**": [
       "./node_modules/@electric-sql/pglite/dist/**/*.{wasm,data}",
-      // exceljs pulls this in through a conditional "require.mjs" export that the tracer misses; without it every Excel download fails on the VPS
+      // exceljs pulls these in through a conditional "require.mjs" export that the tracer misses; without it every Excel download fails on the VPS
       "./node_modules/generator-function/**",
+      "./node_modules/async-function/**",
     ],
   },
   poweredByHeader: false,
