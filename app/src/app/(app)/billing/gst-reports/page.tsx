@@ -1,4 +1,5 @@
 import Link from "@/components/link";
+import { getActiveCompany } from "@/lib/active-company";
 import { Download } from "lucide-react";
 import { getDb } from "@/db";
 import { requireUser } from "@/lib/auth";
@@ -26,7 +27,8 @@ const fyStart = (d: string) => (Number(d.slice(5, 7)) >= 4 ? `${d.slice(0, 4)}-0
 const monthLabel = (m: string) => new Date(`${m}-01T00:00:00Z`).toLocaleDateString("en-IN", { month: "short", year: "numeric", timeZone: "UTC" });
 
 export default async function GstReportsPage({ searchParams }: { searchParams: Promise<SP> }) {
-  await requireUser("billing");
+  const user = await requireUser("billing");
+  const company = await getActiveCompany(user); // v7: active company
   const sp = await searchParams;
   const today = todayIST();
   const view: View = sp.view && sp.view in VIEWS ? (sp.view as View) : "register";
@@ -52,11 +54,11 @@ export default async function GstReportsPage({ searchParams }: { searchParams: P
   const rangeLabel = from === to ? fmtDate(from) : `${fmtDate(from)} to ${fmtDate(to)}`;
 
   const db = await getDb();
-  const filter = { from, to, docType };
+  const filter = { from, to, docType, company };
   // Each view loads only what it shows
   const [register, open, receipts] = await Promise.all([
     view === "register" || view === "monthly" ? loadRegister(db, filter) : Promise.resolve([] as RegisterInvoice[]),
-    view === "receivables" ? loadOpenInvoices(db, docType) : Promise.resolve([] as RegisterInvoice[]),
+    view === "receivables" ? loadOpenInvoices(db, docType, company) : Promise.resolve([] as RegisterInvoice[]),
     view === "payments" || view === "monthly" ? loadReceipts(db, filter) : Promise.resolve([]),
   ]);
 

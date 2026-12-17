@@ -1,4 +1,6 @@
 "use server";
+import { inheritCompany, parseCompany } from "@/lib/companies";
+import { getActiveCompany } from "@/lib/active-company";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { and, desc, eq, inArray, ne, sql } from "drizzle-orm";
@@ -85,14 +87,22 @@ export async function createInvoice(form: FormData) {
     const dueDate = h.dueDate ?? addDays(h.invoiceDate, Number(cust.paymentTermsDays ?? 30));
     if (dueDate < h.invoiceDate) throw new UserError("Due date cannot be before the invoice date");
 
+    // v7: the invoice goes into the company of what it bills (order, project, AMC, service call), else the session's company
+    const active = await getActiveCompany(user);
     const res = await db.transaction(async (tx) => {
       let projectId = h.projectId ?? null;
+      let parent: { company: string } | null = null;
       if (h.orderId) {
         const [o] = await tx.select().from(salesOrders).where(eq(salesOrders.id, h.orderId));
         if (!o) throw new UserError("Order not found");
         if (o.customerId !== h.customerId) throw new UserError("Order belongs to a different customer");
         if (o.status === "cancelled") throw new UserError("Order is cancelled");
         projectId = projectId ?? o.projectId;
+        parent = o;
+      }
+      if (!parent && projectId) {
+        const [pr] = await tx.select({ company: projects.company }).from(projects).where(eq(projects.id, projectId));
+        if (pr) parent = pr;
       }
       // validate order-linked quantities (cannot invoice more than ordered − already invoiced)
       const olIds = lines.map((l) => l.orderLineId).filter((v): v is number => v != null);
@@ -120,6 +130,7 @@ export async function createInvoice(form: FormData) {
         const [k] = await tx.select().from(amcContracts).where(eq(amcContracts.id, h.amcId)).for("update");
         if (!k || k.customerId !== h.customerId) throw new UserError("That AMC contract belongs to a different customer");
         if (k.status === "cancelled") throw new UserError(`AMC ${k.number} is cancelled`);
+        parent ??= k;
         if (!h.amcPeriod) throw new UserError(`Choose which billing period of AMC ${k.number} this invoice is for`);
         const per = billingSchedule(k.startDate, k.endDate, Number(k.value), k.billingFrequency).find((p) => p.index === h.amcPeriod);
         if (!per) throw new UserError(`AMC ${k.number} has no billing period ${h.amcPeriod}`);
@@ -128,8 +139,9 @@ export async function createInvoice(form: FormData) {
         if (dup) throw new UserError(`AMC ${k.number}, period ${per.index} (${fmtDate(per.from)} to ${fmtDate(per.to)}) is already billed on invoice ${dup.number}`);
       }
       if (h.serviceCallId) {
-        const [sc] = await tx.select({ customerId: serviceCalls.customerId, salesInvoiceId: serviceCalls.salesInvoiceId, number: serviceCalls.number })
+        const [sc] = await tx.select({ customerId: serviceCalls.customerId, salesInvoiceId: serviceCalls.salesInvoiceId, number: serviceCalls.number, company: serviceCalls.company })
           .from(serviceCalls).where(eq(serviceCalls.id, h.serviceCallId)).for("update");
+        if (sc) parent ??= sc;
         if (!sc || sc.customerId !== h.customerId) throw new UserError("That service call belongs to a different customer");
         if (sc.salesInvoiceId) throw new UserError(`Service call ${sc.number} is already invoiced`);
       }
@@ -138,9 +150,10 @@ export async function createInvoice(form: FormData) {
       const taxAmount = round2(priced.reduce((s, l) => s + (l.amount * l.gstRate) / 100, 0));
       const total = round2(subtotal + taxAmount);
 
-      const number = await nextNumber(tx as unknown as DB, noGst ? "bill_of_supply" : "sales_invoice", h.invoiceDate);
+      const company = inheritCompany(parent, active);
+      const number = await nextNumber(tx as unknown as DB, noGst ? "bill_of_supply" : "sales_invoice", h.invoiceDate, company);
       const [inv] = await tx.insert(salesInvoices).values({
-        number, customerId: h.customerId, orderId: h.orderId ?? null, projectId, invoiceDate: h.invoiceDate, dueDate,
+        company, number, customerId: h.customerId, orderId: h.orderId ?? null, projectId, invoiceDate: h.invoiceDate, dueDate,
         subtotal, taxAmount, total, paidAmount: 0, status: "issued", notes: h.notes, createdBy: user.id, docType: h.docType,
         amcContractId: h.amcId ?? null, amcPeriodIndex: h.amcId ? h.amcPeriod ?? null : null,
       }).returning({ id: salesInvoices.id });
@@ -204,7 +217,7 @@ export async function recordPayment(form: FormData) {
       const due = outstandingOf(inv.total, inv.paidAmount);
       if (d.amount > due + PAID_TOLERANCE) throw new UserError(`Amount exceeds the outstanding balance (${due.toFixed(2)})`);
       const [p] = await tx.insert(payments).values({
-        direction: "in", customerId: inv.customerId, salesInvoiceId: inv.id, amount: d.amount, date: d.date, mode: d.mode,
+        company: inv.company, direction: "in", customerId: inv.customerId, salesInvoiceId: inv.id, amount: d.amount, date: d.date, mode: d.mode,
         reference: d.reference, notes: d.notes, createdBy: user.id,
       }).returning({ id: payments.id });
       const paid = round2(Number(inv.paidAmount) + d.amount);
@@ -238,7 +251,7 @@ export async function sendReminderNow(form: FormData) {
     // the reminder is about this invoice; the mini statement lists every open invoice of the customer
     const ordered = [...open.filter((o) => o.id === inv.id), ...open.filter((o) => o.id !== inv.id)];
     if (!ordered.length) throw new UserError("Nothing outstanding for this customer");
-    const company = await getCompany(db);
+    const company = await getCompany(db, parseCompany(inv.company));
     const { subject, html } = buildReminderEmail({
       customerName: cust.contactPerson ? `${cust.contactPerson} (${cust.name})` : cust.name,
       invoices: ordered.map((o) => ({ number: o.number, invoiceDate: o.invoiceDate, dueDate: o.dueDate, total: o.total, outstanding: o.outstanding, daysOverdue: o.daysOverdue })),
@@ -410,9 +423,10 @@ export async function emailStatement(form: FormData) {
     const [cust] = await db.select().from(customers).where(eq(customers.id, customerId));
     if (!cust) throw new UserError("Customer not found");
     if (!cust.email) throw new UserError("Customer has no e-mail address. Add it in the customer master first.");
-    const ledger = await customerLedger(db, customerId);
+    const co = await getActiveCompany(user); // v7: one company's statement at a time
+    const ledger = await customerLedger(db, customerId, { company: co });
     if (!ledger.entries.length) throw new UserError("No transactions to send");
-    const company = await getCompany(db);
+    const company = await getCompany(db, co);
     const { subject, html } = buildStatementEmail({
       customerName: cust.contactPerson ? `${cust.contactPerson} (${cust.name})` : cust.name, ledger,
       company: { name: company.name, phone: company.phone || undefined, email: company.email || undefined, bank: company.bank || undefined },
@@ -457,7 +471,7 @@ export async function recordVendorPayment(form: FormData) {
       const due = outstandingOf(pi.total, pi.paidAmount);
       if (d.amount > due + PAID_TOLERANCE) throw new UserError(`Amount exceeds the balance payable (${due.toFixed(2)})`);
       const [p] = await tx.insert(payments).values({
-        direction: "out", vendorId: pi.vendorId, purchaseInvoiceId: pi.id, amount: d.amount, date: d.date, mode: d.mode,
+        company: pi.company, direction: "out", vendorId: pi.vendorId, purchaseInvoiceId: pi.id, amount: d.amount, date: d.date, mode: d.mode,
         reference: d.reference, notes: d.notes, createdBy: user.id,
       }).returning({ id: payments.id });
       await tx.update(purchaseInvoices).set({ paidAmount: round2(Number(pi.paidAmount) + d.amount) }).where(eq(purchaseInvoices.id, pi.id));
@@ -494,10 +508,12 @@ export async function recordAdvance(form: FormData) {
     const d = advanceSchema.parse(Object.fromEntries(form));
     if (d.date > todayIST(1)) throw new UserError("Payment date cannot be in the future");
     const db = await getDb();
+    const active = await getActiveCompany(user);
     const res = await db.transaction(async (tx) => {
       const [c] = await tx.select({ id: customers.id, name: customers.name }).from(customers).where(eq(customers.id, d.customerId));
       if (!c) throw new UserError("Customer not found");
       let projectId = d.projectId ?? null;
+      let parent: { company: string } | null = null; // v7: an advance for an order or project is in its company
       if (d.orderId) {
         const [o] = await tx.select().from(salesOrders).where(eq(salesOrders.id, d.orderId));
         if (!o) throw new UserError("Order not found");
@@ -505,14 +521,16 @@ export async function recordAdvance(form: FormData) {
         if (o.status === "cancelled") throw new UserError("That order is cancelled");
         if (projectId && o.projectId && projectId !== o.projectId) throw new UserError("The project does not match the order's project");
         projectId = projectId ?? o.projectId;
+        parent = o;
       }
       if (projectId) {
-        const [p] = await tx.select({ customerId: projects.customerId }).from(projects).where(eq(projects.id, projectId));
+        const [p] = await tx.select({ customerId: projects.customerId, company: projects.company }).from(projects).where(eq(projects.id, projectId));
         if (!p) throw new UserError("Project not found");
         if (p.customerId !== d.customerId) throw new UserError("That project belongs to a different customer");
+        parent ??= p;
       }
       const [p] = await tx.insert(payments).values({
-        direction: "in", customerId: d.customerId, isAdvance: true, orderId: d.orderId ?? null, projectId, amount: d.amount, date: d.date,
+        company: inheritCompany(parent, active), direction: "in", customerId: d.customerId, isAdvance: true, orderId: d.orderId ?? null, projectId, amount: d.amount, date: d.date,
         mode: d.mode, reference: d.reference, notes: d.notes, allocatedAmount: 0, createdBy: user.id,
       }).returning({ id: payments.id });
       return { paymentId: p.id, customer: c.name, projectId };

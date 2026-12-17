@@ -4,6 +4,7 @@
  * Version 2: customer returns (rule 13) reduce what counts as delivered. Net delivered = deliveredQty − returnedQty,
  * so a fully returned line goes back to pending and shows up in the pending-delivery tracking again.
  */
+import type { CompanyKey } from "./companies";
 import { and, asc, eq, inArray, lt, notInArray, sql } from "drizzle-orm";
 import type { DB } from "@/db";
 import { customers, projects, salesOrderLines, salesOrders } from "@/db/schema";
@@ -112,7 +113,7 @@ export type PendingLine = {
 /** Every undelivered line across open/partial orders, most overdue first. */
 export async function pendingDeliveryLines(
   db: DbOrTx,
-  opts: { customerId?: number; projectId?: number; orderId?: number; today?: string } = {},
+  opts: { customerId?: number; projectId?: number; orderId?: number; today?: string; company?: CompanyKey } = {},
 ): Promise<PendingLine[]> {
   const today = opts.today ?? todayIST();
   const rows = await db
@@ -147,6 +148,7 @@ export async function pendingDeliveryLines(
       opts.customerId ? eq(salesOrders.customerId, opts.customerId) : undefined,
       opts.projectId ? eq(salesOrders.projectId, opts.projectId) : undefined,
       opts.orderId ? eq(salesOrders.id, opts.orderId) : undefined,
+      opts.company ? eq(salesOrders.company, opts.company) : undefined,
     ))
     .orderBy(asc(salesOrders.id), asc(salesOrderLines.sortOrder));
 

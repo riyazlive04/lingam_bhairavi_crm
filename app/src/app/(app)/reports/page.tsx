@@ -1,4 +1,5 @@
 import Link from "@/components/link";
+import { getActiveCompany } from "@/lib/active-company";
 import type { ReactNode } from "react";
 import { BarChart3, Download, Table2 } from "lucide-react";
 import { getDb } from "@/db";
@@ -52,14 +53,15 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   }
 
   const db = await getDb();
+  const company = await getActiveCompany(user); // v7: reports are per company
   const exportHref = `/reports/export?${searchString({ tab: p.tab, fy: p.fy, q: p.q, kind: p.kind, sort: p.sort, status: p.status, system: p.system, flagged: p.flagged })}`;
 
   let view: TabView;
-  if (p.tab === "pnl") view = pnlView(await monthlyPnl(db, p.range!), p, today);
-  else if (p.tab === "orders") view = ordersView(await orderProfitability(db, { from: p.range?.from, to: p.range?.to, q: p.q, kind: p.kind, sort: p.sort }), p, today, canRead(user, "orders"));
-  else if (p.tab === "projects") view = projectsView(await projectProfitability(db, { status: p.status }), p);
-  else if (p.tab === "customers") view = customersView(await customerProfitability(db, { q: p.q }), p, canRead(user, "customers"));
-  else if (p.tab === "quoted") view = quotedView(await quotedVsActual(db, { q: p.q }), p, canRead(user, "quotations"));
+  if (p.tab === "pnl") view = pnlView(await monthlyPnl(db, { ...p.range!, company }), p, today);
+  else if (p.tab === "orders") view = ordersView(await orderProfitability(db, { from: p.range?.from, to: p.range?.to, q: p.q, kind: p.kind, sort: p.sort, company }), p, today, canRead(user, "orders"));
+  else if (p.tab === "projects") view = projectsView(await projectProfitability(db, { status: p.status, company }), p);
+  else if (p.tab === "customers") view = customersView(await customerProfitability(db, { q: p.q, company }), p, canRead(user, "customers"));
+  else if (p.tab === "quoted") view = quotedView(await quotedVsActual(db, { q: p.q, company }), p, canRead(user, "quotations"));
   else if (p.tab === "losses") view = lossesView(await lossReport(db, p.range), p, today, canRead(user, "quotations"), canRead(user, "leads"));
   else view = itemsView(await itemMargins(db, { q: p.q, system: p.system, today, onlyFlagged: p.flagged }), p);
 

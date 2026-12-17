@@ -38,6 +38,7 @@ function fromForm(f: FormData, current: TallyConfig): TallyConfig {
     mode: str(f, "mode") === "live" ? "live" : str(f, "mode") === "agent" ? "agent" : "demo",
     url: str(f, "url"),
     company: str(f, "company"),
+    chakraaCompany: str(f, "chakraaCompany"),
     invoiceMode: str(f, "invoiceMode") === "item" ? "item" : "accounting",
     startDate: str(f, "startDate"),
     pull: Object.fromEntries(PULL_KEYS.map((k) => [k, on(f, `pull_${k}`)])) as TallyConfig["pull"],

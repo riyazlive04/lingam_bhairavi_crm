@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
-import { asc, desc, eq, ne } from "drizzle-orm";
+import { getActiveCompany } from "@/lib/active-company";
+import { and, asc, desc, eq, ne } from "drizzle-orm";
 import { getDb } from "@/db";
 import { amcContracts, customers, items, projects, salesOrderLines, salesOrders, serviceCalls } from "@/db/schema";
 import { billingSchedule, nextBillablePeriod } from "@/lib/amc";
@@ -18,6 +19,7 @@ export const metadata = { title: "New invoice" };
 
 export default async function NewInvoicePage({ searchParams }: { searchParams: Promise<{ orderId?: string; customerId?: string; amcId?: string; amcPeriod?: string; serviceCallId?: string; type?: string; err?: string }> }) {
   const user = await requireUser("billing");
+  const company = await getActiveCompany(user); // v7: active company
   if (!canWrite(user, "billing")) redirect("/billing/invoices?err=" + encodeURIComponent("You do not have permission to create invoices"));
   const sp = await searchParams;
   const db = await getDb();
@@ -99,7 +101,7 @@ export default async function NewInvoicePage({ searchParams }: { searchParams: P
 
   const [custList, projList] = order ? [[], []] : await Promise.all([
     db.select({ id: customers.id, name: customers.name, terms: customers.paymentTermsDays }).from(customers).where(eq(customers.active, true)).orderBy(asc(customers.name)),
-    db.select({ id: projects.id, code: projects.code, name: projects.name }).from(projects).where(ne(projects.status, "closed")).orderBy(desc(projects.id)).limit(300),
+    db.select({ id: projects.id, code: projects.code, name: projects.name }).from(projects).where(and(ne(projects.status, "closed"), eq(projects.company, company))).orderBy(desc(projects.id)).limit(300),
   ]);
 
   return (

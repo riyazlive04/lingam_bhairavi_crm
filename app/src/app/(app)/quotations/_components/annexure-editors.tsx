@@ -3,6 +3,7 @@
  * Annexure C (refill rate schedule, never in the BOQ totals) and the technical BOQ panel.
  * Self-loading server component; every form posts to document-actions. Maintainer: Sirah Digital.
  */
+import { parseCompany } from "@/lib/companies";
 import { asc, eq } from "drizzle-orm";
 import { CheckCircle2, FileText, FireExtinguisher, Plus, Printer, ShieldCheck, Trash2, Wand2 } from "lucide-react";
 import { getDb } from "@/db";
@@ -24,7 +25,7 @@ import {
 import { OfferTechBoqPanel, type TechBoqLine } from "./offer-tech-boq-panel";
 
 type QuoteLike = {
-  id: number; status: string; issuedAt: Date | null; offerType: string; brand: string | null;
+  id: number; status: string; issuedAt: Date | null; offerType: string; brand: string | null; company?: string | null;
   techBoqStatus: string; techBoqNote: string | null; techBoqApprovedBy: number | null; techBoqApprovedAt: Date | null;
 };
 
@@ -36,7 +37,7 @@ export async function OfferDocumentsTab({ q, lines, role, who }: { q: QuoteLike;
   const [amc, refill, company, [decider]] = await Promise.all([
     db.select().from(quotationAmcOptions).where(eq(quotationAmcOptions.quotationId, q.id)).orderBy(asc(quotationAmcOptions.sortOrder), asc(quotationAmcOptions.termYears), asc(quotationAmcOptions.id)),
     db.select().from(quotationRefillSchedule).where(eq(quotationRefillSchedule.quotationId, q.id)).orderBy(asc(quotationRefillSchedule.sortOrder), asc(quotationRefillSchedule.id)),
-    getCompanySettings(db),
+    getCompanySettings(db, parseCompany(q.company)),
     q.techBoqApprovedBy != null ? db.select({ name: users.name }).from(users).where(eq(users.id, q.techBoqApprovedBy)) : Promise.resolve([]),
   ]);
   const editable = !isQuoteLocked(q); // v5: sent/issued quotes are locked, changes go through Revise

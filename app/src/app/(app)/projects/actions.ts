@@ -1,4 +1,6 @@
 "use server";
+import { inheritCompany } from "@/lib/companies";
+import { getActiveCompany } from "@/lib/active-company";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { eq } from "drizzle-orm";
@@ -79,10 +81,12 @@ export async function saveProject(form: FormData) {
       const contractValue = full ? (d.contractValue || (q ? round2(q.grandTotal - q.taxAmount) : 0)) : 0;
       const budget = full ? (d.budget || (q ? round2(q.costTotal) : 0)) : 0;
       const engineerId = user.role === "engineer" ? d.engineerId ?? user.id : d.engineerId ?? null;
+      // v7: the company of the linked quotation, else the company this session works in
+      const company = inheritCompany(q, await getActiveCompany(user));
       const id = await db.transaction(async (tx) => {
-        const code = await nextNumber(tx as unknown as DB, "project", d.startDate ?? todayIST());
+        const code = await nextNumber(tx as unknown as DB, "project", d.startDate ?? todayIST(), company);
         const [row] = await tx.insert(projects).values({
-          code, name: d.name, customerId: d.customerId, quotationId: d.quotationId ?? null, status: d.status,
+          company, code, name: d.name, customerId: d.customerId, quotationId: d.quotationId ?? null, status: d.status,
           siteAddress: d.siteAddress ?? null, engineerId, startDate: d.startDate ?? null, endDate: d.endDate ?? null,
           contractValue, budget, notes: d.notes ?? null,
         }).returning({ id: projects.id, code: projects.code });

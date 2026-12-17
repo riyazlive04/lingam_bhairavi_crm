@@ -10,14 +10,16 @@ import type { Role } from "./constants";
 import { checkNewPassword } from "./password-rules";
 import { parseOverrides } from "./rbac";
 import { SESSION_COOKIE, SESSION_TTL_SECONDS, isDemoEmail, signSession } from "./session";
+import { getPasswordExpiryDays, isPasswordExpired } from "./password-expiry";
 
 /** Signs a fresh cookie for this user from the database row (after their own password or access changed). */
 export async function reissueSession(db: DB, userId: number) {
   const [u] = await db.select().from(users).where(eq(users.id, userId)).limit(1);
   if (!u || !u.active) return;
+  const expired = isPasswordExpired(u.passwordChangedAt, await getPasswordExpiryDays(db), u.email);
   const token = await signSession({
     id: u.id, name: u.name, email: u.email, role: u.role as Role,
-    access: parseOverrides(u.access), mustChangePassword: u.mustChangePassword && !isDemoEmail(u.email),
+    access: parseOverrides(u.access), mustChangePassword: (u.mustChangePassword || expired) && !isDemoEmail(u.email),
   }, u.sessionVersion);
   const c = await cookies();
   c.set(SESSION_COOKIE, token, { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/", maxAge: SESSION_TTL_SECONDS });
@@ -36,7 +38,7 @@ export async function changeOwnPassword(db: DB, userId: number, input: { current
   const problem = checkNewPassword({ ...input, email: u.email });
   if (problem) return problem;
   await db.update(users).set({
-    passwordHash: await bcrypt.hash(input.next, 10), mustChangePassword: false, sessionVersion: sql`${users.sessionVersion} + 1`,
+    passwordHash: await bcrypt.hash(input.next, 10), mustChangePassword: false, passwordChangedAt: new Date(), sessionVersion: sql`${users.sessionVersion} + 1`,
   }).where(eq(users.id, userId));
   await audit(db, userId, "password_change", "user", userId, { firstLogin: u.forced });
   return null;

@@ -7,6 +7,7 @@
  * service call dueBy = raisedAt + contract.responseHours (48 h without a contract);
  * renewal creates a new contract with renewalOf and marks the old one renewed.
  */
+import type { CompanyKey } from "./companies";
 import { and, eq, gte, inArray, lte, sql } from "drizzle-orm";
 import type { DB } from "@/db";
 import { amcContracts, amcVisits, serviceCalls } from "@/db/schema";
@@ -387,21 +388,22 @@ export type AmcSummary = {
 };
 
 /** Headline AMC and service numbers for the dashboard and the /amc page. */
-export async function amcSummary(db: DbLike, today: string = todayIST(), now: Date = new Date()): Promise<AmcSummary> {
+export async function amcSummary(db: DbLike, today: string = todayIST(), now: Date = new Date(), company?: CompanyKey): Promise<AmcSummary> {
+  const co = company ? eq(amcContracts.company, company) : undefined; // v7: one company's contracts
   const week = addDays(today, 6);
   const d30 = addDays(today, 30);
   const [contracts, visits, calls] = await Promise.all([
     db.select({ value: amcContracts.value, startDate: amcContracts.startDate, endDate: amcContracts.endDate })
-      .from(amcContracts).where(eq(amcContracts.status, "active")),
+      .from(amcContracts).where(and(eq(amcContracts.status, "active"), co)),
     db.select({
       week: sql<number>`count(*) filter (where ${amcVisits.scheduledDate} >= ${today} and ${amcVisits.scheduledDate} <= ${week})`.mapWith(Number),
       overdue: sql<number>`count(*) filter (where ${amcVisits.scheduledDate} < ${today})`.mapWith(Number),
     }).from(amcVisits).innerJoin(amcContracts, eq(amcContracts.id, amcVisits.contractId))
-      .where(and(eq(amcVisits.status, "scheduled"), eq(amcContracts.status, "active"))),
+      .where(and(eq(amcVisits.status, "scheduled"), eq(amcContracts.status, "active"), co)),
     db.select({
       open: sql<number>`count(*)`.mapWith(Number),
       breached: sql<number>`count(*) filter (where ${serviceCalls.dueBy} < ${now.toISOString()}::timestamptz)`.mapWith(Number),
-    }).from(serviceCalls).where(inArray(serviceCalls.status, [...OPEN_CALL_STATUSES])),
+    }).from(serviceCalls).where(and(inArray(serviceCalls.status, [...OPEN_CALL_STATUSES]), company ? eq(serviceCalls.company, company) : undefined)),
   ]);
   let activeContracts = 0, annualValue = 0, renewalsDue30 = 0, expiredNotRenewed = 0;
   for (const c of contracts) {

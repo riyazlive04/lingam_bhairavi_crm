@@ -1,7 +1,8 @@
 import { getDb } from "@/db";
+import { COMPANIES, COMPANY_KEYS, parseCompany } from "@/lib/companies";
 import { requireUser } from "@/lib/auth";
 import { Field, Flash, Input, Table, Td, Textarea, Th } from "@/components/ui";
-import { FormFooter, FormSection } from "@/components/patterns";
+import { FilterPills, FormFooter, FormSection, type FilterPillItem } from "@/components/patterns";
 import { SubmitButton } from "@/components/submit-button";
 import { BRAND_IMAGE_ACCEPT, getDocBranding, getForm3Settings } from "@/lib/document-settings";
 import { DEFAULT_DIVISION } from "@/lib/form3";
@@ -20,11 +21,14 @@ const IMAGES = [
  * Owner settings for customer documents: logo, authorised signatory, signature and stamp, the refill rate card
  * (Annexure C) and the Form 3 divisions. Stored as JSON in the settings table. Owner (admin) only.
  */
-export default async function DocumentSettingsPage({ searchParams }: { searchParams: Promise<{ ok?: string; err?: string }> }) {
+export default async function DocumentSettingsPage({ searchParams }: { searchParams: Promise<{ ok?: string; err?: string; company?: string }> }) {
   await requireUser("settings");
   const sp = await searchParams;
   const db = await getDb();
-  const [b, card, f3] = await Promise.all([getDocBranding(db), getRefillRateCard(db), getForm3Settings(db)]);
+  // v7 two companies: logo and signatory are kept per company
+  const co = parseCompany(sp.company);
+  const [b, card, f3] = await Promise.all([getDocBranding(db, co), getRefillRateCard(db), getForm3Settings(db)]);
+  const companyPills: FilterPillItem[] = COMPANY_KEYS.map((k) => ({ label: COMPANIES[k].name, href: k === "lbe" ? "/settings/documents" : `/settings/documents?company=${k}`, active: k === co }));
   const rows = [...(card ?? STANDARD_REFILL_ROWS), ...Array.from({ length: 3 }, () => null)];
   const num = "text-right";
 
@@ -32,7 +36,10 @@ export default async function DocumentSettingsPage({ searchParams }: { searchPar
     <div className="space-y-8">
       <Flash ok={sp.ok} err={sp.err} />
 
+      <div data-help="settings-doc-company"><FilterPills label="Company" items={companyPills} /></div>
       <form action={saveDocBranding} id="branding" data-help="settings-doc-branding" className="scroll-mt-24 space-y-4">
+        <input type="hidden" name="company" value={co} />
+        <p className="text-sm text-ink-soft">Logo and signatory for <b className="text-ink">{COMPANIES[co].name}</b> documents.{co !== "lbe" && !b.logo ? " Until a logo is uploaded, its documents print the Chakraa Fire wordmark." : ""}</p>
         <FormSection title="Authorised signatory" description="Printed under “Authorised signatory” on quotations, invoices, credit notes, purchase orders, challans and receipts.">
           <Field label="Signatory name"><Input name="signatoryName" maxLength={120} defaultValue={b.signatoryName} placeholder="For example: R. Sundaram" /></Field>
           <Field label="Designation"><Input name="signatoryDesignation" maxLength={120} defaultValue={b.signatoryDesignation} placeholder="For example: Managing Director" /></Field>

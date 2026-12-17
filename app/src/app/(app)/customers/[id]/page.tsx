@@ -1,4 +1,5 @@
 import Link from "@/components/link";
+import { getActiveCompany } from "@/lib/active-company";
 import { notFound } from "next/navigation";
 import { and, desc, eq, inArray } from "drizzle-orm";
 import { FileText, FolderKanban, Pencil, Plus, ReceiptText, Tag, Truck, Wallet } from "lucide-react";
@@ -28,6 +29,7 @@ const linkCls = "font-medium text-brand-700 hover:underline dark:text-brand-300"
 
 export default async function CustomerDetailPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string; ok?: string; err?: string }> }) {
   const user = await requireUser("customers");
+  const company = await getActiveCompany(user); // v7: active company
   const { id } = await params;
   const sp = await searchParams;
   const customerId = Number(id);
@@ -42,19 +44,19 @@ export default async function CustomerDetailPage({ params, searchParams }: { par
   const today = todayIST();
 
   const [quotes, orders, invoices, assets, projs, qPrices, sPrices, cns, advs] = await Promise.all([
-    db.select().from(quotations).where(eq(quotations.customerId, customerId)).orderBy(desc(quotations.quoteDate), desc(quotations.id)),
-    db.select().from(salesOrders).where(eq(salesOrders.customerId, customerId)).orderBy(desc(salesOrders.orderDate), desc(salesOrders.id)),
-    db.select().from(salesInvoices).where(eq(salesInvoices.customerId, customerId)).orderBy(desc(salesInvoices.invoiceDate), desc(salesInvoices.id)),
+    db.select().from(quotations).where(and(eq(quotations.customerId, customerId), eq(quotations.company, company))).orderBy(desc(quotations.quoteDate), desc(quotations.id)),
+    db.select().from(salesOrders).where(and(eq(salesOrders.customerId, customerId), eq(salesOrders.company, company))).orderBy(desc(salesOrders.orderDate), desc(salesOrders.id)),
+    db.select().from(salesInvoices).where(and(eq(salesInvoices.customerId, customerId), eq(salesInvoices.company, company))).orderBy(desc(salesInvoices.invoiceDate), desc(salesInvoices.id)),
     db.select().from(extinguisherAssets).where(eq(extinguisherAssets.customerId, customerId)).orderBy(extinguisherAssets.nextDueDate),
-    db.select().from(projects).where(eq(projects.customerId, customerId)).orderBy(desc(projects.id)),
+    db.select().from(projects).where(and(eq(projects.customerId, customerId), eq(projects.company, company))).orderBy(desc(projects.id)),
     db.select({ itemId: quotationLines.itemId, rate: quotationLines.supplyRate, date: quotations.quoteDate, qid: quotations.id, number: quotations.number, code: items.code, name: items.name, uom: items.uom })
       .from(quotationLines).innerJoin(quotations, eq(quotations.id, quotationLines.quotationId)).innerJoin(items, eq(items.id, quotationLines.itemId))
       .where(eq(quotations.customerId, customerId)).orderBy(desc(quotations.quoteDate), desc(quotationLines.id)),
     db.select({ itemId: priceHistory.itemId, rate: priceHistory.rate, date: priceHistory.date, refId: priceHistory.refId, refType: priceHistory.refType, code: items.code, name: items.name, uom: items.uom })
       .from(priceHistory).innerJoin(items, eq(items.id, priceHistory.itemId))
       .where(and(eq(priceHistory.customerId, customerId), inArray(priceHistory.kind, ["sale"]))).orderBy(desc(priceHistory.date), desc(priceHistory.id)),
-    openCreditNotes(db, { customerId }),
-    customerAdvances(db, { customerId, openOnly: true }),
+    openCreditNotes(db, { customerId, company }),
+    customerAdvances(db, { customerId, openOnly: true, company }),
   ]);
 
   const openInv = invoices.filter((i) => OPEN_SI.includes(i.status));

@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { parseCompany } from "@/lib/companies";
 import { eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { customers, projects } from "@/db/schema";
@@ -41,7 +42,7 @@ export default async function ProjectHistoryPage({ params, searchParams }: { par
     );
   }
 
-  const [all, company] = await Promise.all([loadProjectHistory(db, p, user, acc.full), getCompany(db)]);
+  const [all, company] = await Promise.all([loadProjectHistory(db, p, user, acc.full), getCompany(db, parseCompany(p.company))]);
   const filter = historyFilter(sp);
   const events = applyHistoryFilter(all, filter);
 

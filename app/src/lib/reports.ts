@@ -8,6 +8,8 @@
  *
  * Money is excl. GST everywhere except customer "outstanding" (which, like Billing, includes GST).
  */
+import type { CompanyKey } from "./companies";
+import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import "server-only";
 import { and, asc, desc, eq, gte, ilike, inArray, isNull, lte, ne, notInArray, or, sql, type AnyColumn, type SQL } from "drizzle-orm";
 import type { DB } from "@/db";
@@ -173,16 +175,21 @@ export type PnlReport = { months: PnlMonth[]; total: PnlLine; deliveryLinesWitho
  * Monthly business P&L (rule 18) between two dates (inclusive), one row per calendar month.
  * Sales by invoice / credit-note date, cost of goods by delivery / movement date, expenses by voucher date.
  */
-export async function monthlyPnl(db: DB, opts: { from: string; to: string }): Promise<PnlReport> {
-  const { from, to } = opts;
+export async function monthlyPnl(db: DB, opts: { from: string; to: string; company?: CompanyKey }): Promise<PnlReport> {
+  const { from, to, company } = opts;
+  const co = (col: AnyPgColumn) => (company ? eq(col, company) : undefined);
+  // v7: project issues and returns follow the project's company; restocked customer returns follow the credit note's
+  const movCo = company
+    ? sql`(${stockMovements.projectId} in (select id from projects where company = ${company}) or (${stockMovements.projectId} is null and ${stockMovements.refType} = 'sales_return' and ${stockMovements.refId} in (select id from sales_returns where company = ${company})))`
+    : undefined;
   const [inv, cn, del, mov, exp] = await Promise.all([
     db.select({ m: ym(salesInvoices.invoiceDate), v: sql<number>`coalesce(sum(${salesInvoices.subtotal}),0)`.mapWith(Number) })
       .from(salesInvoices)
-      .where(and(notInArray(salesInvoices.status, INVOICE_EXCLUDED), gte(salesInvoices.invoiceDate, from), lte(salesInvoices.invoiceDate, to)))
+      .where(and(co(salesInvoices.company), notInArray(salesInvoices.status, INVOICE_EXCLUDED), gte(salesInvoices.invoiceDate, from), lte(salesInvoices.invoiceDate, to)))
       .groupBy(sql`1`),
     db.select({ m: ym(salesReturns.date), v: sql<number>`coalesce(sum(${salesReturns.subtotal}),0)`.mapWith(Number) })
       .from(salesReturns)
-      .where(and(eq(salesReturns.status, "posted"), gte(salesReturns.date, from), lte(salesReturns.date, to)))
+      .where(and(co(salesReturns.company), eq(salesReturns.status, "posted"), gte(salesReturns.date, from), lte(salesReturns.date, to)))
       .groupBy(sql`1`),
     db.select({
       m: ym(deliveries.date),
@@ -192,7 +199,7 @@ export async function monthlyPnl(db: DB, opts: { from: string; to: string }): Pr
       .from(deliveryLines)
       .innerJoin(deliveries, eq(deliveries.id, deliveryLines.deliveryId))
       .innerJoin(salesOrders, eq(salesOrders.id, deliveries.orderId))
-      .where(and(isNull(salesOrders.projectId), gte(deliveries.date, from), lte(deliveries.date, to)))
+      .where(and(co(deliveries.company), isNull(salesOrders.projectId), gte(deliveries.date, from), lte(deliveries.date, to)))
       .groupBy(sql`1`),
     db.select({
       m: ym(stockMovements.date),
@@ -201,7 +208,7 @@ export async function monthlyPnl(db: DB, opts: { from: string; to: string }): Pr
     })
       .from(stockMovements)
       .where(and(
-        gte(stockMovements.date, from), lte(stockMovements.date, to),
+        gte(stockMovements.date, from), lte(stockMovements.date, to), movCo,
         or(
           and(inArray(stockMovements.type, ["issue_project", "return"]), sql`${stockMovements.projectId} is not null`),
           eq(stockMovements.type, "sales_return"),
@@ -210,7 +217,7 @@ export async function monthlyPnl(db: DB, opts: { from: string; to: string }): Pr
       .groupBy(sql`1`, stockMovements.type),
     db.select({ m: ym(expenses.date), v: sql<number>`coalesce(sum(${expenses.amount}),0)`.mapWith(Number) })
       .from(expenses)
-      .where(and(eq(expenses.status, "approved"), gte(expenses.date, from), lte(expenses.date, to)))
+      .where(and(co(expenses.company), eq(expenses.status, "approved"), gte(expenses.date, from), lte(expenses.date, to)))
       .groupBy(sql`1`),
   ]);
 
@@ -327,9 +334,10 @@ export type OrderSort = "margin_asc" | "margin_desc" | "profit_desc" | "revenue_
 /** Every sales order (cancelled excluded) with rule 17 revenue, cost and profit. */
 export async function orderProfitability(
   db: DB,
-  opts: { from?: string; to?: string; q?: string; kind?: "supply" | "project"; sort?: OrderSort } = {},
+  opts: { from?: string; to?: string; q?: string; kind?: "supply" | "project"; sort?: OrderSort; company?: CompanyKey } = {},
 ): Promise<OrderPnl[]> {
   const conds: SQL[] = [ne(salesOrders.status, "cancelled")];
+  if (opts.company) conds.push(eq(salesOrders.company, opts.company));
   if (opts.from) conds.push(gte(salesOrders.orderDate, opts.from));
   if (opts.to) conds.push(lte(salesOrders.orderDate, opts.to));
   if (opts.kind === "supply") conds.push(isNull(salesOrders.projectId));
@@ -367,9 +375,9 @@ export async function orderPnl(db: DB, opts: { orderId: number }): Promise<Order
 export type ProjectProfit = ProjectCost & { customerName: string; billedProfit: number; billedMarginPct: number };
 
 /** All projects with contract value, actual cost (rule 5), invoiced, received, margin and budget used. */
-export async function projectProfitability(db: DB, opts: { status?: string } = {}): Promise<ProjectProfit[]> {
+export async function projectProfitability(db: DB, opts: { status?: string; company?: CompanyKey } = {}): Promise<ProjectProfit[]> {
   const [costs, names] = await Promise.all([
-    projectCostSummary(db),
+    projectCostSummary(db, undefined, opts.company),
     db.select({ id: projects.id, status: projects.status, customerName: customers.name })
       .from(projects).innerJoin(customers, eq(customers.id, projects.customerId)),
   ]);
@@ -403,7 +411,8 @@ export type CustomerProfit = {
  * Revenue, cost, margin and outstanding per customer.
  * Cost = delivery cost of their supply-only orders − restocked returns on those + actual cost of their projects (rule 5).
  */
-export async function customerProfitability(db: DB, opts: { q?: string } = {}): Promise<CustomerProfit[]> {
+export async function customerProfitability(db: DB, opts: { q?: string; company?: CompanyKey } = {}): Promise<CustomerProfit[]> {
+  const co = (col: AnyPgColumn) => (opts.company ? eq(col, opts.company) : undefined);
   const nonProjectReturn = sql`coalesce(${salesReturns.projectId}, ${salesOrders.projectId}) is null`;
   const [list, inv, cn, adv, del, ret, projectCosts] = await Promise.all([
     db.select({ id: customers.id, name: customers.name }).from(customers)
@@ -412,27 +421,27 @@ export async function customerProfitability(db: DB, opts: { q?: string } = {}): 
       id: salesInvoices.customerId,
       v: sql<number>`coalesce(sum(${salesInvoices.subtotal}),0)`.mapWith(Number),
       open: sql<number>`coalesce(sum(${salesInvoices.total} - ${salesInvoices.paidAmount}),0)`.mapWith(Number),
-    }).from(salesInvoices).where(notInArray(salesInvoices.status, INVOICE_EXCLUDED)).groupBy(salesInvoices.customerId),
+    }).from(salesInvoices).where(and(co(salesInvoices.company), notInArray(salesInvoices.status, INVOICE_EXCLUDED))).groupBy(salesInvoices.customerId),
     db.select({
       id: salesReturns.customerId,
       v: sql<number>`coalesce(sum(${salesReturns.subtotal}),0)`.mapWith(Number),
       open: sql<number>`coalesce(sum(${salesReturns.total} - ${salesReturns.adjustedAmount}),0)`.mapWith(Number),
-    }).from(salesReturns).where(eq(salesReturns.status, "posted")).groupBy(salesReturns.customerId),
+    }).from(salesReturns).where(and(co(salesReturns.company), eq(salesReturns.status, "posted"))).groupBy(salesReturns.customerId),
     db.select({ id: payments.customerId, open: sql<number>`coalesce(sum(${payments.amount} - ${payments.allocatedAmount}),0)`.mapWith(Number) })
-      .from(payments).where(and(eq(payments.direction, "in"), eq(payments.isAdvance, true))).groupBy(payments.customerId),
+      .from(payments).where(and(co(payments.company), eq(payments.direction, "in"), eq(payments.isAdvance, true))).groupBy(payments.customerId),
     db.select({ id: salesOrders.customerId, v: sql<number>`coalesce(sum(${deliveryLines.qty} * ${deliveryLines.costRate}),0)`.mapWith(Number) })
       .from(deliveryLines)
       .innerJoin(deliveries, eq(deliveries.id, deliveryLines.deliveryId))
       .innerJoin(salesOrders, eq(salesOrders.id, deliveries.orderId))
-      .where(isNull(salesOrders.projectId))
+      .where(and(co(deliveries.company), isNull(salesOrders.projectId)))
       .groupBy(salesOrders.customerId),
     db.select({ id: salesReturns.customerId, v: sql<number>`coalesce(sum(${salesReturnLines.qty} * ${salesReturnLines.costRate}),0)`.mapWith(Number) })
       .from(salesReturnLines)
       .innerJoin(salesReturns, eq(salesReturns.id, salesReturnLines.returnId))
       .leftJoin(salesOrders, eq(salesOrders.id, salesReturns.orderId))
-      .where(and(eq(salesReturns.status, "posted"), eq(salesReturnLines.restock, true), nonProjectReturn))
+      .where(and(co(salesReturns.company), eq(salesReturns.status, "posted"), eq(salesReturnLines.restock, true), nonProjectReturn))
       .groupBy(salesReturns.customerId),
-    projectCostSummary(db),
+    projectCostSummary(db, undefined, opts.company),
   ]);
   const m = <T extends { id: number | null }>(rows: T[]) => new Map(rows.map((r) => [Number(r.id), r]));
   const invM = m(inv), cnM = m(cn), advM = m(adv), delM = m(del), retM = m(ret);

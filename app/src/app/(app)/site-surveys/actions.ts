@@ -4,6 +4,7 @@
  * Survey: save (create / edit), send for owner approval, approve (as is or changed), reopen, recalculate,
  * create a draft quotation. Rule table and settings: admin only (checked here, not only in the UI).
  */
+import { getActiveCompany } from "@/lib/active-company";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { and, asc, eq, inArray, isNull } from "drizzle-orm";
@@ -430,7 +431,8 @@ export async function createQuotationFromSurvey(form: FormData) {
     if (pumpFigures.length) required.push("pumps");
     if (!required.length) throw new Error("No fire protection system is required for this building, so there is nothing to quote");
 
-    const [cfg, pricing, company] = await Promise.all([getNbcSettings(db), getPricingSettings(db), getCompanySettings(db)]);
+    const co = await getActiveCompany(user); // v7: the quotation goes into the company this session works in
+    const [cfg, pricing, company] = await Promise.all([getNbcSettings(db), getPricingSettings(db), getCompanySettings(db, co)]);
     const markup = pricing.defaultMarkupPct;
     const plan = quotationPlan(required, cfg.templates);
     const tplIds = plan.map((p) => p.templateId).filter((x): x is number => x != null);
@@ -499,10 +501,10 @@ export async function createQuotationFromSurvey(form: FormData) {
     const system = required.some((k) => hydrantKeys.includes(k)) ? "hydrant_sprinkler"
       : required.some((k) => k === "manualAlarm" || k === "autoDetection") ? "fire_alarm"
       : required.includes("extinguisher") ? "extinguisher_new" : "general";
-    const number = await nextNumber(db, "quotation", today);
+    const number = await nextNumber(db, "quotation", today, co);
     const qid = await db.transaction(async (tx) => {
       const [q] = await tx.insert(quotations).values({
-        number, revision: 0, status: "draft", customerId: customerId!, projectName: s.projectName, siteLocation: s.siteAddress?.slice(0, 200) ?? null,
+        company: co, number, revision: 0, status: "draft", customerId: customerId!, projectName: s.projectName, siteLocation: s.siteAddress?.slice(0, 200) ?? null,
         system, quoteDate: today, validUntil: addDays(today, pricing.quoteValidityDays), preparedBy: isEngineer ? (lead?.ownerId ?? null) : user.id, markupPct: markup, discountPct: 0,
         gstPct: pricing.gstPct, terms: company.quoteTerms, notes,
         subtotalSupply: t.supply, subtotalErection: t.erection, costTotal: t.cost, taxAmount: t.tax, grandTotal: t.grand,

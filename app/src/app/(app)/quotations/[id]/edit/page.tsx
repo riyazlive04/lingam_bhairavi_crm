@@ -1,4 +1,5 @@
 import { notFound, redirect } from "next/navigation";
+import { parseCompany } from "@/lib/companies";
 import { eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { boqTemplates, customers, quotations } from "@/db/schema";
@@ -35,7 +36,7 @@ export default async function EditQuotationPage({ params, searchParams }: { para
   if (isQuoteLocked(q)) redirect(`/quotations/${id}?err=${encodeURIComponent("This quotation has been issued and is locked. Use Revise to make a new revision")}`);
   const showCost = canSeeBuyingCost(user.role);
   // the terms box shows exactly what prints: this quote's own terms, else the default for its offer type (Settings)
-  const [company, overrides] = await Promise.all([getCompanySettings(db), getOfferTemplateOverrides(db)]);
+  const [company, overrides] = await Promise.all([getCompanySettings(db, parseCompany(q.company)), getOfferTemplateOverrides(db)]);
   const offerType = parseOfferType(q.offerType);
   const printedTerms = resolveOfferTerms({ offerType, quoteTerms: q.terms, companyTerms: company.quoteTerms, template: offerTemplate(offerType, overrides) }).join("\n");
   const [[cust], tmplRows, pricing, catalog, lines, customerPrices, opt] = await Promise.all([

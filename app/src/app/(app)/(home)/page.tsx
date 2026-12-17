@@ -3,6 +3,8 @@
  * person does with them (today's focus, sales, money, operations), the attention list, a sales vs quotes
  * chart and the short lists. Every block only shows when the role can read that module.
  */
+import type { CompanyKey } from "@/lib/companies";
+import { getActiveCompany } from "@/lib/active-company";
 import Link from "@/components/link";
 import { and, desc, eq, gte, inArray, ne, notInArray, sql } from "drizzle-orm";
 import { customerOutstanding, sumAgeing } from "@/lib/billing";
@@ -36,7 +38,7 @@ const n = (v: unknown) => Number(v ?? 0) || 0;
 const chartMonth = (m: string, short = true) =>
   new Date(`${m}-01T00:00:00Z`).toLocaleDateString("en-IN", { month: short ? "short" : "long", year: short ? "2-digit" : "numeric", timeZone: "UTC" });
 
-async function quoteKpis(db: DB, today: string) {
+async function quoteKpis(db: DB, today: string, company: CompanyKey) {
   const yearAgo = addDays(today, -365);
   const [r] = await db
     .select({
@@ -51,17 +53,17 @@ async function quoteKpis(db: DB, today: string) {
       fuOverdue: sql<number>`count(*) filter (where ${quotations.status} in ('sent','negotiation') and ${quotations.nextFollowUpDate} < ${today}::date)`.mapWith(Number),
       fuToday: sql<number>`count(*) filter (where ${quotations.status} in ('sent','negotiation') and ${quotations.nextFollowUpDate} = ${today}::date)`.mapWith(Number),
     })
-    .from(quotations);
+    .from(quotations).where(eq(quotations.company, company));
   return r;
 }
 
 // Net of unadjusted credit notes and unapplied advances, the same figure as the receivables page.
-async function receivableKpis(db: DB, today: string) {
-  const t = sumAgeing(await customerOutstanding(db, today));
+async function receivableKpis(db: DB, today: string, company: CompanyKey) {
+  const t = sumAgeing(await customerOutstanding(db, today, { company }));
   return { netDue: t.netDue, overdue: t.overdue, credits: t.creditNotes + t.advances };
 }
 
-async function payableKpis(db: DB, today: string) {
+async function payableKpis(db: DB, today: string, company: CompanyKey) {
   const [r] = await db
     .select({
       due: sql<number>`coalesce(sum(${purchaseInvoices.total} - ${purchaseInvoices.paidAmount}),0)`.mapWith(Number),
@@ -70,7 +72,7 @@ async function payableKpis(db: DB, today: string) {
     .from(purchaseInvoices)
     .innerJoin(vendors, eq(vendors.id, purchaseInvoices.vendorId))
     .where(and(
-      eq(purchaseInvoices.status, "posted"),
+      eq(purchaseInvoices.status, "posted"), eq(purchaseInvoices.company, company),
       sql`${purchaseInvoices.total} - ${purchaseInvoices.paidAmount} > 0.5`,
       sql`coalesce(${purchaseInvoices.dueDate}, ${purchaseInvoices.invoiceDate} + ${vendors.paymentTermsDays}) <= ${addDays(today, 7)}::date`,
     ));
@@ -99,21 +101,21 @@ async function refillKpis(db: DB, today: string) {
   return r;
 }
 
-async function projectKpis(db: DB) {
-  const rows = await db.select({ id: projects.id, cv: projects.contractValue }).from(projects).where(eq(projects.status, "active"));
+async function projectKpis(db: DB, company: CompanyKey) {
+  const rows = await db.select({ id: projects.id, cv: projects.contractValue }).from(projects).where(and(eq(projects.status, "active"), eq(projects.company, company)));
   const costs = await projectCosts(db, rows.map((r) => r.id));
   const margins = rows.filter((r) => n(r.cv) > 0).map((r) => ((n(r.cv) - (costs.get(r.id)?.actual ?? 0)) / n(r.cv)) * 100);
   return { active: rows.length, avgMargin: margins.length ? margins.reduce((s, m) => s + m, 0) / margins.length : null };
 }
 
 /** This month's business P&L so far (rule 18). */
-async function profitKpi(db: DB, today: string) {
-  const r = await monthlyPnl(db, { from: monthStart(today), to: today });
+async function profitKpi(db: DB, today: string, company: CompanyKey) {
+  const r = await monthlyPnl(db, { from: monthStart(today), to: today, company });
   return r.total;
 }
 
-async function approvalKpi(db: DB) {
-  const [r] = await db.select({ c: sql<number>`count(*)`.mapWith(Number) }).from(quotations).where(eq(quotations.approvalStatus, "pending"));
+async function approvalKpi(db: DB, company: CompanyKey) {
+  const [r] = await db.select({ c: sql<number>`count(*)`.mapWith(Number) }).from(quotations).where(and(eq(quotations.approvalStatus, "pending"), eq(quotations.company, company)));
   return r?.c ?? 0;
 }
 
@@ -136,7 +138,7 @@ async function surveyFlowKpis(db: DB, user: { id: number; role: Role }) {
 }
 
 /** Preventive AMC visits still scheduled up to 7 days ahead (overdue ones included) on live contracts. */
-async function amcKpi(db: DB, today: string) {
+async function amcKpi(db: DB, today: string, company: CompanyKey) {
   const [r] = await db
     .select({
       due: sql<number>`count(*)`.mapWith(Number),
@@ -144,7 +146,7 @@ async function amcKpi(db: DB, today: string) {
     })
     .from(amcVisits)
     .innerJoin(amcContracts, eq(amcContracts.id, amcVisits.contractId))
-    .where(and(eq(amcVisits.status, "scheduled"), eq(amcContracts.status, "active"), sql`${amcVisits.scheduledDate} <= ${addDays(today, 7)}::date`));
+    .where(and(eq(amcVisits.status, "scheduled"), eq(amcContracts.status, "active"), eq(amcContracts.company, company), sql`${amcVisits.scheduledDate} <= ${addDays(today, 7)}::date`));
   return r ?? { due: 0, overdue: 0 };
 }
 
@@ -153,14 +155,14 @@ async function openAlertCount(db: DB, agent: string) {
   return r?.c ?? 0;
 }
 
-async function monthlySeries(db: DB, today: string) {
+async function monthlySeries(db: DB, today: string, company: CompanyKey) {
   const months = lastMonths(today, 6);
   const from = `${months[0]}-01`;
   const [q, s] = await Promise.all([
     db.select({ m: sql<string>`to_char(${quotations.quoteDate}, 'YYYY-MM')`, v: sql<number>`coalesce(sum(${quotations.grandTotal}),0)`.mapWith(Number) })
-      .from(quotations).where(and(ne(quotations.status, "draft"), gte(quotations.quoteDate, from))).groupBy(sql`1`),
+      .from(quotations).where(and(eq(quotations.company, company), ne(quotations.status, "draft"), gte(quotations.quoteDate, from))).groupBy(sql`1`),
     db.select({ m: sql<string>`to_char(${salesInvoices.invoiceDate}, 'YYYY-MM')`, v: sql<number>`coalesce(sum(${salesInvoices.total}),0)`.mapWith(Number) })
-      .from(salesInvoices).where(and(notInArray(salesInvoices.status, ["draft", "cancelled"]), gte(salesInvoices.invoiceDate, from))).groupBy(sql`1`),
+      .from(salesInvoices).where(and(eq(salesInvoices.company, company), notInArray(salesInvoices.status, ["draft", "cancelled"]), gte(salesInvoices.invoiceDate, from))).groupBy(sql`1`),
   ]);
   const qm = new Map(q.map((r) => [r.m, r.v])), sm = new Map(s.map((r) => [r.m, r.v]));
   return months.map((m) => ({ month: m, quoted: qm.get(m) ?? 0, sales: sm.get(m) ?? 0 }));
@@ -170,6 +172,7 @@ export default async function Dashboard() {
   const user = await requireUser("dashboard");
   const db = await getDb();
   const today = todayIST();
+  const company = await getActiveCompany(user); // v7: figures for the company this session works in
   const role: Role = user.role;
   const money = canSeeSellingValues(role);
   const showMargin = canSeeBuyingCost(role); // v5: margin is owner/accounts only (operations and sales see selling values, never margin)
@@ -199,26 +202,26 @@ export default async function Dashboard() {
   const none = Promise.resolve(null);
 
   const [qk, pd, rk, pk, rf, pj, stale, low, saved, attention, lines, refills, recent, series, profit, approvals, amc] = await Promise.all([
-    show.quotes || show.followups ? quoteKpis(db, today) : none,
-    show.deliveries ? pendingDeliveryCounts(db, today) : none,
-    show.receivables ? receivableKpis(db, today) : none,
-    show.payables ? payableKpis(db, today) : none,
+    show.quotes || show.followups ? quoteKpis(db, today, company) : none,
+    show.deliveries ? pendingDeliveryCounts(db, today, company) : none,
+    show.receivables ? receivableKpis(db, today, company) : none,
+    show.payables ? payableKpis(db, today, company) : none,
     show.refills ? refillKpis(db, today) : none,
-    show.projects ? projectKpis(db) : none,
+    show.projects ? projectKpis(db, company) : none,
     show.stale ? openAlertCount(db, "stale_price") : none,
     show.lowStock ? openAlertCount(db, "low_stock") : none,
     db.select({ m: sql<number>`coalesce(sum(${agentRuns.minutesSaved}),0)`.mapWith(Number) }).from(agentRuns).where(gte(agentRuns.startedAt, istDayStart(monthStart(today)))),
     topAlerts(db, user, 8),
-    show.deliveries ? pendingDeliveryLines(db, 8) : Promise.resolve([]),
+    show.deliveries ? pendingDeliveryLines(db, 8, company) : Promise.resolve([]),
     show.refills ? refillsDueByCustomer(db, today, 10, 6) : Promise.resolve([]),
     canRead(user, "quotations")
       ? db.select({ id: quotations.id, number: quotations.number, status: quotations.status, quoteDate: quotations.quoteDate, grandTotal: quotations.grandTotal, customer: customers.name })
-        .from(quotations).innerJoin(customers, eq(customers.id, quotations.customerId)).where(quoteScope(user)).orderBy(desc(quotations.createdAt), desc(quotations.id)).limit(6)
+        .from(quotations).innerJoin(customers, eq(customers.id, quotations.customerId)).where(and(quoteScope(user), eq(quotations.company, company))).orderBy(desc(quotations.createdAt), desc(quotations.id)).limit(6)
       : Promise.resolve([]),
-    show.chart ? monthlySeries(db, today) : Promise.resolve([]),
-    show.profit ? profitKpi(db, today) : none,
-    show.approval ? approvalKpi(db) : none,
-    show.amc ? amcKpi(db, today) : none,
+    show.chart ? monthlySeries(db, today, company) : Promise.resolve([]),
+    show.profit ? profitKpi(db, today, company) : none,
+    show.approval ? approvalKpi(db, company) : none,
+    show.amc ? amcKpi(db, today, company) : none,
   ]);
   const sf = canRead(user, "surveys") || show.boqWork || show.boqPrice ? await surveyFlowKpis(db, user) : null;
   const vk = show.visits ? await visitKpis(db, user, today) : null;

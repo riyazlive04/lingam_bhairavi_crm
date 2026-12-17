@@ -1,4 +1,6 @@
 "use server";
+import { inheritCompany } from "@/lib/companies";
+import { getActiveCompany } from "@/lib/active-company";
 import { publicError } from "@/lib/errors";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -124,9 +126,14 @@ export async function createPurchase(fd: FormData) {
     const { header, lines } = await parseAndValidate(fd);
     const db = await getDb();
     const totals = computePurchaseTotals(lines);
+    // v7: a bill against a PO or project is in that company, else in the company this session works in
+    const [parent] = header.purchaseOrderId
+      ? await db.select({ company: purchaseOrders.company }).from(purchaseOrders).where(eq(purchaseOrders.id, header.purchaseOrderId))
+      : header.projectId ? await db.select({ company: projects.company }).from(projects).where(eq(projects.id, header.projectId)) : [];
+    const company = inheritCompany(parent, await getActiveCompany(user));
     id = await db.transaction(async (tx) => {
       const [inv] = await tx.insert(purchaseInvoices).values({
-        vendorId: header.vendorId, invoiceNo: header.invoiceNo, invoiceDate: header.invoiceDate, dueDate: header.dueDate,
+        company, vendorId: header.vendorId, invoiceNo: header.invoiceNo, invoiceDate: header.invoiceDate, dueDate: header.dueDate,
         projectId: header.projectId, purchaseOrderId: header.purchaseOrderId, notes: header.notes, status: "draft", createdBy: user.id, ...totals,
         freightAmount: header.freightAmount, handlingAmount: header.handlingAmount, nonRecoverableTaxAmount: header.nonRecoverableTaxAmount,
       }).returning({ id: purchaseInvoices.id });

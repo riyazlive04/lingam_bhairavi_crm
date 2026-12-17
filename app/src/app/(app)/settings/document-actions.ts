@@ -5,6 +5,7 @@
  * the default credit limit and the bulk credit limit update. Every action is admin-only on the server
  * (requireWrite("settings")) and audited. Maintainer: Sirah Digital.
  */
+import { companyName, companySettingKey, parseCompany, type CompanyKey } from "@/lib/companies";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { eq, inArray } from "drizzle-orm";
@@ -37,13 +38,20 @@ const BrandingInput = z.object({
   signatoryDesignation: t(120),
 });
 
+const docsFor = (co: CompanyKey) => (co === "lbe" ? DOCS : `${DOCS}?company=${co}`);
+
 export async function saveDocBranding(form: FormData) {
   const user = await requireWrite("settings");
   const db = await getDb();
   let target: string;
+  let co: CompanyKey = "lbe";
+  let key = "documentBranding";
   try {
     const d = BrandingInput.parse({ signatoryName: form.get("signatoryName"), signatoryDesignation: form.get("signatoryDesignation") });
-    const raw = await readSetting(db, "documentBranding");
+    // v7: each company has its own logo, signatory, signature and stamp
+    co = parseCompany(form.get("company"));
+    key = companySettingKey("documentBranding", co);
+    const raw = await readSetting(db, key);
     const before = parseDocBranding(raw);
     const images: Record<BrandImageKey, string | null> = { logo: before.logo, signature: before.signature, stamp: before.stamp };
     for (const k of BRAND_IMAGE_KEYS) {
@@ -59,13 +67,13 @@ export async function saveDocBranding(form: FormData) {
       }
     }
     const after = { ...d, ...images, printSignature: form.get("printSignature") === "on" };
-    await writeSetting(db, "documentBranding", { ...raw, ...after });
+    await writeSetting(db, key, { ...raw, ...after });
     const view = (b: typeof after) => ({ ...b, logo: imgNote(b.logo), signature: imgNote(b.signature), stamp: imgNote(b.stamp) });
     const changes = diffFields(view(before), view(after), ["signatoryName", "signatoryDesignation", "printSignature", "logo", "signature", "stamp"]);
-    await audit(db, user.id, "update", "settings", null, { key: "documentBranding" }, changes);
-    target = flashUrl(DOCS, "ok", "Logo and signatory saved");
+    await audit(db, user.id, "update", "settings", null, { key, company: co }, changes);
+    target = flashUrl(docsFor(co), "ok", `Logo and signatory saved for ${companyName(co)}`);
   } catch (e) {
-    target = flashUrl(DOCS, "err", e instanceof BrandImageError ? e.message : errMsg(e));
+    target = flashUrl(docsFor(co), "err", e instanceof BrandImageError ? e.message : errMsg(e));
   }
   revalidatePath("/", "layout");
   redirect(target);

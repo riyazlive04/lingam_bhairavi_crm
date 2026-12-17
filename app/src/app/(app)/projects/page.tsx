@@ -1,4 +1,5 @@
 import Link from "@/components/link";
+import { getActiveCompany } from "@/lib/active-company";
 import { and, asc, desc, eq, ilike, or, type SQL } from "drizzle-orm";
 import { Plus } from "lucide-react";
 import { getDb } from "@/db";
@@ -19,11 +20,12 @@ type SP = { q?: string; status?: string; customerId?: string; engineerId?: strin
 
 export default async function ProjectsPage({ searchParams }: { searchParams: Promise<SP> }) {
   const user = await requireUser("projects");
+  const company = await getActiveCompany(user); // v7: active company
   const sp = await searchParams;
   const db = await getDb();
   const full = canSeeBuyingCost(user.role);
 
-  const conds: SQL[] = [];
+  const conds: SQL[] = [eq(projects.company, company)];
   const q = sp.q?.trim();
   if (q) {
     const like = `%${q}%`;

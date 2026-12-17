@@ -1,7 +1,8 @@
 import { getDb } from "@/db";
+import { COMPANIES, COMPANY_KEYS, companySettingKey, parseCompany } from "@/lib/companies";
 import { requireUser } from "@/lib/auth";
 import { Field, Flash, Input, Select, Textarea } from "@/components/ui";
-import { FormFooter, FormSection } from "@/components/patterns";
+import { FilterPills, FormFooter, FormSection, type FilterPillItem } from "@/components/patterns";
 import { APPROVAL_MODES, APPROVAL_MODE_LABEL } from "@/lib/pricing";
 import { SubmitButton } from "@/components/submit-button";
 import { savePricing, saveCompany } from "./actions";
@@ -11,12 +12,15 @@ import { OfferTemplatesSettings } from "../quotations/_components/offer-template
 
 export const metadata = { title: "Settings" };
 
-export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ ok?: string; err?: string }> }) {
+export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ ok?: string; err?: string; company?: string }> }) {
   await requireUser("settings");
   const sp = await searchParams;
   const db = await getDb();
-  const [companyRaw, pricingRaw] = await Promise.all([readSetting(db, "company"), readSetting(db, "pricing")]);
-  const c = toCompanyForm(companyRaw);
+  // v7 two companies: each has its own profile (name, address, GSTIN, bank, terms); pricing is shared
+  const co = parseCompany(sp.company);
+  const [companyRaw, pricingRaw] = await Promise.all([readSetting(db, companySettingKey("company", co)), readSetting(db, "pricing")]);
+  const c = toCompanyForm(companyRaw, co);
+  const companyPills: FilterPillItem[] = COMPANY_KEYS.map((k) => ({ label: COMPANIES[k].name, href: k === "lbe" ? "/settings" : `/settings?company=${k}`, active: k === co }));
   const p = toPricingForm(pricingRaw);
 
   return (
@@ -24,8 +28,10 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
       <div className="space-y-8">
         <Flash ok={sp.ok} err={sp.err} />
 
-        <SettingsForm action={saveCompany} data-help="settings-company" className="space-y-4">
-          <FormSection title="Company profile" description="Printed on quotations, invoices and emails.">
+        <div data-help="settings-company-pick"><FilterPills label="Company" items={companyPills} /></div>
+        <SettingsForm action={saveCompany} data-help="settings-company" className="space-y-4" key={co}>
+          <input type="hidden" name="company" value={co} />
+          <FormSection title={`Company profile: ${COMPANIES[co].name}`} description="Printed on this company's quotations, invoices and emails.">
             <Field label="Company name" required><Input data-help="settings-company-name" name="name" required maxLength={200} defaultValue={c.name} /></Field>
             <Field label="Tagline"><Input name="tagline" maxLength={200} defaultValue={c.tagline} /></Field>
             <Field label="Address" className="sm:col-span-2"><Textarea data-help="settings-company-address" name="address" rows={2} maxLength={1000} defaultValue={c.address} /></Field>

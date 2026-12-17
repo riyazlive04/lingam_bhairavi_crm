@@ -1,5 +1,7 @@
 "use server";
 /** Vendor purchase order actions (CONVENTIONS rule 16). Maintainer: Sirah Digital. */
+import { inheritCompany } from "@/lib/companies";
+import { getActiveCompany } from "@/lib/active-company";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { and, eq, inArray, sql } from "drizzle-orm";
@@ -81,13 +83,16 @@ export async function savePurchaseOrder(fd: FormData) {
     const [v] = await db.select({ id: vendors.id, active: vendors.active }).from(vendors).where(eq(vendors.id, h.vendorId));
     if (!v) throw new PoError("Vendor not found");
     if (!v.active && existing?.vendorId !== v.id) throw new PoError("This vendor is inactive. Choose another vendor or reactivate them first");
+    let parent: { company: string } | null = null;
     if (h.projectId) {
-      const [p] = await db.select({ id: projects.id }).from(projects).where(eq(projects.id, h.projectId));
+      const [p] = await db.select({ id: projects.id, company: projects.company }).from(projects).where(eq(projects.id, h.projectId));
       if (!p) throw new PoError("Project not found");
+      parent = p;
     }
     if (h.salesOrderId) {
-      const [so] = await db.select({ id: salesOrders.id, status: salesOrders.status }).from(salesOrders).where(eq(salesOrders.id, h.salesOrderId));
+      const [so] = await db.select({ id: salesOrders.id, status: salesOrders.status, company: salesOrders.company }).from(salesOrders).where(eq(salesOrders.id, h.salesOrderId));
       if (!so) throw new PoError("Customer order not found");
+      parent = so;
       if (so.status === "cancelled" && existing?.salesOrderId !== so.id) throw new PoError("That customer order is cancelled");
     }
     const itemIds = [...new Set(lines.map((l) => l.itemId))];
@@ -132,9 +137,11 @@ export async function savePurchaseOrder(fd: FormData) {
       });
       await audit(db, user.id, "update", "purchase_order", id, { number, lines: lines.length, total: totals.total, ...(send ? { status: "sent", soLinesOrdered: marked } : {}) });
     } else {
-      number = await nextNumber(db, "purchase_order", h.poDate);
+      // v7: a PO for a customer order or project is in that company, else in the company this session works in
+      const company = inheritCompany(parent, await getActiveCompany(user));
+      number = await nextNumber(db, "purchase_order", h.poDate, company);
       id = await db.transaction(async (tx) => {
-        const [po] = await tx.insert(purchaseOrders).values({ ...header, number, status: send ? "sent" : "draft", createdBy: user.id }).returning({ id: purchaseOrders.id });
+        const [po] = await tx.insert(purchaseOrders).values({ ...header, company, number, status: send ? "sent" : "draft", createdBy: user.id }).returning({ id: purchaseOrders.id });
         await tx.insert(purchaseOrderLines).values(rows(po.id));
         if (send) marked = await markSoLinesOrdered(tx, po.id);
         return po.id;

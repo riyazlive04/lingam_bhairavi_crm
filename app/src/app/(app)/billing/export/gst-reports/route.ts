@@ -1,4 +1,5 @@
 import ExcelJS from "exceljs";
+import { getActiveCompany } from "@/lib/active-company";
 import { getDb } from "@/db";
 import { requireUser } from "@/lib/auth";
 import { audit } from "@/lib/audit";
@@ -35,8 +36,9 @@ export async function GET(req: Request) {
   const gst = sp.get("gst") ?? undefined;
   const docType = gstFilterDocType(gst);
   const db = await getDb();
+  const co = await getActiveCompany(user); // v7: active company
   const [register, open, receipts, company] = await Promise.all([
-    loadRegister(db, { from, to, docType }), loadOpenInvoices(db, docType), loadReceipts(db, { from, to, docType }), getCompany(db),
+    loadRegister(db, { from, to, docType, company: co }), loadOpenInvoices(db, docType, co), loadReceipts(db, { from, to, docType, company: co }), getCompany(db, co),
   ]);
 
   const wb = new ExcelJS.Workbook();

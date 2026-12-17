@@ -52,6 +52,7 @@ export default async function TallyPage({ searchParams }: { searchParams: Promis
   const write = canWrite(user, "integrations");
   const db = await getDb();
   const [cfg, runs, preview, agent, importState] = await Promise.all([loadTallyConfig(db), recentRuns(db, 20), latestPreview(db), loadAgentState(db), loadImportState(db)]);
+  const chakraaState = cfg.chakraaCompany ? await loadImportState(db, "chakraa") : null;
   const isAgent = cfg.mode === "agent";
   const online = agentOnline(agent);
   // a sync handed to the Tally PC is waiting or running: keep the page fresh until it is done
@@ -388,8 +389,11 @@ export default async function TallyPage({ searchParams }: { searchParams: Promis
             <Field label="Tally address" hint="Live mode only (not needed with the connector), for example https://tally.yourdomain.in">
               <Input name="url" defaultValue={cfg.url} placeholder="http://tally.example.com:9000" inputMode="url" data-help="tally-url" />
             </Field>
-            <Field label="Company name in Tally" hint="Exactly as shown in Tally's company list">
+            <Field label="Linga Bhairavi company name in Tally" hint="Exactly as shown in Tally's company list">
               <Input name="company" defaultValue={cfg.company} maxLength={200} />
+            </Field>
+            <Field label="Chakraa Fire company name in Tally" hint="Leave blank if Chakraa Fire is not in Tally. Its entries come into the Chakraa Fire books; the CRM never writes to this company.">
+              <Input name="chakraaCompany" defaultValue={cfg.chakraaCompany} maxLength={200} data-help="tally-chakraa-company" />
             </Field>
             <Field label="Sync documents dated on or after" required>
               <Input name="startDate" type="date" required defaultValue={cfg.startDate} />
@@ -485,6 +489,11 @@ export default async function TallyPage({ searchParams }: { searchParams: Promis
                   ? `First import in progress: entries up to ${fmtDate(importState.vouchersThrough)} are in. Each sync carries on from there.`
                   : "The first sync reads everything in Tally from the start of the books, over as many syncs as it needs."}
               {" "}Journals, contra entries and stock quantities are not brought in yet.
+              {cfg.chakraaCompany && (chakraaState?.completedAt
+                ? ` Chakraa Fire: all history is in (up to ${fmtDate(chakraaState.vouchersThrough)}).`
+                : chakraaState?.vouchersThrough
+                  ? ` Chakraa Fire: entries up to ${fmtDate(chakraaState.vouchersThrough)} are in.`
+                  : " Chakraa Fire: read after Linga Bhairavi's history is in for the run.")}
             </p>
           </FormSection>
 

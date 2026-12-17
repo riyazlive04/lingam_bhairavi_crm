@@ -1,4 +1,5 @@
 import Link from "@/components/link";
+import { getActiveCompany } from "@/lib/active-company";
 import { and, asc, desc, eq, gte, inArray, lt, ne, sql, type SQL } from "drizzle-orm";
 import { Check, FolderKanban, Plus, Tags, X } from "lucide-react";
 import { getDb } from "@/db";
@@ -22,6 +23,7 @@ const STATUSES = ["pending", "approved", "rejected"] as const;
 
 export default async function ExpensesPage({ searchParams }: { searchParams: Promise<SP> }) {
   const user = await requireUser("expenses");
+  const company = await getActiveCompany(user); // v7: active company
   const sp = await searchParams;
   const db = await getDb();
   const approver = canApproveExpenses(user.role);
@@ -29,7 +31,7 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
   const month = sp.month === "all" ? "all" : monthBounds(sp.month) ? sp.month! : todayIST().slice(0, 7);
   const bounds = month === "all" ? null : monthBounds(month);
 
-  const conds: SQL[] = [];
+  const conds: SQL[] = [eq(expenses.company, company)];
   if (!approver) conds.push(eq(expenses.userId, user.id));
   else if (Number(sp.userId)) conds.push(eq(expenses.userId, Number(sp.userId)));
   if (sp.status && (STATUSES as readonly string[]).includes(sp.status)) conds.push(eq(expenses.status, sp.status));
@@ -39,7 +41,7 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
   if (projectId) {
     conds.push(inArray(expenses.id, db.select({ id: expenseAllocations.expenseId }).from(expenseAllocations).where(eq(expenseAllocations.projectId, projectId))));
   }
-  const where = conds.length ? and(...conds) : undefined;
+  const where = and(...conds);
 
   const [rows, projectList, userList, catTotals, projTotals] = await Promise.all([
     db
@@ -52,7 +54,7 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
       .where(where)
       .orderBy(desc(expenses.date), desc(expenses.id))
       .limit(500),
-    db.select({ id: projects.id, code: projects.code, name: projects.name }).from(projects).orderBy(asc(projects.code)),
+    db.select({ id: projects.id, code: projects.code, name: projects.name }).from(projects).where(eq(projects.company, company)).orderBy(asc(projects.code)),
     approver ? db.select({ id: users.id, name: users.name }).from(users).orderBy(asc(users.name)) : Promise.resolve([]),
     db
       .select({ category: expenses.category, status: expenses.status, total: sql<number>`coalesce(sum(${expenses.amount}),0)`.mapWith(Number), n: sql<number>`count(*)`.mapWith(Number) })

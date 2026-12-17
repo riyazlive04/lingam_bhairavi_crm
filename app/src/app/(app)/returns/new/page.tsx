@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { getActiveCompany } from "@/lib/active-company";
 import { and, desc, eq, inArray, ne, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { customers, projects, salesInvoices, salesOrderLines, salesOrders } from "@/db/schema";
@@ -16,6 +17,7 @@ export const metadata = { title: "New customer return" };
 
 export default async function NewCustomerReturnPage({ searchParams }: { searchParams: Promise<{ orderId?: string; invoiceId?: string; err?: string }> }) {
   const user = await requireUser("returns");
+  const company = await getActiveCompany(user); // v7: active company
   if (!canWrite(user, "returns")) redirect("/returns?err=" + encodeURIComponent("You do not have permission to record returns"));
   const sp = await searchParams;
   const db = await getDb();
@@ -91,11 +93,11 @@ export default async function NewCustomerReturnPage({ searchParams }: { searchPa
     db.selectDistinct({ id: salesOrders.id, number: salesOrders.number, orderDate: salesOrders.orderDate, customerName: customers.name })
       .from(salesOrders).innerJoin(customers, eq(customers.id, salesOrders.customerId))
       .innerJoin(salesOrderLines, eq(salesOrderLines.orderId, salesOrders.id))
-      .where(and(ne(salesOrders.status, "cancelled"), sql`${salesOrderLines.deliveredQty} - ${salesOrderLines.returnedQty} > 0`))
+      .where(and(ne(salesOrders.status, "cancelled"), eq(salesOrders.company, company), sql`${salesOrderLines.deliveredQty} - ${salesOrderLines.returnedQty} > 0`))
       .orderBy(desc(salesOrders.orderDate), desc(salesOrders.id)).limit(300),
     db.select({ id: salesInvoices.id, number: salesInvoices.number, invoiceDate: salesInvoices.invoiceDate, customerName: customers.name })
       .from(salesInvoices).innerJoin(customers, eq(customers.id, salesInvoices.customerId))
-      .where(inArray(salesInvoices.status, ["issued", "partially_paid", "paid"]))
+      .where(and(inArray(salesInvoices.status, ["issued", "partially_paid", "paid"]), eq(salesInvoices.company, company)))
       .orderBy(desc(salesInvoices.invoiceDate), desc(salesInvoices.id)).limit(300),
   ]);
   const notFoundMsg = orderId || invoiceId ? "We couldn't find that order or invoice. Pick one below." : undefined;

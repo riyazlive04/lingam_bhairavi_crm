@@ -1,4 +1,6 @@
 import Link from "@/components/link";
+import { companyName } from "@/lib/companies";
+import { getActiveCompany } from "@/lib/active-company";
 import { BarChart3, Briefcase, FileCheck2, Landmark, Users } from "lucide-react";
 import { getDb } from "@/db";
 import { requireUser } from "@/lib/auth";
@@ -12,7 +14,7 @@ import { PERIODS, isDate, periodRange, type PeriodKey } from "../../billing/invo
 export const metadata = { title: "Owner's report" };
 export const dynamic = "force-dynamic";
 
-type SP = { period?: string; from?: string; to?: string };
+type SP = { period?: string; from?: string; to?: string; scope?: string };
 
 /** Owner's report: the CEO view of a day or period (default today = the end-of-day report), plus where the business stands now. */
 export default async function OwnerReportPage({ searchParams }: { searchParams: Promise<SP> }) {
@@ -26,26 +28,37 @@ export default async function OwnerReportPage({ searchParams }: { searchParams: 
   if (from > to) [from, to] = [to, from];
 
   const db = await getDb();
-  const r = await ownerReport(db, { from, to }, today);
+  // v7 two companies: the active company, or both together for someone allowed both
+  const active = await getActiveCompany(user);
+  const both = sp.scope === "both" && (user.companies?.length ?? 0) > 1;
+  const r = await ownerReport(db, { from, to }, today, both ? undefined : active);
   const label = from === to ? (from === today ? `Today, ${fmtDate(from)}` : fmtDate(from)) : `${fmtDate(from)} to ${fmtDate(to)}`;
   const link = (m: Parameters<typeof canRead>[1], href: string) => (canRead(user, m) ? href : undefined);
   const net = r.received.value - r.paidOut.value - r.expenses.value;
 
-  const pills: FilterPillItem[] = PERIODS.map((p) => ({ label: p.label, href: `/reports/owner?period=${p.key}`, active: period === p.key }));
+  const scopeQ = both ? "&scope=both" : "";
+  const pills: FilterPillItem[] = PERIODS.map((p) => ({ label: p.label, href: `/reports/owner?period=${p.key}${scopeQ}`, active: period === p.key }));
+  const range = period ? `period=${period}` : `from=${from}&to=${to}`;
+  const scopePills: FilterPillItem[] = [
+    { label: companyName(active), href: `/reports/owner?${range}`, active: !both },
+    { label: "Both companies", href: `/reports/owner?${range}&scope=both`, active: both },
+  ];
 
   return (
     <ListPage
       eyebrow="Reports"
       title="Owner's report"
-      subtitle={`What happened ${from === to ? "on the day" : "in the period"} and where the business stands now. ${label}.`}
+      subtitle={`What happened ${from === to ? "on the day" : "in the period"} and where the business stands now. ${both ? "Both companies" : companyName(active)}, ${label}.`}
       back={{ href: "/reports", label: "Reports" }}
       secondaryActions={<span data-help="owner-print"><PrintButton variant="secondary" /></span>}
       filters={
         <>
           <div data-help="owner-period"><FilterPills label="Pick a period" items={pills} /></div>
+          {(user.companies?.length ?? 0) > 1 && <div data-help="owner-company"><FilterPills label="Company" items={scopePills} /></div>}
           <ListFilters searchName={false} clearHref="/reports/owner" activeCount={typed && !sp.period ? 1 : 0}>
             <Input type="date" name="from" defaultValue={from} max={today} aria-label="From" title="From" data-help="owner-from" />
             <Input type="date" name="to" defaultValue={to} max={today} aria-label="To" title="To" data-help="owner-to" />
+            {both && <input type="hidden" name="scope" value="both" />}
           </ListFilters>
         </>
       }

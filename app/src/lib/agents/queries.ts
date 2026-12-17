@@ -1,4 +1,5 @@
 /** Read-only queries shared by the Dashboard and the startup digest pop-up. */
+import type { CompanyKey } from "@/lib/companies";
 import "server-only";
 import { and, asc, desc, eq, inArray, lt, lte, sql } from "drizzle-orm";
 import type { DB } from "@/db";
@@ -10,7 +11,8 @@ import { alertScope } from "./scope";
 
 const effExpected = sql<string | null>`coalesce(${salesOrderLines.expectedDate}, ${salesOrders.expectedDelivery})::text`;
 
-export async function pendingDeliveryLines(db: DB, limit = 10) {
+/** v7: `company` limits the list to one company's orders (the dashboard); without it, both (agents, digest). */
+export async function pendingDeliveryLines(db: DB, limit = 10, company?: CompanyKey) {
   return db
     .select({
       lineId: salesOrderLines.id, orderId: salesOrders.id, orderNumber: salesOrders.number, poNumber: salesOrders.customerPoNumber,
@@ -20,12 +22,12 @@ export async function pendingDeliveryLines(db: DB, limit = 10) {
     .from(salesOrderLines)
     .innerJoin(salesOrders, eq(salesOrders.id, salesOrderLines.orderId))
     .innerJoin(customers, eq(customers.id, salesOrders.customerId))
-    .where(PENDING_LINE_WHERE)
+    .where(and(PENDING_LINE_WHERE, company ? eq(salesOrders.company, company) : undefined))
     .orderBy(sql`coalesce(${salesOrderLines.expectedDate}, ${salesOrders.expectedDelivery}) asc nulls last`, asc(salesOrders.orderDate), asc(salesOrderLines.sortOrder))
     .limit(limit);
 }
 
-export async function pendingDeliveryCounts(db: DB, today: string) {
+export async function pendingDeliveryCounts(db: DB, today: string, company?: CompanyKey) {
   const [r] = await db
     .select({
       total: sql<number>`count(*)`.mapWith(Number),
@@ -34,7 +36,7 @@ export async function pendingDeliveryCounts(db: DB, today: string) {
     })
     .from(salesOrderLines)
     .innerJoin(salesOrders, eq(salesOrders.id, salesOrderLines.orderId))
-    .where(PENDING_LINE_WHERE);
+    .where(and(PENDING_LINE_WHERE, company ? eq(salesOrders.company, company) : undefined));
   return { total: r?.total ?? 0, overdue: r?.overdue ?? 0, orders: r?.orders ?? 0 };
 }
 

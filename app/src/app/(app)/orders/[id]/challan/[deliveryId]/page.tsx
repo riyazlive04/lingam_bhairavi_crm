@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { parseCompany } from "@/lib/companies";
 import { notFound } from "next/navigation";
 import { and, asc, eq } from "drizzle-orm";
 import { getDb } from "@/db";
@@ -17,10 +18,10 @@ export default async function ChallanPage({ params }: { params: Promise<{ id: st
   const orderId = Number(id), delId = Number(deliveryId);
   if (!Number.isInteger(orderId) || !Number.isInteger(delId)) notFound();
   const db = await getDb();
-  const branding = await getDocPrintBranding(db); // v5: owner's logo, signatory, signature and stamp
 
   const [d] = await db.select().from(deliveries).where(and(eq(deliveries.id, delId), eq(deliveries.orderId, orderId)));
   if (!d) notFound();
+  const branding = await getDocPrintBranding(db, parseCompany(d.company)); // v5 logo and signatory; v7 per company
   const [row] = await db.select({ o: salesOrders, c: customers, projectName: projects.name, siteAddress: projects.siteAddress })
     .from(salesOrders)
     .innerJoin(customers, eq(customers.id, salesOrders.customerId))
@@ -34,7 +35,7 @@ export default async function ChallanPage({ params }: { params: Promise<{ id: st
     .leftJoin(items, eq(items.id, salesOrderLines.itemId))
     .where(eq(deliveryLines.deliveryId, delId))
     .orderBy(asc(salesOrderLines.sortOrder));
-  const company = await getCompany(db);
+  const company = await getCompany(db, parseCompany(d.company));
   const { o, c } = row;
 
   const facts: [ReactNode, ReactNode][] = [

@@ -9,6 +9,8 @@ import { SESSION_COOKIE, SESSION_TTL_SECONDS, SET_PASSWORD_PATH, isDemoEmail, si
 import { parseOverrides } from "@/lib/rbac";
 import { audit } from "@/lib/audit";
 import type { Role } from "@/lib/constants";
+import { COMPANY_COOKIE, allowedCompanies, pickCompany } from "@/lib/companies";
+import { getPasswordExpiryDays, isPasswordExpired } from "@/lib/password-expiry";
 
 export const runtime = "nodejs";
 
@@ -17,7 +19,7 @@ const attempts = new Map<string, { n: number; until: number }>();
 // constant-time-ish: always run one bcrypt compare even for unknown emails
 const DUMMY_HASH = bcrypt.hashSync("not-a-real-password", 10);
 
-const Body = z.object({ email: z.string().trim().toLowerCase().email().max(160), password: z.string().min(1).max(200), next: z.string().optional() });
+const Body = z.object({ email: z.string().trim().toLowerCase().email().max(160), password: z.string().min(1).max(200), next: z.string().optional(), company: z.string().max(20).optional() });
 
 /**
  * Only same-origin, in-app paths. Rejects "//host", "/\host", and control characters
@@ -58,7 +60,7 @@ export async function POST(req: NextRequest) {
   // a JSON or empty body is a bad request, not a server error
   const form = await req.formData().catch(() => null);
   if (!form) return new NextResponse("Send the sign-in form (email and password)", { status: 400 });
-  const parsed = Body.safeParse({ email: form.get("email"), password: form.get("password"), next: form.get("next") ?? undefined });
+  const parsed = Body.safeParse({ email: form.get("email"), password: form.get("password"), next: form.get("next") ?? undefined, company: form.get("company") ?? undefined });
   // keep "next" so the user lands where they were going after a wrong password
   const nextPath = safeNext(typeof form.get("next") === "string" ? String(form.get("next")) : undefined, req.url);
   const back = (msg: string) => seeOther(`/login?err=${encodeURIComponent(msg)}${nextPath !== "/" ? `&next=${encodeURIComponent(nextPath)}` : ""}`);
@@ -81,18 +83,23 @@ export async function POST(req: NextRequest) {
   }
   attempts.delete(key);
 
-  const mustChangePassword = u.mustChangePassword && !isDemoEmail(u.email);
+  // v7: an expired password (when Settings > Security turns expiry on) goes to Set your password too
+  const expired = isPasswordExpired(u.passwordChangedAt, await getPasswordExpiryDays(db), u.email);
+  const mustChangePassword = (u.mustChangePassword || expired) && !isDemoEmail(u.email);
+  // v7: the company picked on the sign-in form, if this person may use it (otherwise their first allowed company)
+  const company = pickCompany(parsed.data.company, allowedCompanies(u.companies, u.role));
   const token = await signSession(
     { id: u.id, name: u.name, email: u.email, role: u.role as Role, access: parseOverrides(u.access), mustChangePassword }, u.sessionVersion,
   );
   await db.update(users).set({ lastLoginAt: new Date() }).where(eq(users.id, u.id));
-  await audit(db, u.id, "login", "user", u.id, { ip });
+  await audit(db, u.id, "login", "user", u.id, { ip, company, ...(expired ? { passwordExpired: true } : {}) });
 
   // v6: first sign in (or after an admin reset) goes straight to Set your password
   const res = seeOther(mustChangePassword ? SET_PASSWORD_PATH : safeNext(parsed.data.next, req.url));
   res.cookies.set(SESSION_COOKIE, token, {
     httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/", maxAge: SESSION_TTL_SECONDS,
   });
+  res.cookies.set(COMPANY_COOKIE, company, { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/", maxAge: 60 * 60 * 24 * 365 });
   // marker so the startup digest pops up once per login
   res.cookies.set("lbe_digest", "1", { httpOnly: false, sameSite: "lax", path: "/", maxAge: SESSION_TTL_SECONDS });
   return res;

@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { parseCompany } from "@/lib/companies";
 import { notFound, redirect } from "next/navigation";
 import { asc, eq } from "drizzle-orm";
 import { getDb } from "@/db";
@@ -21,7 +22,6 @@ export default async function DebitNotePrintPage({ params }: { params: Promise<{
   const returnId = Number(id);
   if (!Number.isInteger(returnId) || returnId <= 0) notFound();
   const db = await getDb();
-  const branding = await getDocPrintBranding(db); // v5: owner's logo, signatory, signature and stamp
   const [row] = await db.select({ r: purchaseReturns, v: vendors, billNo: purchaseInvoices.invoiceNo, billDate: purchaseInvoices.invoiceDate })
     .from(purchaseReturns).innerJoin(vendors, eq(vendors.id, purchaseReturns.vendorId))
     .leftJoin(purchaseInvoices, eq(purchaseInvoices.id, purchaseReturns.purchaseInvoiceId))
@@ -29,10 +29,11 @@ export default async function DebitNotePrintPage({ params }: { params: Promise<{
   if (!row) notFound();
   if (row.r.status === "draft") redirect(`/returns/vendor/${returnId}?err=` + encodeURIComponent("Post the debit note before printing it"));
   const { r, v } = row;
+  const branding = await getDocPrintBranding(db, parseCompany(r.company)); // v5 logo and signatory; v7 per company
   const [lines, company] = await Promise.all([
     db.select({ l: purchaseReturnLines, name: items.name, hsn: items.hsn, uom: items.uom }).from(purchaseReturnLines)
       .innerJoin(items, eq(items.id, purchaseReturnLines.itemId)).where(eq(purchaseReturnLines.returnId, returnId)).orderBy(asc(purchaseReturnLines.id)),
-    getCompany(db),
+    getCompany(db, parseCompany(r.company)),
   ]);
   // vendors carry no state column: the GSTIN state code decides, else treated as same state
   const party = { name: v.name, address: v.address, city: v.city, state: null, gstin: v.gstin };

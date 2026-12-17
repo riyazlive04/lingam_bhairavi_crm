@@ -4,6 +4,7 @@
  * The roll-ups are pure functions (tested in tests/unit/gst-reports.test.ts); the loaders only fetch rows.
  * Maintainer: Sirah Digital.
  */
+import type { CompanyKey } from "./companies";
 import "server-only";
 import { and, asc, eq, gte, inArray, lte, ne, type SQL } from "drizzle-orm";
 import type { DB } from "@/db";
@@ -142,7 +143,8 @@ const registerCols = {
   subtotal: salesInvoices.subtotal, taxAmount: salesInvoices.taxAmount, total: salesInvoices.total, paidAmount: salesInvoices.paidAmount,
 };
 
-export type GstReportFilter = { from?: string; to?: string; docType?: InvoiceDocType };
+/** v7: `company` limits every list to one company's invoices and receipts. */
+export type GstReportFilter = { from?: string; to?: string; docType?: InvoiceDocType; company?: CompanyKey };
 
 /** Invoices dated in the range (all statuses; roll-ups skip cancelled). */
 export async function loadRegister(db: DB, f: GstReportFilter): Promise<RegisterInvoice[]> {
@@ -150,13 +152,15 @@ export async function loadRegister(db: DB, f: GstReportFilter): Promise<Register
   if (f.from) w.push(gte(salesInvoices.invoiceDate, f.from));
   if (f.to) w.push(lte(salesInvoices.invoiceDate, f.to));
   if (f.docType) w.push(eq(salesInvoices.docType, f.docType));
+  if (f.company) w.push(eq(salesInvoices.company, f.company));
   return db.select(registerCols).from(salesInvoices).leftJoin(customers, eq(customers.id, salesInvoices.customerId))
     .where(w.length ? and(...w) : undefined).orderBy(asc(salesInvoices.invoiceDate), asc(salesInvoices.id));
 }
 
 /** Every open invoice today, whatever its date (receivables are as on today). */
-export async function loadOpenInvoices(db: DB, docType?: InvoiceDocType): Promise<RegisterInvoice[]> {
+export async function loadOpenInvoices(db: DB, docType?: InvoiceDocType, company?: CompanyKey): Promise<RegisterInvoice[]> {
   const w: SQL[] = [inArray(salesInvoices.status, [...OPEN_INVOICE_STATUSES])];
+  if (company) w.push(eq(salesInvoices.company, company));
   if (docType) w.push(eq(salesInvoices.docType, docType));
   return db.select(registerCols).from(salesInvoices).leftJoin(customers, eq(customers.id, salesInvoices.customerId))
     .where(and(...w)).orderBy(asc(customers.name), asc(salesInvoices.dueDate));
@@ -165,6 +169,7 @@ export async function loadOpenInvoices(db: DB, docType?: InvoiceDocType): Promis
 /** Customer receipts (money in) dated in the range, with the type of the invoice each one was against. */
 export async function loadReceipts(db: DB, f: GstReportFilter): Promise<ReceiptRow[]> {
   const w: SQL[] = [eq(payments.direction, "in")];
+  if (f.company) w.push(eq(payments.company, f.company));
   if (f.from) w.push(gte(payments.date, f.from));
   if (f.to) w.push(lte(payments.date, f.to));
   const rows = await db.select({

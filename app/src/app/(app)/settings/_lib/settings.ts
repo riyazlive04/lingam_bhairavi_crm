@@ -1,4 +1,5 @@
 import "server-only";
+import { COMPANIES, type CompanyKey } from "@/lib/companies";
 import { eq } from "drizzle-orm";
 import type { DB } from "@/db";
 import { settings } from "@/db/schema";
@@ -40,10 +41,10 @@ export async function readSetting(db: DB, key: string): Promise<Record<string, u
   return row?.value && typeof row.value === "object" && !Array.isArray(row.value) ? (row.value as Record<string, unknown>) : {};
 }
 
-export function toCompanyForm(o: Record<string, unknown>): CompanyForm {
+export function toCompanyForm(o: Record<string, unknown>, company: CompanyKey = "lbe"): CompanyForm {
   const b = o.bank && typeof o.bank === "object" ? (o.bank as Record<string, unknown>) : {};
   return {
-    name: s(o.name) || "Linga Bhairavi Enterprise",
+    name: s(o.name) || COMPANIES[company].name,
     tagline: s(o.tagline),
     address: s(o.address),
     gstin: s(o.gstin),

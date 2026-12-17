@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { parseCompany } from "@/lib/companies";
 import { asc, eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { customers, items, projects, salesInvoiceLines, salesInvoices, salesOrders } from "@/db/schema";
@@ -17,7 +18,6 @@ export default async function InvoicePrintPage({ params }: { params: Promise<{ i
   const invoiceId = Number(id);
   if (!Number.isInteger(invoiceId) || invoiceId <= 0) notFound();
   const db = await getDb();
-  const branding = await getDocPrintBranding(db); // v5: owner's logo, signatory, signature and stamp
   const [row] = await db.select({ inv: salesInvoices, c: customers, po: salesOrders.customerPoNumber, poDate: salesOrders.customerPoDate, projectName: projects.name, site: projects.siteAddress })
     .from(salesInvoices)
     .innerJoin(customers, eq(customers.id, salesInvoices.customerId))
@@ -26,9 +26,10 @@ export default async function InvoicePrintPage({ params }: { params: Promise<{ i
     .where(eq(salesInvoices.id, invoiceId));
   if (!row) notFound();
   const { inv, c } = row;
+  const branding = await getDocPrintBranding(db, parseCompany(inv.company)); // v5 logo and signatory; v7 per company
   const lines = await db.select({ l: salesInvoiceLines, hsn: items.hsn, uom: items.uom }).from(salesInvoiceLines)
     .leftJoin(items, eq(items.id, salesInvoiceLines.itemId)).where(eq(salesInvoiceLines.invoiceId, invoiceId)).orderBy(asc(salesInvoiceLines.id));
-  const company = await getCompany(db);
+  const company = await getCompany(db, parseCompany(inv.company)); // v7: the invoice's own company
 
   const norm = (s: string | null | undefined) => (s ?? "").trim().toLowerCase();
   // GSTIN's first 2 digits = state code; fall back to state names

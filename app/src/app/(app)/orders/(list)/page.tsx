@@ -1,4 +1,5 @@
 import Link from "@/components/link";
+import { getActiveCompany } from "@/lib/active-company";
 import { and, asc, desc, eq, ilike, inArray, or, type SQL } from "drizzle-orm";
 import { Plus } from "lucide-react";
 import { getDb } from "@/db";
@@ -33,18 +34,19 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
   const projectId = Number(sp.project) || undefined;
   const status = (ORDER_STATUSES as readonly string[]).includes(sp.status ?? "") ? sp.status : undefined;
   const q = sp.q?.trim();
+  const company = await getActiveCompany(user); // v7: active company
 
   // Filter dropdown data does not depend on anything else: start it now, await it later.
   const listsP = Promise.all([
     db.select({ id: customers.id, name: customers.name }).from(customers).orderBy(asc(customers.name)),
-    db.select({ id: projects.id, name: projects.name, code: projects.code }).from(projects).orderBy(desc(projects.id)).limit(300),
+    db.select({ id: projects.id, name: projects.name, code: projects.code }).from(projects).where(eq(projects.company, company)).orderBy(desc(projects.id)).limit(300),
   ]);
-  const pending = await pendingDeliveryLines(db, { customerId, projectId, today });
+  const pending = await pendingDeliveryLines(db, { customerId, projectId, today, company });
   const overdueCount = pending.filter((l) => (l.daysOverdue ?? 0) > 0).length;
   const inTransit = pending.filter((l) => l.deliveryStatus === "in_transit").length;
   const pendingOrderIds = new Set(pending.map((l) => l.orderId));
 
-  const where: SQL[] = [];
+  const where: SQL[] = [eq(salesOrders.company, company)];
   if (status) where.push(eq(salesOrders.status, status));
   if (customerId) where.push(eq(salesOrders.customerId, customerId));
   if (projectId) where.push(eq(salesOrders.projectId, projectId));

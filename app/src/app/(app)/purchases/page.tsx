@@ -1,4 +1,5 @@
 import Link from "@/components/link";
+import { getActiveCompany } from "@/lib/active-company";
 import { and, asc, count, desc, eq, gte, ilike, lt, lte, or, sql, type SQL } from "drizzle-orm";
 import { Plus } from "lucide-react";
 import { getDb } from "@/db";
@@ -25,6 +26,7 @@ const STATUS_FILTERS = [
 
 export default async function PurchasesPage({ searchParams }: { searchParams: Promise<SP> }) {
   const user = await requireUser("purchases");
+  const company = await getActiveCompany(user); // v7: active company
   const sp = await searchParams;
   const db = await getDb();
   const write = canWrite(user, "purchases");
@@ -32,7 +34,7 @@ export default async function PurchasesPage({ searchParams }: { searchParams: Pr
   const rates = canSeeVendorRates(user.role);
   const today = todayIST();
 
-  const conds: (SQL | undefined)[] = [];
+  const conds: (SQL | undefined)[] = [eq(purchaseInvoices.company, company)];
   const status = sp.status ?? "";
   if (status === "unpaid") conds.push(and(eq(purchaseInvoices.status, "posted"), sql`${purchaseInvoices.total} - ${purchaseInvoices.paidAmount} > 0.5`));
   else if (status === "overdue") conds.push(and(eq(purchaseInvoices.status, "posted"), sql`${purchaseInvoices.total} - ${purchaseInvoices.paidAmount} > 0.5`, lt(purchaseInvoices.dueDate, today)));
@@ -49,7 +51,7 @@ export default async function PurchasesPage({ searchParams }: { searchParams: Pr
   const page = Math.max(1, Number(sp.page) || 1);
   const [vendorList, projectList, [{ n }], rows, [summary]] = await Promise.all([
     db.select({ id: vendors.id, name: vendors.name }).from(vendors).orderBy(asc(vendors.name)),
-    db.select({ id: projects.id, code: projects.code, name: projects.name }).from(projects).orderBy(desc(projects.id)),
+    db.select({ id: projects.id, code: projects.code, name: projects.name }).from(projects).where(eq(projects.company, company)).orderBy(desc(projects.id)),
     db.select({ n: count() }).from(purchaseInvoices).leftJoin(vendors, eq(vendors.id, purchaseInvoices.vendorId)).where(where),
     db.select({ inv: purchaseInvoices, vendorName: vendors.name, projectCode: projects.code, projectName: projects.name })
       .from(purchaseInvoices)
@@ -63,7 +65,7 @@ export default async function PurchasesPage({ searchParams }: { searchParams: Pr
       drafts: sql<number>`count(*) filter (where ${purchaseInvoices.status} = 'draft')`.mapWith(Number),
       monthCount: sql<number>`count(*) filter (where ${purchaseInvoices.status} = 'posted' and ${purchaseInvoices.invoiceDate} >= ${today.slice(0, 7) + "-01"})`.mapWith(Number),
       month: sql<number>`coalesce(sum(case when ${purchaseInvoices.status} = 'posted' and ${purchaseInvoices.invoiceDate} >= ${today.slice(0, 7) + "-01"} then ${purchaseInvoices.total} else 0 end),0)`.mapWith(Number),
-    }).from(purchaseInvoices),
+    }).from(purchaseInvoices).where(eq(purchaseInvoices.company, company)),
   ]);
   const total = Number(n);
   const base = { q: sp.q, status, vendor: sp.vendor, project: sp.project, from: sp.from, to: sp.to };

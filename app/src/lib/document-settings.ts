@@ -9,6 +9,7 @@
 import type { DB } from "@/db";
 import { sniffFile } from "./attachments";
 import { DEFAULT_DIVISION } from "./form3";
+import { COMPANIES, companySettingKey, type CompanyKey } from "./companies";
 
 // ---------------------------------------------------------------- images (logo, signature, stamp)
 /** Each stored image is a small data URL inside the settings JSON. */
@@ -91,14 +92,18 @@ async function readJson(db: DB, key: string): Promise<unknown> {
   }
 }
 
-export async function getDocBranding(db: DB): Promise<DocBranding> {
-  return parseDocBranding(await readJson(db, "documentBranding"));
+/** v7: per company ("documentBranding" for Linga Bhairavi, "chakraa:documentBranding" for Chakraa Fire). */
+export async function getDocBranding(db: DB, company: CompanyKey = "lbe"): Promise<DocBranding> {
+  return parseDocBranding(await readJson(db, companySettingKey("documentBranding", company)));
 }
 
-/** Letterhead logo and signature block for a DocumentSheet in one read. */
-export async function getDocPrintBranding(db: DB): Promise<{ logo: string | null; signatory: DocSignatory }> {
-  const b = await getDocBranding(db);
-  return { logo: b.logo, signatory: docSignatory(b) };
+/**
+ * Letterhead logo and signature block for a DocumentSheet in one read. Chakraa Fire prints its own wordmark
+ * until the owner uploads a logo for it (Linga Bhairavi keeps printing no logo until one is uploaded, as before).
+ */
+export async function getDocPrintBranding(db: DB, company: CompanyKey = "lbe"): Promise<{ logo: string | null; signatory: DocSignatory }> {
+  const b = await getDocBranding(db, company);
+  return { logo: b.logo ?? (company === "lbe" ? null : COMPANIES[company].logo), signatory: docSignatory(b) };
 }
 
 // ---------------------------------------------------------------- Form 3 divisions

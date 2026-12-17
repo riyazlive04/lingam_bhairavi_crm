@@ -1,4 +1,5 @@
 import Link from "@/components/link";
+import { getActiveCompany } from "@/lib/active-company";
 import { redirect } from "next/navigation";
 import { getDb } from "@/db";
 import { requireUser } from "@/lib/auth";
@@ -15,6 +16,7 @@ export const metadata = { title: "New purchase invoice" };
 
 export default async function NewPurchasePage({ searchParams }: { searchParams: Promise<{ vendor?: string; project?: string; po?: string; err?: string }> }) {
   const user = await requireUser("purchases");
+  const company = await getActiveCompany(user); // v7: active company
   if (!canWrite(user, "purchases")) redirect("/forbidden");
   const sp = await searchParams;
   const db = await getDb();
@@ -34,7 +36,7 @@ export default async function NewPurchasePage({ searchParams }: { searchParams: 
       : "Nothing left to receive on this PO"));
   }
 
-  const data = await purchaseFormData(db, prefill ? prefill.lines.map((l) => l.itemId) : []);
+  const data = await purchaseFormData(db, prefill ? prefill.lines.map((l) => l.itemId) : [], company);
   const vendor = data.vendors.find((v) => (prefill ? v.id === prefill.po.vendorId : String(v.id) === sp.vendor));
   const projectId = prefill ? prefill.po.projectId : data.projects.find((p) => String(p.id) === sp.project)?.id ?? null;
   const lines: PFLine[] = prefill

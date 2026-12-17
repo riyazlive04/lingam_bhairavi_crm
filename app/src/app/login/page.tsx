@@ -1,7 +1,9 @@
 import { redirect } from "next/navigation";
 import { BellRing, ExternalLink, FileText, FireExtinguisher, ShieldCheck, Truck } from "lucide-react";
 import { getSession } from "@/lib/auth";
-import { Field, Input } from "@/components/ui";
+import { cookies } from "next/headers";
+import { Field, Input, Select } from "@/components/ui";
+import { COMPANIES, COMPANY_COOKIE, COMPANY_KEYS, parseCompany } from "@/lib/companies";
 import { SubmitButton } from "@/components/submit-button";
 import { Callout } from "@/components/patterns";
 import { isDemoDatabase } from "@/db";
@@ -35,6 +37,8 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   const sp = await searchParams;
   const showDemo = isDemoDatabase() || process.env.SHOW_DEMO_LOGINS === "1";
   const year = new Date().getFullYear();
+  // v7 two companies: last company used on this browser is picked by default
+  const lastCompany = parseCompany((await cookies()).get(COMPANY_COOKIE)?.value);
   return (
     <div className="grid min-h-dvh lg:grid-cols-[1.05fr_1fr]">
       {/* Brand panel */}
@@ -104,6 +108,11 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
               <input type="hidden" name="next" value={sp.next ?? "/"} />
               <Field label="Email" required><Input className="h-11 text-base sm:h-9.5 sm:text-sm" name="email" type="email" autoComplete="username" required defaultValue={showDemo ? "admin@lbe.demo" : ""} placeholder="you@company.com" /></Field>
               <Field label="Password" required><Input className="h-11 text-base sm:h-9.5 sm:text-sm" name="password" type="password" autoComplete="current-password" required placeholder="Your password" /></Field>
+              <Field label="Company" hint="Documents, numbers and reports follow this company. You can switch later from the top bar.">
+                <Select data-help="login-company" className="h-11 text-base sm:h-9.5 sm:text-sm" name="company" defaultValue={lastCompany}>
+                  {COMPANY_KEYS.map((k) => <option key={k} value={k}>{COMPANIES[k].name}</option>)}
+                </Select>
+              </Field>
               <SubmitButton className="w-full" size="lg" pendingText="Signing you in…">Sign in</SubmitButton>
             </form>
           </div>

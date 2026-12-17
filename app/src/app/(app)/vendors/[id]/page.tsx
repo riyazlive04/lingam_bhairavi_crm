@@ -1,4 +1,5 @@
 import Link from "@/components/link";
+import { getActiveCompany } from "@/lib/active-company";
 import { notFound } from "next/navigation";
 import { and, asc, desc, eq, inArray, ne } from "drizzle-orm";
 import { FileText, Package, Pencil, Plus, Trash2 } from "lucide-react";
@@ -21,6 +22,7 @@ export const metadata = { title: "Vendor" };
 
 export default async function VendorDetailPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ ok?: string; err?: string; tab?: string }> }) {
   const user = await requireUser("vendors");
+  const company = await getActiveCompany(user); // v7: active company
   const { id } = await params;
   const sp = await searchParams;
   const vendorId = Number(id);
@@ -38,7 +40,7 @@ export default async function VendorDetailPage({ params, searchParams }: { param
       .where(eq(vendorItems.vendorId, vendorId)).orderBy(asc(items.system), asc(items.groupName), asc(items.code)),
     db.select({ inv: purchaseInvoices, projectName: projects.name }).from(purchaseInvoices)
       .leftJoin(projects, eq(projects.id, purchaseInvoices.projectId))
-      .where(eq(purchaseInvoices.vendorId, vendorId)).orderBy(desc(purchaseInvoices.invoiceDate), desc(purchaseInvoices.id)),
+      .where(and(eq(purchaseInvoices.vendorId, vendorId), eq(purchaseInvoices.company, company))).orderBy(desc(purchaseInvoices.invoiceDate), desc(purchaseInvoices.id)),
   ]);
 
   // Competitiveness: compare this vendor's last rate with other vendors' last rates for the same items.

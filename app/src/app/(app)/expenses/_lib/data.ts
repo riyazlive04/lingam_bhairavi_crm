@@ -1,5 +1,6 @@
 import "server-only";
-import { asc, inArray } from "drizzle-orm";
+import type { CompanyKey } from "@/lib/companies";
+import { and, asc, eq, inArray } from "drizzle-orm";
 import type { DB } from "@/db";
 import { projects } from "@/db/schema";
 import { EXPENSE_CATEGORIES } from "@/lib/constants";
@@ -7,11 +8,11 @@ import { EXPENSE_CATEGORIES } from "@/lib/constants";
 export const categoryLabel = (k: string) => EXPENSE_CATEGORIES[k as keyof typeof EXPENSE_CATEGORIES] ?? k;
 
 /** Projects offered on the expense form: those still running (planning, active, on hold). Completed and closed ones are left out of the list. */
-export function bookableProjects(db: DB) {
+export function bookableProjects(db: DB, company?: CompanyKey) {
   return db
     .select({ id: projects.id, code: projects.code, name: projects.name })
     .from(projects)
-    .where(inArray(projects.status, ["planning", "active", "on_hold"]))
+    .where(and(inArray(projects.status, ["planning", "active", "on_hold"]), company ? eq(projects.company, company) : undefined))
     .orderBy(asc(projects.code));
 }
 

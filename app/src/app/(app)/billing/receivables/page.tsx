@@ -1,4 +1,5 @@
 import { Download } from "lucide-react";
+import { getActiveCompany } from "@/lib/active-company";
 import { getDb } from "@/db";
 import { requireUser } from "@/lib/auth";
 import { moneyShort, todayIST } from "@/lib/format";
@@ -12,11 +13,11 @@ import { BillingTabs } from "../_components/billing-tabs";
 export const metadata = { title: "Receivables" };
 
 export default async function ReceivablesPage({ searchParams }: { searchParams: Promise<OutstandingSearch & { ok?: string; err?: string }> }) {
-  await requireUser("billing");
+  const user = await requireUser("billing");
   const sp = await searchParams;
   const db = await getDb();
   const today = todayIST();
-  const f = parseOutstandingFilter(sp);
+  const f = { ...parseOutstandingFilter(sp), company: await getActiveCompany(user) }; // v7: active company
   const rows = await customerOutstanding(db, today, f);
   const t = sumAgeing(rows);
   return (

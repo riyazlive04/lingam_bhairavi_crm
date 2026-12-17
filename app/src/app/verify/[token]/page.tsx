@@ -57,7 +57,7 @@ export default async function VerifyQuotationPage({ params }: { params: Promise<
     ["Customer", v.customer],
     ["Grand total (incl. GST)", money(v.grandTotal)],
   ];
-  const { logo } = await getDocBranding(db);
+  const { logo } = await getDocBranding(db, v.companyKey);
   const contact = [v.contact.centralContact, v.contact.phone && `Phone ${v.contact.phone}`, v.contact.email, v.contact.website].filter(Boolean);
 
   return (

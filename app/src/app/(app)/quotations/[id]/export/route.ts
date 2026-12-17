@@ -1,4 +1,5 @@
 /** GET /quotations/[id]/export → .xlsx in the client's quotation format (exceljs). */
+import { parseCompany } from "@/lib/companies";
 import ExcelJS from "exceljs";
 import { asc, eq } from "drizzle-orm";
 import { getDb } from "@/db";
@@ -39,7 +40,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   const [[cust], allLines, company, optionRows] = await Promise.all([
     db.select().from(customers).where(eq(customers.id, q.customerId)),
     db.select().from(quotationLines).where(eq(quotationLines.quotationId, id)).orderBy(asc(quotationLines.sortOrder), asc(quotationLines.id)),
-    getCompanySettings(db),
+    getCompanySettings(db, parseCompany(q.company)),
     db.select().from(quotationOptionLines).where(eq(quotationOptionLines.quotationId, id)).orderBy(asc(quotationOptionLines.sortOrder), asc(quotationOptionLines.id)),
   ]);
   const lines = allLines.filter((l) => l.qty > 0); // rule 3: zero qty never exported

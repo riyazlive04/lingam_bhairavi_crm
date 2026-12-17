@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { parseCompany } from "@/lib/companies";
 import { asc, eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { customers, paymentAllocations, payments, projects, salesInvoices, salesOrders } from "@/db/schema";
@@ -18,7 +19,6 @@ export default async function ReceiptPage({ params }: { params: Promise<{ paymen
   const id = Number(paymentId);
   if (!Number.isInteger(id) || id <= 0) notFound();
   const db = await getDb();
-  const branding = await getDocPrintBranding(db); // v5: owner's logo, signatory, signature and stamp
   const [row] = await db.select({ p: payments, c: customers, invNo: salesInvoices.number, invDate: salesInvoices.invoiceDate, orderNo: salesOrders.number, po: salesOrders.customerPoNumber, projectName: projects.name })
     .from(payments)
     .innerJoin(customers, eq(customers.id, payments.customerId))
@@ -28,8 +28,9 @@ export default async function ReceiptPage({ params }: { params: Promise<{ paymen
     .where(eq(payments.id, id));
   if (!row || row.p.direction !== "in") notFound();
   const { p, c } = row;
+  const branding = await getDocPrintBranding(db, parseCompany(p.company)); // v5 logo and signatory; v7 per company
   const [company, allocs] = await Promise.all([
-    getCompany(db),
+    getCompany(db, parseCompany(p.company)),
     p.isAdvance
       ? db.select({ id: paymentAllocations.id, amount: paymentAllocations.amount, date: paymentAllocations.date, invNo: salesInvoices.number })
         .from(paymentAllocations).innerJoin(salesInvoices, eq(salesInvoices.id, paymentAllocations.salesInvoiceId))

@@ -1,4 +1,5 @@
 import Link from "@/components/link";
+import { getActiveCompany } from "@/lib/active-company";
 import { Download, FileText, X } from "lucide-react";
 import { getDb } from "@/db";
 import { requireUser } from "@/lib/auth";
@@ -22,8 +23,8 @@ export default async function PayablesPage({ searchParams }: { searchParams: Pro
   const db = await getDb();
   const today = todayIST();
   const vendorId = Number(sp.vendor) || undefined;
-  const f = parseOutstandingFilter(sp);
-  const [rows, allDocs] = await Promise.all([vendorOutstanding(db, today, f), openPurchaseInvoices(db, { vendorId, today, from: f.from, to: f.to })]);
+  const f = { ...parseOutstandingFilter(sp), company: await getActiveCompany(user) }; // v7: active company
+  const [rows, allDocs] = await Promise.all([vendorOutstanding(db, today, f), openPurchaseInvoices(db, { vendorId, today, from: f.from, to: f.to, company: f.company })]);
   const shown = new Set(rows.map((r) => r.partyId));
   const docs = f.q ? allDocs.filter((d) => shown.has(d.partyId)) : allDocs;
   const t = sumAgeing(rows);

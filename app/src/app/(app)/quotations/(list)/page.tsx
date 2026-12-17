@@ -1,4 +1,5 @@
 import Link from "@/components/link";
+import { getActiveCompany } from "@/lib/active-company";
 import { and, asc, count, desc, eq, gte, ilike, inArray, lte, or, sql, type SQL } from "drizzle-orm";
 import { AlertTriangle, FileSpreadsheet, Plus } from "lucide-react";
 import { getDb } from "@/db";
@@ -38,7 +39,7 @@ export default async function QuotationsPage({ searchParams }: { searchParams: P
   const today = todayIST();
 
   // filters (all except status → used for pipeline stats too)
-  const base: SQL[] = [];
+  const base: SQL[] = [eq(quotations.company, await getActiveCompany(user))]; // v7: active company
   const own = quoteScope(user); // v5: sales sees only its own quotations
   if (own) base.push(own);
   if (sp.system && sp.system in SYSTEMS) base.push(eq(quotations.system, sp.system));

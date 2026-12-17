@@ -35,6 +35,10 @@ export const users = pgTable("users", {
   access: jsonb("access").$type<Record<string, { read?: boolean; write?: boolean }>>(),
   /** v6 site visits: systems this person handles (SYSTEMS keys), so the visit form can suggest the right engineer */
   systems: jsonb("systems").$type<string[]>().default([]).notNull(),
+  /** v7: companies this person may work in (null = both) */
+  companies: jsonb("companies").$type<string[]>(),
+  /** v7: when the password was last set, for the optional password expiry (setting "security") */
+  passwordChangedAt: timestamp("password_changed_at", { withTimezone: true }).defaultNow().notNull(),
   createdAt: ts(),
 }, (t) => [uniqueIndex("users_email_uq").on(t.email)]);
 
@@ -190,6 +194,8 @@ export const boqTemplateLines = pgTable("boq_template_lines", {
 
 export const quotations = pgTable("quotations", {
   id: serial("id").primaryKey(),
+  /** v7 two companies: lbe | chakraa (lib/companies). Existing rows are Linga Bhairavi */
+  company: varchar("company", { length: 12 }).default("lbe").notNull(),
   number: varchar("number", { length: 40 }).notNull(),
   revision: integer("revision").default(0).notNull(),
   customerId: integer("customer_id").notNull(),
@@ -338,6 +344,8 @@ export const followUps = pgTable("follow_ups", {
 // ---------------------------------------------------------------- projects
 export const projects = pgTable("projects", {
   id: serial("id").primaryKey(),
+  /** v7 two companies: lbe | chakraa (lib/companies). Existing rows are Linga Bhairavi */
+  company: varchar("company", { length: 12 }).default("lbe").notNull(),
   code: varchar("code", { length: 30 }).notNull(),
   name: varchar("name", { length: 200 }).notNull(),
   customerId: integer("customer_id").notNull(),
@@ -357,6 +365,8 @@ export const projects = pgTable("projects", {
 // ---------------------------------------------------------------- sales orders (customer POs) & delivery
 export const salesOrders = pgTable("sales_orders", {
   id: serial("id").primaryKey(),
+  /** v7 two companies: lbe | chakraa (lib/companies). Existing rows are Linga Bhairavi */
+  company: varchar("company", { length: 12 }).default("lbe").notNull(),
   number: varchar("number", { length: 40 }).notNull(),
   customerId: integer("customer_id").notNull(),
   customerPoNumber: varchar("customer_po_number", { length: 80 }),
@@ -409,6 +419,8 @@ export const fittingEntries = pgTable("fitting_entries", {
 
 export const deliveries = pgTable("deliveries", {
   id: serial("id").primaryKey(),
+  /** v7 two companies: lbe | chakraa (lib/companies). Existing rows are Linga Bhairavi */
+  company: varchar("company", { length: 12 }).default("lbe").notNull(),
   number: varchar("number", { length: 40 }).notNull(),
   orderId: integer("order_id").notNull(),
   date: date("date").notNull(),
@@ -431,6 +443,8 @@ export const deliveryLines = pgTable("delivery_lines", {
 // ---------------------------------------------------------------- purchasing
 export const purchaseInvoices = pgTable("purchase_invoices", {
   id: serial("id").primaryKey(),
+  /** v7 two companies: lbe | chakraa (lib/companies). Existing rows are Linga Bhairavi */
+  company: varchar("company", { length: 12 }).default("lbe").notNull(),
   vendorId: integer("vendor_id").notNull(),
   invoiceNo: varchar("invoice_no", { length: 60 }).notNull(),
   invoiceDate: date("invoice_date").notNull(),
@@ -471,6 +485,8 @@ export const purchaseInvoiceLines = pgTable("purchase_invoice_lines", {
 /** Vendor purchase orders, optionally raised against a customer sales order / project. */
 export const purchaseOrders = pgTable("purchase_orders", {
   id: serial("id").primaryKey(),
+  /** v7 two companies: lbe | chakraa (lib/companies). Existing rows are Linga Bhairavi */
+  company: varchar("company", { length: 12 }).default("lbe").notNull(),
   number: varchar("number", { length: 40 }).notNull(),
   vendorId: integer("vendor_id").notNull(),
   salesOrderId: integer("sales_order_id"),
@@ -506,6 +522,8 @@ export const purchaseOrderLines = pgTable("purchase_order_lines", {
 /** Goods sent back to a vendor (debit note). Posting moves stock out and reduces what we owe. */
 export const purchaseReturns = pgTable("purchase_returns", {
   id: serial("id").primaryKey(),
+  /** v7 two companies: lbe | chakraa (lib/companies). Existing rows are Linga Bhairavi */
+  company: varchar("company", { length: 12 }).default("lbe").notNull(),
   number: varchar("number", { length: 40 }).notNull(),
   vendorId: integer("vendor_id").notNull(),
   purchaseInvoiceId: integer("purchase_invoice_id"),
@@ -568,6 +586,8 @@ export const stockAllocations = pgTable("stock_allocations", {
 // ---------------------------------------------------------------- expenses & project costing
 export const expenses = pgTable("expenses", {
   id: serial("id").primaryKey(),
+  /** v7 two companies: lbe | chakraa (lib/companies). Existing rows are Linga Bhairavi */
+  company: varchar("company", { length: 12 }).default("lbe").notNull(),
   voucherNo: varchar("voucher_no", { length: 40 }).notNull(),
   date: date("date").notNull(),
   /** petrol | travel | lodging | food | labour | transport | material_local | misc */
@@ -606,6 +626,8 @@ export const expenseAllocations = pgTable("expense_allocations", {
 // ---------------------------------------------------------------- billing
 export const salesInvoices = pgTable("sales_invoices", {
   id: serial("id").primaryKey(),
+  /** v7 two companies: lbe | chakraa (lib/companies). Existing rows are Linga Bhairavi */
+  company: varchar("company", { length: 12 }).default("lbe").notNull(),
   number: varchar("number", { length: 40 }).notNull(),
   customerId: integer("customer_id").notNull(),
   orderId: integer("order_id"),
@@ -647,6 +669,8 @@ export const salesInvoiceLines = pgTable("sales_invoice_lines", {
 
 export const payments = pgTable("payments", {
   id: serial("id").primaryKey(),
+  /** v7 two companies: lbe | chakraa (lib/companies). Existing rows are Linga Bhairavi */
+  company: varchar("company", { length: 12 }).default("lbe").notNull(),
   /** in = received from customer, out = paid to vendor */
   direction: varchar("direction", { length: 4 }).notNull(),
   customerId: integer("customer_id"),
@@ -683,6 +707,8 @@ export const paymentAllocations = pgTable("payment_allocations", {
 /** Customer returns (credit note). Posting brings stock back and reduces what the customer owes. */
 export const salesReturns = pgTable("sales_returns", {
   id: serial("id").primaryKey(),
+  /** v7 two companies: lbe | chakraa (lib/companies). Existing rows are Linga Bhairavi */
+  company: varchar("company", { length: 12 }).default("lbe").notNull(),
   /** credit note number, e.g. LBE/CN/2026-27/0001 */
   number: varchar("number", { length: 40 }).notNull(),
   customerId: integer("customer_id").notNull(),
@@ -724,6 +750,8 @@ export const salesReturnLines = pgTable("sales_return_lines", {
 /** Annual maintenance contracts for installed systems (hydrant, sprinkler, alarm, PA, extinguishers). */
 export const amcContracts = pgTable("amc_contracts", {
   id: serial("id").primaryKey(),
+  /** v7 two companies: lbe | chakraa (lib/companies). Existing rows are Linga Bhairavi */
+  company: varchar("company", { length: 12 }).default("lbe").notNull(),
   number: varchar("number", { length: 40 }).notNull(),
   customerId: integer("customer_id").notNull(),
   projectId: integer("project_id"),
@@ -772,6 +800,8 @@ export const amcVisits = pgTable("amc_visits", {
 /** Breakdown / service calls (AMC or chargeable). */
 export const serviceCalls = pgTable("service_calls", {
   id: serial("id").primaryKey(),
+  /** v7 two companies: lbe | chakraa (lib/companies). Existing rows are Linga Bhairavi */
+  company: varchar("company", { length: 12 }).default("lbe").notNull(),
   number: varchar("number", { length: 40 }).notNull(),
   customerId: integer("customer_id").notNull(),
   contractId: integer("contract_id"),

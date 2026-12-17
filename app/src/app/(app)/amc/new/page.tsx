@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { getActiveCompany } from "@/lib/active-company";
 import { and, asc, eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { customers, projects, quotations, users } from "@/db/schema";
@@ -14,6 +15,7 @@ export const metadata = { title: "New AMC contract" };
 
 export default async function NewContractPage({ searchParams }: { searchParams: Promise<{ customerId?: string; projectId?: string; err?: string; ok?: string }> }) {
   const user = await requireUser("amc");
+  const company = await getActiveCompany(user); // v7: active company
   if (!amcAccess(user).manage) redirect("/amc?err=" + encodeURIComponent("Only the owner or sales can create contracts"));
   const sp = await searchParams;
   const db = await getDb();
@@ -23,6 +25,7 @@ export default async function NewContractPage({ searchParams }: { searchParams: 
       .from(customers).where(eq(customers.active, true)).orderBy(asc(customers.name)),
     db.select({ id: projects.id, name: projects.name, code: projects.code, customerId: projects.customerId, siteAddress: projects.siteAddress, system: quotations.system })
       .from(projects).leftJoin(quotations, eq(quotations.id, projects.quotationId))
+      .where(eq(projects.company, company))
       .orderBy(asc(projects.name)),
     db.select({ id: users.id, name: users.name }).from(users).where(and(eq(users.role, "engineer"), eq(users.active, true))).orderBy(asc(users.name)),
   ]);

@@ -5,6 +5,7 @@
  * Each issued quotation gets an unguessable token (144 random bits, base64url) in `quotations.verify_token`.
  * The public page /verify/<token> shows only the facts in `VerifyView`: no cost, margin, lines or salesperson.
  */
+import { parseCompany, type CompanyKey } from "./companies";
 import "server-only";
 import { randomBytes } from "node:crypto";
 import { and, eq, isNull, like, or } from "drizzle-orm";
@@ -74,6 +75,8 @@ export const VERIFY_STATUS_LABEL: Record<VerifyStatus, string> = {
 
 /** Exactly what the public page may show. Nothing else leaves the server. */
 export type VerifyView = {
+  /** v7: which company issued the quotation (its logo on the check page) */
+  companyKey: CompanyKey;
   brand: string;
   companyName: string;
   number: string;
@@ -125,7 +128,7 @@ export async function getVerifyView(db: DB, token: string, today: string): Promi
   const [row] = await db.select({
     id: quotations.id, number: quotations.number, revision: quotations.revision, status: quotations.status,
     quoteDate: quotations.quoteDate, validUntil: quotations.validUntil, issuedAt: quotations.issuedAt, sentAt: quotations.sentAt,
-    grandTotal: quotations.grandTotal, brand: quotations.brand, customerName: customers.name,
+    grandTotal: quotations.grandTotal, brand: quotations.brand, customerName: customers.name, company: quotations.company,
   }).from(quotations).leftJoin(customers, eq(customers.id, quotations.customerId)).where(eq(quotations.verifyToken, token));
   if (!row) return null;
 
@@ -135,9 +138,10 @@ export async function getVerifyView(db: DB, token: string, today: string): Promi
   const newer = family.filter((f) => f.revision > row.revision && f.number.replace(/-R\d+$/, "") === base);
   const newestIssued = newer.filter((f) => f.status !== "draft").sort((a, b) => b.revision - a.revision)[0];
 
-  const company = await getCompanySettings(db);
+  const company = await getCompanySettings(db, parseCompany(row.company));
   const status = verifyStatus(row, newer.length > 0, today);
   return {
+    companyKey: parseCompany(row.company),
     brand: row.brand || company.brand,
     companyName: company.name,
     number: row.number,

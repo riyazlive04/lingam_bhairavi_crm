@@ -18,6 +18,7 @@
  *   - a voucher whose number is already in the CRM (same financial year) is matched to that record, not copied
  * Preview runs count what would come in and write nothing.
  */
+import { COMPANIES, COMPANY_KEYS, companySettingKey, type CompanyKey } from "@/lib/companies";
 import "server-only";
 import { and, eq, inArray } from "drizzle-orm";
 import type { DB } from "@/db";
@@ -81,16 +82,20 @@ export async function saveWindowDays(db: DB, days: number) {
 }
 const dayText = (n: number) => `${n} day${n === 1 ? "" : "s"}`;
 
-export async function loadImportState(db: Pick<DB, "select">): Promise<ImportState | null> {
-  const [row] = await db.select({ value: settings.value }).from(settings).where(eq(settings.key, IMPORT_STATE_KEY));
+/** v7: each CRM company keeps its own cursor ("tally.import" for Linga Bhairavi, "chakraa:tally.import" for Chakraa Fire). */
+export const importStateKey = (company: CompanyKey = "lbe") => companySettingKey(IMPORT_STATE_KEY, company);
+
+export async function loadImportState(db: Pick<DB, "select">, company: CompanyKey = "lbe"): Promise<ImportState | null> {
+  const [row] = await db.select({ value: settings.value }).from(settings).where(eq(settings.key, importStateKey(company)));
   return (row?.value as ImportState | undefined) ?? null;
 }
-async function saveImportState(db: DB, st: ImportState) {
-  await db.insert(settings).values({ key: IMPORT_STATE_KEY, value: st }).onConflictDoUpdate({ target: settings.key, set: { value: st } });
+async function saveImportState(db: DB, st: ImportState, company: CompanyKey) {
+  const key = importStateKey(company);
+  await db.insert(settings).values({ key, value: st }).onConflictDoUpdate({ target: settings.key, set: { value: st } });
 }
-/** "Read all of Tally again": the next run walks the whole history again (nothing is copied twice). */
+/** "Read all of Tally again": the next run walks the whole history again (nothing is copied twice). Both companies. */
 export async function resetImportState(db: DB) {
-  await db.delete(settings).where(eq(settings.key, IMPORT_STATE_KEY));
+  await db.delete(settings).where(inArray(settings.key, COMPANY_KEYS.map((c) => importStateKey(c))));
 }
 
 /** Half-month windows [from, to] between two ISO dates. */
@@ -139,11 +144,13 @@ class ReadError extends Error {}
 /** One import pass. TallyConnectionError (Tally or the connector unreachable) bubbles up and stops the run. */
 export async function runImport(ctx: Ctx): Promise<void> {
   const { db, cfg, dryRun } = ctx;
+  // v7: vouchers from this Tally company go into this CRM company (masters are shared)
+  const crm = ctx.crmCompany;
   const P = cfg.pull;
   const imp = (ctx.counts.imported ??= {});
   const bump = (k: string, n = 1) => { imp[k] = (imp[k] ?? 0) + n; };
   const today = todayIST();
-  let st = await loadImportState(db);
+  let st = await loadImportState(db, crm);
   if (!st || st.company !== lc(cfg.company)) st = freshState(cfg.company);
 
   const read = async (xml: string, what: string) => {
@@ -306,7 +313,7 @@ export async function runImport(ctx: Ctx): Promise<void> {
         // too big or too slow to pass on at once: remember it (about this Tally, so a preview records it too), stop this
         // run so the late answer cannot hold up the next one, and let the next run go straight to the entries
         st.stockListSkipped = new Date().toISOString();
-        await saveImportState(db, st);
+        await saveImportState(db, st, crm);
         Object.assign(ctx.counts, { stoppedEarly: true, importRetry: true, importPending: !st.completedAt });
         fail(ctx, "tally_import", null, "Tally stock items",
           "Tally's stock item list is too big to pass on at once. Items will be created from the invoices as they come in. The next run goes straight to the entries", "warning");
@@ -337,7 +344,8 @@ export async function runImport(ctx: Ctx): Promise<void> {
         const creditor = under(l.parent, "Sundry Creditors");
         if (!debtor && !creditor) continue;
         const p = await ensureParty(debtor ? "customer" : "vendor", l.name);
-        const key = debtor ? "opening_customer" : "opening_vendor";
+        // v7: Chakraa Fire's opening balances are linked apart from Linga Bhairavi's (the party is shared)
+        const key = `${debtor ? "opening_customer" : "opening_vendor"}${crm === "lbe" ? "" : `_${crm}`}`;
         if (p.id > 0 && linkOf(key, p.id)) continue;
         const amount = round2(Math.abs(l.opening));
         const owesUs = l.opening < 0; // Tally sign: debit negative
@@ -347,15 +355,15 @@ export async function runImport(ctx: Ctx): Promise<void> {
         const note = `Opening balance in Tally at the start of the books (${st.booksFrom})`;
         if (debtor && owesUs) {
           const [inv] = await db.insert(salesInvoices).values({
-            number: `TALLY-OB-C${p.id}`, customerId: p.id, invoiceDate: day, dueDate: day, subtotal: amount, taxAmount: 0, total: amount,
+            company: crm, number: `${crm === "lbe" ? "" : `${COMPANIES[crm].prefix}-`}TALLY-OB-C${p.id}`, customerId: p.id, invoiceDate: day, dueDate: day, subtotal: amount, taxAmount: 0, total: amount,
             status: "issued", docType: "bill_of_supply", notes: note,
           }).onConflictDoNothing().returning({ id: salesInvoices.id });
           if (inv) await db.insert(salesInvoiceLines).values({ invoiceId: inv.id, description: note, qty: 1, rate: amount, gstRate: 0, amount });
         } else if (debtor) {
-          await db.insert(payments).values({ direction: "in", customerId: p.id, amount, date: day, mode: "bank", isAdvance: true, reference: "Tally opening balance", notes: note });
+          await db.insert(payments).values({ company: crm, direction: "in", customerId: p.id, amount, date: day, mode: "bank", isAdvance: true, reference: "Tally opening balance", notes: note });
         } else {
           const [pi] = await db.insert(purchaseInvoices).values({
-            vendorId: p.id, invoiceNo: "OPENING BALANCE", invoiceDate: day, dueDate: day, subtotal: amount, taxAmount: 0, total: amount, status: "posted", notes: note,
+            company: crm, vendorId: p.id, invoiceNo: crm === "lbe" ? "OPENING BALANCE" : `OPENING BALANCE ${COMPANIES[crm].prefix}`, invoiceDate: day, dueDate: day, subtotal: amount, taxAmount: 0, total: amount, status: "posted", notes: note,
           }).onConflictDoNothing().returning({ id: purchaseInvoices.id });
           if (pi) await db.insert(purchaseInvoiceLines).values({ invoiceId: pi.id, itemId: await placeholderItem(), description: note, qty: 1, rate: amount, gstRate: 0, amount });
         }
@@ -439,7 +447,7 @@ export async function runImport(ctx: Ctx): Promise<void> {
         st.vouchersThrough = !st.vouchersThrough || w.to > st.vouchersThrough ? w.to : st.vouchersThrough;
         if (w.to >= today && !st.completedAt) st.completedAt = new Date().toISOString();
         st.nextFrom = w.to >= today ? rescan : addDays(w.to, 1);
-        await saveImportState(db, st);
+        await saveImportState(db, st, crm);
         ctx.counts.importAdvanced = true;
       }
       // a small answer: ask for more days next time (up to half a month)
@@ -526,22 +534,25 @@ export async function runImport(ctx: Ctx): Promise<void> {
       const p = await ensureParty(customerSide ? "customer" : "vendor", party);
       const link = async (id: number) => addLink({ entityType, entityId: id, tallyName: party, tallyGuid: v.guid || null, tallyVoucherNo: v.number || null, hash });
       // matched by number: a record with this number in the same financial year is the same document
-      const findSame = async (no: string): Promise<{ id: number; sameYear: boolean } | null> => {
+      // (v7: only within this CRM company; `mine` is false when the number is taken by the other company)
+      const findSame = async (no: string): Promise<{ id: number; sameYear: boolean; mine: boolean } | null> => {
         if (base === "sales") {
-          const [r] = await db.select({ id: salesInvoices.id, d: salesInvoices.invoiceDate }).from(salesInvoices).where(eq(salesInvoices.number, no));
-          return r ? { id: r.id, sameYear: financialYear(r.d) === fy } : null;
+          const [r] = await db.select({ id: salesInvoices.id, d: salesInvoices.invoiceDate, c: salesInvoices.company }).from(salesInvoices).where(eq(salesInvoices.number, no));
+          return r ? { id: r.id, sameYear: financialYear(r.d) === fy, mine: r.c === crm } : null;
         }
         if (base === "purchase") {
           if (p.id < 0) return null;
-          const [r] = await db.select({ id: purchaseInvoices.id, d: purchaseInvoices.invoiceDate }).from(purchaseInvoices).where(and(eq(purchaseInvoices.vendorId, p.id), eq(purchaseInvoices.invoiceNo, no)));
-          return r ? { id: r.id, sameYear: financialYear(r.d) === fy } : null;
+          const [r] = await db.select({ id: purchaseInvoices.id, d: purchaseInvoices.invoiceDate, c: purchaseInvoices.company }).from(purchaseInvoices).where(and(eq(purchaseInvoices.vendorId, p.id), eq(purchaseInvoices.invoiceNo, no)));
+          return r ? { id: r.id, sameYear: financialYear(r.d) === fy, mine: r.c === crm } : null;
         }
         const t = base === "credit_note" ? salesReturns : purchaseReturns;
-        const [r] = await db.select({ id: t.id, d: t.date }).from(t).where(eq(t.number, no));
-        return r ? { id: r.id, sameYear: financialYear(r.d) === fy } : null;
+        const [r] = await db.select({ id: t.id, d: t.date, c: t.company }).from(t).where(eq(t.number, no));
+        return r ? { id: r.id, sameYear: financialYear(r.d) === fy, mine: r.c === crm } : null;
       };
       let no = ((base === "purchase" ? v.reference || v.number : v.number) || `TALLY-${(v.guid || String(v.alterId)).slice(-10)}`).slice(0, 34);
       let same = await findSame(no);
+      // the other company already uses this number: keep this one apart with the company prefix
+      if (same && !same.mine) { no = `${COMPANIES[crm].prefix}-${no}`.slice(0, 38); same = await findSame(no); }
       if (same && !same.sameYear) { no = `${no} (${fy})`.slice(0, 40); same = await findSame(no); }
       if (same) {
         if (!linkOf(entityType, same.id)) await link(same.id);
@@ -554,21 +565,21 @@ export async function runImport(ctx: Ctx): Promise<void> {
       const notes = `Brought in from Tally (${v.type} ${v.number})${v.narration ? `: ${v.narration}` : ""}`.slice(0, 1000);
       if (base === "sales") {
         const [inv] = await db.insert(salesInvoices).values({
-          number: no, customerId: p.id, invoiceDate: date, dueDate: addDays(date, p.terms), subtotal, taxAmount: tax, total,
+          company: crm, number: no, customerId: p.id, invoiceDate: date, dueDate: addDays(date, p.terms), subtotal, taxAmount: tax, total,
           status: "issued", docType: tax > 0.005 ? "tax_invoice" : "bill_of_supply", notes,
         }).returning({ id: salesInvoices.id });
         await insertSalesLines(inv.id, lines, rate);
         await link(inv.id);
       } else if (base === "purchase") {
         const [pi] = await db.insert(purchaseInvoices).values({
-          vendorId: p.id, invoiceNo: no, invoiceDate: date, dueDate: addDays(date, p.terms), subtotal, taxAmount: tax, total, status: "posted", notes,
+          company: crm, vendorId: p.id, invoiceNo: no, invoiceDate: date, dueDate: addDays(date, p.terms), subtotal, taxAmount: tax, total, status: "posted", notes,
         }).returning({ id: purchaseInvoices.id });
         await insertPurchaseLines(pi.id, lines, rate);
         await link(pi.id);
       } else if (base === "credit_note") {
         const against = await billAgainst(v, party, "sales");
         const [cn] = await db.insert(salesReturns).values({
-          number: no, customerId: p.id, salesInvoiceId: against, date, reason: "other", notes, subtotal, taxAmount: tax, total, status: "posted",
+          company: crm, number: no, customerId: p.id, salesInvoiceId: against, date, reason: "other", notes, subtotal, taxAmount: tax, total, status: "posted",
         }).returning({ id: salesReturns.id });
         for (const l of lines) {
           await db.insert(salesReturnLines).values({ returnId: cn.id, itemId: l.item ? await ensureItem(l.item) : null, description: l.description, qty: l.qty, rate: l.rate, gstRate: rate, amount: l.amount, restock: false });
@@ -577,7 +588,7 @@ export async function runImport(ctx: Ctx): Promise<void> {
       } else {
         const against = await billAgainst(v, party, "purchase");
         const [dn] = await db.insert(purchaseReturns).values({
-          number: no, vendorId: p.id, purchaseInvoiceId: against, date, reason: notes, subtotal, taxAmount: tax, total, status: "posted",
+          company: crm, number: no, vendorId: p.id, purchaseInvoiceId: against, date, reason: notes, subtotal, taxAmount: tax, total, status: "posted",
         }).returning({ id: purchaseReturns.id });
         for (const l of lines) {
           const itemId = (l.item ? await ensureItem(l.item) : null) ?? await placeholderItem();
@@ -604,12 +615,12 @@ export async function runImport(ctx: Ctx): Promise<void> {
       const names = v.entries.filter((e) => lc(e.ledger) === lc(party)).flatMap((e) => e.bills).filter((b) => /agst/i.test(b.type)).map((b) => b.name);
       if (!names.length) return null;
       if (kind === "sales") {
-        const [r] = await db.select({ id: salesInvoices.id }).from(salesInvoices).where(inArray(salesInvoices.number, names)).limit(1);
+        const [r] = await db.select({ id: salesInvoices.id }).from(salesInvoices).where(and(eq(salesInvoices.company, crm), inArray(salesInvoices.number, names))).limit(1);
         return r?.id ?? null;
       }
       const p = vend.byName.get(lc(party));
       if (!p || p.id < 0) return null;
-      const [r] = await db.select({ id: purchaseInvoices.id }).from(purchaseInvoices).where(and(eq(purchaseInvoices.vendorId, p.id), inArray(purchaseInvoices.invoiceNo, names))).limit(1);
+      const [r] = await db.select({ id: purchaseInvoices.id }).from(purchaseInvoices).where(and(eq(purchaseInvoices.company, crm), eq(purchaseInvoices.vendorId, p.id), inArray(purchaseInvoices.invoiceNo, names))).limit(1);
       return r?.id ?? null;
     }
 
@@ -626,7 +637,7 @@ export async function runImport(ctx: Ctx): Promise<void> {
       const rows: { purchaseInvoiceId: number | null; amount: number }[] = [];
       for (const b of entry?.bills ?? []) {
         if (!/agst/i.test(b.type) || left <= 0.005) continue;
-        const [pi] = await db.select().from(purchaseInvoices).where(and(eq(purchaseInvoices.vendorId, p.id), eq(purchaseInvoices.invoiceNo, b.name)));
+        const [pi] = await db.select().from(purchaseInvoices).where(and(eq(purchaseInvoices.company, crm), eq(purchaseInvoices.vendorId, p.id), eq(purchaseInvoices.invoiceNo, b.name)));
         if (!pi || pi.status === "cancelled") continue;
         const amt = round2(Math.min(b.amount || left, left, Number(pi.total) - Number(pi.paidAmount)));
         if (amt <= 0) continue;
@@ -637,7 +648,7 @@ export async function runImport(ctx: Ctx): Promise<void> {
       if (left > 0.005) rows.push({ purchaseInvoiceId: null, amount: left });
       for (const r of rows) {
         const [pay] = await db.insert(payments).values({
-          direction: "out", vendorId: p.id, purchaseInvoiceId: r.purchaseInvoiceId, amount: r.amount, date: v.date!, mode,
+          company: crm, direction: "out", vendorId: p.id, purchaseInvoiceId: r.purchaseInvoiceId, amount: r.amount, date: v.date!, mode,
           reference: `Tally ${v.number}`.slice(0, 80), notes: `Entered in Tally${r.purchaseInvoiceId ? "" : ", on account"}${v.narration ? `: ${v.narration}` : ""}`.slice(0, 1000),
         }).returning({ id: payments.id });
         await addLink({ entityType: "payment", entityId: pay.id, tallyName: party, tallyGuid: v.guid || `${v.number}|${v.date}|${party}`, tallyVoucherNo: v.number || null, hash: "pulled:out" });

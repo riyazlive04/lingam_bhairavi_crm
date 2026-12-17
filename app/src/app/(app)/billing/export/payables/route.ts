@@ -1,4 +1,5 @@
 import { getDb } from "@/db";
+import { getActiveCompany } from "@/lib/active-company";
 import { requireUser } from "@/lib/auth";
 import { audit } from "@/lib/audit";
 import { getCompany, openPurchaseInvoices, vendorOutstanding } from "@/lib/billing";
@@ -14,10 +15,11 @@ export async function GET(req: Request) {
   const user = await requireUser("billing");
   const db = await getDb();
   const today = todayIST();
-  const f = parseOutstandingFilter(Object.fromEntries(new URL(req.url).searchParams));
+  const co = await getActiveCompany(user); // v7: active company
+  const f = { ...parseOutstandingFilter(Object.fromEntries(new URL(req.url).searchParams)), company: co };
   const inRange = (d: string) => (!f.from || d >= f.from) && (!f.to || d <= f.to);
   const [parties, allDocs, company, allDns] = await Promise.all([
-    vendorOutstanding(db, today, f), openPurchaseInvoices(db, { today, from: f.from, to: f.to }), getCompany(db), openDebitNotes(db),
+    vendorOutstanding(db, today, f), openPurchaseInvoices(db, { today, from: f.from, to: f.to, company: co }), getCompany(db, co), openDebitNotes(db, { company: co }),
   ]);
   const names = new Map(parties.map((p) => [p.partyId, p.name]));
   // same filters as the screen: only listed vendors, debit notes dated in the range

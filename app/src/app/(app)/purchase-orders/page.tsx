@@ -1,4 +1,5 @@
 import Link from "@/components/link";
+import { getActiveCompany } from "@/lib/active-company";
 import { and, asc, count, desc, eq, ilike, inArray, lt, or, sql, type SQL } from "drizzle-orm";
 import { Plus } from "lucide-react";
 import { getDb } from "@/db";
@@ -23,6 +24,7 @@ const posInt = (s?: string) => (s && /^\d+$/.test(s) && Number(s) > 0 ? Number(s
 
 export default async function PurchaseOrdersPage({ searchParams }: { searchParams: Promise<SP> }) {
   const user = await requireUser("purchaseOrders");
+  const company = await getActiveCompany(user); // v7: active company
   // v5: PO values are vendor rates; sales, operations and store see status only
   const rates = canSeeVendorRates(user.role);
   const sp = await searchParams;
@@ -31,7 +33,7 @@ export default async function PurchaseOrdersPage({ searchParams }: { searchParam
   const today = todayIST();
 
   const status = sp.status === "open" || sp.status === "overdue" || isPoStatus(sp.status) ? sp.status : "";
-  const base: SQL[] = [];
+  const base: SQL[] = [eq(purchaseOrders.company, company)];
   const vendorId = posInt(sp.vendor);
   if (vendorId) base.push(eq(purchaseOrders.vendorId, vendorId));
   const soId = posInt(sp.so);
@@ -67,12 +69,12 @@ export default async function PurchaseOrdersPage({ searchParams }: { searchParam
       overdueN: sql<number>`count(*) filter (where ${purchaseOrders.status} in ('sent','partial') and ${purchaseOrders.expectedDate} < ${today})`.mapWith(Number),
       drafts: sql<number>`count(*) filter (where ${purchaseOrders.status} = 'draft')`.mapWith(Number),
       monthValue: sql<number>`coalesce(sum(case when ${purchaseOrders.status} not in ('draft','cancelled') and ${purchaseOrders.poDate} >= ${today.slice(0, 7) + "-01"} then ${purchaseOrders.total} else 0 end),0)`.mapWith(Number),
-    }).from(purchaseOrders),
+    }).from(purchaseOrders).where(eq(purchaseOrders.company, company)),
     db.select({ status: purchaseOrders.status, n: count() }).from(purchaseOrders)
       .leftJoin(vendors, eq(vendors.id, purchaseOrders.vendorId)).leftJoin(salesOrders, eq(salesOrders.id, purchaseOrders.salesOrderId))
       .where(and(...base)).groupBy(purchaseOrders.status),
     db.select({ id: vendors.id, name: vendors.name }).from(vendors).orderBy(asc(vendors.name)),
-    db.select({ id: projects.id, code: projects.code, name: projects.name }).from(projects).orderBy(desc(projects.id)),
+    db.select({ id: projects.id, code: projects.code, name: projects.name }).from(projects).where(eq(projects.company, company)).orderBy(desc(projects.id)),
   ]);
   const ids = rows.map((r) => r.po.id);
   const recv = ids.length ? await db.select({

@@ -80,6 +80,8 @@ export const tallyConfigSchema = z.object({
   mode: z.enum(["demo", "agent", "live"]),
   url: tallyUrlSchema,
   company: z.string().trim().max(200),
+  /** v7 two companies: Chakraa Fire's company name in Tally (blank = not connected). Read only: Tally to CRM. */
+  chakraaCompany: z.string().trim().max(200).default(""),
   invoiceMode: z.enum(["accounting", "item"]),
   startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Start date must be a date"),
   /** v6: what comes in from Tally (replaces the older single "pullReceipts" switch, which maps to pull.receipts) */
@@ -106,6 +108,7 @@ export const DEFAULT_TALLY_CONFIG: TallyConfig = {
   mode: "demo",
   url: "",
   company: "",
+  chakraaCompany: "",
   invoiceMode: "accounting",
   startDate: "2026-04-01",
   pull: { customers: true, vendors: true, items: true, sales: true, purchases: true, receipts: true, payments: true, creditNotes: true, debitNotes: true, openingBalances: true },

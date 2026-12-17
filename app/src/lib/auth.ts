@@ -9,6 +9,8 @@ import { users } from "@/db/schema";
 import { ROLES, type Role } from "./constants";
 import { SESSION_COOKIE, SET_PASSWORD_PATH, isDemoEmail, verifySession, type SessionUser } from "./session";
 import { canRead, canWrite, parseOverrides, type Module } from "./rbac";
+import { allowedCompanies } from "./companies";
+import { getPasswordExpiryDays, isPasswordExpired } from "./password-expiry";
 
 /**
  * Re-validates the JWT subject against the database once per request (React `cache()` dedupes calls).
@@ -22,15 +24,19 @@ const loadActiveUser = cache(async (id: number, sv: number): Promise<SessionUser
   const [u] = await db
     .select({
       id: users.id, name: users.name, email: users.email, role: users.role, active: users.active, sv: users.sessionVersion,
-      access: users.access, mustChangePassword: users.mustChangePassword,
+      access: users.access, mustChangePassword: users.mustChangePassword, companies: users.companies, passwordChangedAt: users.passwordChangedAt,
     })
     .from(users).where(eq(users.id, id)).limit(1);
   // v6: a token from before the last sign out no longer works
   if (!u || !u.active || !(u.role in ROLES) || u.sv !== sv) return null;
+  // v7: optional password expiry (Settings > Security); an old password goes to Set your password like a reset does
+  const passwordExpired = isPasswordExpired(u.passwordChangedAt, await getPasswordExpiryDays(db), u.email);
   return {
     id: u.id, name: u.name, email: u.email, role: u.role as Role,
     access: parseOverrides(u.access),
-    mustChangePassword: u.mustChangePassword && !isDemoEmail(u.email),
+    mustChangePassword: (u.mustChangePassword || passwordExpired) && !isDemoEmail(u.email),
+    passwordExpired: passwordExpired && !u.mustChangePassword,
+    companies: allowedCompanies(u.companies, u.role),
   };
 });
 
