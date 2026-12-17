@@ -7,7 +7,7 @@ import Link from "@/components/link";
 import { and, desc, eq, gte, inArray, ne, notInArray, sql } from "drizzle-orm";
 import { customerOutstanding, sumAgeing } from "@/lib/billing";
 import {
-  AlertTriangle, BarChart3, Bell, CalendarDays, ClipboardCheck, ClipboardList, FilePlus2, HardHat, Clock, FileText, FireExtinguisher, FolderKanban, Info, LineChart,
+  AlertTriangle, BarChart3, Bell, CalendarDays, ClipboardCheck, ClipboardList, FilePlus2, HardHat, Clock, FileText, FireExtinguisher, FolderKanban, Info, LayoutDashboard, LineChart,
   MapPinned, OctagonAlert, PhoneCall, Plus, Receipt, ShoppingCart, Tags, TrendingUp, Truck, Wallet, Warehouse, Wrench, type LucideIcon,
 } from "lucide-react";
 import type { ReactNode } from "react";
@@ -22,6 +22,7 @@ import { pendingDeliveryCounts, pendingDeliveryLines, refillsDueByCustomer, topA
 import { projectCosts } from "@/lib/agents/hygiene";
 import { monthlyPnl } from "@/lib/reports";
 import { quoteScope } from "@/lib/record-scope"; // v5 follow-up and control
+import { DASHBOARD_PATH, dashboardButtonLabel, viewsFor } from "@/lib/role-dashboard-views";
 import { EDITABLE_QUOTE_STATUSES } from "@/lib/quotations";
 import { ControlStrip } from "./_components/control-strip";
 import { KeepFresh } from "@/components/keep-fresh";
@@ -391,6 +392,11 @@ export default async function Dashboard() {
             {role === "admin" && canRead(user, "reports") && (
               <Link href="/reports/owner" data-help="home-owner-report" className={buttonClass("ghost", "lg", "bg-white/15 text-white ring-1 ring-inset ring-white/25 hover:bg-white/25 hover:text-white")}>
                 <BarChart3 className="icon-sm" aria-hidden /> Today&apos;s report
+              </Link>
+            )}
+            {viewsFor(user).length > 0 && (
+              <Link href={DASHBOARD_PATH} data-help="home-role-dashboard" className={buttonClass("ghost", "lg", "bg-white/15 text-white ring-1 ring-inset ring-white/25 hover:bg-white/25 hover:text-white")}>
+                <LayoutDashboard className="icon-sm" aria-hidden /> {dashboardButtonLabel(role)}
               </Link>
             )}
             <Link href="/alerts" data-help="home-view-alerts" className={buttonClass("ghost", "lg", "bg-white/15 text-white ring-1 ring-inset ring-white/25 hover:bg-white/25 hover:text-white")}>
