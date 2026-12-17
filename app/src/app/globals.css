@@ -456,7 +456,10 @@ form:has([data-opt-remove-checked][data-pending]) tr:has(input[type="checkbox"]:
     -webkit-box-decoration-break: clone; box-decoration-break: clone;
   }
   #main > * { animation: none !important; }
+  /* Chakraa Fire logo at the foot of every printed page (fixed elements repeat on each page) */
+  .print-foot-logo { position: fixed; left: 0; right: 0; bottom: 2.5mm; margin: 0 auto; height: 8mm; width: auto; }
 }
+.print-foot-logo { display: block; height: 10mm; width: auto; margin: 8mm auto 0; }
 
 /* ------------------------------------------------------------------ client-format prints (src/components/print-format)
  * Tally-style tax invoice, purchase order, delivery challan and quotation letterhead, built to the client's own forms.

@@ -19,6 +19,7 @@ import { QuotePrintBoq } from "../../_components/lines-table";
 import { VerifyQr } from "../../_components/verify-qr";
 import { AnnexureAmcPrint, AnnexureHeading, AnnexureRefillPrint, CentralContactNote } from "../../_components/annexure-print";
 import { loadOfferDocument } from "../../_lib/offer-document";
+import { emails } from "@/lib/print-company";
 
 /** Tab and PDF name: the document number. */
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
@@ -100,7 +101,7 @@ export default async function PrintQuotationPage({ params }: { params: Promise<{
           <div className="lh-grid">
             <div className="it"><MapPin aria-hidden /><span className="pre">{company.address}</span></div>
             <div className="it">{phones(pc) && <><Phone aria-hidden /><span>{phones(pc)}</span></>}</div>
-            <div className="it">{company.email && <><Mail aria-hidden /><span>{company.email}</span></>}</div>
+            <div className="it">{company.email && <><Mail aria-hidden /><span>{emails(company)}</span></>}</div>
             <div className="it">{company.website && <><Globe aria-hidden /><span>{company.website.replace(/^https?:\/\//, "")}</span></>}</div>
           </div>
           {company.gstin && <div style={{ fontSize: "8.5pt", marginTop: "1mm", color: "#333" }}>GSTIN: <b>{company.gstin}</b></div>}

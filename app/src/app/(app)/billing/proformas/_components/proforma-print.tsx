@@ -68,7 +68,7 @@ export async function ProformaPrint({ proformaId, orderId, backHref, backLabel }
       toolbar={backHref ? { backHref, backLabel: backLabel ?? `Back to ${p.number}` } : undefined}
     >
       <div className="frame" data-help="pi-print-header">
-        <FormatHeader company={company} logo={branding.wordmark} />
+        <FormatHeader company={company} logo={branding.letterhead} />
         <FormatParty
           left="Proforma Invoice For" right="Proforma Invoice Details"
           party={{ name: c.name, address: [c.address, c.city && !(c.address ?? "").toLowerCase().includes(c.city.toLowerCase()) ? c.city : null, "India"].filter(Boolean).join("\n"), gstin: c.gstin, state: stateLabel(buyerState) }}

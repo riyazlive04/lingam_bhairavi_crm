@@ -76,7 +76,7 @@ export default async function PrintPurchaseOrderPage({ params }: { params: Promi
       toolbar={{ backHref: `/purchase-orders/${id}`, backLabel: `Back to ${po.number}` }}
     >
       <div className="frame">
-        <FormatHeader company={company} logo={branding.wordmark} />
+        <FormatHeader company={company} logo={branding.letterhead} />
         <FormatParty
           left="Order To" right="Order Details"
           party={{ name: vendor?.name ?? "-", address: [vendor?.address, vendor?.city].filter(Boolean).join("\n"), gstin: vendor?.gstin, state: stateLabel(vState) }}

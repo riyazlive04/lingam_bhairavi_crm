@@ -19,6 +19,7 @@ import { loadOfferDocument } from "../../quotations/_lib/offer-document";
 import { TechBoqEditor } from "../../quotations/_components/tech-boq-editor";
 import { QuoteFilesPanel } from "../../quotations/_components/quote-files-panel";
 import { getDocPrintBranding } from "@/lib/document-settings";
+import { emails } from "@/lib/print-company";
 
 /** Tab and PDF name: the document number. */
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
@@ -69,7 +70,7 @@ export default async function TechBoqPage({ params, searchParams }: { params: Pr
 
   return (
     <DocumentSheet
-      company={{ name: doc.brand, tagline: company.name !== doc.brand ? company.name : company.tagline, address: company.address, gstin: company.gstin, phone: company.phone, email: company.email, logo: branding.logo }}
+      company={{ name: doc.brand, tagline: company.name !== doc.brand ? company.name : company.tagline, address: company.address, gstin: company.gstin, phone: company.phone, email: emails(company), logo: branding.logo }}
       title="Technical bill of quantities"
       numberLabel="Reference"
       number={q.number}

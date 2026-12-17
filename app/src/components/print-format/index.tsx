@@ -11,6 +11,8 @@ import { Globe, Mail, MapPin, Phone } from "lucide-react";
 import { DocToolbar, type DocumentSheetProps } from "@/components/patterns";
 import type { DocSignatory } from "@/lib/document-settings";
 import { phones, stateLabel, upiPayUrl, type PrintCompany } from "@/lib/print-company";
+import { emails } from "@/lib/print-company";
+import { PrintFooterLogo } from "./print-footer";
 
 /** Screen toolbar plus one A4 sheet in the given format; only the sheet prints. */
 export function PrintFormat({ variant, title, watermark, toolbar, screenControls, children }: {
@@ -31,6 +33,7 @@ export function PrintFormat({ variant, title, watermark, toolbar, screenControls
           {title && <h1 className="pf-title">{title}</h1>}
           {watermark && <p className="pf-title" style={{ fontSize: "9pt", letterSpacing: "0.2em" }}>{watermark.toUpperCase()}</p>}
           {children}
+          <PrintFooterLogo />
         </article>
       </div>
     </>
@@ -103,7 +106,7 @@ export function tallyDate(d: string | null | undefined): string {
 
 /** Purchase order and challan header: logo at the left, company name, address and registration at the right. */
 export function FormatHeader({ company, logo }: { company: PrintCompany; logo: string | null }) {
-  const contact = [company.phone && `Phone no.: ${company.phone}`, company.email && `Email: ${company.email}`].filter(Boolean).join(" ");
+  const contact = [company.phone && `Phone no.: ${company.phone}`, company.email && `Email: ${emails(company)}`].filter(Boolean).join(" ");
   const reg = [company.gstin && `GSTIN: ${company.gstin}`, company.state && `State: ${stateLabel({ code: company.stateCode, name: company.state })}`].filter(Boolean).join(", ");
   return (
     <div className="head">
@@ -166,7 +169,7 @@ export function FormatLetterhead({ company, logo, partners, band }: { company: P
           <div className="lh-grid">
             <div className="it">{company.address && <><MapPin aria-hidden /><span className="pre">{company.address}</span></>}</div>
             <div className="it">{phones(company) && <><Phone aria-hidden /><span>{phones(company)}</span></>}</div>
-            <div className="it">{company.email && <><Mail aria-hidden /><span>{company.email}</span></>}</div>
+            <div className="it">{company.email && <><Mail aria-hidden /><span>{emails(company)}</span></>}</div>
             <div className="it">{company.website && <><Globe aria-hidden /><span>{company.website.replace(/^https?:\/\//, "")}</span></>}</div>
           </div>
           {company.gstin && <div style={{ fontSize: "8.5pt", marginTop: "1mm", color: "#333" }}>GSTIN: <b>{company.gstin}</b></div>}

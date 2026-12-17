@@ -12,6 +12,8 @@ import { money } from "@/lib/format";
 import type { DocSignatory } from "@/lib/document-settings";
 import { cx } from "../ui";
 import { PrintButton } from "./print-button";
+import { emails } from "@/lib/print-company";
+import { PrintFooterLogo } from "@/components/print-format/print-footer";
 
 /** Shape of getCompany() from lib/billing (only the fields the letterhead needs). */
 export type DocCompany = {
@@ -62,7 +64,7 @@ export type DocumentSheetProps = {
  * </DocumentSheet>
  */
 export function DocumentSheet({ company, title, numberLabel = "No.", number, date, meta = [], party, secondParty, facts, watermark, toolbar, screenControls, children }: DocumentSheetProps) {
-  const contact = [company.phone && `Phone ${company.phone}`, company.email, company.website].filter(Boolean).join(" · ");
+  const contact = [company.phone && `Phone ${company.phone}`, emails(company), company.website].filter(Boolean).join(" · ");
   return (
     <>
       <DocToolbar toolbar={toolbar} screenControls={screenControls} />
@@ -114,6 +116,7 @@ export function DocumentSheet({ company, title, numberLabel = "No.", number, dat
         )}
 
         <div className="space-y-4 pt-4">{children}</div>
+        <PrintFooterLogo />
       </article>
     </>
   );

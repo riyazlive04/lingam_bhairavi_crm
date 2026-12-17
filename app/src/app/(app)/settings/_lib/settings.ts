@@ -17,6 +17,7 @@ export type CompanyForm = {
   phone: string;
   /** second phone, printed beside the first on the quotation letterhead and invoice */
   phone2: string;
+  email2: string;
   email: string;
   website: string;
   /** UPI ID for the "Scan to pay" QR on invoices and quotations (blank = no QR) */
@@ -59,6 +60,7 @@ export function toCompanyForm(o: Record<string, unknown>, company: CompanyKey = 
     gstin: s(o.gstin),
     phone: s(o.phone),
     phone2: s(o.phone2),
+    email2: s(o.email2),
     email: s(o.email),
     website: s(o.website),
     upiId: s(o.upiId),

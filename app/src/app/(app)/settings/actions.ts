@@ -41,6 +41,7 @@ const CompanyInput = z.object({
   phone: t(60),
   phone2: t(60),
   email: z.preprocess((v) => (typeof v === "string" ? v.trim() : ""), z.union([z.literal(""), z.email("Enter a valid email")])),
+  email2: z.preprocess((v) => (typeof v === "string" ? v.trim() : ""), z.union([z.literal(""), z.email("Enter a valid second email")])),
   website: t(200),
   bankAccountName: t(120),
   bankName: t(120),
@@ -73,7 +74,7 @@ export async function saveCompany(prev: SettingsFormState, form: FormData): Prom
     const bank = { accountName: d.bankAccountName, bankName: d.bankName, accountNo: d.bankAccountNo, ifsc: d.bankIfsc, branch: d.bankBranch };
     const value = {
       ...existing,
-      name: d.name, tagline: d.tagline, address: d.address, gstin: d.gstin, phone: d.phone, phone2: d.phone2, email: d.email, website: d.website,
+      name: d.name, tagline: d.tagline, address: d.address, gstin: d.gstin, phone: d.phone, phone2: d.phone2, email: d.email, email2: d.email2, website: d.website,
       bank, bankDetails: formatBankDetails(bank), upiId: d.upiId, declaration: d.declaration, quoteTerms: d.quoteTerms, poTerms: d.poTerms, dcTerms: d.dcTerms,
       brand: d.brand, centralContact: d.centralContact,
     };

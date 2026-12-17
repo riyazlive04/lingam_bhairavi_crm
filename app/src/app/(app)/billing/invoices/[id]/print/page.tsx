@@ -13,6 +13,7 @@ import { getFormatBranding } from "@/lib/document-settings";
 import { getPrintCompany, gstState, inrWords, panFromGstin, phones, upiPayUrl } from "@/lib/print-company";
 import { invoiceVerifyLink } from "@/lib/invoice-verify";
 import { PayQr, PrintFormat, SignatureImages, tallyDate } from "@/components/print-format";
+import { emails } from "@/lib/print-company";
 
 /** Tab and PDF name: the document number. */
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
@@ -131,7 +132,7 @@ export default async function InvoicePrintPage({ params }: { params: Promise<{ i
                   {company.gstin && <div>GSTIN/UIN: {company.gstin}</div>}
                   <div>State Name : {company.state}{company.stateCode ? `, Code : ${company.stateCode}` : ""}</div>
                   {phones(company) && <div>Contact : {phones(company)}</div>}
-                  {company.email && <div>E-Mail : {company.email}</div>}
+                  {company.email && <div>E-Mail : {emails(company)}</div>}
                 </div>
               </div>
             </td>

@@ -18,6 +18,7 @@ import { canPrintLayout, drawingNumber, getLayoutSheetSettings, parseLayoutPrint
 import { LinkButton } from "@/components/ui";
 import { Callout } from "@/components/patterns";
 import { LayoutPrintEditor } from "../../../../_components/layout-print-editor";
+import { emails } from "@/lib/print-company";
 
 type Params = { id: string; fileId: string };
 type Search = Record<string, string | string[] | undefined>;
@@ -111,7 +112,7 @@ export default async function SurveyLayoutPage({ params, searchParams }: { param
       legend={cfg.legend}
       backHref={back.href}
       backLabel={back.label}
-      company={{ name: company.name, address: company.address, phone: phones(company), email: company.email, logo: branding.logo }}
+      company={{ name: company.name, address: company.address, phone: phones(company), email: emails(company), logo: branding.logo }}
       client={client}
       project={{ name: s.projectName, site: s.siteAddress ?? "", surveyNumber: s.number }}
       image={{ src: `/site-surveys/${sid}/files/${fid}`, name: f.name }}

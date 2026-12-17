@@ -25,6 +25,7 @@ export type PrintCompany = {
   phone: string;
   phone2: string;
   email: string;
+  email2: string;
   website: string;
   bank: PrintBank;
   /** UPI ID (VPA) for the "Scan to pay" QR; blank = no QR */
@@ -78,6 +79,7 @@ export function parsePrintCompany(raw: unknown, key: CompanyKey = "lbe"): PrintC
     phone: s(v.phone),
     phone2: s(v.phone2),
     email: s(v.email),
+    email2: s(v.email2),
     website: s(v.website),
     bank: {
       accountName: s(b.accountName) || s(v.bankAccountName),
@@ -105,6 +107,8 @@ export async function getPrintCompany(db: DB, key: CompanyKey = "lbe"): Promise<
 
 /** Both phones as one line ("+91 98949 10094, +91 72006 61980"). */
 export const phones = (c: Pick<PrintCompany, "phone" | "phone2">) => [c.phone, c.phone2].filter(Boolean).join(", ");
+/** "a@x.com, b@y.com": the profile email and the second email, as printed on documents */
+export const emails = (c: { email?: string | null; email2?: string | null }) => [c.email, c.email2].filter(Boolean).join(", ");
 
 /** UPI deep link for a payment QR, or null when no UPI ID is set. */
 export function upiPayUrl(upiId: string, payee: string, amount?: number): string | null {

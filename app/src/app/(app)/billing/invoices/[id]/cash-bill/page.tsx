@@ -12,6 +12,7 @@ import { getPrintCompany, upiPayUrl } from "@/lib/print-company";
 import { invoiceVerifyLink } from "@/lib/invoice-verify";
 import { cashBillParty, cashBillWords, getCashBillSettings } from "@/lib/cash-bill";
 import { PayQr, PrintFormat, SignatureImages, dmy } from "@/components/print-format";
+import { emails } from "@/lib/print-company";
 
 /** Tab and PDF name: the document number. */
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
@@ -76,7 +77,7 @@ export default async function CashBillPrintPage({ params }: { params: Promise<{ 
           </td></tr>
           <tr><td colSpan={6} className="ctr pre">{company.address}</td></tr>
           <tr className="gap"><td colSpan={6} /></tr>
-          <tr><td colSpan={6}>E-Mail : {company.email}</td></tr>
+          <tr><td colSpan={6}>E-Mail : {emails(company)}</td></tr>
           <tr><td colSpan={6}>GSTIN/UIN: {company.gstin}</td></tr>
           <tr>
             <td colSpan={3} className="party">

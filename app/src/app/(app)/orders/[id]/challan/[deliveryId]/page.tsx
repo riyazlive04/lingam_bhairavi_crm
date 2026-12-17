@@ -57,7 +57,7 @@ export default async function ChallanPage({ params }: { params: Promise<{ id: st
   return (
     <PrintFormat variant="po" title="Delivery Challan" toolbar={{ backHref: `/orders/${orderId}`, backLabel: `Back to ${o.number}`, printLabel: "Print challan" }}>
       <div className="frame">
-        <FormatHeader company={company} logo={branding.wordmark} />
+        <FormatHeader company={company} logo={branding.letterhead} />
         <FormatParty
           left="Delivery Challan For" right="Challan Details"
           party={{ name: c.name, address, gstin: c.gstin, state: stateLabel(st) }}

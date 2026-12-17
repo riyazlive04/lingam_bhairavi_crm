@@ -47,6 +47,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
             <Field label="Phone"><Input name="phone" type="tel" maxLength={60} defaultValue={c.phone} /></Field>
             <Field label="Second phone"><Input name="phone2" type="tel" maxLength={60} defaultValue={c.phone2} /></Field>
             <Field label="Email"><Input name="email" type="email" maxLength={160} defaultValue={c.email} /></Field>
+            <Field label="Second email" hint="Printed next to the first email on every document"><Input name="email2" type="email" maxLength={160} defaultValue={c.email2} /></Field>
             <Field label="Website"><Input name="website" maxLength={200} defaultValue={c.website} placeholder="https://" /></Field>
             <Field label="Brand on offers" hint="Printed as the letterhead on quotations and offers. Blank uses Chakraa Fire."><Input data-help="settings-brand" name="brand" maxLength={60} defaultValue={c.brand} placeholder="Chakraa Fire" /></Field>
             <Field label="Central contact" hint="Printed on every customer copy for verification and negotiation, instead of the salesperson's phone or email."><Input data-help="settings-central-contact" name="centralContact" maxLength={300} defaultValue={c.centralContact} placeholder="Central office, phone and email" /></Field>

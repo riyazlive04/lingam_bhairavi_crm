@@ -5,6 +5,7 @@ import { fmtDate, money } from "@/lib/format";
 import { getInvoiceVerifyView } from "@/lib/invoice-verify";
 import { getDocBranding, printLogos } from "@/lib/document-settings";
 import { getPrintCompany } from "@/lib/print-company";
+import { emails } from "@/lib/print-company";
 
 /**
  * Public invoice check (the QR on a printed bill when no UPI ID is set). NO login: middleware lets /verify/* through.
@@ -72,7 +73,7 @@ export default async function VerifyInvoicePage({ params }: { params: Promise<{ 
       <p className="mt-4 text-caption text-ink-soft">
         This bill was issued by {company.name}. Pay only into the company&apos;s bank account printed on the bill, and confirm any change of account with our office.
       </p>
-      {(company.phone || company.email) && <p className="mt-2 text-sm text-ink">{[company.phone && `Phone ${company.phone}`, company.email].filter(Boolean).join(" · ")}</p>}
+      {(company.phone || company.email) && <p className="mt-2 text-sm text-ink">{[company.phone && `Phone ${company.phone}`, emails(company)].filter(Boolean).join(" · ")}</p>}
     </Shell>
   );
 }
