@@ -14,7 +14,7 @@ import {
 import { quotedVsActual, type QuotedVsActualRow } from "@/lib/estimate-data";
 import { lossReport, type LossRow, type LossSummary } from "@/lib/loss-report";
 import { LOST_CATEGORY_LABEL } from "@/lib/lost-reasons";
-import { EmptyState, Flash, Select, buttonClass, cx } from "@/components/ui";
+import { EmptyState, Flash, LinkButton, Select, buttonClass, cx } from "@/components/ui";
 import {
   BarChart, Callout, ListEmpty, ListFilters, ListPage, Metric, MetricStrip, ProgressBar, ResponsiveTable, SectionCard, StatusPill, Tabs, statusLabel,
   type Column,
@@ -67,6 +67,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
     <ListPage
       title={TITLE}
       subtitle="See what you made on every sale: what you bought it for, what you sold it at, month by month, order by order and project by project."
+      primaryAction={<LinkButton href="/reports/owner" data-help="reports-owner"><BarChart3 className="icon-sm" aria-hidden /> Owner&apos;s report</LinkButton>}
       secondaryActions={
         // A plain link: the export is a route handler that returns a file, so it must not be prefetched.
         <a href={exportHref} className={buttonClass("secondary")} data-help="reports-export"><Download className="icon-sm" aria-hidden /> Download Excel</a>

@@ -9,7 +9,7 @@
  * vendor net due = bills outstanding − unadjusted debit notes. `outstanding` on PartyOutstanding stays the invoice
  * figure (it is what the ageing buckets add up to); the new fields carry the credits and the net.
  */
-import { and, asc, eq, gt, inArray, ne, sql } from "drizzle-orm";
+import { and, asc, eq, gt, gte, inArray, lte, ne, sql } from "drizzle-orm";
 import type { DB } from "@/db";
 import { customers, paymentAllocations, payments, purchaseInvoices, salesInvoices, salesOrders, salesReturns, settings, vendors } from "@/db/schema";
 import { addDays, daysBetween, financialYear, fmtDate, money, round2, todayIST } from "./format";
@@ -170,8 +170,13 @@ export function applyCredits(
   return [...by.values()].sort((a, b) => b.overdue - a.overdue || b.outstanding - a.outstanding || b.netDue - a.netDue);
 }
 
+/** Optional filters for the outstanding reports: bill / credit date range and party name. */
+export type OutstandingFilter = { from?: string; to?: string; q?: string };
+const inDateRange = (d: string, f?: OutstandingFilter) => !f || ((!f.from || d >= f.from) && (!f.to || d <= f.to));
+const nameMatches = (name: string, f?: OutstandingFilter) => !f?.q || name.toLowerCase().includes(f.q.trim().toLowerCase());
+
 /** Open (unpaid / part-paid) sales invoices with outstanding, oldest due first. */
-export async function openSalesInvoices(db: DbLike, opts: { customerId?: number; today?: string } = {}): Promise<OpenDoc[]> {
+export async function openSalesInvoices(db: DbLike, opts: { customerId?: number; today?: string; from?: string; to?: string } = {}): Promise<OpenDoc[]> {
   const today = opts.today ?? todayIST();
   const rows = await db
     .select({
@@ -185,6 +190,8 @@ export async function openSalesInvoices(db: DbLike, opts: { customerId?: number;
     .where(and(
       inArray(salesInvoices.status, [...OPEN_INVOICE_STATUSES]),
       opts.customerId ? eq(salesInvoices.customerId, opts.customerId) : undefined,
+      opts.from ? gte(salesInvoices.invoiceDate, opts.from) : undefined,
+      opts.to ? lte(salesInvoices.invoiceDate, opts.to) : undefined,
     ))
     .orderBy(asc(salesInvoices.dueDate), asc(salesInvoices.id));
   return rows
@@ -199,7 +206,7 @@ export async function openSalesInvoices(db: DbLike, opts: { customerId?: number;
 }
 
 /** Posted purchase invoices with an unpaid balance. Due date falls back to invoice date + vendor payment terms. */
-export async function openPurchaseInvoices(db: DbLike, opts: { vendorId?: number; today?: string } = {}): Promise<OpenDoc[]> {
+export async function openPurchaseInvoices(db: DbLike, opts: { vendorId?: number; today?: string; from?: string; to?: string } = {}): Promise<OpenDoc[]> {
   const today = opts.today ?? todayIST();
   const rows = await db
     .select({
@@ -209,7 +216,11 @@ export async function openPurchaseInvoices(db: DbLike, opts: { vendorId?: number
     })
     .from(purchaseInvoices)
     .leftJoin(vendors, eq(vendors.id, purchaseInvoices.vendorId))
-    .where(and(eq(purchaseInvoices.status, "posted"), opts.vendorId ? eq(purchaseInvoices.vendorId, opts.vendorId) : undefined))
+    .where(and(
+      eq(purchaseInvoices.status, "posted"), opts.vendorId ? eq(purchaseInvoices.vendorId, opts.vendorId) : undefined,
+      opts.from ? gte(purchaseInvoices.invoiceDate, opts.from) : undefined,
+      opts.to ? lte(purchaseInvoices.invoiceDate, opts.to) : undefined,
+    ))
     .orderBy(asc(purchaseInvoices.invoiceDate), asc(purchaseInvoices.id));
   return rows
     .map(({ terms, ...r }) => {
@@ -261,9 +272,16 @@ export function receiptNumber(p: { id: number; date: string }): string {
   return `LBE/RCPT/${financialYear(p.date)}/${String(p.id).padStart(4, "0")}`;
 }
 
-/** Per-customer receivables with ageing (by days past due), most overdue first. Includes credit notes and advances. */
-export async function customerOutstanding(db: DbLike, today = todayIST()): Promise<PartyOutstanding[]> {
-  const [docs, cns, advs] = await Promise.all([openSalesInvoices(db, { today }), openCreditNotes(db), customerAdvances(db, { openOnly: true })]);
+/**
+ * Per-customer receivables with ageing (by days past due), most overdue first. Includes credit notes and advances.
+ * With a filter: only invoices, credit notes and advances dated in the range, and customers whose name matches.
+ */
+export async function customerOutstanding(db: DbLike, today = todayIST(), filter?: OutstandingFilter): Promise<PartyOutstanding[]> {
+  const [docs, allCns, allAdvs] = await Promise.all([
+    openSalesInvoices(db, { today, from: filter?.from, to: filter?.to }), openCreditNotes(db), customerAdvances(db, { openOnly: true }),
+  ]);
+  const cns = allCns.filter((c) => inDateRange(c.date, filter));
+  const advs = allAdvs.filter((a) => inDateRange(a.date, filter));
   const ids = [...new Set([...docs.map((d) => d.partyId), ...cns.map((c) => c.customerId), ...advs.map((a) => a.customerId)])];
   const info = ids.length
     ? await db.select({ id: customers.id, name: customers.name, email: customers.email, phone: customers.phone, autoReminders: customers.autoReminders })
@@ -273,18 +291,20 @@ export async function customerOutstanding(db: DbLike, today = todayIST()): Promi
   return applyCredits(aggregate(docs, parties, today), [
     ...cns.map((c) => ({ partyId: c.customerId, creditNotes: c.balance })),
     ...advs.map((a) => ({ partyId: a.customerId, advances: a.balance })),
-  ], parties);
+  ], parties).filter((r) => nameMatches(r.name, filter));
 }
 
 /** Per-vendor payables with ageing (by days past due), most overdue first. Includes unadjusted debit notes. */
-export async function vendorOutstanding(db: DbLike, today = todayIST()): Promise<PartyOutstanding[]> {
-  const [docs, dns] = await Promise.all([openPurchaseInvoices(db, { today }), openDebitNotes(db)]);
+export async function vendorOutstanding(db: DbLike, today = todayIST(), filter?: OutstandingFilter): Promise<PartyOutstanding[]> {
+  const [docs, allDns] = await Promise.all([openPurchaseInvoices(db, { today, from: filter?.from, to: filter?.to }), openDebitNotes(db)]);
+  const dns = allDns.filter((d) => inDateRange(d.date, filter));
   const ids = [...new Set([...docs.map((d) => d.partyId), ...dns.map((d) => d.vendorId)])];
   const info = ids.length
     ? await db.select({ id: vendors.id, name: vendors.name, email: vendors.email, phone: vendors.phone }).from(vendors).where(inArray(vendors.id, ids))
     : [];
   const parties = new Map(info.map((v) => [v.id, v]));
-  return applyCredits(aggregate(docs, parties, today), dns.map((d) => ({ partyId: d.vendorId, debitNotes: d.balance })), parties);
+  return applyCredits(aggregate(docs, parties, today), dns.map((d) => ({ partyId: d.vendorId, debitNotes: d.balance })), parties)
+    .filter((r) => nameMatches(r.name, filter));
 }
 
 export function sumAgeing(rows: PartyOutstanding[]): Ageing & {

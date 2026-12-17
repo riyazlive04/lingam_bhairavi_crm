@@ -7,29 +7,33 @@ import { PAYMENT_MODES } from "@/lib/constants";
 import { fmtDate, money, moneyShort, todayIST } from "@/lib/format";
 import { openPurchaseInvoices, sumAgeing, vendorOutstanding } from "@/lib/billing";
 import { EmptyState, Field, Flash, Input, LinkButton, Select, buttonClass } from "@/components/ui";
-import { ListPage, Metric, MetricStrip, ResponsiveTable, SectionCard, StatusPill, type Column } from "@/components/patterns";
+import { ListFilters, ListPage, Metric, MetricStrip, ResponsiveTable, SectionCard, StatusPill, type Column } from "@/components/patterns";
 import { SubmitButton } from "@/components/submit-button";
+import { outstandingQuery, parseOutstandingFilter, type OutstandingSearch } from "@/lib/outstanding-filter";
 import { recordVendorPayment } from "../actions";
 import { AgeingTable } from "../_components/ageing-table";
 import { BillingTabs } from "../_components/billing-tabs";
 
 export const metadata = { title: "Vendor payables" };
 
-export default async function PayablesPage({ searchParams }: { searchParams: Promise<{ vendor?: string; pay?: string; ok?: string; err?: string }> }) {
+export default async function PayablesPage({ searchParams }: { searchParams: Promise<OutstandingSearch & { vendor?: string; pay?: string; ok?: string; err?: string }> }) {
   const user = await requireUser("billing");
   const sp = await searchParams;
   const db = await getDb();
   const today = todayIST();
   const vendorId = Number(sp.vendor) || undefined;
-  const [rows, docs] = await Promise.all([vendorOutstanding(db, today), openPurchaseInvoices(db, { vendorId, today })]);
+  const f = parseOutstandingFilter(sp);
+  const [rows, allDocs] = await Promise.all([vendorOutstanding(db, today, f), openPurchaseInvoices(db, { vendorId, today, from: f.from, to: f.to })]);
+  const shown = new Set(rows.map((r) => r.partyId));
+  const docs = f.q ? allDocs.filter((d) => shown.has(d.partyId)) : allDocs;
   const t = sumAgeing(rows);
   const write = canWrite(user, "billing");
   const purchasesLink = canRead(user, "purchases");
   const vendorName = vendorId ? rows.find((r) => r.partyId === vendorId)?.name : undefined;
-  const back = vendorId ? `/billing/payables?vendor=${vendorId}` : "/billing/payables";
+  const back = `/billing/payables${outstandingQuery(f, { vendor: vendorId })}`;
   // The bill picked with "Pay" (shown in a full-width form above the bills table).
   const paying = write ? docs.find((d) => d.id === Number(sp.pay)) : undefined;
-  const payHref = (id: number) => `/billing/payables?${vendorId ? `vendor=${vendorId}&` : ""}pay=${id}#pay`;
+  const payHref = (id: number) => `/billing/payables${outstandingQuery(f, { vendor: vendorId, pay: id })}#pay`;
 
   type Doc = (typeof docs)[number];
   const cols: Column<Doc>[] = [
@@ -52,8 +56,8 @@ export default async function PayablesPage({ searchParams }: { searchParams: Pro
   return (
     <ListPage
       title="Vendor outstanding"
-      subtitle="Posted purchase invoices with a balance to pay. Net payable takes off debit notes not yet adjusted."
-      secondaryActions={<a href="/billing/export/payables" className={buttonClass("secondary")} data-help="pay-export"><Download className="icon-sm" aria-hidden /> Download Excel</a>}
+      subtitle="Posted purchase invoices with a balance to pay. Net payable takes off debit notes not yet adjusted. Pick From and To to see only bills dated in that period."
+      secondaryActions={<a href={`/billing/export/payables${outstandingQuery(f)}`} className={buttonClass("secondary")} data-help="pay-export"><Download className="icon-sm" aria-hidden /> Download Excel</a>}
       tabs={<BillingTabs active="payables" />}
       notices={<Flash ok={sp.ok} err={sp.err} />}
       stats={
@@ -64,9 +68,15 @@ export default async function PayablesPage({ searchParams }: { searchParams: Pro
           <Metric label="Over 90 days" value={moneyShort(t.d90p)} tone={t.d90p ? "bad" : "default"} />
         </MetricStrip></div>
       }
+      filters={
+        <div data-help="pay-filters"><ListFilters q={f.q} placeholder="Search vendor" clearHref="/billing/payables" activeCount={f.active} hidden={{ vendor: vendorId }}>
+          <Input type="date" name="from" defaultValue={f.from} max={today} aria-label="Bill date from" title="Bill date from" data-help="pay-date-from" />
+          <Input type="date" name="to" defaultValue={f.to} max={today} aria-label="Bill date to" title="Bill date to" data-help="pay-date-to" />
+        </ListFilters></div>
+      }
     >
       <div className="space-y-4">
-        <div data-help="pay-ageing"><AgeingTable kind="vendor" rows={rows} hrefFor={(id) => `/billing/payables?vendor=${id}#bills`}
+        <div data-help="pay-ageing"><AgeingTable kind="vendor" rows={rows} hrefFor={(id) => `/billing/payables${outstandingQuery(f, { vendor: id })}#bills`}
           emptyTitle="No vendor payables outstanding" emptyText="Posted purchase invoices with a balance show up here." /></div>
 
         {paying && (
@@ -90,7 +100,7 @@ export default async function PayablesPage({ searchParams }: { searchParams: Pro
         )}
 
         <div data-help="pay-bills"><SectionCard id="bills" title={`Unpaid purchase bills${vendorName ? `: ${vendorName}` : ""}`} count={docs.length} flush={docs.length > 0}
-          actions={vendorId ? <LinkButton href="/billing/payables" variant="ghost" size="sm">All vendors</LinkButton> : undefined}>
+          actions={vendorId ? <LinkButton href={`/billing/payables${outstandingQuery(f)}`} variant="ghost" size="sm">All vendors</LinkButton> : undefined}>
           {docs.length === 0
             ? <EmptyState title="No unpaid bills">{vendorId ? "This vendor has no posted bills with a balance." : "Posted purchase invoices with a balance show up here."}</EmptyState>
             : <ResponsiveTable flush rows={docs} columns={cols} rowKey={(d) => d.id} caption="Unpaid purchase bills"

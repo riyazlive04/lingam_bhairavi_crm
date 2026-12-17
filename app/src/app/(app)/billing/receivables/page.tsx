@@ -3,24 +3,27 @@ import { getDb } from "@/db";
 import { requireUser } from "@/lib/auth";
 import { moneyShort, todayIST } from "@/lib/format";
 import { customerOutstanding, sumAgeing } from "@/lib/billing";
-import { EmptyState, Flash, buttonClass } from "@/components/ui";
-import { ListPage, Metric, MetricStrip } from "@/components/patterns";
+import { EmptyState, Flash, Input, buttonClass } from "@/components/ui";
+import { ListEmpty, ListFilters, ListPage, Metric, MetricStrip } from "@/components/patterns";
+import { outstandingQuery, parseOutstandingFilter, type OutstandingSearch } from "@/lib/outstanding-filter";
 import { AgeingTable } from "../_components/ageing-table";
 import { BillingTabs } from "../_components/billing-tabs";
 
 export const metadata = { title: "Receivables" };
 
-export default async function ReceivablesPage({ searchParams }: { searchParams: Promise<{ ok?: string; err?: string }> }) {
+export default async function ReceivablesPage({ searchParams }: { searchParams: Promise<OutstandingSearch & { ok?: string; err?: string }> }) {
   await requireUser("billing");
   const sp = await searchParams;
   const db = await getDb();
-  const rows = await customerOutstanding(db, todayIST());
+  const today = todayIST();
+  const f = parseOutstandingFilter(sp);
+  const rows = await customerOutstanding(db, today, f);
   const t = sumAgeing(rows);
   return (
     <ListPage
       title="Customer outstanding"
-      subtitle="Receivables by customer with ageing (days past due). Net due takes off credit notes and advances not yet used."
-      secondaryActions={<a href="/billing/export/receivables" className={buttonClass("secondary")} data-help="recv-export"><Download className="icon-sm" aria-hidden /> Download Excel</a>}
+      subtitle="Receivables by customer with ageing (days past due). Net due takes off credit notes and advances not yet used. Pick From and To to see only bills dated in that period."
+      secondaryActions={<a href={`/billing/export/receivables${outstandingQuery(f)}`} className={buttonClass("secondary")} data-help="recv-export"><Download className="icon-sm" aria-hidden /> Download Excel</a>}
       tabs={<BillingTabs active="receivables" />}
       notices={<Flash ok={sp.ok} err={sp.err} />}
       stats={
@@ -31,9 +34,17 @@ export default async function ReceivablesPage({ searchParams }: { searchParams: 
           <Metric label="Over 90 days" value={moneyShort(t.d90p)} tone={t.d90p ? "bad" : "default"} />
         </MetricStrip></div>
       }
+      filters={
+        <div data-help="recv-filters"><ListFilters q={f.q} placeholder="Search customer" clearHref="/billing/receivables" activeCount={f.active}>
+          <Input type="date" name="from" defaultValue={f.from} max={today} aria-label="Bill date from" title="Bill date from" data-help="recv-date-from" />
+          <Input type="date" name="to" defaultValue={f.to} max={today} aria-label="Bill date to" title="Bill date to" data-help="recv-date-to" />
+        </ListFilters></div>
+      }
       isEmpty={rows.length === 0}
-      empty={<EmptyState title="Nothing outstanding">All customer invoices are paid. New invoices show up here until they are settled.</EmptyState>}
-      resultSummary={`${rows.length} customer${rows.length === 1 ? "" : "s"} with a balance`}
+      empty={f.active
+        ? <ListEmpty filtered noun="customers with a balance" clearHref="/billing/receivables">Nothing outstanding for these filters.</ListEmpty>
+        : <EmptyState title="Nothing outstanding">All customer invoices are paid. New invoices show up here until they are settled.</EmptyState>}
+      resultSummary={`${rows.length} customer${rows.length === 1 ? "" : "s"} with a balance${f.from || f.to ? `, bills dated ${f.from ?? "start"} to ${f.to ?? today}` : ""}`}
     >
       <div data-help="recv-table"><AgeingTable kind="customer" rows={rows} hrefFor={(id) => `/billing/receivables/${id}`} emptyTitle="Nothing outstanding" /></div>
     </ListPage>

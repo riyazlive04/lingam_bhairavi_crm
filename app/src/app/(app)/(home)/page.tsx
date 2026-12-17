@@ -388,6 +388,11 @@ export default async function Dashboard() {
                 <Plus className="icon-sm" aria-hidden /> New quotation
               </Link>
             )}
+            {role === "admin" && canRead(user, "reports") && (
+              <Link href="/reports/owner" data-help="home-owner-report" className={buttonClass("ghost", "lg", "bg-white/15 text-white ring-1 ring-inset ring-white/25 hover:bg-white/25 hover:text-white")}>
+                <BarChart3 className="icon-sm" aria-hidden /> Today&apos;s report
+              </Link>
+            )}
             <Link href="/alerts" data-help="home-view-alerts" className={buttonClass("ghost", "lg", "bg-white/15 text-white ring-1 ring-inset ring-white/25 hover:bg-white/25 hover:text-white")}>
               <Bell className="icon-sm" aria-hidden /> View alerts
             </Link>
