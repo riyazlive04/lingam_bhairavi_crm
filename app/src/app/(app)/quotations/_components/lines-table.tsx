@@ -109,8 +109,9 @@ function PrintTable<T extends TableLine>({ groups, totals, discountPct, gstPct, 
                     <td className="whitespace-pre-line">{l.description}</td>
                     <td className="num">{qty(l.qty)}</td>
                     <td>{uomLabel(l.uom)}</td>
-                    <td className="num">{money(l.supplyRate)}</td>
-                    <td className="num">{money(l.qty * l.supplyRate)}</td>
+                    {/* service lines (installation and commissioning) carry no supply: show a dash, like erection */}
+                    <td className="num">{l.supplyRate || !l.erectionRate ? money(l.supplyRate) : "-"}</td>
+                    <td className="num">{l.supplyRate || !l.erectionRate ? money(l.qty * l.supplyRate) : "-"}</td>
                     <td className="num">{l.erectionRate ? money(l.erectionRate) : "-"}</td>
                     <td className="num">{l.erectionRate ? money(l.qty * l.erectionRate) : "-"}</td>
                     <td className="whitespace-pre-line text-[0.6875rem]">{l.remarks}</td>

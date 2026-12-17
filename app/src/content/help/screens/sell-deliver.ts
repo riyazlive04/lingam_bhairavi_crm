@@ -305,6 +305,23 @@ export const sellDeliverScreens: HelpScreen[] = [
         ],
       },
       {
+        id: "quotations-edit-install",
+        title: "Add installation and commissioning charges",
+        summary: "Quote painting, electrical cabling, testing and commissioning, manpower and transport in a section of their own.",
+        roles: ["admin", "sales"],
+        captureAs: "sales",
+        capturePath: `${DRAFT_QUOTE}/edit`,
+        steps: [
+          { target: "quote-add-install", text: "Click Add installation and commissioning. The ready lines appear in their own section.", action: { kind: "click" } },
+          { target: "quote-boq-grid", text: "Type the quantity and the Erection rate for the lines this job needs. Lines left at 0 are not saved.", action: { kind: "look" } },
+          { target: "quote-save", text: "Click Save changes.", action: { kind: "click" } },
+        ],
+        tips: [
+          "These are service lines. They are never bought or stocked, so they stay out of What to buy and stock reservations.",
+          "The customer copy prints them as their own section with its own total, and they carry on to the order and the invoice.",
+        ],
+      },
+      {
         id: "quotations-edit-pricing",
         title: "Change markup, discount or GST",
         summary: "Adjust the markup, give a discount or change GST, and see the effect at once.",
@@ -697,6 +714,7 @@ export const sellDeliverScreens: HelpScreen[] = [
           { target: "boq-add-section", text: "Type the section name before adding its lines.", action: { kind: "type", text: "B. Yard piping" } },
           { target: "boq-add-item", text: "Add the items for that section.", action: { kind: "click" } },
           { target: "boq-add-free-line", text: "Add a free text line for labour or extras.", action: { kind: "click" } },
+          { target: "boq-add-install", text: "Click Add installation and commissioning to add painting, cabling, testing, manpower and transport as their own section.", action: { kind: "click" } },
           { target: "boq-save", text: "Click Save template.", action: { kind: "click" } },
         ],
       },
