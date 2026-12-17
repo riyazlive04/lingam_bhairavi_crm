@@ -1,4 +1,5 @@
 "use server";
+import { suggestProjectName } from "@/lib/site-visits";
 import { closeBoqReady } from "../tech-boq/_lib/boq-ready";
 import { publicError } from "@/lib/errors";
 import { revalidatePath } from "next/cache";
@@ -533,7 +534,7 @@ export async function markWon(form: FormData) {
         const budget = typeof p.budget === "number" && canSeeBuyingCost(user.role) ? p.budget : round2(t.cost + t.erection * factor);
         const [pr] = await tx.insert(projects).values({
           code: projectCode,
-          name: (p.projectName || q.projectName || `${cust?.name ?? "Customer"}, ${q.number}`).slice(0, 200),
+          name: (p.projectName || suggestProjectName(cust?.name ?? q.projectName ?? "Customer", q.system ? [q.system] : [])).slice(0, 200),
           customerId: q.customerId, quotationId: id, status: "planning", siteAddress: q.siteLocation,
           contractValue: t.taxable, budget, notes: `Created from quotation ${q.number}`,
         }).returning({ id: projects.id });

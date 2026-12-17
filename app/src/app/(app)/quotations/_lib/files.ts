@@ -26,7 +26,7 @@ export async function listSurveyFilesForQuote(db: DB, quotationId: number): Prom
 }
 
 export async function addQuoteFile(db: DB, userId: number, quotationId: number, fileName: string, bytes: Uint8Array): Promise<number> {
-  const mime = checkUpload(bytes);
+  const mime = checkUpload(bytes, { cad: true });
   const [q] = await db.select({ id: quotations.id }).from(quotations).where(eq(quotations.id, quotationId));
   if (!q) throw new AttachmentError("Quotation not found.");
   const [{ n }] = await db.select({ n: count() }).from(quotationFiles).where(eq(quotationFiles.quotationId, quotationId));

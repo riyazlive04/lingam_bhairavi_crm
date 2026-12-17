@@ -38,6 +38,12 @@ You can update leads and verify a lead or quotation that sales has marked as los
 ### BOQs to price
 When the site engineer saves a BOQ, you and Sales get an alert and the **BOQs to price** tile on **Home**. Make sure Sales picks it up. The alert closes when the quote is marked as sent. **Surveys with the owner** shows surveys still waiting for the owner's decision.
 
+### Site visits
+Open a lead, customer or project and use **Site visits → Assign a site visit**. Tick the systems, pick the date and time, and choose the engineer. The engineer who handles those systems is suggested first. The engineer is alerted and sees it when they sign in. **Sell → Site visits** shows every engineer's visits, with today's and overdue ones first. Home shows **Site visits today (team)**. You can move or cancel any visit.
+
+### Fitting progress
+On a project, the **Fitting** section shows each order line with the quantity ordered and fitted, and the overall progress. Lines fitted over the ordered quantity are flagged: check with the engineer, and raise an additional quote if the customer wants the extra work.
+
 ### Small quotations and additional quotes
 A quote under the owner's **No approval needed below** amount goes straight to the customer. On a running project, **Additional quote** adds extra items to the same project.
 

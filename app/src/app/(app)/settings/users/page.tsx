@@ -10,7 +10,8 @@ import { Badge, Field, Flash, Input, Select } from "@/components/ui";
 import { ConfirmButton, FormFooter, FormSection, ResponsiveTable, SectionCard, StatusPill, type Column } from "@/components/patterns";
 import { SubmitButton } from "@/components/submit-button";
 import { PasswordInput } from "../_components/password-input";
-import { changeUserRole, createUser, resetPassword, setUserActive } from "../actions";
+import { changeUserRole, createUser, resetPassword, setUserActive, setUserSystems } from "../actions";
+import { systemLabel, VISIT_SYSTEM_KEYS, VISIT_SYSTEMS } from "@/lib/site-visits";
 
 export const metadata = { title: "Users" };
 
@@ -21,7 +22,7 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
   const list = await db
     .select({
       id: users.id, name: users.name, email: users.email, role: users.role, phone: users.phone, active: users.active, lastLoginAt: users.lastLoginAt,
-      access: users.access, mustChangePassword: users.mustChangePassword,
+      access: users.access, mustChangePassword: users.mustChangePassword, systems: users.systems,
     })
     .from(users)
     .orderBy(asc(users.active), asc(users.name));
@@ -44,6 +45,24 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
               {u.access && <Badge tone="amber">Custom access</Badge>}
               {u.mustChangePassword && <Badge tone="blue">Sets own password at next sign in</Badge>}
             </div>
+          )}
+          {u.role === "engineer" && (
+            <details className="mt-1">
+              <summary className="cursor-pointer select-none text-caption font-medium text-brand-700 dark:text-brand-300">
+                Systems handled: {u.systems?.length ? u.systems.map(systemLabel).join(", ") : "none set"}
+              </summary>
+              <form action={setUserSystems} className="mt-2 space-y-2 rounded-xl border border-line bg-surface-2 p-3">
+                <input type="hidden" name="id" value={u.id} />
+                <div className="flex flex-wrap gap-x-3 gap-y-1.5">
+                  {VISIT_SYSTEM_KEYS.map((k) => (
+                    <label key={k} className="inline-flex items-center gap-1.5 text-sm font-normal">
+                      <input type="checkbox" name="systems" value={k} defaultChecked={u.systems?.includes(k)} className="h-4 w-4 accent-brand-600" /> {VISIT_SYSTEMS[k]}
+                    </label>
+                  ))}
+                </div>
+                <SubmitButton size="sm" variant="secondary" pendingText="Saving…">Save systems</SubmitButton>
+              </form>
+            </details>
           )}
         </>
       ),

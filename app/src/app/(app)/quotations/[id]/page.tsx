@@ -39,6 +39,7 @@ import { negotiationCardData, wonCredit } from "../_lib/price-controls-data";
 import { isQuoteLocked } from "@/lib/price-controls";
 import { techBoqBlocksIssue } from "@/lib/offer-templates";
 import { ShortfallCallout } from "../../purchase-advisor/_components/shortfall-callout";
+import { suggestProjectName } from "@/lib/site-visits";
 import { OfferDocumentsTab } from "../_components/annexure-editors"; // v5 customer documents
 import { isPlannedFollowUp } from "@/lib/follow-up-cadence"; // v5 follow-up and control
 import { canSeeQuote } from "@/lib/record-scope";
@@ -239,7 +240,10 @@ export default async function QuotationDetailPage({ params, searchParams }: { pa
           <Field label="Customer PO number" required><Input name="customerPoNumber" required maxLength={80} data-help="quote-won-po-number" /></Field>
           <Field label="Customer PO date"><Input type="date" name="customerPoDate" defaultValue={today} max={today} data-help="quote-won-po-date" /></Field>
           <Field label="Expected delivery"><Input type="date" name="expectedDelivery" min={today} data-help="quote-won-expected" /></Field>
-          <Field label="Project name"><Input name="projectName" defaultValue={q.projectName ?? ""} maxLength={200} /></Field>
+          {/* v6 (REQ-096): a new project is suggested as "Customer (System)"; still editable */}
+          <Field label="Project name" hint={!q.projectId && q.projectName ? `Quote title: ${q.projectName}` : undefined}>
+            <Input name="projectName" defaultValue={q.projectId ? q.projectName ?? "" : suggestProjectName(cust?.name ?? "", q.system ? [q.system] : [])} maxLength={200} data-help="quote-won-project-name" />
+          </Field>
           {showCost && (
             <Field label="Project budget (₹)" hint={`Leave blank to use material cost plus erection (${money(totals.cost + totals.erection * (1 - q.discountPct / 100))})`}>
               <Input type="number" name="budget" min={0} step="0.01" inputMode="decimal" className="text-right" />

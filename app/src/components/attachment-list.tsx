@@ -2,7 +2,7 @@
 import { FileText } from "lucide-react";
 import { fmtDate } from "@/lib/format";
 import { istDate } from "@/lib/quotations";
-import { fileSizeText, isImage, type AttachmentRow } from "@/lib/attachments";
+import { fileSizeText, isCad, isImage, type AttachmentRow } from "@/lib/attachments";
 import { ConfirmButton } from "@/components/patterns";
 
 /** `baseHref` + "/<fileId>" serves a file; `remove` is a server action taking FormData { id: ownerId, fileId }. */
@@ -24,7 +24,7 @@ export function AttachmentList({ files, baseHref, ownerId, remove, empty }: {
             </a>
             <div className="min-w-0 flex-1">
               <a href={href} target="_blank" rel="noopener" className="block truncate text-sm font-medium text-brand-700 hover:underline dark:text-brand-300">{f.name}</a>
-              <p className="text-caption text-ink-soft">{fileSizeText(f.size)} · {f.by ?? "Unknown"}, {fmtDate(istDate(f.createdAt))}</p>
+              <p className="text-caption text-ink-soft">{isCad(f.mime) ? "CAD drawing, downloads · " : ""}{fileSizeText(f.size)} · {f.by ?? "Unknown"}, {fmtDate(istDate(f.createdAt))}</p>
             </div>
             {remove && (
               <form action={remove}>

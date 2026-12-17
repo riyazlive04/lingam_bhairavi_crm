@@ -5,11 +5,14 @@ export const FILE_MAX_BYTES = 4 * 1024 * 1024;
 /** Photos are resized in the browser to this longest side before upload. */
 export const PHOTO_MAX_SIDE = 2000;
 export const FILE_ACCEPT = "application/pdf,image/jpeg,image/png,image/webp";
+/** Survey drawings and quote sketches also take AutoCAD files (served as downloads, never shown inline). */
+export const FILE_ACCEPT_CAD = `${FILE_ACCEPT},.dwg,.dxf`;
 
 /** A stored file without its bytes, for lists. */
 export type AttachmentRow = { id: number; name: string; mime: string; size: number; createdAt: Date; by: string | null };
 
 export type AttachmentMime = "application/pdf" | "image/jpeg" | "image/png" | "image/webp";
+export type CadMime = "application/acad" | "application/dxf";
 
 /** A message safe to show the user. */
 export class AttachmentError extends Error {}
@@ -26,12 +29,29 @@ export function sniffFile(b: Uint8Array): AttachmentMime | null {
   return null;
 }
 
-/** Size and type checks for an upload; returns the sniffed type or throws AttachmentError. */
-export function checkUpload(bytes: Uint8Array): AttachmentMime {
+/**
+ * AutoCAD drawings from their bytes. DWG starts with the version tag "AC10.." (AC1009 to AC1032).
+ * DXF is either the binary form ("AutoCAD Binary DXF") or text whose first group is "0" then "SECTION".
+ */
+export function sniffCad(b: Uint8Array): CadMime | null {
+  if (starts(b, ascii("AC10")) && b.length >= 6 && b.slice(4, 6).every((x) => x >= 0x30 && x <= 0x39)) return "application/acad";
+  if (starts(b, ascii("AutoCAD Binary DXF"))) return "application/dxf";
+  const head = new TextDecoder("latin1").decode(b.slice(0, 2048)).replace(/^\uFEFF/, "");
+  if (/^\s*(?:999\s*\r?\n[^\n]*\r?\n\s*)?0\s*\r?\n\s*SECTION\b/.test(head)) return "application/dxf";
+  return null;
+}
+
+export const isCad = (mime: string) => mime === "application/acad" || mime === "application/dxf";
+
+/**
+ * Size and type checks for an upload; returns the sniffed type or throws AttachmentError.
+ * `cad` lets DWG and DXF through (survey drawings and quote sketches only).
+ */
+export function checkUpload(bytes: Uint8Array, opts: { cad?: boolean } = {}): AttachmentMime | CadMime {
   if (bytes.length === 0) throw new AttachmentError("The file is empty.");
   if (bytes.length > FILE_MAX_BYTES) throw new AttachmentError("Over 4 MB. Use a smaller PDF, or send the pages as photos.");
-  const mime = sniffFile(bytes);
-  if (!mime) throw new AttachmentError("Only PDF, JPEG, PNG or WebP files can be added.");
+  const mime = sniffFile(bytes) ?? (opts.cad ? sniffCad(bytes) : null);
+  if (!mime) throw new AttachmentError(opts.cad ? "Only PDF, JPEG, PNG, WebP, DWG or DXF files can be added." : "Only PDF, JPEG, PNG or WebP files can be added.");
   return mime;
 }
 
@@ -46,7 +66,7 @@ export function fileSizeText(n: number): string {
   return `${(n / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-/** Content-Disposition for a stored file: images open in the tab, PDFs download. */
+/** Content-Disposition for a stored file: images open in the tab, PDFs and CAD files download. */
 function fileDisposition(name: string, mime: string): string {
   const fallback = name.replace(/[^\x20-\x7e]/g, "_").replace(/["\\]/g, "_");
   return `${isImage(mime) ? "inline" : "attachment"}; filename="${fallback}"; filename*=UTF-8''${encodeURIComponent(name)}`;

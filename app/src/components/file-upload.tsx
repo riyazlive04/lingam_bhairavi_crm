@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 import { useRefresh } from "@/components/use-refresh";
 import { Upload } from "lucide-react";
 import { Button } from "@/components/ui";
-import { FILE_ACCEPT, FILE_MAX_BYTES, PHOTO_MAX_SIDE } from "@/lib/attachments";
+import { FILE_ACCEPT, FILE_ACCEPT_CAD, FILE_MAX_BYTES, PHOTO_MAX_SIDE } from "@/lib/attachments";
 
 const RESIZABLE = ["image/jpeg", "image/png", "image/webp"];
 
@@ -30,9 +30,9 @@ async function shrinkPhoto(f: File): Promise<File> {
   }
 }
 
-/** `action` is a server action taking FormData { id, file } and returning { error? }. */
-export function FileUpload({ id, action, label, dataHelp }: {
-  id: number; action: (fd: FormData) => Promise<{ error?: string }>; label: string; dataHelp?: string;
+/** `action` is a server action taking FormData { id, file } and returning { error? }. `cad` also offers .dwg and .dxf. */
+export function FileUpload({ id, action, label, dataHelp, cad }: {
+  id: number; action: (fd: FormData) => Promise<{ error?: string }>; label: string; dataHelp?: string; cad?: boolean;
 }) {
   const refresh = useRefresh();
   const input = useRef<HTMLInputElement>(null);
@@ -65,7 +65,7 @@ export function FileUpload({ id, action, label, dataHelp }: {
 
   return (
     <div className="space-y-2">
-      <input ref={input} type="file" accept={FILE_ACCEPT} multiple hidden
+      <input ref={input} type="file" accept={cad ? FILE_ACCEPT_CAD : FILE_ACCEPT} multiple hidden
         onChange={(e) => { const fs = [...(e.target.files ?? [])]; e.target.value = ""; if (fs.length) void add(fs); }} />
       <Button type="button" variant="secondary" size="sm" disabled={busy != null} onClick={() => input.current?.click()} data-help={dataHelp}>
         <Upload className="icon-sm" aria-hidden /> {busy ? "Adding…" : label}

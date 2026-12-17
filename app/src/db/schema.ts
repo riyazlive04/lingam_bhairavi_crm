@@ -33,6 +33,8 @@ export const users = pgTable("users", {
   mustChangePassword: boolean("must_change_password").default(false).notNull(),
   /** v6: per-user access ticks that differ from the role defaults, { module: { read?: boolean, write?: boolean } } */
   access: jsonb("access").$type<Record<string, { read?: boolean; write?: boolean }>>(),
+  /** v6 site visits: systems this person handles (SYSTEMS keys), so the visit form can suggest the right engineer */
+  systems: jsonb("systems").$type<string[]>().default([]).notNull(),
   createdAt: ts(),
 }, (t) => [uniqueIndex("users_email_uq").on(t.email)]);
 
@@ -388,7 +390,22 @@ export const salesOrderLines = pgTable("sales_order_lines", {
   /** qty the customer sent back (sales returns). Net delivered = deliveredQty − returnedQty */
   returnedQty: doublePrecision("returned_qty").default(0).notNull(),
   remarks: text("remarks"),
+  /** v6 fitting: quantity fitted at site to date (latest fitting_entries row for this line) */
+  fittedQty: doublePrecision("fitted_qty").default(0).notNull(),
 });
+
+/** v6 fitting: one row each time the engineer updates the fitted quantity of an order line (the history). */
+export const fittingEntries = pgTable("fitting_entries", {
+  id: serial("id").primaryKey(),
+  projectId: integer("project_id").notNull(),
+  orderLineId: integer("order_line_id").notNull(),
+  /** fitted quantity to date after this entry (not the increment) */
+  qtyToDate: doublePrecision("qty_to_date").notNull(),
+  date: date("date").notNull(),
+  remarks: text("remarks"),
+  userId: integer("user_id"),
+  createdAt: ts(),
+}, (t) => [index("fitting_entries_line_idx").on(t.orderLineId), index("fitting_entries_project_idx").on(t.projectId)]);
 
 export const deliveries = pgTable("deliveries", {
   id: serial("id").primaryKey(),
@@ -1056,6 +1073,10 @@ export const siteSurveys = pgTable("site_surveys", {
   supply: varchar("supply", { length: 4 }),
   /** extra Form 3 style answers */
   answers: jsonb("answers").$type<Record<string, string | number | boolean>>().default({}).notNull(),
+  /** v6: site location from the engineer's phone ("Use my location") or a pasted map link */
+  geoLat: doublePrecision("geo_lat"),
+  geoLng: doublePrecision("geo_lng"),
+  mapLink: text("map_link"),
   /** computed recommendation snapshot */
   result: jsonb("result"),
   matchedRuleId: integer("matched_rule_id"),
@@ -1070,12 +1091,41 @@ export const siteSurveys = pgTable("site_surveys", {
   createdAt: ts(),
 }, (t) => [uniqueIndex("site_surveys_number_uq").on(t.number)]);
 
+/** v6: a site visit assigned to a site engineer from a lead, customer or project (REQ-092). */
+export const siteVisits = pgTable("site_visits", {
+  id: serial("id").primaryKey(),
+  leadId: integer("lead_id"),
+  customerId: integer("customer_id"),
+  projectId: integer("project_id"),
+  engineerId: integer("engineer_id").notNull(),
+  visitDate: date("visit_date").notNull(),
+  /** morning | afternoon | evening | any */
+  timeSlot: varchar("time_slot", { length: 12 }).default("any").notNull(),
+  /** SYSTEMS keys to look at */
+  systems: jsonb("systems").$type<string[]>().default([]).notNull(),
+  siteName: varchar("site_name", { length: 200 }).notNull(),
+  address: text("address"),
+  contactName: varchar("contact_name", { length: 120 }),
+  phone: varchar("phone", { length: 30 }),
+  mapLink: text("map_link"),
+  notes: text("notes"),
+  /** scheduled | visited | cancelled */
+  status: varchar("status", { length: 12 }).default("scheduled").notNull(),
+  /** what the engineer found, or why it was cancelled / moved */
+  outcome: text("outcome"),
+  surveyId: integer("survey_id"),
+  rescheduled: integer("rescheduled").default(0).notNull(),
+  visitedAt: timestamp("visited_at", { withTimezone: true }),
+  assignedBy: integer("assigned_by"),
+  createdAt: ts(),
+}, (t) => [index("site_visits_engineer_idx").on(t.engineerId, t.status, t.visitDate), index("site_visits_lead_idx").on(t.leadId)]);
+
 /** Drawings and site photos attached to a survey (v4). Bytes stay in Postgres; list queries must not select `data`. */
 export const surveyFiles = pgTable("survey_files", {
   id: serial("id").primaryKey(),
   surveyId: integer("survey_id").notNull(),
   name: varchar("name", { length: 160 }).notNull(),
-  /** sniffed from the bytes: application/pdf | image/jpeg | image/png | image/webp */
+  /** sniffed from the bytes: application/pdf | image/jpeg | image/png | image/webp (v6: also application/acad | application/dxf) */
   mime: varchar("mime", { length: 40 }).notNull(),
   size: integer("size").notNull(),
   data: bytea("data").notNull(),
@@ -1088,7 +1138,7 @@ export const quotationFiles = pgTable("quotation_files", {
   id: serial("id").primaryKey(),
   quotationId: integer("quotation_id").notNull().references(() => quotations.id, { onDelete: "cascade" }),
   name: varchar("name", { length: 160 }).notNull(),
-  /** sniffed from the bytes: application/pdf | image/jpeg | image/png | image/webp */
+  /** sniffed from the bytes: application/pdf | image/jpeg | image/png | image/webp (v6: also application/acad | application/dxf) */
   mime: varchar("mime", { length: 40 }).notNull(),
   size: integer("size").notNull(),
   data: bytea("data").notNull(),

@@ -20,7 +20,7 @@ export function listSurveyFiles(db: DB, surveyId: number): Promise<SurveyFileRow
 }
 
 export async function addSurveyFile(db: DB, userId: number, surveyId: number, fileName: string, bytes: Uint8Array): Promise<number> {
-  const mime = checkUpload(bytes);
+  const mime = checkUpload(bytes, { cad: true });
   const [s] = await db.select({ id: siteSurveys.id }).from(siteSurveys).where(eq(siteSurveys.id, surveyId));
   if (!s) throw new AttachmentError("Site survey not found.");
   const [{ n }] = await db.select({ n: count() }).from(surveyFiles).where(eq(surveyFiles.surveyId, surveyId));

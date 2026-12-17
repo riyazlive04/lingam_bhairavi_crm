@@ -18,6 +18,8 @@ import {
   followUpsDue, overdueReceivables, pendingDeliveryCounts, pendingDeliveryLines, pendingExpenses, refillsDueByCustomer, topAlerts,
 } from "@/lib/agents/queries";
 import { describeDue } from "@/lib/agents/rules";
+import { dueVisitsFor } from "@/app/(app)/site-visits/_lib/visits";
+import { mapsSearchFor, slotLabel } from "@/lib/site-visits";
 import { StartupDigestDialog, type DigestItem, type DigestSection } from "./startup-digest-dialog";
 
 const LIMIT = 6;
@@ -39,11 +41,13 @@ export async function StartupDigest({ user }: { user: SessionUser }) {
     const role = user.role;
     const showDeliveries = canRead(user, "orders") && ["admin", "sales", "store", "purchase"].includes(role);
     const showFollowUps = canRead(user, "followups");
-    const showRefills = canRead(user, "refills") && role !== "accounts";
+    // v6 (REQ-093): the site engineer's day is visits and BOQs, not refill reminders
+    const showRefills = canRead(user, "refills") && role !== "accounts" && role !== "engineer";
+    const showVisits = role === "engineer";
     const showReceivables = canRead(user, "billing");
     const showExpenses = canApproveExpenses(role);
 
-    const [lines, lineCounts, fus, refills, rcv, exps, alerts] = await Promise.all([
+    const [lines, lineCounts, fus, refills, rcv, exps, alerts, visits] = await Promise.all([
       showDeliveries ? pendingDeliveryLines(db, LIMIT) : Promise.resolve([]),
       showDeliveries ? pendingDeliveryCounts(db, today) : Promise.resolve(null),
       showFollowUps ? followUpsDue(db, today, LIMIT) : Promise.resolve([]),
@@ -51,9 +55,27 @@ export async function StartupDigest({ user }: { user: SessionUser }) {
       showReceivables ? overdueReceivables(db, today, LIMIT) : Promise.resolve([]),
       showExpenses ? pendingExpenses(db, LIMIT) : Promise.resolve([]),
       topAlerts(db, user, 5),
+      showVisits ? dueVisitsFor(db, user.id, today, LIMIT) : Promise.resolve([]),
     ]);
 
     const sections: DigestSection[] = [];
+    if (showVisits) {
+      sections.push({
+        key: "visits",
+        title: "Your site visits today and overdue",
+        href: "/site-visits",
+        items: visits.map((v): DigestItem => {
+          const map = v.mapLink ?? (v.address ? mapsSearchFor(v.address) : null);
+          return {
+            label: `${v.siteName} · ${slotLabel(v.timeSlot)}`,
+            sub: [v.visitDate < today ? describeDue(v.visitDate, today) : "Today", v.address, v.phone].filter(Boolean).join(" · "),
+            href: "/site-visits",
+            tone: v.visitDate < today ? "bad" : "warn",
+            ...(map ? { extra: { href: map, label: "Map" } } : {}),
+          };
+        }),
+      });
+    }
     if (showDeliveries) {
       sections.push({
         key: "deliveries",

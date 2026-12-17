@@ -87,12 +87,13 @@ export function LeadForm(p: {
               </div>
             ) : matches.length > 0 && (
               <div data-help="lead-form-customer-match" className="rounded-xl border border-info-line bg-info-soft p-3 text-sm text-info">
-                <p className="font-medium">This looks like an existing customer.</p>
+                <p className="font-medium">This phone or email belongs to an existing customer.</p>
+                <p className="text-caption text-ink-soft">Link the lead so the survey, quote and order go to the same customer.</p>
                 <ul className="mt-2 space-y-2">
                   {matches.map((c) => (
                     <li key={c.id} className="flex flex-wrap items-center gap-2">
                       <span className="min-w-0 flex-1 text-ink">{c.name}{c.city ? `, ${c.city}` : ""}<span className="text-ink-soft">{c.phone ? ` · ${c.phone}` : ""}</span></span>
-                      <Button type="button" variant="secondary" size="sm" onClick={() => setCustomerId(c.id)}><Link2 className="icon-sm" aria-hidden /> Link</Button>
+                      <Button type="button" variant="secondary" size="sm" onClick={() => setCustomerId(c.id)}><Link2 className="icon-sm" aria-hidden /> Link to this customer</Button>
                     </li>
                   ))}
                 </ul>

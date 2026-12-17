@@ -120,6 +120,13 @@
       "when": 1797466862538,
       "tag": "0016_v6_user_access",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1797468118849,
+      "tag": "0017_v6_quotes_and_visits",
+      "breakpoints": true
     }
   ]
 }

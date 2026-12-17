@@ -28,6 +28,8 @@ import {
 import { itemPricing } from "../quotations/_lib/data";
 import { SETTING_SETBACK, SETTING_TEMPLATES, getNbcSettings, loadRules } from "./_lib/data";
 import { addSurveyFile, deleteSurveyFile } from "./_lib/files";
+import { cleanMapLink, mapsLinkFor, parseLatLng } from "@/lib/site-visits";
+import { linkVisitSurvey } from "../site-visits/_lib/visits";
 import { AttachmentError } from "@/lib/attachments";
 import { aiReviewConfigured, reviewSurveyWithAI, surveyExtras } from "@/lib/ai-review";
 import { closeSurveyApprovalAlert, notifySurveyAwaitingApproval } from "./_lib/approval-alert";
@@ -104,6 +106,12 @@ const surveySchema = z.object({
   supply: z.union([z.enum(["LT", "HT"]), z.literal("")]).nullish().transform((v) => (v ? v : null)),
   notes: optText(4000),
   areaAsTold: optText(120),
+  // v6 (REQ-095): site location
+  geoLat: optText(20),
+  geoLng: optText(20),
+  mapLink: optText(500),
+  // v6 (REQ-092): survey started from a site visit
+  visitId: optId,
 });
 
 export async function saveSurvey(form: FormData) {
@@ -149,8 +157,11 @@ export async function saveSurvey(form: FormData) {
     if (p.notes) answers.notes = p.notes;
     if (p.areaAsTold) answers.areaAsTold = p.areaAsTold;
     const result = await computeFor(db, facts);
+    const geo = parseLatLng(p.geoLat, p.geoLng);
+    const mapLink = cleanMapLink(p.mapLink) ?? (geo ? mapsLinkFor(geo.lat, geo.lng) : null);
     const values = {
       customerId, leadId: p.leadId, projectName: p.projectName, siteAddress: p.siteAddress, state: p.state,
+      geoLat: geo?.lat ?? null, geoLng: geo?.lng ?? null, mapLink,
       groupCode: p.groupCode, subdivision, heightM: p.heightM, floorsAbove: p.floorsAbove, basements: p.basements ?? 0,
       plotAreaSqm: p.plotAreaSqm, builtUpAreaSqm: p.builtUpAreaSqm, rooms: p.rooms, setbacks, supply: p.supply, answers,
       result, matchedRuleId: result.ruleIds[0] ?? null,
@@ -171,6 +182,7 @@ export async function saveSurvey(form: FormData) {
       id = row.id;
       await audit(db, user.id, "create", "site_survey", id, { number, group: p.groupCode, subdivision, rule: result.ruleIds[0] ?? null });
     }
+    if (p.visitId && !p.id) await linkVisitSurvey(db, user.id, p.visitId, id);
     if (lead) {
       await db.update(leads).set({ siteSurveyId: id, ...(customerId && !lead.customerId ? { customerId } : {}) }).where(eq(leads.id, lead.id));
       revalidatePath("/leads");
@@ -182,7 +194,8 @@ export async function saveSurvey(form: FormData) {
   } catch (e) {
     // keep the lead link on a new survey so the retry still belongs to the enquiry
     const leadId = Number(form.get("leadId")) || 0;
-    target = withMsg(rawId ? `/site-surveys/${rawId}/edit` : leadId > 0 ? `/site-surveys/new?leadId=${leadId}` : "/site-surveys/new", "err", errMsg(e));
+    const visitId = Number(form.get("visitId")) || 0;
+    target = withMsg(rawId ? `/site-surveys/${rawId}/edit` : visitId > 0 ? `/site-surveys/new?visitId=${visitId}` : leadId > 0 ? `/site-surveys/new?leadId=${leadId}` : "/site-surveys/new", "err", errMsg(e));
   }
   redirect(target);
 }

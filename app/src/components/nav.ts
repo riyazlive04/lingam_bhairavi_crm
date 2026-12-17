@@ -4,7 +4,7 @@
  * database tables. Every item keeps its own RBAC module. Maintainer: Sirah Digital.
  */
 import {
-  LayoutDashboard, FileText, PhoneCall, ListChecks, Truck, FolderKanban, Receipt, ShoppingCart, Package,
+  MapPinned, LayoutDashboard, FileText, PhoneCall, ListChecks, Truck, FolderKanban, Receipt, ShoppingCart, Package,
   Building2, Users, Warehouse, FireExtinguisher, Wallet, Bot, Mail, Settings, Bell, LifeBuoy, Undo2,
   ClipboardList, Wrench, LineChart, FileSpreadsheet, HandCoins, Headset, Menu,
   Inbox, Ruler, Lightbulb, RefreshCw, ShieldCheck, ClipboardCheck,
@@ -25,6 +25,7 @@ export const NAV: NavGroup[] = [
   ] },
   { id: "sell", group: "Sell", items: [
     { href: "/leads", label: "Leads", icon: Inbox, module: "leads", keywords: "enquiry inquiry walk-in prospect pipeline" },
+    { href: "/site-visits", label: "Site visits", icon: MapPinned, module: "surveys", keywords: "my visits assign engineer schedule appointment" },
     { href: "/site-surveys", label: "Site survey & NBC", icon: Ruler, module: "surveys", keywords: "nbc national building code recommendation occupancy form 3" },
     { href: "/tech-boq", label: "Technical BOQs", icon: ClipboardCheck, module: "surveys", keywords: "spec to confirm engineer approval technical" },
     { href: "/quotations", label: "Quotations", icon: FileText, module: "quotations", keywords: "quote estimate offer approval" },

@@ -110,6 +110,8 @@ export type Form3Input = {
     heightM: number | null; floorsAbove: number | null; basements: number;
     builtUpAreaSqm: number | null; plotAreaSqm: number | null;
     answers: Record<string, unknown> | null;
+    /** v6 (REQ-095): location pinned at the site */
+    geoLat?: number | null; geoLng?: number | null;
   };
   customer?: { name: string; contactPerson: string | null; address: string | null; city: string | null; state: string | null } | null;
   lead?: { name: string; company: string | null; city: string | null } | null;
@@ -151,7 +153,8 @@ export function prefillForm3(input: Form3Input): Form3Values {
   const v = Object.fromEntries(FORM3_KEYS.map((k) => [k, ""])) as Form3Values;
 
   const place = s.siteAddress?.trim() || clean([c?.address, c?.city, c?.state]);
-  v.premises = clean([s.projectName, place]);
+  const gps = s.geoLat != null && s.geoLng != null ? `GPS ${s.geoLat.toFixed(6)}, ${s.geoLng.toFixed(6)}` : null;
+  v.premises = clean([s.projectName, place, gps]);
   v.firmName = c?.name?.trim() || l?.company?.trim() || l?.name?.trim() || "";
   v.ownerName = c?.contactPerson?.trim() || (l?.company ? l.name.trim() : "");
 

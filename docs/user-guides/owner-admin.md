@@ -199,6 +199,18 @@ Master BOQ lines came from the client's sheet as free text, so a quotation made 
 - **Make a new item from this line** adds the item with an ITM code. Add its price later on the item page.
 - Lines you leave alone stay as free text. Nothing is deleted.
 
+### Site visits
+Sales, Operations or you assign site visits from a lead, customer or project (**Site visits → Assign a site visit**). Set up once: **Settings & users → Users**, under each site engineer, open **Systems handled** and tick what they do. The assign form then suggests the right engineer. Every assignment, move, cancellation and visit is in the audit log. **Sell → Site visits** lists them all.
+
+### Fitting progress on a project
+After the order is won, the engineer records the fitted quantity on each order line (project, **Fitting** tab). You see the progress per line and overall, the last update and remarks. Over-fitting is flagged.
+
+### Engineer's home screen
+Site engineers no longer see refill tiles or refill alerts. You and Sales still do.
+
+### Location and CAD files on surveys
+The engineer can tap **Use my location** on the survey, so the survey and Form 3 carry the GPS point and a map link. Survey drawings and quote sketches now also take AutoCAD DWG and DXF files (up to 4 MB). They download when opened.
+
 ### Lost business report
 **Reports → Lost business** shows lost quotations and leads by reason (Price or cost, Delivery time, Competitor, Customer not interested, Project dropped, Other), by month and by salesperson, with the value lost. **Download Excel** gives the same figures. A lead that already had a quotation is counted once, through the quotation. Quotes lost before reason categories existed keep their note and count as Other.
 
