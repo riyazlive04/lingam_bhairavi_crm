@@ -19,7 +19,7 @@ const catLabel = (k: string) => EXPENSE_CATEGORIES[k as keyof typeof EXPENSE_CAT
 export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const user = await getSession();
   // a person who opens the link sees the normal sign-in or "not allowed" page, not a bare error
-  const to = (path: string) => Response.redirect(new URL(path, req.url), 303);
+  const to = (path: string) => new Response(null, { status: 303, headers: { Location: path } });
   if (!user) return to("/login");
   if (!canRead(user, "projects")) return to("/forbidden");
   const { id } = await params;

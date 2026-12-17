@@ -1,4 +1,5 @@
-import { NextResponse, type NextRequest } from "next/server";
+import { type NextRequest } from "next/server";
+import { seeOther } from "@/lib/see-other";
 import { eq, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { users } from "@/db/schema";
@@ -13,7 +14,7 @@ export async function POST(req: NextRequest) {
     const db = await getDb();
     await db.update(users).set({ sessionVersion: sql`${users.sessionVersion} + 1` }).where(eq(users.id, token.id));
   }
-  const res = NextResponse.redirect(new URL("/login", req.url), 303);
+  const res = seeOther("/login");
   res.cookies.delete(SESSION_COOKIE);
   res.cookies.delete("lbe_digest");
   return res;

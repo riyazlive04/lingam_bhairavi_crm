@@ -1,3 +1,4 @@
+import { seeOther } from "@/lib/see-other";
 import { NextResponse, type NextRequest } from "next/server";
 import bcrypt from "bcryptjs";
 import { eq } from "drizzle-orm";
@@ -60,7 +61,7 @@ export async function POST(req: NextRequest) {
   const parsed = Body.safeParse({ email: form.get("email"), password: form.get("password"), next: form.get("next") ?? undefined });
   // keep "next" so the user lands where they were going after a wrong password
   const nextPath = safeNext(typeof form.get("next") === "string" ? String(form.get("next")) : undefined, req.url);
-  const back = (msg: string) => NextResponse.redirect(new URL(`/login?err=${encodeURIComponent(msg)}${nextPath !== "/" ? `&next=${encodeURIComponent(nextPath)}` : ""}`, req.url), 303);
+  const back = (msg: string) => seeOther(`/login?err=${encodeURIComponent(msg)}${nextPath !== "/" ? `&next=${encodeURIComponent(nextPath)}` : ""}`);
   if (!parsed.success) return back("Enter a valid email and password");
   const { email, password } = parsed.data;
 
@@ -88,7 +89,7 @@ export async function POST(req: NextRequest) {
   await audit(db, u.id, "login", "user", u.id, { ip });
 
   // v6: first sign in (or after an admin reset) goes straight to Set your password
-  const res = NextResponse.redirect(new URL(mustChangePassword ? SET_PASSWORD_PATH : safeNext(parsed.data.next, req.url), req.url), 303);
+  const res = seeOther(mustChangePassword ? SET_PASSWORD_PATH : safeNext(parsed.data.next, req.url));
   res.cookies.set(SESSION_COOKIE, token, {
     httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/", maxAge: SESSION_TTL_SECONDS,
   });

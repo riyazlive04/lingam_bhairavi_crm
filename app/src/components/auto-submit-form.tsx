@@ -26,7 +26,8 @@ export function AutoSubmitForm({ action, searchName = "q", delay = 450, children
   const pathname = usePathname();
   const sp = useSearchParams();
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const key = [...sp.entries()].filter(([k]) => k !== searchName && k !== "page").map(([k, v]) => `${k}=${v}`).sort().join("&");
+  // empty values (an untouched select submits "type=") must not count, or the first search would remount the form
+  const key = [...sp.entries()].filter(([k, v]) => v !== "" && k !== searchName && k !== "page").map(([k, v]) => `${k}=${v}`).sort().join("&");
 
   const submitNow = (form: HTMLFormElement) => { clearTimeout(timer.current); form.requestSubmit(); };
   const isTyped = (el: EventTarget) => el instanceof HTMLInputElement && TYPED.has(el.type);
