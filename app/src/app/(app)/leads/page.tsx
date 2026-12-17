@@ -31,7 +31,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
   const user = await requireUser("leads");
   const sp = await searchParams;
   const db = await getDb();
-  const writable = canWrite(user.role, "leads");
+  const writable = canWrite(user, "leads");
   const today = todayIST();
   const view = activeTab(sp.tab, ["list", "pipeline"] as const);
 
@@ -155,7 +155,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
       primaryAction={writable && <LinkButton href="/leads/new" data-help="leads-new"><Plus className="icon-sm" aria-hidden /> New lead</LinkButton>}
       secondaryActions={<>
         {lostToVerify != null && <LinkButton variant="secondary" href="/leads/lost-review">Lost to verify{lostToVerify > 0 && <Badge tone="amber">{lostToVerify}</Badge>}</LinkButton>}
-        {canRead(user.role, "followups") && <LinkButton variant="secondary" href="/follow-ups">Quotation follow-ups</LinkButton>}
+        {canRead(user, "followups") && <LinkButton variant="secondary" href="/follow-ups">Quotation follow-ups</LinkButton>}
       </>}
       tabs={<Tabs label="Lead views" basePath="/leads" params={{ ...params, tab: undefined }} active={view} items={[
         { id: "list", label: "List", count: filtered.length },

@@ -8,7 +8,7 @@ import { ProjectForm } from "../_components/project-form";
 
 export default async function NewProjectPage({ searchParams }: { searchParams: Promise<{ customerId?: string; quotationId?: string; err?: string }> }) {
   const user = await requireUser("projects");
-  if (!canWrite(user.role, "projects")) redirect("/forbidden");
+  if (!canWrite(user, "projects")) redirect("/forbidden");
   const sp = await searchParams;
   const db = await getDb();
   return (

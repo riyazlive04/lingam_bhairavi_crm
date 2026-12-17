@@ -11,7 +11,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { CircleHelp, CornerDownLeft, PlayCircle, Search, type LucideIcon } from "lucide-react";
 import clsx from "clsx";
-import { canRead, type Module } from "@/lib/rbac";
+import { canRead, type AccessOverrides, type Module } from "@/lib/rbac";
 import type { Role } from "@/lib/constants";
 import { navFor, quickCreateFor } from "./nav";
 import { useHelp } from "./help/help-provider";
@@ -26,7 +26,8 @@ const SEARCHES: { module: Module; label: string; path: string }[] = [
   { module: "orders", label: "Orders", path: "/orders" },
 ];
 
-export function CommandPalette({ role, open, onClose }: { role: Role; open: boolean; onClose: () => void }) {
+export function CommandPalette({ role, access, open, onClose }: { role: Role; access?: AccessOverrides | null; open: boolean; onClose: () => void }) {
+  const who = useMemo(() => ({ role, access }), [role, access]);
   const router = useRouter();
   const [q, setQ] = useState("");
   const [active, setActive] = useState(0);
@@ -39,20 +40,20 @@ export function CommandPalette({ role, open, onClose }: { role: Role; open: bool
   const helpScreen = help?.screen ?? null;
 
   const pages = useMemo<Entry[]>(() => [
-    ...quickCreateFor(role).map((q) => ({
+    ...quickCreateFor(who).map((q) => ({
       id: "new:" + q.href + q.label, label: q.label, hint: "Create", href: q.href, icon: q.icon, keywords: `${q.label} new create add ${q.keywords ?? ""}`.toLowerCase(),
     })),
-    ...navFor(role).flatMap((g) => g.items.map((i) => ({
+    ...navFor(who).flatMap((g) => g.items.map((i) => ({
       id: "nav:" + i.href, label: i.label, hint: g.group, href: i.href, icon: i.icon, keywords: `${i.label} ${g.group} ${i.keywords ?? ""}`.toLowerCase(),
     }))),
-  ], [role]);
+  ], [who]);
 
   const term = q.trim();
   const entries = useMemo<Entry[]>(() => {
     const t = term.toLowerCase();
     const nav = t ? pages.filter((p) => t.split(/\s+/).every((w) => p.keywords.includes(w))) : pages;
     const searches: Entry[] = term
-      ? SEARCHES.filter((s) => canRead(role, s.module)).map((s) => ({
+      ? SEARCHES.filter((s) => canRead(who, s.module)).map((s) => ({
         id: "search:" + s.path, label: `Search ${s.label} for "${term}"`, hint: "Search", href: `${s.path}?q=${encodeURIComponent(term)}`, icon: Search, keywords: "",
       }))
       : [];
@@ -76,7 +77,7 @@ export function CommandPalette({ role, open, onClose }: { role: Role; open: bool
     }
     // With a search term, page matches first, then help answers, then record searches.
     return t ? [...nav, ...helpEntries, ...searches] : [...helpEntries, ...nav];
-  }, [term, pages, role, openHelp, helpData, helpScreen]);
+  }, [term, pages, role, who, openHelp, helpData, helpScreen]);
 
   useEffect(() => {
     if (!open) return;

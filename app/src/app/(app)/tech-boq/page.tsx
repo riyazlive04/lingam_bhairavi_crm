@@ -20,7 +20,7 @@ export const metadata = { title: "Technical BOQs" };
 /** Site engineer's BOQ list (no prices): approved surveys ready for a BOQ, then every open BOQ, the ones waiting for engineering first. */
 export default async function TechBoqListPage() {
   const user = await requireUser();
-  if (!canReadTechBoq(user.role)) redirect("/forbidden");
+  if (!canReadTechBoq(user)) redirect("/forbidden");
   const db = await getDb();
   const rows = await db
     .select({
@@ -34,7 +34,7 @@ export default async function TechBoqListPage() {
     .orderBy(sql`case when ${quotations.techBoqStatus} in ('pending','rejected') then 0 else 1 end`, desc(quotations.quoteDate), desc(quotations.id))
     .limit(200);
   // v6: the engineer creates the BOQ from an owner-approved survey
-  const canCreate = user.role === "engineer" || canWrite(user.role, "quotations");
+  const canCreate = user.role === "engineer" || canWrite(user, "quotations");
   const ready = canCreate
     ? await db.select({ id: siteSurveys.id, number: siteSurveys.number, projectName: siteSurveys.projectName, siteAddress: siteSurveys.siteAddress,
         // a survey started from a lead has no customer yet: show the lead's company (or name)

@@ -6,7 +6,7 @@ You see selling prices on quotations so you can talk to the customer. You never 
 
 ## Your first day
 
-1. Open the CRM and log in with the email and password your admin gave you.
+1. Open the CRM and log in with the email and password your admin gave you. The first time, the CRM asks you to set your own password before anything else.
 2. Open **Follow-ups**. The **Independent calls (day 1, 5, 15)** list at the top shows the calls due today, the late ones and the next 7 days.
 3. Open **Leads** and click **Lost to verify** to see the lost leads and quotations that still need your check.
 
@@ -28,3 +28,8 @@ When sales marks a lead or a quotation as lost, it waits for your check on **Lea
 ## 3. What you cannot do
 - See buying cost, markup %, margin or vendor rates.
 - Edit prices, discounts or quotation lines.
+
+## Quick help
+
+**How do I change my password?**
+Click your name at the bottom of the menu to open **My account**, enter your current password and the new one twice, then click **Change password**. Use at least 8 characters with letters and numbers. Any other device signed in to your account is signed out.

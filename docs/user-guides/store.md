@@ -6,7 +6,7 @@ The problem this solves: when a customer PO has 10 lines, 9 get delivered and on
 
 ## Your first day
 
-1. Open https://lingam.sirahagents.com and log in with the email and password your admin gave you.
+1. Open https://lingam.sirahagents.com and log in with the email and password your admin gave you. The first time, the CRM asks you to set your own password before anything else.
 2. Read the pop-up. It lists every PO line that hasn't been delivered yet.
 3. Open **Orders & delivery** and look at the pending lines. Click one order to see its lines and their status.
 4. Record your next real dispatch in the system, following section 1 below.
@@ -73,6 +73,9 @@ Goods sent back to a supplier are recorded from the purchase invoice with **Retu
 If a customer returns goods, that quantity counts as pending again on the order, so a replacement can be dispatched.
 
 ## Quick help
+
+**How do I change my password?**
+Click your name at the bottom of the menu to open **My account**, enter your current password and the new one twice, then click **Change password**. Use at least 8 characters with letters and numbers. Any other device signed in to your account is signed out.
 
 **I delivered something but it still shows as pending. Why?**
 The delivery probably hasn't been recorded, or the quantity entered was less than what was sent. Open the order in **Orders & delivery** and check the delivery entries.

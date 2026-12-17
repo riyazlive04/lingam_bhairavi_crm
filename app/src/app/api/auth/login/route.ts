@@ -4,7 +4,8 @@ import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db";
 import { users } from "@/db/schema";
-import { SESSION_COOKIE, SESSION_TTL_SECONDS, signSession } from "@/lib/session";
+import { SESSION_COOKIE, SESSION_TTL_SECONDS, SET_PASSWORD_PATH, isDemoEmail, signSession } from "@/lib/session";
+import { parseOverrides } from "@/lib/rbac";
 import { audit } from "@/lib/audit";
 import type { Role } from "@/lib/constants";
 
@@ -79,11 +80,15 @@ export async function POST(req: NextRequest) {
   }
   attempts.delete(key);
 
-  const token = await signSession({ id: u.id, name: u.name, email: u.email, role: u.role as Role }, u.sessionVersion);
+  const mustChangePassword = u.mustChangePassword && !isDemoEmail(u.email);
+  const token = await signSession(
+    { id: u.id, name: u.name, email: u.email, role: u.role as Role, access: parseOverrides(u.access), mustChangePassword }, u.sessionVersion,
+  );
   await db.update(users).set({ lastLoginAt: new Date() }).where(eq(users.id, u.id));
   await audit(db, u.id, "login", "user", u.id, { ip });
 
-  const res = NextResponse.redirect(new URL(safeNext(parsed.data.next, req.url), req.url), 303);
+  // v6: first sign in (or after an admin reset) goes straight to Set your password
+  const res = NextResponse.redirect(new URL(mustChangePassword ? SET_PASSWORD_PATH : safeNext(parsed.data.next, req.url), req.url), 303);
   res.cookies.set(SESSION_COOKIE, token, {
     httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/", maxAge: SESSION_TTL_SECONDS,
   });

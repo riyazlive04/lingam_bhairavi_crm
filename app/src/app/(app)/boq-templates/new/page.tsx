@@ -13,7 +13,7 @@ export const metadata = { title: "New BOQ template" };
 
 export default async function NewTemplatePage({ searchParams }: { searchParams: Promise<{ system?: string; err?: string }> }) {
   const user = await requireUser("boq");
-  if (!canWrite(user.role, "boq")) redirect("/forbidden");
+  if (!canWrite(user, "boq")) redirect("/forbidden");
   const db = await getDb();
   const sp = await searchParams;
   const items = await loadPickerItems(db);

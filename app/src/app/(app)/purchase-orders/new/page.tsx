@@ -15,7 +15,7 @@ export const metadata = { title: "New purchase order" };
 
 export default async function NewPurchaseOrderPage({ searchParams }: { searchParams: Promise<{ salesOrderId?: string; so?: string; vendor?: string; project?: string; lines?: string; err?: string }> }) {
   const user = await requireUser("purchaseOrders");
-  if (!canWrite(user.role, "purchaseOrders")) redirect("/forbidden");
+  if (!canWrite(user, "purchaseOrders")) redirect("/forbidden");
   const sp = await searchParams;
   const db = await getDb();
   const today = todayIST();
@@ -46,7 +46,7 @@ export default async function NewPurchaseOrderPage({ searchParams }: { searchPar
   }));
   const so = pre?.so;
   const soLabel = so ? data.salesOrders.find((s) => s.id === so.id) : null;
-  const ordersLink = so && canRead(user.role, "orders");
+  const ordersLink = so && canRead(user, "orders");
 
   return (
     <FormPage

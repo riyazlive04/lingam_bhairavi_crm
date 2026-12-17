@@ -33,8 +33,8 @@ export default async function EmailPage({ params, searchParams }: { params: Prom
   const [m] = await db.select().from(emailOutbox).where(eq(emailOutbox.id, emailId));
   if (!m) notFound();
   const link = entityLink(m.entityType, m.entityId);
-  const linkOk = link && (link.startsWith("/billing") ? canRead(user.role, "billing") : canRead(user.role, "orders"));
-  const canRetry = canWrite(user.role, "emails") && smtpConfigured() && (m.status === "failed" || m.status === "logged");
+  const linkOk = link && (link.startsWith("/billing") ? canRead(user, "billing") : canRead(user, "orders"));
+  const canRetry = canWrite(user, "emails") && smtpConfigured() && (m.status === "failed" || m.status === "logged");
 
   const related = linkOk && link
     ? <Link href={link} data-help="email-related" className="text-brand-700 hover:underline dark:text-brand-300">{m.entityType?.replace("_", " ")} #{m.entityId}</Link>

@@ -41,7 +41,7 @@ export default async function ContractPage({ params, searchParams }: { params: P
   if (!row) notFound();
   const c = row.c;
   const today = todayIST();
-  const acc = amcAccess(user.role);
+  const acc = amcAccess(user);
 
   const [visits, calls, renewedAs, renewalOf, engineerList, periodInvoices, unlinked] = await Promise.all([
     db.select({ v: amcVisits, engineerName: users.name }).from(amcVisits).leftJoin(users, eq(users.id, amcVisits.engineerId))

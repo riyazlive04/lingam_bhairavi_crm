@@ -10,7 +10,7 @@ import { createItem } from "../actions";
 
 export default async function NewItemPage({ searchParams }: { searchParams: Promise<{ err?: string }> }) {
   const user = await requireUser("items");
-  if (!canWrite(user.role, "items")) redirect("/forbidden");
+  if (!canWrite(user, "items")) redirect("/forbidden");
   const sp = await searchParams;
   const db = await getDb();
   const { groups, makes } = await itemLookups(db);

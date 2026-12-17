@@ -63,5 +63,9 @@ export const MIGRATIONS: { name: string; sql: string }[] = [
   {
     "name": "0015_v6_quotation_project.sql",
     "sql": "ALTER TABLE \"quotations\" ADD COLUMN \"project_id\" integer;"
+  },
+  {
+    "name": "0016_v6_user_access.sql",
+    "sql": "ALTER TABLE \"users\" ADD COLUMN \"must_change_password\" boolean DEFAULT false NOT NULL;--> statement-breakpoint\nALTER TABLE \"users\" ADD COLUMN \"access\" jsonb;"
   }
 ];

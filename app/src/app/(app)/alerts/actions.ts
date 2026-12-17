@@ -16,7 +16,7 @@ import type { SessionUser } from "@/lib/session";
 async function actor(): Promise<SessionUser> {
   const u = await getSession();
   if (!u) throw new Error("Not signed in");
-  if (!canRead(u.role, "agents")) throw new Error("You do not have permission for this action");
+  if (!canRead(u, "agents")) throw new Error("You do not have permission for this action");
   return u;
 }
 

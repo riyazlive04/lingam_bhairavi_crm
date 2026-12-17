@@ -97,8 +97,8 @@ export default async function QuotationDetailPage({ params, searchParams }: { pa
     };
   });
 
-  const writable = canWrite(user.role, "quotations");
-  const fuWritable = canWrite(user.role, "followups");
+  const writable = canWrite(user, "quotations");
+  const fuWritable = canWrite(user, "followups");
   // v5: cost, margin, markup and the estimate are for admin and accounts only (not sales, not purchase)
   const showCost = canSeeBuyingCost(user.role);
   // supplier names and purchase dates are for roles that buy (admin, accounts, purchase), not sales or operations
@@ -286,7 +286,7 @@ export default async function QuotationDetailPage({ params, searchParams }: { pa
       {cust?.email && <a href={`mailto:${cust.email}`} className={link}>{cust.email}</a>}
     </span>
   ) : null;
-  const customerHref = canRead(user.role, "customers") ? `/customers/${q.customerId}` : undefined;
+  const customerHref = canRead(user, "customers") ? `/customers/${q.customerId}` : undefined;
 
   return (
     <DetailPage
@@ -390,7 +390,7 @@ export default async function QuotationDetailPage({ params, searchParams }: { pa
     >
       {actionCard}
       {negCard && tab === "lines" && <NegotiationCard {...negCard} />}
-      <ShortfallCallout quotationId={q.id} role={user.role} />
+      <ShortfallCallout quotationId={q.id} role={user.role} who={user} />
 
       {tab === "lines" && (
         lines.length === 0 ? (
@@ -453,7 +453,7 @@ export default async function QuotationDetailPage({ params, searchParams }: { pa
               { label: "Project", value: q.projectName },
               { label: "Site location", value: q.siteLocation },
               { label: "System", value: q.system ? SYSTEMS[q.system as SystemKey] ?? q.system : "Mixed" },
-              { label: "BOQ template", value: tmpl ? (canRead(user.role, "boq") ? <Link href={`/boq-templates/${tmpl.id}`} className={link}>{tmpl.name}</Link> : tmpl.name) : "Blank" },
+              { label: "BOQ template", value: tmpl ? (canRead(user, "boq") ? <Link href={`/boq-templates/${tmpl.id}`} className={link}>{tmpl.name}</Link> : tmpl.name) : "Blank" },
               { label: "Quotation date", value: fmtDate(q.quoteDate) },
               { label: "Valid until", value: fmtDate(q.validUntil) },
               { label: "Prepared by", value: preparer?.name },
@@ -468,7 +468,7 @@ export default async function QuotationDetailPage({ params, searchParams }: { pa
             empty={relatedCount === 0 && "No sales order, project or other revision yet. Marking the quotation won creates the order."}>
             <KeyValueGrid columns={1} items={[
               ...(orders.length ? [{ label: "Sales order", value: <span className="flex flex-wrap gap-3">{orders.map((o) => <Link key={o.id} href={`/orders/${o.id}`} className={link}>{o.number}</Link>)}</span> }] : []),
-              ...(projs.length ? [{ label: "Project", value: <span className="flex flex-wrap gap-3">{projs.map((p) => canRead(user.role, "projects") ? <Link key={p.id} href={`/projects/${p.id}`} className={link}>{p.code} · {p.name}</Link> : <span key={p.id}>{p.code} · {p.name}</span>)}</span> }] : []),
+              ...(projs.length ? [{ label: "Project", value: <span className="flex flex-wrap gap-3">{projs.map((p) => canRead(user, "projects") ? <Link key={p.id} href={`/projects/${p.id}`} className={link}>{p.code} · {p.name}</Link> : <span key={p.id}>{p.code} · {p.name}</span>)}</span> }] : []),
               ...(family.length ? [{ label: "Other revisions", value: (
                 <span className="flex flex-wrap gap-x-4 gap-y-2">
                   {family.map((f) => <span key={f.id} className="inline-flex items-center gap-1.5"><Link href={`/quotations/${f.id}`} className={link}>{f.number}</Link><StatusPill status={f.status} /></span>)}
@@ -482,8 +482,8 @@ export default async function QuotationDetailPage({ params, searchParams }: { pa
 
       {tab === "documents" && (
         <div className="space-y-4">
-          <QuoteFilesPanel quotationId={id} canEdit={canWrite(user.role, "quotations")} canOpenSurvey={canRead(user.role, "surveys")} />
-          <OfferDocumentsTab q={q} lines={shownLines} role={user.role} />
+          <QuoteFilesPanel quotationId={id} canEdit={canWrite(user, "quotations")} canOpenSurvey={canRead(user, "surveys")} />
+          <OfferDocumentsTab q={q} lines={shownLines} role={user.role} who={user} />
         </div>
       )}
 

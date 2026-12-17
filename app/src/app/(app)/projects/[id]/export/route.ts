@@ -21,7 +21,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   // a person who opens the link sees the normal sign-in or "not allowed" page, not a bare error
   const to = (path: string) => Response.redirect(new URL(path, req.url), 303);
   if (!user) return to("/login");
-  if (!canRead(user.role, "projects")) return to("/forbidden");
+  if (!canRead(user, "projects")) return to("/forbidden");
   const { id } = await params;
   const pid = Number(id);
   if (!Number.isInteger(pid) || pid <= 0) return new Response("Not found", { status: 404 });

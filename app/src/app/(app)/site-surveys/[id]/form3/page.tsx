@@ -30,7 +30,7 @@ export default async function Form3Page({ params, searchParams }: { params: Prom
   if (!data) notFound();
   const { survey: s, values } = data;
   const empty = FORM3_KEYS.filter((k) => k !== "division" && !values[k].trim()).length;
-  const writable = canWrite(user.role, "surveys");
+  const writable = canWrite(user, "surveys");
 
   return (
     <>

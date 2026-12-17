@@ -47,7 +47,7 @@ export async function createCall(form: FormData) {
       contract = c;
     }
     let engineerId = d.engineerId ?? null;
-    if (engineerId && !amcAccess(user.role).manage && engineerId !== user.id) engineerId = null;
+    if (engineerId && !amcAccess(user).manage && engineerId !== user.id) engineerId = null;
     if (engineerId) await assertEngineer(db, engineerId);
     const raisedAt = new Date();
     const dueBy = serviceDueBy(raisedAt, contract?.responseHours);
@@ -78,7 +78,7 @@ async function loadCall(id: number) {
 
 /** Engineers work on calls assigned to them (or unassigned ones); owner and sales can act on any call. */
 function assertCanWork(user: SessionUser, call: { engineerId: number | null }) {
-  if (amcAccess(user.role).manage) return;
+  if (amcAccess(user).manage) return;
   if (call.engineerId != null && call.engineerId !== user.id) throw new UserError("This call is assigned to another engineer");
 }
 
@@ -92,8 +92,8 @@ export async function assignCall(form: FormData) {
     const call = await loadCall(id);
     if (call.status === "resolved" || call.status === "closed") throw new UserError("This call is already resolved");
     const engineerId = zOptId.parse(form.get("engineerId")) ?? null;
-    if (!amcAccess(user.role).manage && engineerId !== user.id) throw new UserError("You can only take a call yourself");
-    if (!amcAccess(user.role).manage) assertCanWork(user, call);
+    if (!amcAccess(user).manage && engineerId !== user.id) throw new UserError("You can only take a call yourself");
+    if (!amcAccess(user).manage) assertCanWork(user, call);
     if (engineerId) await assertEngineer(db, engineerId);
     const status = engineerId ? (call.status === "open" ? "assigned" : call.status) : "open";
     await db.update(serviceCalls).set({ engineerId, status }).where(eq(serviceCalls.id, id));
@@ -126,7 +126,7 @@ export async function updateCallStatus(form: FormData) {
     assertCanWork(user, call);
     const status = z.enum(["open", "assigned", "in_progress", "closed"]).parse(form.get("status"));
     if (!TRANSITIONS[call.status]?.includes(status)) throw new UserError(`A call that is ${call.status.replace("_", " ")} cannot move to ${status.replace("_", " ")}`);
-    if (status === "closed" && !amcAccess(user.role).manage) throw new UserError("Only the owner or sales can close a call");
+    if (status === "closed" && !amcAccess(user).manage) throw new UserError("Only the owner or sales can close a call");
     const patch: Partial<typeof serviceCalls.$inferInsert> = { status };
     // starting work on an unassigned call assigns it to the engineer who started it
     if (status === "in_progress" && !call.engineerId && user.role === "engineer") patch.engineerId = user.id;
@@ -180,7 +180,7 @@ export async function updateCharge(form: FormData) {
   const id = Number(form.get("id")) || 0;
   let target = `/service-calls/${id}`;
   try {
-    if (!amcAccess(user.role).manage) throw new UserError("Only the owner or sales can change charges");
+    if (!amcAccess(user).manage) throw new UserError("Only the owner or sales can change charges");
     const call = await loadCall(id);
     if (call.salesInvoiceId) throw new UserError("This call is already invoiced");
     const d = z.object({ chargeable: zBool, chargeAmount: zMoney }).parse({ chargeable: form.get("chargeable") ?? "", chargeAmount: form.get("chargeAmount") });

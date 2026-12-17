@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { SESSION_COOKIE, verifySession } from "@/lib/session";
+import { SESSION_COOKIE, SET_PASSWORD_PATH, isDemoEmail, verifySession } from "@/lib/session";
 import { canRead, moduleForPath } from "@/lib/rbac";
 
 /** Edge gate: unauthenticated → /login; role without module access → /forbidden. Pages also re-check server-side. */
@@ -11,8 +11,12 @@ export async function middleware(req: NextRequest) {
     if (pathname !== "/") url.searchParams.set("next", pathname + search);
     return NextResponse.redirect(url);
   }
+  // v6: a pending password change comes first (the token's flag; pages re-check the database)
+  if (user.mustChangePassword && !isDemoEmail(user.email) && pathname !== SET_PASSWORD_PATH && !pathname.startsWith("/api/")) {
+    return NextResponse.redirect(new URL(SET_PASSWORD_PATH, req.url));
+  }
   const m = moduleForPath(pathname);
-  if (m && !canRead(user.role, m)) return NextResponse.redirect(new URL("/forbidden", req.url));
+  if (m && !canRead(user, m)) return NextResponse.redirect(new URL("/forbidden", req.url));
   const res = NextResponse.next();
   res.headers.set("X-Frame-Options", "DENY");
   res.headers.set("X-Content-Type-Options", "nosniff");

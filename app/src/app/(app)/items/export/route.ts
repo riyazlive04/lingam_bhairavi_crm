@@ -14,7 +14,7 @@ export const dynamic = "force-dynamic";
 export async function GET(req: Request) {
   const user = await getSession();
   if (!user) return new Response("Not signed in", { status: 401 });
-  if (!canRead(user.role, "items")) return new Response("Forbidden", { status: 403 });
+  if (!canRead(user, "items")) return new Response("Forbidden", { status: 403 });
   const seeCost = canSeeVendorRates(user.role);
   // same rules as the items page: no selling rates for site engineers and store, markup % for admin and accounts only
   const seeSell = canSeeSellingValues(user.role);

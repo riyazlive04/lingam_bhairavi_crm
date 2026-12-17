@@ -14,7 +14,7 @@ export const metadata = { title: "Edit purchase invoice" };
 
 export default async function EditPurchasePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ err?: string }> }) {
   const user = await requireUser("purchases");
-  if (!canWrite(user.role, "purchases")) redirect("/forbidden");
+  if (!canWrite(user, "purchases")) redirect("/forbidden");
   const { id } = await params;
   const sp = await searchParams;
   const invoiceId = Number(id);

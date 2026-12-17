@@ -31,7 +31,7 @@ export default async function AmcPage({ searchParams }: { searchParams: Promise<
   const sp = await searchParams;
   const db = await getDb();
   const today = todayIST();
-  const acc = amcAccess(user.role);
+  const acc = amcAccess(user);
 
   const conds: SQL[] = [];
   const q = sp.q?.trim();

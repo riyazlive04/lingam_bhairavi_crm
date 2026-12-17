@@ -33,9 +33,9 @@ export default async function ItemAdvicePage({ params }: { params: Promise<{ id:
 
   const role = user.role;
   const seeCost = canSeeVendorRates(role);
-  const canPo = canWrite(role, "purchaseOrders");
-  const seeOrders = canRead(role, "orders");
-  const seeQuotes = canRead(role, "quotations");
+  const canPo = canWrite(user, "purchaseOrders");
+  const seeOrders = canRead(user, "orders");
+  const seeQuotes = canRead(user, "quotations");
   const today = todayIST();
 
   const [[sf], [cu], used, adviceMap, prices] = await Promise.all([
@@ -114,8 +114,8 @@ export default async function ItemAdvicePage({ params }: { params: Promise<{ id:
       primaryAction={canPo && buyQty > 0 ? <RaisePoButton advice={advice} itemId={id} qty={buyQty} dataHelp="advisor-item-raise-po" /> : undefined}
       secondaryActions={
         <>
-          {canRead(role, "stock") && <LinkButton variant="secondary" href={`/stock/${id}`}><Store className="icon-sm" aria-hidden /> Stock card</LinkButton>}
-          {canRead(role, "items") && <LinkButton variant="secondary" href={`/items/${id}`}>Item master</LinkButton>}
+          {canRead(user, "stock") && <LinkButton variant="secondary" href={`/stock/${id}`}><Store className="icon-sm" aria-hidden /> Stock card</LinkButton>}
+          {canRead(user, "items") && <LinkButton variant="secondary" href={`/items/${id}`}>Item master</LinkButton>}
         </>
       }
       notices={
@@ -170,7 +170,7 @@ export default async function ItemAdvicePage({ params }: { params: Promise<{ id:
               {sf!.incomingLines.map((p) => (
                 <li key={p.poLineId} className="flex justify-between gap-3">
                   <span className="min-w-0">
-                    {canRead(role, "purchaseOrders") ? <Link href={`/purchase-orders/${p.poId}`} className="text-brand-700 hover:underline dark:text-brand-300">{p.poNumber}</Link> : p.poNumber}
+                    {canRead(user, "purchaseOrders") ? <Link href={`/purchase-orders/${p.poId}`} className="text-brand-700 hover:underline dark:text-brand-300">{p.poNumber}</Link> : p.poNumber}
                     <span className="block text-caption text-ink-faint">{p.vendorName ?? "-"} · due {fmtDate(p.expectedDate)}{p.expectedDate && p.expectedDate < today ? " (late)" : ""}</span>
                   </span>
                   <span className="tabular-nums">{qty(p.qty)}</span>

@@ -25,7 +25,7 @@ export default async function AdvancesPage({ searchParams }: { searchParams: Pro
   const sp = await searchParams;
   const db = await getDb();
   const today = todayIST();
-  const write = canWrite(user.role, "billing");
+  const write = canWrite(user, "billing");
   const orderId = Number(sp.orderId) || undefined;
   const customerFilter = Number(sp.customerId) || undefined;
   const openOnly = sp.open === "1";
@@ -47,7 +47,7 @@ export default async function AdvancesPage({ searchParams }: { searchParams: Pro
   const shown = [...rows].reverse();
   const totalAmt = round2(rows.reduce((s, r) => s + r.amount, 0));
   const unused = round2(rows.reduce((s, r) => s + r.balance, 0));
-  const ordersLink = canRead(user.role, "orders");
+  const ordersLink = canRead(user, "orders");
   const half = order ? round2(Number(order.o.total) * 0.5) : undefined;
   const listHref = (open: boolean) => {
     const p = new URLSearchParams();

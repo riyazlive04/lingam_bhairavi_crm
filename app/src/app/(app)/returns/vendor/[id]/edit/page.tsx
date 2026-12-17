@@ -19,7 +19,7 @@ export default async function EditVendorReturnPage({ params, searchParams }: { p
   const sp = await searchParams;
   const returnId = Number(id);
   if (!Number.isInteger(returnId) || returnId <= 0) notFound();
-  if (!canWrite(user.role, "returns")) redirect(`/returns/vendor/${returnId}?err=` + encodeURIComponent("You do not have permission to change returns"));
+  if (!canWrite(user, "returns")) redirect(`/returns/vendor/${returnId}?err=` + encodeURIComponent("You do not have permission to change returns"));
   const db = await getDb();
   const [row] = await db.select({ r: purchaseReturns, vendorName: vendors.name, billNo: purchaseInvoices.invoiceNo, billDate: purchaseInvoices.invoiceDate })
     .from(purchaseReturns).innerJoin(vendors, eq(vendors.id, purchaseReturns.vendorId))

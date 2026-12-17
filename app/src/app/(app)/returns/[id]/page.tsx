@@ -38,9 +38,9 @@ export default async function CreditNotePage({ params, searchParams }: { params:
   if (!row) notFound();
   const { r } = row;
   const isDraft = r.status === "draft", isPosted = r.status === "posted";
-  const write = canWrite(user.role, "returns");
-  const billingWrite = canWrite(user.role, "billing");
-  const billingRead = canRead(user.role, "billing");
+  const write = canWrite(user, "returns");
+  const billingWrite = canWrite(user, "billing");
+  const billingRead = canRead(user, "billing");
   const showCost = canSeeVendorRates(user.role);
   // Store handles the goods: quantities and restock only, no credit values (prints carry prices, so no print either)
   const vals = canSeeSellingValues(user.role);
@@ -168,7 +168,7 @@ export default async function CreditNotePage({ params, searchParams }: { params:
           { label: "Customer", value: billingRead ? <Link className={link} href={`/billing/receivables/${r.customerId}`}>{row.customerName}</Link> : row.customerName },
           { label: "Return date", value: fmtDate(r.date) },
           { label: "Reason", value: reasonLabel(r.reason) },
-          { label: "Order", value: r.orderId && row.orderNo ? (canRead(user.role, "orders") ? <Link className={link} href={`/orders/${r.orderId}`}>{row.orderNo}</Link> : row.orderNo) : null },
+          { label: "Order", value: r.orderId && row.orderNo ? (canRead(user, "orders") ? <Link className={link} href={`/orders/${r.orderId}`}>{row.orderNo}</Link> : row.orderNo) : null },
           { label: "Original invoice", value: r.salesInvoiceId && row.invNo ? <>{billingRead ? <Link className={link} href={`/billing/invoices/${r.salesInvoiceId}`}>{row.invNo}</Link> : row.invNo} dated {fmtDate(row.invDate)}</> : null },
           { label: "Project", value: row.projectName },
           { label: "Notes", value: r.notes, wide: true },

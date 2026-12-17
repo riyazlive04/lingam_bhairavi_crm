@@ -234,7 +234,7 @@ export async function adjustCreditNoteAction(form: FormData) {
   const id = Number(form.get("returnId"));
   let target: string;
   try {
-    if (!canWrite(user.role, "billing")) throw new UserError("Only Accounts or the Owner can adjust a credit note against an invoice");
+    if (!canWrite(user, "billing")) throw new UserError("Only Accounts or the Owner can adjust a credit note against an invoice");
     const d = adjustSchema.parse(Object.fromEntries(form));
     const db = await getDb();
     const res = await db.transaction((tx) => adjustCreditNote(tx as Tx, d.returnId, d.invoiceId, d.amount));
@@ -381,7 +381,7 @@ export async function adjustDebitNoteAction(form: FormData) {
   const id = Number(form.get("returnId"));
   let target: string;
   try {
-    if (!canWrite(user.role, "billing") && !canWrite(user.role, "purchases")) throw new UserError("Only Accounts, Purchase or the Owner can adjust a debit note against a bill");
+    if (!canWrite(user, "billing") && !canWrite(user, "purchases")) throw new UserError("Only Accounts, Purchase or the Owner can adjust a debit note against a bill");
     const d = adjustDnSchema.parse(Object.fromEntries(form));
     const db = await getDb();
     const res = await db.transaction((tx) => adjustDebitNote(tx as Tx, d.returnId, d.purchaseInvoiceId, d.amount));

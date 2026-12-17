@@ -27,7 +27,7 @@ export default async function PurchaseOrdersPage({ searchParams }: { searchParam
   const rates = canSeeVendorRates(user.role);
   const sp = await searchParams;
   const db = await getDb();
-  const write = canWrite(user.role, "purchaseOrders");
+  const write = canWrite(user, "purchaseOrders");
   const today = todayIST();
 
   const status = sp.status === "open" || sp.status === "overdue" || isPoStatus(sp.status) ? sp.status : "";
@@ -86,8 +86,8 @@ export default async function PurchaseOrdersPage({ searchParams }: { searchParam
   const allN = byStatus.reduce((a, b) => a + Number(b.n), 0);
   const filters = { q: sp.q, status, vendor: sp.vendor, so: sp.so, project: sp.project };
   const href = (patch: Partial<typeof filters & { page: number }>) => "/purchase-orders" + qs({ ...filters, ...patch });
-  const showOrders = canRead(user.role, "orders");
-  const showProjects = canRead(user.role, "projects");
+  const showOrders = canRead(user, "orders");
+  const showProjects = canRead(user, "projects");
 
   const activeFilters = [sp.q?.trim(), sp.vendor, sp.project, sp.so].filter(Boolean).length;
   type Row = (typeof rows)[number];

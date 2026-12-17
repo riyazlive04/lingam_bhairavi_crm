@@ -49,7 +49,7 @@ export default async function TallyPage({ searchParams }: { searchParams: Promis
   const user = await requireUser("integrations");
   const sp = await searchParams;
   const tab = activeTab(sp.tab, TABS);
-  const write = canWrite(user.role, "integrations");
+  const write = canWrite(user, "integrations");
   const db = await getDb();
   const [cfg, runs, preview, agent, importState] = await Promise.all([loadTallyConfig(db), recentRuns(db, 20), latestPreview(db), loadAgentState(db), loadImportState(db)]);
   const isAgent = cfg.mode === "agent";

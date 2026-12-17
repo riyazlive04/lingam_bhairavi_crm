@@ -63,7 +63,7 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
     { contract: 0, cost: 0, invoiced: 0, received: 0, due: 0 },
   );
   const filtered = !!(q || sp.status || customerId || engineerId);
-  const writable = canWrite(user.role, "projects");
+  const writable = canWrite(user, "projects");
   const status = sp.status && (PROJECT_STATUSES as readonly string[]).includes(sp.status) ? sp.status : undefined;
   const qs = (patch: Partial<SP>) => {
     const p = new URLSearchParams();

@@ -29,6 +29,10 @@ export const users = pgTable("users", {
   lastLoginAt: timestamp("last_login_at", { withTimezone: true }),
   /** v6: bumped on sign out (and password change); tokens signed with an older version stop working */
   sessionVersion: integer("session_version").default(0).notNull(),
+  /** v6: true for new users and after an admin password reset; every page sends them to Set your password until done */
+  mustChangePassword: boolean("must_change_password").default(false).notNull(),
+  /** v6: per-user access ticks that differ from the role defaults, { module: { read?: boolean, write?: boolean } } */
+  access: jsonb("access").$type<Record<string, { read?: boolean; write?: boolean }>>(),
   createdAt: ts(),
 }, (t) => [uniqueIndex("users_email_uq").on(t.email)]);
 

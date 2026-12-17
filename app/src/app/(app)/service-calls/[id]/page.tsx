@@ -36,7 +36,7 @@ export default async function CallPage({ params, searchParams }: { params: Promi
     .limit(1);
   if (!row) notFound();
   const s = row.s;
-  const acc = amcAccess(user.role);
+  const acc = amcAccess(user);
   const now = new Date();
   const sla = slaState(s, now);
   const openish = s.status === "open" || s.status === "assigned" || s.status === "in_progress";

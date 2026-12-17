@@ -11,7 +11,7 @@ import { updateCustomer } from "../../actions";
 
 export default async function EditCustomerPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ err?: string }> }) {
   const user = await requireUser("customers");
-  if (!canWrite(user.role, "customers")) redirect("/forbidden");
+  if (!canWrite(user, "customers")) redirect("/forbidden");
   const { id } = await params;
   const sp = await searchParams;
   const customerId = Number(id);

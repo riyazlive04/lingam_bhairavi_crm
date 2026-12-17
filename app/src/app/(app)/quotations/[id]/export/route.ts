@@ -24,7 +24,7 @@ const RED = "FFB91C1C";
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   const user = await getSession();
   if (!user) return new Response("Not signed in", { status: 401 });
-  if (!canRead(user.role, "quotations")) return new Response("Forbidden", { status: 403 });
+  if (!canRead(user, "quotations")) return new Response("Forbidden", { status: 403 });
   const { id: idStr } = await params;
   const id = Number(idStr);
   if (!Number.isInteger(id) || id <= 0) return new Response("Not found", { status: 404 });

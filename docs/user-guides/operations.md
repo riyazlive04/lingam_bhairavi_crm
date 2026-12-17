@@ -6,7 +6,7 @@ Like sales, you see **selling prices only**. Buying cost, markup and margin are 
 
 ## Your first day
 
-1. Open the CRM and log in with the email and password your admin gave you.
+1. Open the CRM and log in with the email and password your admin gave you. The first time, the CRM asks you to set your own password before anything else.
 2. Open **Quotations** and look at the quotes that are sent or in negotiation.
 3. Open **Follow-ups** to see which customers are due a call today.
 4. Open **Leads** to see new enquiries and who owns them.
@@ -46,3 +46,8 @@ A quote under the owner's **No approval needed below** amount goes straight to t
 - Vendor rates on purchase orders and purchase history.
 
 If you need one of these figures, ask the owner or accounts.
+
+## Quick help
+
+**How do I change my password?**
+Click your name at the bottom of the menu to open **My account**, enter your current password and the new one twice, then click **Change password**. Use at least 8 characters with letters and numbers. Any other device signed in to your account is signed out.

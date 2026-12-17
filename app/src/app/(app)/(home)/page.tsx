@@ -164,24 +164,24 @@ export default async function Dashboard() {
   const money = canSeeSellingValues(role);
   const showMargin = canSeeBuyingCost(role); // v5: margin is owner/accounts only (operations and sales see selling values, never margin)
   const show = {
-    quotes: money && canRead(role, "quotations"),
-    followups: canRead(role, "followups"),
-    deliveries: canRead(role, "orders"),
-    receivables: canRead(role, "billing"),
-    payables: canRead(role, "purchases") && ["admin", "accounts", "purchase"].includes(role),
-    refills: canRead(role, "refills"),
-    projects: canRead(role, "projects"),
+    quotes: money && canRead(user, "quotations"),
+    followups: canRead(user, "followups"),
+    deliveries: canRead(user, "orders"),
+    receivables: canRead(user, "billing"),
+    payables: canRead(user, "purchases") && ["admin", "accounts", "purchase"].includes(role),
+    refills: canRead(user, "refills"),
+    projects: canRead(user, "projects"),
     stale: ["admin", "purchase", "sales"].includes(role),
     lowStock: ["admin", "purchase", "store"].includes(role),
     // invoiced figures are billing data: only roles that can read billing see the invoiced tile and the chart
-    chart: money && canRead(role, "quotations") && canRead(role, "billing"),
-    profit: money && canRead(role, "reports"),
+    chart: money && canRead(user, "quotations") && canRead(user, "billing"),
+    profit: money && canRead(user, "reports"),
     approval: role === "admin",
     amc: ["admin", "sales", "engineer"].includes(role),
     // v6 next actions: owner approves surveys, engineer builds and approves the BOQ, Sales and Operations price it
     surveyApprove: role === "admin",
     boqWork: role === "admin" || role === "engineer",
-    boqPrice: money && canWrite(role, "quotations"),
+    boqPrice: money && canWrite(user, "quotations"),
     surveyWatch: role === "sales" || role === "operations",
   };
   const none = Promise.resolve(null);
@@ -199,7 +199,7 @@ export default async function Dashboard() {
     topAlerts(db, user, 8),
     show.deliveries ? pendingDeliveryLines(db, 8) : Promise.resolve([]),
     show.refills ? refillsDueByCustomer(db, today, 10, 6) : Promise.resolve([]),
-    canRead(role, "quotations")
+    canRead(user, "quotations")
       ? db.select({ id: quotations.id, number: quotations.number, status: quotations.status, quoteDate: quotations.quoteDate, grandTotal: quotations.grandTotal, customer: customers.name })
         .from(quotations).innerJoin(customers, eq(customers.id, quotations.customerId)).where(quoteScope(user)).orderBy(desc(quotations.createdAt), desc(quotations.id)).limit(6)
       : Promise.resolve([]),
@@ -208,7 +208,7 @@ export default async function Dashboard() {
     show.approval ? approvalKpi(db) : none,
     show.amc ? amcKpi(db, today) : none,
   ]);
-  const sf = canRead(role, "surveys") || show.boqWork || show.boqPrice ? await surveyFlowKpis(db, user) : null;
+  const sf = canRead(user, "surveys") || show.boqWork || show.boqPrice ? await surveyFlowKpis(db, user) : null;
   const hoursSaved = n(saved[0]?.m) / 60;
   const firstName = user.name.split(" ")[0];
   const hourIST = Number(new Intl.DateTimeFormat("en-IN", { hour: "numeric", hour12: false, timeZone: "Asia/Kolkata" }).format(new Date()));
@@ -365,7 +365,7 @@ export default async function Dashboard() {
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
-            {canWrite(role, "quotations") && (
+            {canWrite(user, "quotations") && (
               <Link href="/quotations/new" data-help="home-new-quote" className={buttonClass("secondary", "lg", "border-transparent text-brand-700 dark:text-brand-300")}>
                 <Plus className="icon-sm" aria-hidden /> New quotation
               </Link>

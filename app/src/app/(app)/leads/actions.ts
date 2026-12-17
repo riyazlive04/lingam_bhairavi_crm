@@ -215,7 +215,7 @@ async function ensureCustomer(db: DB, user: SessionUser, lead: typeof leads.$inf
     const [c] = await db.select({ id: customers.id }).from(customers).where(eq(customers.id, lead.customerId)).limit(1);
     if (c) return { id: c.id, created: false };
   }
-  if (!canWrite(user.role, "customers")) throw new UserError("You cannot create customers. Ask the office to add this customer");
+  if (!canWrite(user, "customers")) throw new UserError("You cannot create customers. Ask the office to add this customer");
   const [c] = await db.insert(customers).values({
     name: (lead.company || lead.name).slice(0, 200),
     contactPerson: lead.company ? lead.name.slice(0, 120) : null,
@@ -276,7 +276,7 @@ export async function quoteFromLead(form: FormData) {
   const id = Number(form.get("id")) || 0;
   let target = `/leads/${id}`;
   try {
-    if (!canWrite(user.role, "quotations")) throw new UserError("You cannot create quotations");
+    if (!canWrite(user, "quotations")) throw new UserError("You cannot create quotations");
     const lead = await loadLead(db, id);
     if (lead.quotationId) throw new UserError("This lead already has a quotation. Open it from the journey card");
     const c = await ensureCustomer(db, user, lead);

@@ -56,10 +56,10 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
   const outstanding = inv.status === "cancelled" ? 0 : outstandingOf(inv.total, inv.paidAmount);
   const isOpen = (OPEN_INVOICE_STATUSES as readonly string[]).includes(inv.status);
   const od = isOpen ? daysBetween(inv.dueDate, today) : 0;
-  const write = canWrite(user.role, "billing");
-  const showEmails = canRead(user.role, "emails");
-  const returnsRead = canRead(user.role, "returns");
-  const returnsWrite = canWrite(user.role, "returns");
+  const write = canWrite(user, "billing");
+  const showEmails = canRead(user, "emails");
+  const returnsRead = canRead(user, "returns");
+  const returnsWrite = canWrite(user, "returns");
   const advances = write && isOpen ? await customerAdvances(db, { customerId: c.id, openOnly: true }) : [];
   const bestAdvance = advances.find((a) => a.orderId && a.orderId === inv.orderId) ?? advances.find((a) => a.projectId && a.projectId === inv.projectId) ?? advances[0];
   const lnk = "text-brand-700 hover:underline dark:text-brand-300";

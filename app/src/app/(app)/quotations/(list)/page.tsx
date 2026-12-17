@@ -34,7 +34,7 @@ export default async function QuotationsPage({ searchParams }: { searchParams: P
   const user = await requireUser("quotations");
   const db = await getDb();
   const sp = await searchParams;
-  const writable = canWrite(user.role, "quotations");
+  const writable = canWrite(user, "quotations");
   const today = todayIST();
 
   // filters (all except status → used for pipeline stats too)

@@ -36,7 +36,7 @@ export default async function EmailsPage({ searchParams }: { searchParams: Promi
   ]);
   const count = (s: string) => counts.find((c) => c.status === s)?.n ?? 0;
   const configured = smtpConfigured();
-  const write = canWrite(user.role, "emails");
+  const write = canWrite(user, "emails");
   const filtered = !!(q || status || agent);
   const qs = (patch: { status?: string; q?: string; agent?: string }) => {
     const p = new URLSearchParams();

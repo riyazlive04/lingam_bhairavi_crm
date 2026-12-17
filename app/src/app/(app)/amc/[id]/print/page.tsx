@@ -29,7 +29,7 @@ export default async function ContractPrintPage({ params }: { params: Promise<{ 
       .where(eq(amcVisits.contractId, cid)).orderBy(asc(amcVisits.scheduledDate), asc(amcVisits.id)),
     getCompany(db),
   ]);
-  const showMoney = amcAccess(user.role).money;
+  const showMoney = amcAccess(user).money;
   const periods = billingSchedule(c.startDate, c.endDate, Number(c.value), c.billingFrequency);
   const planned = visits.filter((v) => v.status !== "cancelled");
   const created = c.createdAt instanceof Date ? c.createdAt.toISOString().slice(0, 10) : String(c.createdAt).slice(0, 10);

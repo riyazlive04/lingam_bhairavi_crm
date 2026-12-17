@@ -7,8 +7,8 @@ import { eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { users } from "@/db/schema";
 import { ROLES, type Role } from "./constants";
-import { SESSION_COOKIE, verifySession, type SessionUser } from "./session";
-import { canRead, canWrite, type Module } from "./rbac";
+import { SESSION_COOKIE, SET_PASSWORD_PATH, isDemoEmail, verifySession, type SessionUser } from "./session";
+import { canRead, canWrite, parseOverrides, type Module } from "./rbac";
 
 /**
  * Re-validates the JWT subject against the database once per request (React `cache()` dedupes calls).
@@ -20,11 +20,18 @@ const loadActiveUser = cache(async (id: number, sv: number): Promise<SessionUser
   if (!Number.isInteger(id) || id <= 0) return null;
   const db = await getDb();
   const [u] = await db
-    .select({ id: users.id, name: users.name, email: users.email, role: users.role, active: users.active, sv: users.sessionVersion })
+    .select({
+      id: users.id, name: users.name, email: users.email, role: users.role, active: users.active, sv: users.sessionVersion,
+      access: users.access, mustChangePassword: users.mustChangePassword,
+    })
     .from(users).where(eq(users.id, id)).limit(1);
   // v6: a token from before the last sign out no longer works
   if (!u || !u.active || !(u.role in ROLES) || u.sv !== sv) return null;
-  return { id: u.id, name: u.name, email: u.email, role: u.role as Role };
+  return {
+    id: u.id, name: u.name, email: u.email, role: u.role as Role,
+    access: parseOverrides(u.access),
+    mustChangePassword: u.mustChangePassword && !isDemoEmail(u.email),
+  };
 });
 
 export async function getSession(): Promise<SessionUser | null> {
@@ -34,11 +41,12 @@ export async function getSession(): Promise<SessionUser | null> {
   return loadActiveUser(token.id, token.sv);
 }
 
-/** Call at the top of every page: redirects to /login or /forbidden. */
+/** Call at the top of every page: redirects to /login, Set your password (v6) or /forbidden. */
 export async function requireUser(module?: Module): Promise<SessionUser> {
   const u = await getSession();
   if (!u) redirect("/login");
-  if (module && !canRead(u.role, module)) redirect("/forbidden");
+  if (u.mustChangePassword) redirect(SET_PASSWORD_PATH);
+  if (module && !canRead(u, module)) redirect("/forbidden");
   return u;
 }
 
@@ -46,6 +54,7 @@ export async function requireUser(module?: Module): Promise<SessionUser> {
 export async function requireWrite(module: Module): Promise<SessionUser> {
   const u = await getSession();
   if (!u) throw new Error("Not signed in");
-  if (!canWrite(u.role, module)) throw new Error("You do not have permission for this action");
+  if (u.mustChangePassword) throw new Error("Set a new password first");
+  if (!canWrite(u, module)) throw new Error("You do not have permission for this action");
   return u;
 }

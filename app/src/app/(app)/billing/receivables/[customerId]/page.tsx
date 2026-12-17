@@ -44,9 +44,9 @@ export default async function CustomerLedgerPage({ params, searchParams }: {
     customerLedger(db, customerId, { from, to }), openSalesInvoices(db, { customerId, today }), getCompany(db),
     openCreditNotes(db, { customerId }), customerAdvances(db, { customerId, openOnly: true }),
   ]);
-  const returnsLink = canRead(user.role, "returns");
+  const returnsLink = canRead(user, "returns");
   const creditTotal = cns.reduce((s, c) => s + c.balance, 0) + advs.reduce((s, a) => s + a.balance, 0);
-  const write = canWrite(user.role, "billing");
+  const write = canWrite(user, "billing");
   const overdue = open.filter((o) => o.daysOverdue > 0).reduce((s, o) => s + o.outstanding, 0);
   const base = `/billing/receivables/${c.id}`;
 

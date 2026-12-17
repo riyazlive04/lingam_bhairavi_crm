@@ -21,7 +21,7 @@ export default async function BoqImportPage({ searchParams }: { searchParams: Pr
   const intro = "Upload the bill of quantities you received in Excel. We match each row to your items with the latest price and date, you check it, and a draft quotation is ready.";
   const back = { href: "/quotations", label: "Quotations" };
 
-  if (!canWrite(user.role, "quotations")) {
+  if (!canWrite(user, "quotations")) {
     return (
       <FormPage title="Import consultant BOQ" subtitle={intro} back={back}>
         <EmptyState title="Only sales and admin can import a BOQ" icon={FileSpreadsheet} action={<LinkButton href="/quotations" variant="secondary">Back to quotations</LinkButton>}>
@@ -61,7 +61,7 @@ export default async function BoqImportPage({ searchParams }: { searchParams: Pr
       defaultMarkup={pricing.defaultMarkupPct}
       gstPct={pricing.gstPct}
       today={todayIST()}
-      canTemplate={canWrite(user.role, "boq")}
+      canTemplate={canWrite(user, "boq")}
       initialCustomerId={initialCustomerId}
     />
   );

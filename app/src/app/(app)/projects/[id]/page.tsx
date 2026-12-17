@@ -45,12 +45,12 @@ export default async function ProjectSheetPage({ params, searchParams }: { param
   const { project: p, cost: c } = s;
   const acc = projectAccess(user, p);
   // only render links the viewer can open (avoid landing on /forbidden)
-  const canPurchases = canRead(user.role, "purchases"), canBilling = canRead(user.role, "billing"), canQuotes = canRead(user.role, "quotations");
-  const canReturns = canRead(user.role, "returns");
+  const canPurchases = canRead(user, "purchases"), canBilling = canRead(user, "billing"), canQuotes = canRead(user, "quotations");
+  const canReturns = canRead(user, "returns");
   const canOpenExpense = (ownerId: number | null) => canApproveExpenses(user.role) || ownerId === user.id;
   const remainingBudget = round(c.budget - c.actualCost);
   // v6: additional quotations raised for this project (extra items near closure)
-  const canAddQuote = canWrite(user.role, "quotations");
+  const canAddQuote = canWrite(user, "quotations");
   const extraQuotes = canQuotes
     ? await db.select({ id: quotations.id, number: quotations.number, status: quotations.status }).from(quotations).where(eq(quotations.projectId, pid)).orderBy(asc(quotations.id))
     : [];
@@ -345,7 +345,7 @@ export default async function ProjectSheetPage({ params, searchParams }: { param
               <ResponsiveTable flush rows={s.purchases} columns={purCols} rowKey={(pi) => pi.id} caption="Purchase invoices" />
             </SectionCard>
           )}
-          {acc.full && <LinkedPosCard role={user.role} projectId={p.id} hideWhenEmpty />}
+          {acc.full && <LinkedPosCard role={user.role} who={user} projectId={p.id} hideWhenEmpty />}
         </>
       )}
 

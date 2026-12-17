@@ -20,7 +20,7 @@ export default async function EditLeadPage({ params, searchParams }: { params: P
   const sp = await searchParams;
   const leadId = Number(id);
   if (!Number.isInteger(leadId) || leadId <= 0) notFound();
-  if (!canWrite(user.role, "leads")) {
+  if (!canWrite(user, "leads")) {
     return <EmptyState title="You can view leads but not edit them" action={<LinkButton href={`/leads/${leadId}`}>Back to the lead</LinkButton>} />;
   }
   const db = await getDb();

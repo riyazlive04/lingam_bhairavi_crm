@@ -34,7 +34,7 @@ export default async function VisitPage({ params, searchParams }: { params: Prom
   if (!row) notFound();
   const { v, c } = row;
   const today = todayIST();
-  const acc = amcAccess(user.role);
+  const acc = amcAccess(user);
   const [siblings, engineerList, [followUp]] = await Promise.all([
     db.select({ id: amcVisits.id }).from(amcVisits).where(eq(amcVisits.contractId, cid)).orderBy(asc(amcVisits.scheduledDate), asc(amcVisits.id)),
     db.select({ id: users.id, name: users.name }).from(users).where(and(eq(users.role, "engineer"), eq(users.active, true))).orderBy(asc(users.name)),

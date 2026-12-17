@@ -41,7 +41,7 @@ export default async function RefillRemindersPage({ searchParams }: { searchPara
       back={{ href: customerId ? `/refills?customerId=${customerId}` : "/refills", label: "Refill tracker" }}
       title="Refill reminder history"
       subtitle="Every reminder sent to customers before a refill or pressure test was due, and every overdue notice."
-      secondaryActions={canRead(user.role, "agents") && (
+      secondaryActions={canRead(user, "agents") && (
         <LinkButton variant="secondary" href="/agents" data-help="reminders-settings"><Settings2 className="icon-sm" aria-hidden /> Reminder days</LinkButton>
       )}
       notices={

@@ -10,7 +10,7 @@ export const metadata = { title: "New vendor" };
 
 export default async function NewVendorPage({ searchParams }: { searchParams: Promise<{ err?: string }> }) {
   const user = await requireUser("vendors");
-  if (!canWrite(user.role, "vendors")) redirect("/forbidden");
+  if (!canWrite(user, "vendors")) redirect("/forbidden");
   const sp = await searchParams;
   return (
     <FormPage width="narrow" title="New vendor" back={{ href: "/vendors", label: "Vendors" }}

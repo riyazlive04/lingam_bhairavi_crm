@@ -112,7 +112,7 @@ export default async function RefillsPage({ searchParams }: { searchParams: Prom
     bucket: refillBucket(r.nextDueDate, today),
     hptDue: !!r.hptDueDate && r.hptDueDate <= d30,
   }));
-  const writable = canWrite(user.role, "refills");
+  const writable = canWrite(user, "refills");
   const keep = (patch: Record<string, string | undefined>) => {
     const p = new URLSearchParams();
     const merged = { customerId: sp.customerId, type: sp.type, make: sp.make, q: sp.q, status: sp.status, bucket: sp.bucket, ...patch };

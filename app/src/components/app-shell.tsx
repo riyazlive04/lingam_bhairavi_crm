@@ -12,6 +12,7 @@ import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Bell, ChevronDown, ChevronRight, ExternalLink, LogOut, Menu, Moon, Plus, Search, Sun, X } from "lucide-react";
 import clsx from "clsx";
 import { ROLES, type Role } from "@/lib/constants";
+import type { AccessOverrides } from "@/lib/rbac";
 import { mobileTabsFor, navFor, navMatch, quickCreateFor } from "./nav";
 import { CommandPalette } from "./command-palette";
 import { RefreshOnFocus } from "./refresh-on-focus";
@@ -77,13 +78,13 @@ function ThemeToggle() {
   );
 }
 
-export function AppShell({ user, alertCount, demo, children }: { user: { id?: number; name: string; role: Role }; alertCount: number; demo: boolean; children: ReactNode }) {
+export function AppShell({ user, alertCount, demo, children }: { user: { id?: number; name: string; role: Role; access?: AccessOverrides | null }; alertCount: number; demo: boolean; children: ReactNode }) {
   const path = usePathname();
   const [open, setOpen] = useState(false);
   const [palette, setPalette] = useState(false);
-  const groups = navFor(user.role);
-  const quick = quickCreateFor(user.role);
-  const tabs = mobileTabsFor(user.role);
+  const groups = navFor(user);
+  const quick = quickCreateFor(user);
+  const tabs = mobileTabsFor(user);
   const { collapsed, toggle } = useCollapsedGroups();
   const current = navMatch(path);
   const isActive = (href: string) => current?.item.href === href;
@@ -180,10 +181,10 @@ export function AppShell({ user, alertCount, demo, children }: { user: { id?: nu
     <div className="border-t border-line p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
       <div className="flex items-center gap-3 rounded-xl px-2 py-2">
         <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-accent-100 text-sm font-semibold text-accent-600 dark:bg-accent-600/20 dark:text-accent-400" aria-hidden>{initials}</span>
-        <div className="min-w-0 flex-1 leading-tight">
+        <Link href="/account" title="My account: change your password" className="min-w-0 flex-1 rounded-md leading-tight hover:text-brand-700 dark:hover:text-brand-300">
           <div className="truncate text-sm font-semibold text-ink">{user.name}</div>
-          <div className="truncate text-xs text-ink-soft">{ROLES[user.role]}</div>
-        </div>
+          <div className="truncate text-xs text-ink-soft">{ROLES[user.role]} · My account</div>
+        </Link>
         <form action="/api/auth/logout" method="post">
           <button type="submit" aria-label="Sign out" title="Sign out" className="grid h-9 w-9 place-items-center rounded-lg text-ink-soft hover:bg-muted hover:text-ink">
             <LogOut className="h-[18px] w-[18px]" aria-hidden />
@@ -300,7 +301,7 @@ export function AppShell({ user, alertCount, demo, children }: { user: { id?: nu
         </ul>
       </nav>
 
-      <CommandPalette role={user.role} open={palette} onClose={() => setPalette(false)} />
+      <CommandPalette role={user.role} access={user.access} open={palette} onClose={() => setPalette(false)} />
       <RefreshOnFocus />
       {user.id != null && <WelcomeDialog userId={user.id} userName={user.name} role={user.role} />}
     </div>

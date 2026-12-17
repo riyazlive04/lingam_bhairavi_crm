@@ -25,7 +25,7 @@ export default async function ReturnsPage({ searchParams }: { searchParams: Prom
   const tab = sp.tab === "vendor" ? "vendor" : "customer";
   const q = sp.q?.trim().slice(0, 80);
   const status = (STATUSES as readonly string[]).includes(sp.status ?? "") ? sp.status : undefined;
-  const write = canWrite(user.role, "returns");
+  const write = canWrite(user, "returns");
   const money_ = tab === "vendor" ? canSeeVendorRates(user.role) : canSeeSellingValues(user.role);
   const db = await getDb();
   const filtered = !!(q || status);

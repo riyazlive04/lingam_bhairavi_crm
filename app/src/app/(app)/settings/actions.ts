@@ -9,6 +9,8 @@ import { settings, users } from "@/db/schema";
 import { requireWrite } from "@/lib/auth";
 import { audit } from "@/lib/audit";
 import { ROLES, type Role } from "@/lib/constants";
+import { zPassword } from "@/lib/password-rules";
+import { isDemoEmail } from "@/lib/session";
 import { APPROVAL_MODES, type ApprovalMode } from "@/lib/pricing";
 import { UserError, errMsg, flashUrl, isUniqueViolation, zId } from "../projects/_lib/forms";
 import { formatBankDetails, readSetting } from "./_lib/settings";
@@ -98,8 +100,6 @@ export async function savePricing(prev: SettingsFormState, form: FormData): Prom
 }
 
 // ---------------------------------------------------------------- users
-const zPassword = z.string().min(8, "Password must be at least 8 characters").max(200)
-  .refine((p) => /[A-Za-z]/.test(p) && /[0-9]/.test(p), "Password must contain letters and numbers");
 
 const NewUser = z.object({
   name: z.string().trim().min(2, "Name is required").max(120),
@@ -126,7 +126,11 @@ export async function createUser(form: FormData) {
     const passwordHash = await bcrypt.hash(d.password, 10);
     let row: { id: number };
     try {
-      [row] = await db.insert(users).values({ name: d.name, email: d.email, role: d.role, phone: d.phone ?? null, passwordHash, active: true }).returning({ id: users.id });
+      [row] = await db.insert(users).values({
+        name: d.name, email: d.email, role: d.role, phone: d.phone ?? null, passwordHash, active: true,
+        // v6: they set their own password at first sign in (demo logins keep the shared one)
+        mustChangePassword: !isDemoEmail(d.email),
+      }).returning({ id: users.id });
     } catch (e) {
       if (isUniqueViolation(e)) throw new UserError("A user with this email already exists");
       throw e;
@@ -152,10 +156,11 @@ export async function changeUserRole(form: FormData) {
     if (!u) throw new UserError("User not found");
     if (u.role !== role) {
       if (u.role === "admin" && u.active && (await activeAdminCount(db, id)) === 0) throw new UserError("At least one active admin is required");
-      await db.update(users).set({ role }).where(eq(users.id, id));
-      await audit(db, user.id, "update", "user", id, { role: [u.role, role] });
+      // v6: access ticks were relative to the old role, so the new role starts from its own defaults
+      await db.update(users).set({ role, access: null, sessionVersion: sql`${users.sessionVersion} + 1` }).where(eq(users.id, id));
+      await audit(db, user.id, "update", "user", id, { role: [u.role, role], ...(u.access ? { accessReset: true } : {}) });
     }
-    target = flashUrl("/settings/users", "ok", `${u.name} is now ${ROLES[role]} (applies immediately)`);
+    target = flashUrl("/settings/users", "ok", `${u.name} is now ${ROLES[role]}. They sign in again to pick it up`);
   } catch (e) {
     target = flashUrl("/settings/users", "err", errMsg(e));
   }
@@ -191,11 +196,15 @@ export async function resetPassword(form: FormData) {
   try {
     const id = zId.parse(form.get("id"));
     const password = zPassword.parse(form.get("password"));
-    const [u] = await db.select({ id: users.id, name: users.name }).from(users).where(eq(users.id, id)).limit(1);
+    const [u] = await db.select({ id: users.id, name: users.name, email: users.email }).from(users).where(eq(users.id, id)).limit(1);
     if (!u) throw new UserError("User not found");
-    await db.update(users).set({ passwordHash: await bcrypt.hash(password, 10), sessionVersion: sql`${users.sessionVersion} + 1` }).where(eq(users.id, id));
-    await audit(db, user.id, "update", "user", id, { passwordReset: true });
-    target = flashUrl("/settings/users", "ok", `Password reset for ${u.name}`);
+    // v6: after a reset they must pick their own password at next sign in (not for demo logins or your own account)
+    const force = id !== user.id && !isDemoEmail(u.email);
+    await db.update(users).set({
+      passwordHash: await bcrypt.hash(password, 10), sessionVersion: sql`${users.sessionVersion} + 1`, mustChangePassword: force,
+    }).where(eq(users.id, id));
+    await audit(db, user.id, "update", "user", id, { passwordReset: true, mustChangePassword: force });
+    target = flashUrl("/settings/users", "ok", force ? `Password reset for ${u.name}. They will set their own at next sign in` : `Password reset for ${u.name}`);
   } catch (e) {
     target = flashUrl("/settings/users", "err", errMsg(e));
   }

@@ -23,7 +23,7 @@ type Col = { header: string; width?: number; fmt?: "inr" | "pct" | "qty" };
 export async function GET(req: Request) {
   const user = await getSession();
   if (!user) return new Response("Not signed in", { status: 401 });
-  if (!canRead(user.role, "reports") || !canSeeBuyingCost(user.role)) return new Response("Forbidden", { status: 403 });
+  if (!canRead(user, "reports") || !canSeeBuyingCost(user.role)) return new Response("Forbidden", { status: 403 });
 
   const url = new URL(req.url);
   const sp = Object.fromEntries(url.searchParams.entries()) as ReportSP;

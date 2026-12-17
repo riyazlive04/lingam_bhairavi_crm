@@ -129,7 +129,7 @@ export async function createFromBoq(_prev: CreateState, form: FormData): Promise
     const lines = p.lines.filter((l) => l.description.length > 0);
     const wantTemplate = p.intent === "template" || p.saveTemplate;
     if (wantTemplate && !p.templateName) return { status: "error", message: "Give the BOQ template a name." };
-    if (wantTemplate && !canWrite(user.role, "boq")) return { status: "error", message: "You do not have permission to save BOQ templates." };
+    if (wantTemplate && !canWrite(user, "boq")) return { status: "error", message: "You do not have permission to save BOQ templates." };
 
     const db = await getDb();
     const [cust] = await db.select({ id: customers.id }).from(customers).where(eq(customers.id, p.customerId));

@@ -101,7 +101,7 @@ export default async function CustomerDetailPage({ params, searchParams }: { par
   const plain = <T,>(cols: Column<T>[]) => (vals ? cols : cols.filter((col) => !["total", "value"].includes(col.key)));
 
   const L = (mod: Parameters<typeof canRead>[1], href: string, text: string, stretch = false) =>
-    canRead(r, mod) ? <Link href={href} className={cx(linkCls, stretch && "rt-stretch")}>{text}</Link> : <span className="font-medium">{text}</span>;
+    canRead(user, mod) ? <Link href={href} className={cx(linkCls, stretch && "rt-stretch")}>{text}</Link> : <span className="font-medium">{text}</span>;
 
   // ------------------------------------------------------------------ table columns
   type Q = (typeof quotes)[number];
@@ -186,8 +186,8 @@ export default async function CustomerDetailPage({ params, searchParams }: { par
     },
   ];
 
-  const quoteWrite = canWrite(r, "quotations");
-  const custWrite = canWrite(r, "customers");
+  const quoteWrite = canWrite(user, "quotations");
+  const custWrite = canWrite(user, "customers");
   const typeLabel = CUSTOMER_TYPES[c.type as keyof typeof CUSTOMER_TYPES] ?? c.type;
 
   return (
@@ -290,7 +290,7 @@ export default async function CustomerDetailPage({ params, searchParams }: { par
 
       {tab === "assets" && (
         <SectionCard title="Extinguishers" count={assets.length} flush
-          actions={canWrite(r, "refills") && <LinkButton href={`/refills?customerId=${c.id}`} variant="secondary" size="sm">Open refill tracker</LinkButton>}
+          actions={canWrite(user, "refills") && <LinkButton href={`/refills?customerId=${c.id}`} variant="secondary" size="sm">Open refill tracker</LinkButton>}
           empty={assets.length === 0 && "No extinguishers tracked yet. Add them in the refill tracker to get due date reminders."}>
           <ResponsiveTable flush rows={assets} columns={assetCols} rowKey={(a) => a.id} caption="Extinguishers" />
         </SectionCard>

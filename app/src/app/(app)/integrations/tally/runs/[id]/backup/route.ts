@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   const user = await getSession();
   if (!user) return new Response("Not signed in", { status: 401 });
-  if (!canRead(user.role, "integrations")) return new Response("Forbidden", { status: 403 });
+  if (!canRead(user, "integrations")) return new Response("Forbidden", { status: 403 });
   const id = Number((await params).id);
   if (!Number.isInteger(id) || id <= 0) return new Response("Not found", { status: 404 });
   const db = await getDb();

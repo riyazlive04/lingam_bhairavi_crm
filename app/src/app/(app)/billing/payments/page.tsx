@@ -52,7 +52,7 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Pro
     .limit(500);
   const totIn = round2(rows.filter((r) => r.p.direction === "in").reduce((s, r) => s + Number(r.p.amount), 0));
   const totOut = round2(rows.filter((r) => r.p.direction === "out").reduce((s, r) => s + Number(r.p.amount), 0));
-  const write = canWrite(user.role, "billing");
+  const write = canWrite(user, "billing");
   const openPI = write ? await openPurchaseInvoices(db, { today }) : [];
   const filtered = !!(direction || mode || from || to || gst);
   const qs = (patch: Record<string, string | undefined>) => {

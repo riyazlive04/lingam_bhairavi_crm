@@ -31,7 +31,7 @@ export default async function TemplateDetailPage({ params, searchParams }: { par
   const itemMap = new Map(itemRows.map((i) => [i.id, i]));
   const pricing = await getPricingSettings(db);
   const [{ used }] = await db.select({ used: count() }).from(quotations).where(eq(quotations.templateId, id));
-  const writable = canWrite(user.role, "boq");
+  const writable = canWrite(user, "boq");
   const showCost = canSeeBuyingCost(user.role);
   const unlinked = lines.filter((l) => l.itemId == null).length;
 
@@ -70,7 +70,7 @@ export default async function TemplateDetailPage({ params, searchParams }: { par
         <MetaChip label="Lines">{lines.length}</MetaChip>
         <MetaChip label="Used in">{Number(used)} quotation{Number(used) === 1 ? "" : "s"}</MetaChip>
       </>}
-      primaryAction={canWrite(user.role, "quotations") && <LinkButton href={`/quotations/new?templateId=${t.id}`} data-help="boq-new-quote"><FileText className="icon-sm" aria-hidden /> New quotation</LinkButton>}
+      primaryAction={canWrite(user, "quotations") && <LinkButton href={`/quotations/new?templateId=${t.id}`} data-help="boq-new-quote"><FileText className="icon-sm" aria-hidden /> New quotation</LinkButton>}
       secondaryActions={writable && <>
         <LinkButton href={`/boq-templates/${t.id}/edit`} variant="secondary" data-help="boq-edit"><Pencil className="icon-sm" aria-hidden /> Edit template</LinkButton>
         <form action={duplicateTemplate}>

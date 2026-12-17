@@ -33,8 +33,8 @@ export default async function FollowUpsPage({ searchParams }: { searchParams: Pr
   const in7 = addDays(today, 7);
   const monthStart = today.slice(0, 8) + "01";
   const monthStartTs = new Date(`${monthStart}T00:00:00+05:30`);
-  const writable = canWrite(user.role, "followups");
-  const quoteWritable = canWrite(user.role, "quotations");
+  const writable = canWrite(user, "followups");
+  const quoteWritable = canWrite(user, "quotations");
   const spId = sp.sp === "me" ? user.id : sp.sp && /^\d+$/.test(sp.sp) ? Number(sp.sp) : null;
 
   const conds: SQL[] = [inArray(quotations.status, ["sent", "negotiation"])];

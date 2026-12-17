@@ -12,7 +12,7 @@ import { updateItem } from "../../actions";
 
 export default async function EditItemPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ err?: string }> }) {
   const user = await requireUser("items");
-  if (!canWrite(user.role, "items")) redirect("/forbidden");
+  if (!canWrite(user, "items")) redirect("/forbidden");
   const { id } = await params;
   const sp = await searchParams;
   const itemId = Number(id);

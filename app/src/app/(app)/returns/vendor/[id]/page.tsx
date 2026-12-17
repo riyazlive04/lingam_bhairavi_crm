@@ -34,8 +34,8 @@ export default async function DebitNotePage({ params, searchParams }: { params: 
   if (!row) notFound();
   const { r } = row;
   const isDraft = r.status === "draft", isPosted = r.status === "posted";
-  const write = canWrite(user.role, "returns");
-  const canAdjust = write && (canWrite(user.role, "billing") || canWrite(user.role, "purchases"));
+  const write = canWrite(user, "returns");
+  const canAdjust = write && (canWrite(user, "billing") || canWrite(user, "purchases"));
   const balance = isPosted ? noteBalance(r.total, r.adjustedAmount) : 0;
   // Debit note values are what we paid the vendor: Owner, Accounts and Purchase only (Store, Sales, Operations see quantities)
   const rates = canSeeVendorRates(user.role);
@@ -49,7 +49,7 @@ export default async function DebitNotePage({ params, searchParams }: { params: 
   ]);
   const preferred = open.find((o) => o.id === r.purchaseInvoiceId) ?? open[0];
   const billLink = r.purchaseInvoiceId && row.billNo
-    ? (canRead(user.role, "purchases") ? <Link className={link} href={`/purchases/${r.purchaseInvoiceId}`}>{row.billNo}</Link> : row.billNo) : null;
+    ? (canRead(user, "purchases") ? <Link className={link} href={`/purchases/${r.purchaseInvoiceId}`}>{row.billNo}</Link> : row.billNo) : null;
 
   type Line = (typeof lines)[number];
   const allLineCols: Column<Line>[] = [

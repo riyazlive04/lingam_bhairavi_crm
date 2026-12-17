@@ -7,7 +7,7 @@ import Link from "@/components/link";
 import { PackageX } from "lucide-react";
 import { getDb } from "@/db";
 import type { Role } from "@/lib/constants";
-import { canRead, canWrite } from "@/lib/rbac";
+import { canRead, canWrite, type Who } from "@/lib/rbac";
 import { qty } from "@/lib/format";
 import { describeOrderLine, describeQuoteLine, orderShortfall, poPrefillHref, quotationShortfall, vendorAdvice, type VendorAdvice } from "@/lib/advisor";
 import { LinkButton } from "@/components/ui";
@@ -15,8 +15,8 @@ import { Callout } from "@/components/patterns";
 
 type Row = { key: string; itemId: number; text: string; short: number };
 
-export async function ShortfallCallout({ orderId, quotationId, role }: { orderId?: number; quotationId?: number; role: Role }) {
-  if (!canRead(role, "advisor") || (!orderId && !quotationId)) return null;
+export async function ShortfallCallout({ orderId, quotationId, role, who }: { orderId?: number; quotationId?: number; role: Role; who?: Who }) {
+  if (!canRead(who ?? role, "advisor") || (!orderId && !quotationId)) return null;
   const db = await getDb();
   let rows: Row[] = [];
   try {
@@ -34,7 +34,7 @@ export async function ShortfallCallout({ orderId, quotationId, role }: { orderId
   }
   if (!rows.length) return null;
 
-  const canPo = canWrite(role, "purchaseOrders");
+  const canPo = canWrite(who ?? role, "purchaseOrders");
   const advice = canPo ? await vendorAdvice(db, rows.map((r) => r.itemId), { showCost: false }) : new Map<number, VendorAdvice>();
   const n = rows.length;
   const title = orderId

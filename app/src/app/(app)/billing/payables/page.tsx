@@ -23,8 +23,8 @@ export default async function PayablesPage({ searchParams }: { searchParams: Pro
   const vendorId = Number(sp.vendor) || undefined;
   const [rows, docs] = await Promise.all([vendorOutstanding(db, today), openPurchaseInvoices(db, { vendorId, today })]);
   const t = sumAgeing(rows);
-  const write = canWrite(user.role, "billing");
-  const purchasesLink = canRead(user.role, "purchases");
+  const write = canWrite(user, "billing");
+  const purchasesLink = canRead(user, "purchases");
   const vendorName = vendorId ? rows.find((r) => r.partyId === vendorId)?.name : undefined;
   const back = vendorId ? `/billing/payables?vendor=${vendorId}` : "/billing/payables";
   // The bill picked with "Pay" (shown in a full-width form above the bills table).

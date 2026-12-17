@@ -18,7 +18,7 @@ export default async function NewOrderPage({ searchParams }: { searchParams: Pro
   const user = await requireUser("orders");
   // Store can write orders (deliveries, line updates) but only Sales and the Owner create them (actions.ts assertCommercial).
   // Keep Store off this page too: it lists won quotation values and item selling rates.
-  if (!canWrite(user.role, "orders") || !canCreateOrders(user.role)) redirect("/orders?err=" + encodeURIComponent("Only Sales or the Owner can create orders"));
+  if (!canWrite(user, "orders") || !canCreateOrders(user.role)) redirect("/orders?err=" + encodeURIComponent("Only Sales or the Owner can create orders"));
   const sp = await searchParams;
   const db = await getDb();
   const today = todayIST();
