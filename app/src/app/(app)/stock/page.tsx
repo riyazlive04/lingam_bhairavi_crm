@@ -30,8 +30,7 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
   const sp = await searchParams;
   const db = await getDb();
   const seeCost = canSeeVendorRates(user.role);
-  const write = canWrite(user.role, "stock");
-  const role = user.role;
+  const write = canWrite(user, "stock");
   const view = sp.view === "allocations" ? "allocations" : "onhand";
   const system = sp.system && sp.system in SYSTEMS ? sp.system : "";
 
@@ -109,9 +108,9 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
       { key: "for", header: "Reserved for", className: "whitespace-normal",
         cell: ({ a, customerName, orderNo, projectCode }) => (
           <div className="relative z-[1]">
-            {customerName && <div>{canRead(role, "customers") ? <Link href={`/customers/${a.customerId}`} className="hover:underline">{customerName}</Link> : customerName}</div>}
-            {orderNo && <div className="text-caption">Order {canRead(role, "orders") ? <Link href={`/orders/${a.orderId}`} className="hover:underline">{orderNo}</Link> : orderNo}</div>}
-            {projectCode && <div className="text-caption">Project {canRead(role, "projects") ? <Link href={`/projects/${a.projectId}`} className="hover:underline">{projectCode}</Link> : projectCode}</div>}
+            {customerName && <div>{canRead(user, "customers") ? <Link href={`/customers/${a.customerId}`} className="hover:underline">{customerName}</Link> : customerName}</div>}
+            {orderNo && <div className="text-caption">Order {canRead(user, "orders") ? <Link href={`/orders/${a.orderId}`} className="hover:underline">{orderNo}</Link> : orderNo}</div>}
+            {projectCode && <div className="text-caption">Project {canRead(user, "projects") ? <Link href={`/projects/${a.projectId}`} className="hover:underline">{projectCode}</Link> : projectCode}</div>}
             {!customerName && !orderNo && !projectCode && "-"}
           </div>
         ) },

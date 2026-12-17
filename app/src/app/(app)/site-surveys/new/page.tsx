@@ -18,7 +18,7 @@ const posInt = (v: string | undefined) => (v && /^\d+$/.test(v) && Number(v) > 0
 
 export default async function NewSurveyPage({ searchParams }: { searchParams: Promise<{ leadId?: string; customerId?: string; err?: string }> }) {
   const user = await requireUser("surveys");
-  if (!canWrite(user.role, "surveys")) redirect("/forbidden");
+  if (!canWrite(user, "surveys")) redirect("/forbidden");
   const db = await getDb();
   const sp = await searchParams;
   const leadId = posInt(sp.leadId);

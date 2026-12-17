@@ -14,7 +14,7 @@ export const metadata = { title: "Edit BOQ template" };
 
 export default async function EditTemplatePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ ok?: string; err?: string }> }) {
   const user = await requireUser("boq");
-  if (!canWrite(user.role, "boq")) redirect("/forbidden");
+  if (!canWrite(user, "boq")) redirect("/forbidden");
   const { id: idStr } = await params;
   const id = Number(idStr);
   if (!Number.isInteger(id) || id <= 0) notFound();

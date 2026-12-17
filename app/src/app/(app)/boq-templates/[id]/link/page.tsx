@@ -15,7 +15,7 @@ export const maxDuration = 60;
 
 export default async function LinkLinesPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ err?: string }> }) {
   const user = await requireUser("boq");
-  if (!canWrite(user.role, "boq")) redirect("/forbidden");
+  if (!canWrite(user, "boq")) redirect("/forbidden");
   const { id: idStr } = await params;
   const id = Number(idStr);
   if (!Number.isInteger(id) || id <= 0) notFound();
@@ -24,7 +24,7 @@ export default async function LinkLinesPage({ params, searchParams }: { params: 
   const [t] = await db.select({ id: boqTemplates.id, name: boqTemplates.name }).from(boqTemplates).where(eq(boqTemplates.id, id));
   if (!t) notFound();
   const lines = await unlinkedWithSuggestions(db, id);
-  const canCreate = canWrite(user.role, "items");
+  const canCreate = canWrite(user, "items");
   const picked = lines.filter((l) => l.pick != null).length;
   const action = saveTemplateLinks.bind(null, id);
 
@@ -37,7 +37,7 @@ export default async function LinkLinesPage({ params, searchParams }: { params: 
         {lines.length > 0 && (
           <Callout tone="info" title={`${lines.length} free text line${lines.length === 1 ? "" : "s"}, ${picked} with a clear match already chosen`}>
             Check each choice before saving. Where two makes of the same item fit equally, nothing is chosen for you.
-            {canCreate ? " Pick \"Make a new item from this line\" when the item is not in the master yet; it gets an ITM code and you can add its price later." : " Ask an admin or purchase to add items that are not in the master yet."}
+            {canCreate ? " Pick \"Make a new item from this line\" when the item is not in the master yet; it gets an ITM code and you can add its price later." : " Ask the owner to add items that are not in the master yet."}
           </Callout>
         )}
       </>}

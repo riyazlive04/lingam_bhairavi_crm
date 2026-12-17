@@ -29,7 +29,7 @@ export default async function ServiceCallsPage({ searchParams }: { searchParams:
   const user = await requireUser("amc");
   const sp = await searchParams;
   const db = await getDb();
-  const acc = amcAccess(user.role);
+  const acc = amcAccess(user);
   const now = new Date();
   const since = new Date(now.getTime() - 30 * 86400_000);
 

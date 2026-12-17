@@ -16,7 +16,7 @@ const notFound = () => new Response("Not found", { status: 404 });
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string; fileId: string }> }) {
   const user = await getSession();
   if (!user) return new Response("Not signed in", { status: 401 });
-  if (!canReadTechBoq(user.role)) return notFound();
+  if (!canReadTechBoq(user)) return notFound();
   const { id, fileId } = await params;
   const qid = Number(id), fid = Number(fileId);
   if (!Number.isInteger(qid) || qid <= 0 || !Number.isInteger(fid) || fid <= 0) return notFound();

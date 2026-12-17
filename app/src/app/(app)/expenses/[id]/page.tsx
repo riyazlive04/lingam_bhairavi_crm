@@ -55,7 +55,7 @@ export default async function ExpenseDetailPage({ params, searchParams }: { para
   // keep currently-allocated projects selectable even if they were closed since
   for (const a of allocs) if (canEdit && !projectList.some((p) => p.id === a.projectId)) projectList.push({ id: a.projectId, code: a.code, name: a.name });
 
-  const projectsReadable = canRead(user.role, "projects");
+  const projectsReadable = canRead(user, "projects");
   type Alloc = (typeof allocs)[number];
   const allocCols: Column<Alloc>[] = [
     {

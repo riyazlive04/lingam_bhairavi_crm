@@ -6,7 +6,7 @@ Why your entries matter: for each project, the owner wants to know **how much we
 
 ## Your first day
 
-1. Open https://lingam.sirahagents.com in Chrome on your phone and log in with the email and password your admin gave you.
+1. Open https://lingam.sirahagents.com in Chrome on your phone and log in with the email and password your admin gave you. The first time, the CRM asks you to set your own password before anything else.
 2. Tap the Chrome menu and choose **Add to Home screen**.
 3. Open **Projects** and find the projects you are working on.
 4. Enter today's expense (even a small one) in **Expenses**, following section 1 below, to get used to it.
@@ -100,6 +100,9 @@ The client files Form 3 (Appendix III) with the Divisional Officer, Fire & Rescu
 4. Click **Print or save PDF**. The building owner signs it.
 
 ## Quick help
+
+**How do I change my password?**
+Click your name at the bottom of the menu to open **My account**, enter your current password and the new one twice, then click **Change password**. Use at least 8 characters with letters and numbers. Any other device signed in to your account is signed out.
 
 **Can I attach a photo of the bill?**
 Yes. After you submit a voucher it opens. Tap **Add a photo of the bill** and take the photo with your phone (up to 5 photos or PDFs). You can add or remove photos until accounts approve the voucher. Keep the paper bill for accounts too.

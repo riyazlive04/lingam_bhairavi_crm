@@ -10,7 +10,7 @@ import { getCustomerDefaults } from "@/lib/document-settings";
 
 export default async function NewCustomerPage({ searchParams }: { searchParams: Promise<{ err?: string }> }) {
   const user = await requireUser("customers");
-  if (!canWrite(user.role, "customers")) redirect("/forbidden");
+  if (!canWrite(user, "customers")) redirect("/forbidden");
   const sp = await searchParams;
   const { creditLimit } = await getCustomerDefaults(await getDb());
   return (

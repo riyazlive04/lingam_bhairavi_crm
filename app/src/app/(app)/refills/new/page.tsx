@@ -16,7 +16,7 @@ export const metadata = { title: "Add extinguishers" };
 
 export default async function NewAssetsPage({ searchParams }: { searchParams: Promise<{ customerId?: string; err?: string; mode?: string }> }) {
   const user = await requireUser("refills");
-  if (!canWrite(user.role, "refills")) redirect("/forbidden");
+  if (!canWrite(user, "refills")) redirect("/forbidden");
   const sp = await searchParams;
   const db = await getDb();
   const customerList = await db.select({ id: customers.id, name: customers.name }).from(customers).where(eq(customers.active, true)).orderBy(asc(customers.name));

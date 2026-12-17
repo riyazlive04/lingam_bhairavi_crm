@@ -15,7 +15,7 @@ export default async function BoqTemplatesPage({ searchParams }: { searchParams:
   const user = await requireUser("boq");
   const db = await getDb();
   const sp = await searchParams;
-  const writable = canWrite(user.role, "boq");
+  const writable = canWrite(user, "boq");
 
   const conds: SQL[] = [];
   if (sp.system && sp.system in SYSTEMS) conds.push(eq(boqTemplates.system, sp.system));
@@ -53,7 +53,7 @@ export default async function BoqTemplatesPage({ searchParams }: { searchParams:
     return s ? `/boq-templates?${s}` : "/boq-templates";
   };
   const activeFilters = [sp.q?.trim(), sp.system].filter(Boolean).length;
-  const quoteWrite = canWrite(user.role, "quotations");
+  const quoteWrite = canWrite(user, "quotations");
 
   type Row = (typeof rows)[number];
   const columns: Column<Row>[] = [
@@ -83,7 +83,7 @@ export default async function BoqTemplatesPage({ searchParams }: { searchParams:
     <ListPage
       title="BOQ templates"
       subtitle="Standard bills of quantities for each system. Pick one when you create a quotation and just enter the quantities."
-      secondaryActions={canWrite(user.role, "settings") && <LinkButton href="/settings/imports?kind=boq" variant="secondary" data-help="import-open"><Upload className="icon-sm" aria-hidden /> Import</LinkButton>}
+      secondaryActions={canWrite(user, "settings") && <LinkButton href="/settings/imports?kind=boq" variant="secondary" data-help="import-open"><Upload className="icon-sm" aria-hidden /> Import</LinkButton>}
       primaryAction={writable && <LinkButton href="/boq-templates/new" data-help="boq-new"><Plus className="icon-sm" aria-hidden /> New template</LinkButton>}
       notices={<Flash ok={sp.ok} err={sp.err} />}
       filters={

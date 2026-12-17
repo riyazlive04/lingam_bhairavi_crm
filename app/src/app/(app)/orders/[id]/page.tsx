@@ -102,22 +102,22 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
   const pendingLines = active.filter((l) => pendingQtyOf(l) > 1e-6);
   const overdue = pendingLines.filter((l) => { const e = effectiveExpected(l, o.expectedDelivery); return e && e < today; });
   const isOpen = (OPEN_ORDER_STATUSES as readonly string[]).includes(o.status);
-  const write = canWrite(user.role, "orders");
+  const write = canWrite(user, "orders");
   const money = canSeeSellingValues(user.role); // store and engineer: quantities only, no rates or values
-  const billingWrite = canWrite(user.role, "billing");
+  const billingWrite = canWrite(user, "billing");
   const uninvoiced = active.some((l) => netDeliveredQty(l.deliveredQty, l.returnedQty) > Number(l.invoicedQty) + 1e-6);
   const delivTotalQty = new Map(delCounts.map((d) => [d.deliveryId, d]));
-  const returnsRead = canRead(user.role, "returns");
-  const returnsWrite = canWrite(user.role, "returns");
-  const billingRead = canRead(user.role, "billing");
+  const returnsRead = canRead(user, "returns");
+  const returnsWrite = canWrite(user, "returns");
+  const billingRead = canRead(user, "billing");
   const [creditNotes, advances] = await Promise.all([
     returnsRead ? returnsForOrder(db, orderId) : Promise.resolve([]),
     billingRead ? customerAdvances(db, { orderId }) : Promise.resolve([]),
   ]);
   const canReturn = o.status !== "cancelled" && lines.some((l) => netDeliveredQty(l.deliveredQty, l.returnedQty) > 1e-6);
   const anyReturned = lines.some((l) => Number(l.returnedQty) > 1e-6);
-  const poWrite = canWrite(user.role, "purchaseOrders");
-  const showPurchasing = canRead(user.role, "purchaseOrders") || canSeeVendorRates(user.role);
+  const poWrite = canWrite(user, "purchaseOrders");
+  const showPurchasing = canRead(user, "purchaseOrders") || canSeeVendorRates(user.role);
   const canDeliver = write && isOpen && pendingLines.length > 0;
   const canInvoice = billingWrite && o.status !== "cancelled";
 
@@ -318,7 +318,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
               { label: "Order date", value: fmtDate(o.orderDate) },
               { label: "Expected delivery", value: fmtDate(o.expectedDelivery) },
               { label: "Project", value: order.projectName ? `${order.projectCode} · ${order.projectName}` : null },
-              { label: "Quotation", value: order.quotationNumber && o.quotationId ? (canRead(user.role, "quotations") ? <Link className="text-brand-700 hover:underline dark:text-brand-300" href={`/quotations/${o.quotationId}`}>{order.quotationNumber}</Link> : order.quotationNumber) : null },
+              { label: "Quotation", value: order.quotationNumber && o.quotationId ? (canRead(user, "quotations") ? <Link className="text-brand-700 hover:underline dark:text-brand-300" href={`/quotations/${o.quotationId}`}>{order.quotationNumber}</Link> : order.quotationNumber) : null },
               ...(money ? [{ label: "Order value (ex-GST)", value: fmtMoney(o.total) }] : []),
               { label: "Notes", value: o.notes },
             ]} />
@@ -326,7 +326,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
         </>
       }
     >
-      <ShortfallCallout orderId={o.id} role={user.role} />
+      <ShortfallCallout orderId={o.id} role={user.role} who={user} />
       {tab === "lines" && (
         <>
           <div data-help="order-lines"><SectionCard title="Order lines" count={lines.length} flush>
@@ -407,7 +407,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
       {tab === "purchasing" && showPurchasing && (
         <div className="grid gap-4 empty:hidden xl:grid-cols-2">
           <OrderPnlCard orderId={o.id} />
-          <LinkedPosCard role={user.role} salesOrderId={o.id} />
+          <LinkedPosCard role={user.role} who={user} salesOrderId={o.id} />
         </div>
       )}
     </DetailPage>

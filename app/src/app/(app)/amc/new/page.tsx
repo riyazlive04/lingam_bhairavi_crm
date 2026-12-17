@@ -14,7 +14,7 @@ export const metadata = { title: "New AMC contract" };
 
 export default async function NewContractPage({ searchParams }: { searchParams: Promise<{ customerId?: string; projectId?: string; err?: string; ok?: string }> }) {
   const user = await requireUser("amc");
-  if (!amcAccess(user.role).manage) redirect("/amc?err=" + encodeURIComponent("Only the owner or sales can create contracts"));
+  if (!amcAccess(user).manage) redirect("/amc?err=" + encodeURIComponent("Only the owner or sales can create contracts"));
   const sp = await searchParams;
   const db = await getDb();
   const today = todayIST();

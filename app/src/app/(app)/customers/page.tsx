@@ -24,7 +24,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
   const user = await requireUser("customers");
   const sp = await searchParams;
   const db = await getDb();
-  const write = canWrite(user.role, "customers");
+  const write = canWrite(user, "customers");
   // Site Engineer reads customers for contacts only: no dues, and no "with dues" filter that would reveal who owes
   const vals = canSeeSellingValues(user.role);
   const dueOnly = vals && sp.due === "1";
@@ -125,7 +125,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
     <ListPage
       title="Customers"
       subtitle="Customers, consultants and builders, with their quotations, orders, invoices and refill assets."
-      secondaryActions={canWrite(user.role, "settings") && <LinkButton href="/settings/imports?kind=customers" variant="secondary" data-help="import-open"><Upload className="icon-sm" aria-hidden /> Import</LinkButton>}
+      secondaryActions={canWrite(user, "settings") && <LinkButton href="/settings/imports?kind=customers" variant="secondary" data-help="import-open"><Upload className="icon-sm" aria-hidden /> Import</LinkButton>}
       primaryAction={write && <LinkButton href="/customers/new" data-help="customer-new"><Plus className="icon-sm" aria-hidden /> New customer</LinkButton>}
       notices={<Flash ok={sp.ok} err={sp.err} />}
       stats={

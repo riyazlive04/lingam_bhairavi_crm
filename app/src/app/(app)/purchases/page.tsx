@@ -27,7 +27,7 @@ export default async function PurchasesPage({ searchParams }: { searchParams: Pr
   const user = await requireUser("purchases");
   const sp = await searchParams;
   const db = await getDb();
-  const write = canWrite(user.role, "purchases");
+  const write = canWrite(user, "purchases");
   // Bill amounts are what we pay vendors: Owner, Accounts and Purchase only. Store reads bills for what came in.
   const rates = canSeeVendorRates(user.role);
   const today = todayIST();
@@ -69,7 +69,7 @@ export default async function PurchasesPage({ searchParams }: { searchParams: Pr
   const base = { q: sp.q, status, vendor: sp.vendor, project: sp.project, from: sp.from, to: sp.to };
   const href = (patch: Partial<typeof base & { page: number }>) => "/purchases" + qs({ ...base, ...patch });
   const activeFilters = [sp.q?.trim(), sp.vendor, sp.project, sp.from, sp.to].filter(Boolean).length;
-  const vendorRead = canRead(user.role, "vendors");
+  const vendorRead = canRead(user, "vendors");
 
   type Row = (typeof rows)[number];
   const columns: Column<Row>[] = [

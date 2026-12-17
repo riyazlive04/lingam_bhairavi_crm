@@ -60,7 +60,7 @@ export default async function LeadPage({ params, searchParams }: { params: Promi
   if (!row || !canSeeLead(user, row.l)) notFound(); // v5: sales sees only its own leads
   const l = row.l;
   const today = todayIST();
-  const writable = canWrite(user.role, "leads");
+  const writable = canWrite(user, "leads");
   const open = isOpenLead(l.status);
 
   const surveyConds: SQL[] = [eq(siteSurveys.leadId, l.id)];
@@ -89,8 +89,8 @@ export default async function LeadPage({ params, searchParams }: { params: Promi
     ? await db.select({ id: customers.id, name: customers.name, city: customers.city }).from(customers).where(and(eq(customers.active, true), or(...matchConds))).limit(3)
     : [];
 
-  const canQuote = canWrite(user.role, "quotations");
-  const canCustomer = canWrite(user.role, "customers");
+  const canQuote = canWrite(user, "quotations");
+  const canCustomer = canWrite(user, "customers");
   const fs = followUpState(l.status, l.nextFollowUpDate, today);
   const statusLabel = LEAD_STATUS_LABEL[l.status as LeadStatus] ?? l.status;
   const tel = telLink(l.phone);
@@ -137,7 +137,7 @@ export default async function LeadPage({ params, searchParams }: { params: Promi
     {
       key: "customer", title: "Customer", done: !!customer, icon: Building2,
       body: customer ? (
-        canRead(user.role, "customers") ? <Link href={`/customers/${customer.id}`} className={linkCls}>{customer.name}</Link> : <span>{customer.name}</span>
+        canRead(user, "customers") ? <Link href={`/customers/${customer.id}`} className={linkCls}>{customer.name}</Link> : <span>{customer.name}</span>
       ) : (
         <div className="space-y-2">
           <p className="text-ink-soft">Not a customer yet.</p>
@@ -165,7 +165,7 @@ export default async function LeadPage({ params, searchParams }: { params: Promi
       ) : (
         <div className="space-y-1.5">
           <p className="text-ink-soft">Optional. Visit the building and answer the fire-safety questions.</p>
-          {open && canWrite(user.role, "surveys") && <LinkButton data-help="lead-site-survey" size="sm" variant="secondary" href={`/site-surveys/new?leadId=${l.id}`}><MapPin className="icon-sm" aria-hidden /> Start site survey</LinkButton>}
+          {open && canWrite(user, "surveys") && <LinkButton data-help="lead-site-survey" size="sm" variant="secondary" href={`/site-surveys/new?leadId=${l.id}`}><MapPin className="icon-sm" aria-hidden /> Start site survey</LinkButton>}
         </div>
       ),
     },
@@ -201,7 +201,7 @@ export default async function LeadPage({ params, searchParams }: { params: Promi
           {outstanding.outstanding >= 0.5
             ? <StatusPill status="pending" label={`${money0(outstanding.outstanding)} outstanding`} />
             : <StatusPill status="paid" label="Fully paid" />}
-          {canRead(user.role, "billing") && <Link href="/billing" className="text-caption text-brand-700 hover:underline dark:text-brand-300">Billing</Link>}
+          {canRead(user, "billing") && <Link href="/billing" className="text-caption text-brand-700 hover:underline dark:text-brand-300">Billing</Link>}
         </span>
       ) : <p className="text-ink-soft">No invoice yet.</p>,
     },

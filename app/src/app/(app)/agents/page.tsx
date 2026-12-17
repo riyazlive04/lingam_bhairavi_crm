@@ -26,9 +26,9 @@ export default async function AgentsPage({ searchParams }: { searchParams: Promi
   const user = await requireUser("agents");
   const sp = await searchParams;
   const db = await getDb();
-  const admin = canWrite(user.role, "agents");
+  const admin = canWrite(user, "agents");
   // receivables, payables and margin figures appear in run summaries: only for roles that may see money
-  const seeMoney = canRead(user.role, "billing") || canSeeSellingValues(user.role);
+  const seeMoney = canRead(user, "billing") || canSeeSellingValues(user.role);
   const summaryText = (s: string | null) => (s ? (seeMoney ? s : hideAmounts(s)) : "");
   const today = todayIST();
   const monthFrom = istDayStart(monthStart(today));
@@ -85,7 +85,7 @@ export default async function AgentsPage({ searchParams }: { searchParams: Promi
       <div data-help="agents-metrics"><MetricStrip>
         <Metric label="Hours saved (all time)" value={hours(allTime[0]?.m ?? 0)} icon={Clock} hint={`${hours(monthTotal)} this month`} />
         <Metric label="Open alerts" value={qty(openTotal)} href="/alerts" tone={openTotal ? "warn" : "good"} hint="Waiting for someone to act" />
-        <Metric label="Reminder emails sent" value={qty(allTime[0]?.emails ?? 0)} href={canRead(user.role, "emails") ? "/emails" : undefined} hint="Queued by the agents" />
+        <Metric label="Reminder emails sent" value={qty(allTime[0]?.emails ?? 0)} href={canRead(user, "emails") ? "/emails" : undefined} hint="Queued by the agents" />
         <Metric label="Last run" value={<span className="text-base leading-8">{lastAny ? fmtDateTime(lastAny) : "Never"}</span>} hint="Daily at 08:00 IST" />
       </MetricStrip></div>
 

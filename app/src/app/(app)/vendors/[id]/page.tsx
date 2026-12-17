@@ -28,7 +28,7 @@ export default async function VendorDetailPage({ params, searchParams }: { param
   const db = await getDb();
   const [v] = await db.select().from(vendors).where(eq(vendors.id, vendorId));
   if (!v) notFound();
-  const write = canWrite(user.role, "vendors");
+  const write = canWrite(user, "vendors");
   const today = todayIST();
 
   const [supplied, invoices] = await Promise.all([
@@ -80,7 +80,7 @@ export default async function VendorDetailPage({ params, searchParams }: { param
   const allItems = write
     ? await db.select({ id: items.id, code: items.code, name: items.name }).from(items).where(eq(items.active, true)).orderBy(asc(items.code))
     : [];
-  const canPurchases = canRead(user.role, "purchases");
+  const canPurchases = canRead(user, "purchases");
 
   const tab = activeTab(sp.tab, ["items", "invoices"] as const);
   const base = `/vendors/${v.id}`;
@@ -162,7 +162,7 @@ export default async function VendorDetailPage({ params, searchParams }: { param
           {v.phone && <MetaChip label="Phone">{v.phone}</MetaChip>}
         </>
       }
-      primaryAction={canWrite(user.role, "purchases") && <LinkButton href={`/purchases/new?vendor=${v.id}`} data-help="vendor-new-bill"><Plus className="icon-sm" aria-hidden /> New purchase invoice</LinkButton>}
+      primaryAction={canWrite(user, "purchases") && <LinkButton href={`/purchases/new?vendor=${v.id}`} data-help="vendor-new-bill"><Plus className="icon-sm" aria-hidden /> New purchase invoice</LinkButton>}
       secondaryActions={write && <LinkButton href={`/vendors/${v.id}/edit`} variant="secondary" data-help="vendor-edit"><Pencil className="icon-sm" aria-hidden /> Edit</LinkButton>}
       notices={<Flash ok={sp.ok} err={sp.err} />}
       tabs={

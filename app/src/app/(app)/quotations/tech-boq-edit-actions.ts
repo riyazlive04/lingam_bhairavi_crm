@@ -36,7 +36,7 @@ export async function saveTechBoqLines(form: FormData) {
   try {
     const u = await getSession();
     if (!u) throw new Error("Not signed in");
-    if (!canWrite(u.role, "quotations") && !canApproveTechBoq(u.role)) throw new Error("Only the site engineer, Sales, Operations or the owner can change the BOQ");
+    if (!canWrite(u, "quotations") && !canApproveTechBoq(u.role)) throw new Error("Only the site engineer, Sales, Operations or the owner can change the BOQ");
     const db = await getDb();
     const [q] = await db.select().from(quotations).where(eq(quotations.id, id));
     if (!q) throw new Error("Quotation not found");

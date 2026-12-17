@@ -36,7 +36,7 @@ export default async function ItemsPage({ searchParams }: { searchParams: Promis
   // selling rates are hidden from site engineers and store; markup % is our margin (admin and accounts only)
   const seeSell = canSeeSellingValues(user.role);
   const seeMarkup = canSeeBuyingCost(user.role);
-  const write = canWrite(user.role, "items");
+  const write = canWrite(user, "items");
   const today = todayIST();
   // the price matrix shows prices only, so roles that may see neither cost nor selling rates get the list
   const view = sp.view === "matrix" && (seeCost || seeSell) ? "matrix" : "list";
@@ -104,7 +104,7 @@ export default async function ItemsPage({ searchParams }: { searchParams: Promis
       <a href={"/items/export" + qs({ system, group: sp.group, make: sp.make, q: sp.q })} className={buttonClass("secondary")} data-help="item-export">
         <Download className="icon-sm" aria-hidden /> Download Excel
       </a>
-      {canWrite(user.role, "settings") && <LinkButton href="/settings/imports?kind=items" variant="secondary" data-help="import-open"><Upload className="icon-sm" aria-hidden /> Import</LinkButton>}
+      {canWrite(user, "settings") && <LinkButton href="/settings/imports?kind=items" variant="secondary" data-help="import-open"><Upload className="icon-sm" aria-hidden /> Import</LinkButton>}
     </>
     ),
     primaryAction: write && <LinkButton href="/items/new" data-help="item-new"><Plus className="icon-sm" aria-hidden /> New item</LinkButton>,

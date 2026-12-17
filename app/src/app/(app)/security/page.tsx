@@ -38,7 +38,7 @@ export default async function SecurityPage({ searchParams }: { searchParams: Pro
   const user = await requireUser("security");
   const sp = await searchParams;
   const db = await getDb();
-  const admin = canWrite(user.role, "security");
+  const admin = canWrite(user, "security");
   const [history, company] = await Promise.all([
     db.select().from(securityChecks).orderBy(desc(securityChecks.ranAt), desc(securityChecks.id)).limit(30),
     loadCompany(db),

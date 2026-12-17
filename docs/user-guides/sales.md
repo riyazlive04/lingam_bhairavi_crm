@@ -6,10 +6,10 @@ What changes for you: you **no longer need to call suppliers for every price**. 
 
 ## Your first day
 
-1. Open https://lingam.sirahagents.com and log in with the email and password your admin gave you.
+1. Open https://lingam.sirahagents.com and log in with the email and password your admin gave you. The first time, the CRM asks you to set your own password before anything else.
 2. Read the pop-up. It shows undelivered PO lines and other items that need attention today.
 3. Open **Customers** and check that your regular customers are there, with phone, email and GSTIN.
-4. Open **BOQ templates** and look through the templates for Hydrant, Sprinkler, Fire Alarm, PA and Extinguishers.
+4. Open **BOQ templates** and look through the templates (the owner keeps them up to date) for Hydrant, Sprinkler, Fire Alarm, PA and Extinguishers.
 5. Make a practice quotation from a template, then open **Follow-ups** to see where your calls will appear each day.
 
 ### Finding your way around
@@ -166,6 +166,9 @@ When a customer asks for extra items near the end of a project, no new survey or
 
 ## Quick help
 
+**How do I change my password?**
+Click your name at the bottom of the menu to open **My account**, enter your current password and the new one twice, then click **Change password**. Use at least 8 characters with letters and numbers. Any other device signed in to your account is signed out.
+
 **The rate on a line looks wrong. What should I do?**
 Look at the date and supplier shown beside the line to see where the rate came from. If it is old or wrong, ask purchase to confirm the price. You can change the rate on the line before saving.
 
@@ -179,7 +182,7 @@ No. Click **Revise** on the quotation. It keeps the original and creates the nex
 Tell your admin straight away, so the order can be corrected before store starts dispatching.
 
 **Why can't I find an item in the template?**
-Use the item search on the quotation to add it. If it isn't in the **Item & price master** at all, ask purchase to add it with the correct size and make.
+Use the item search on the quotation to add it. If it isn't in the **Item & price master** at all, ask the owner (or whoever the owner has allowed to edit the item master) to add it with the correct size and make.
 
 ---
 

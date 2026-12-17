@@ -9,13 +9,13 @@ import { getDb } from "@/db";
 import { purchaseOrderLines, purchaseOrders, vendors } from "@/db/schema";
 import { fmtDate, money0 } from "@/lib/format";
 import { poReceivedPct } from "@/lib/purchase-orders";
-import { canRead, canSeeVendorRates } from "@/lib/rbac";
+import { canRead, canSeeVendorRates, type Who } from "@/lib/rbac";
 import type { Role } from "@/lib/constants";
 import { ProgressBar, ResponsiveTable, SectionCard, type Column } from "@/components/patterns";
 import { PoStatusBadge } from "./po-bits";
 
-export async function LinkedPosCard({ role, salesOrderId, projectId, className, hideWhenEmpty = false }: {
-  role: Role; salesOrderId?: number; projectId?: number; className?: string; hideWhenEmpty?: boolean;
+export async function LinkedPosCard({ role, who, salesOrderId, projectId, className, hideWhenEmpty = false }: {
+  role: Role; who?: Who; salesOrderId?: number; projectId?: number; className?: string; hideWhenEmpty?: boolean;
 }) {
   if (salesOrderId == null && projectId == null) return null;
   const db = await getDb();
@@ -28,7 +28,7 @@ export async function LinkedPosCard({ role, salesOrderId, projectId, className, 
     ? await db.select({ poId: purchaseOrderLines.poId, qty: purchaseOrderLines.qty, receivedQty: purchaseOrderLines.receivedQty })
       .from(purchaseOrderLines).where(inArray(purchaseOrderLines.poId, pos.map((p) => p.id)))
     : [];
-  const link = canRead(role, "purchaseOrders");
+  const link = canRead(who ?? role, "purchaseOrders");
   // PO totals are buying prices: only roles that may see vendor rates (Owner, Accounts, Purchase). Store, Sales,
   // Operations and engineers can read POs for quantities and status but never their value, same as the PO list.
   const showTotal = canSeeVendorRates(role);

@@ -37,10 +37,10 @@ export async function StartupDigest({ user }: { user: SessionUser }) {
     else if (stale) after(() => refreshIfStale(db, 6).then(() => undefined));
     const today = todayIST();
     const role = user.role;
-    const showDeliveries = canRead(role, "orders") && ["admin", "sales", "store", "purchase"].includes(role);
-    const showFollowUps = canRead(role, "followups");
-    const showRefills = canRead(role, "refills") && role !== "accounts";
-    const showReceivables = canRead(role, "billing");
+    const showDeliveries = canRead(user, "orders") && ["admin", "sales", "store", "purchase"].includes(role);
+    const showFollowUps = canRead(user, "followups");
+    const showRefills = canRead(user, "refills") && role !== "accounts";
+    const showReceivables = canRead(user, "billing");
     const showExpenses = canApproveExpenses(role);
 
     const [lines, lineCounts, fus, refills, rcv, exps, alerts] = await Promise.all([

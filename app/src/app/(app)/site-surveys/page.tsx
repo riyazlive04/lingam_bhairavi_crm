@@ -25,7 +25,7 @@ export default async function SiteSurveysPage({ searchParams }: { searchParams: 
   const user = await requireUser("surveys");
   const db = await getDb();
   const sp = await searchParams;
-  const writable = canWrite(user.role, "surveys");
+  const writable = canWrite(user, "surveys");
   const status = (SURVEY_STATUSES as readonly string[]).includes(sp.status ?? "") ? (sp.status as SurveyStatus) : null;
   const page = Math.max(1, Number(sp.page) || 1);
 

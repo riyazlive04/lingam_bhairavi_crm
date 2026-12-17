@@ -19,7 +19,7 @@ export async function saveTemplateLinks(templateId: number, fd: FormData) {
   let target: string;
   try {
     const db = await getDb();
-    const r = await applyLinkChoices(db, user.id, templateId, choices, { createItems: canWrite(user.role, "items") });
+    const r = await applyLinkChoices(db, user.id, templateId, choices, { createItems: canWrite(user, "items") });
     const parts = [`${r.linked} line${r.linked === 1 ? "" : "s"} linked`];
     if (r.created) parts.push(`${r.created} new item${r.created === 1 ? "" : "s"} made`);
     if (r.left) parts.push(`${r.left} left as free text`);

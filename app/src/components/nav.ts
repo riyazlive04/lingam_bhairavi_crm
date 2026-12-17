@@ -10,7 +10,7 @@ import {
   Inbox, Ruler, Lightbulb, RefreshCw, ShieldCheck, ClipboardCheck,
   type LucideIcon,
 } from "lucide-react";
-import { canRead, canWrite, type Module } from "@/lib/rbac";
+import { canRead, canWrite, roleOf, type Module, type Who } from "@/lib/rbac";
 import type { Role } from "@/lib/constants";
 
 /** module null = open to every signed-in user. */
@@ -72,11 +72,14 @@ export const NAV: NavGroup[] = [
   ] },
 ];
 
-export const canSee = (role: Role, i: NavItem) =>
-  !i.hideFor?.includes(role) && (i.module == null || (i.write ? canWrite(role, i.module) : canRead(role, i.module)));
+/** who: a bare role (defaults) or the signed-in user with their v6 per-user access ticks */
+export const canSee = (who: Who, i: NavItem) => {
+  const role = roleOf(who);
+  return !!role && !i.hideFor?.includes(role) && (i.module == null || (i.write ? canWrite(who, i.module) : canRead(who, i.module)));
+};
 
-export function navFor(role: Role): NavGroup[] {
-  return NAV.map((g) => ({ ...g, items: g.items.filter((i) => canSee(role, i)) })).filter((g) => g.items.length);
+export function navFor(who: Who): NavGroup[] {
+  return NAV.map((g) => ({ ...g, items: g.items.filter((i) => canSee(who, i)) })).filter((g) => g.items.length);
 }
 
 /** Best-matching nav entry for a pathname (longest prefix wins, so /billing/advances beats /billing). */
@@ -103,7 +106,7 @@ export const QUICK_CREATE: QuickCreate[] = [
   { href: "/expenses/new", label: "New expense", icon: Receipt, module: "expenses", keywords: "voucher claim" },
   { href: "/service-calls/new", label: "New service call", icon: Headset, module: "amc", keywords: "complaint breakdown ticket" },
 ];
-export const quickCreateFor = (role: Role) => QUICK_CREATE.filter((q) => canWrite(role, q.module));
+export const quickCreateFor = (who: Who) => QUICK_CREATE.filter((q) => canWrite(who, q.module));
 
 // ---------------------------------------------------------------- mobile bottom tab bar
 
@@ -121,12 +124,14 @@ const MOBILE_PREF: Record<Role, string[]> = {
 /** Fallback order when a preferred page is not readable for some reason. */
 const MOBILE_FALLBACK = ["/", "/quotations", "/orders", "/projects", "/expenses", "/stock", "/billing", "/alerts"];
 
-export function mobileTabsFor(role: Role): NavItem[] {
+export function mobileTabsFor(who: Who): NavItem[] {
+  const role = roleOf(who);
+  if (!role) return [];
   const all = new Map(NAV.flatMap((g) => g.items).map((i) => [i.href, i]));
   const out: NavItem[] = [];
   for (const href of [...MOBILE_PREF[role], ...MOBILE_FALLBACK]) {
     const it = all.get(href);
-    if (it && canSee(role, it) && !out.includes(it)) out.push(it);
+    if (it && canSee(who, it) && !out.includes(it)) out.push(it);
     if (out.length === 4) break;
   }
   return out;

@@ -24,7 +24,7 @@ function sections(): { title: string; hint?: string; rows: Form3Row[] }[] {
 
 export default async function EditForm3Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ err?: string }> }) {
   const user = await requireUser("surveys");
-  if (!canWrite(user.role, "surveys")) redirect("/forbidden");
+  if (!canWrite(user, "surveys")) redirect("/forbidden");
   const { id } = await params;
   const sid = Number(id);
   if (!Number.isInteger(sid) || sid <= 0) notFound();

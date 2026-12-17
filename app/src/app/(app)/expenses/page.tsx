@@ -128,7 +128,7 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
   ];
   const showSelect = approver && reviewable > 0;
   const firstReviewId = rows.find(canReview)?.id;
-  const projectsReadable = canRead(user.role, "projects");
+  const projectsReadable = canRead(user, "projects");
 
   type Row = (typeof rows)[number];
   const projectChip = "relative z-[1] rounded-md bg-muted px-1.5 py-0.5 text-caption text-ink";

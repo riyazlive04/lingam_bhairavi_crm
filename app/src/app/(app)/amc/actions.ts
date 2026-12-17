@@ -6,6 +6,7 @@ import { z } from "zod";
 import { getDb, type DB } from "@/db";
 import { amcContracts, amcVisits, serviceCalls } from "@/db/schema";
 import { requireWrite } from "@/lib/auth";
+import type { SessionUser } from "@/lib/session";
 import { audit } from "@/lib/audit";
 import { addDays, round2, todayIST } from "@/lib/format";
 import { nextNumber } from "@/lib/sequence";
@@ -47,7 +48,7 @@ export async function createContract(form: FormData) {
   const db = await getDb();
   let target = "/amc";
   try {
-    requireManage(user.role);
+    requireManage(user);
     const d = ContractInput.parse({ ...Object.fromEntries(form), systems: form.getAll("systems") });
     await assertCustomer(db, d.customerId);
     if (d.projectId) await assertProjectOf(db, d.projectId, d.customerId);
@@ -84,7 +85,7 @@ export async function renewContract(form: FormData) {
   const id = Number(form.get("id")) || 0;
   let target = `/amc/${id}`;
   try {
-    requireManage(user.role);
+    requireManage(user);
     const d = RenewInput.parse(Object.fromEntries(form));
     const [old] = await db.select().from(amcContracts).where(eq(amcContracts.id, d.id)).limit(1);
     if (!old) throw new UserError("Contract not found");
@@ -126,7 +127,7 @@ export async function cancelContract(form: FormData) {
   const id = Number(form.get("id")) || 0;
   let target = `/amc/${id}`;
   try {
-    requireManage(user.role);
+    requireManage(user);
     const reason = zOptText(500).parse(form.get("reason"));
     const [c] = await db.select({ status: amcContracts.status, notes: amcContracts.notes, renewalOf: amcContracts.renewalOf }).from(amcContracts).where(eq(amcContracts.id, id)).limit(1);
     if (!c) throw new UserError("Contract not found");
@@ -158,7 +159,7 @@ export async function assignContractEngineer(form: FormData) {
   const id = Number(form.get("id")) || 0;
   let target = `/amc/${id}`;
   try {
-    requireManage(user.role);
+    requireManage(user);
     const engineerId = zOptId.parse(form.get("engineerId")) ?? null;
     if (engineerId) await assertEngineer(db, engineerId);
     const [c] = await db.select({ engineerId: amcContracts.engineerId }).from(amcContracts).where(eq(amcContracts.id, id)).limit(1);
@@ -181,8 +182,8 @@ export async function assignContractEngineer(form: FormData) {
 
 // ---------------------------------------------------------------- visits
 /** Engineers work on visits assigned to them or unassigned ones; owner and sales can act on any visit (same rule as service calls). */
-function assertVisitWork(user: { id: number; role: Parameters<typeof amcAccess>[0] }, visitEngineerId: number | null) {
-  if (amcAccess(user.role).manage) return;
+function assertVisitWork(user: SessionUser, visitEngineerId: number | null) {
+  if (amcAccess(user).manage) return;
   if (visitEngineerId != null && visitEngineerId !== user.id) throw new UserError("This visit is assigned to another engineer");
 }
 
@@ -228,7 +229,7 @@ export async function recordVisit(form: FormData) {
     const checklist = z.array(ChecklistItem).max(300).parse(raw);
     if (!checklist.length && !d.findings) throw new UserError("Tick the checklist or write the findings before saving");
     // an engineer records the visit as themselves; only the owner or sales can name another engineer
-    const engineerId = amcAccess(user.role).manage
+    const engineerId = amcAccess(user).manage
       ? d.engineerId ?? v.v.engineerId ?? null
       : v.v.engineerId ?? user.id;
     if (engineerId && engineerId !== v.v.engineerId) await assertEngineer(db, engineerId);
@@ -336,7 +337,7 @@ export async function assignVisitEngineer(form: FormData) {
     assertVisitWork(user, v.v.engineerId);
     const engineerId = zOptId.parse(form.get("engineerId")) ?? null;
     // engineers may take a visit themselves; assigning someone else is for the owner or sales
-    if (!amcAccess(user.role).manage && engineerId !== user.id) throw new UserError("You can only assign a visit to yourself");
+    if (!amcAccess(user).manage && engineerId !== user.id) throw new UserError("You can only assign a visit to yourself");
     if (engineerId) await assertEngineer(db, engineerId);
     await db.update(amcVisits).set({ engineerId }).where(eq(amcVisits.id, visitId));
     await audit(db, user.id, "update", "amc_visit", visitId, { engineerId: [v.v.engineerId, engineerId] });

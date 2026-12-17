@@ -54,7 +54,7 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
   const received = round2(Number(tot?.received ?? 0));
   const count = Number(tot?.n ?? 0);
   const custList = await db.select({ id: customers.id, name: customers.name }).from(customers).orderBy(asc(customers.name));
-  const write = canWrite(user.role, "billing");
+  const write = canWrite(user, "billing");
   const filtered = !!(q || status || customerId || overdueOnly || from || to || f.gst);
 
   const href = (patch: Record<string, string | undefined>) => {

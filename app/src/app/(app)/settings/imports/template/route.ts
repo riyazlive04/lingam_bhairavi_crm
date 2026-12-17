@@ -17,7 +17,7 @@ export const dynamic = "force-dynamic";
 export async function GET(req: Request) {
   const user = await getSession();
   if (!user) return new Response("Not signed in", { status: 401 });
-  if (!canWrite(user.role, "settings")) return new Response("Forbidden", { status: 403 });
+  if (!canWrite(user, "settings")) return new Response("Forbidden", { status: 403 });
   const url = new URL(req.url);
   const kind = url.searchParams.get("kind");
   if (!isMasterKind(kind)) return new Response("Unknown import", { status: 400 });

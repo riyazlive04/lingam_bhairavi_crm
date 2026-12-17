@@ -113,6 +113,13 @@
       "when": 1797427798519,
       "tag": "0015_v6_quotation_project",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1797466862538,
+      "tag": "0016_v6_user_access",
+      "breakpoints": true
     }
   ]
 }

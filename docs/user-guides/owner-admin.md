@@ -6,9 +6,9 @@ This guide is for the proprietors and partners of Linga Bhairavi Enterprise (sys
 
 ## Your first day
 
-1. Open https://lingam.sirahagents.com on your phone or laptop and log in with the email and password Sirah Digital gave you.
+1. Open https://lingam.sirahagents.com on your phone or laptop and log in with the email and password Sirah Digital gave you. The first time, the CRM asks you to set your own password before anything else.
 2. Read the pop-up that appears. It lists customer PO lines not yet delivered, refills coming up and overdue payments.
-3. Go to **Settings & users** and create one login for each staff member, with the right role.
+3. Go to **Settings & users** and create one login for each staff member, with the right role. Give each person their temporary password privately; they set their own at first sign in.
 4. Fill in your company details and check the pricing defaults (markup, minimum margin, validity, GST and approvals).
 5. Open **Home** and spend five minutes getting to know the tiles. This is where you will start every day.
 
@@ -41,7 +41,7 @@ This guide is for the proprietors and partners of Linga Bhairavi Enterprise (sys
 
 ## 3. Setup tasks (once, then now and then)
 
-1. **Users.** In **Settings & users**, open the **Users** tab and create one login per person with the right role (sales, purchase, accounts, engineer, store). Never share logins, because accountability depends on it.
+1. **Users.** In **Settings & users**, open the **Users** tab and create one login per person with the right role (sales, purchase, accounts, engineer, store). Never share logins, because accountability depends on it. The role gives the starting access; click **Access** on a user to tick or untick Read and Write per area (see "Access per person" in section 8).
 2. **Company details.** In **Settings & users**, on the **Company and pricing** tab, fill in the name, address, GSTIN, bank details, logo and quotation terms. These appear on printed quotations and invoices.
 3. **Pricing settings.** On the same tab, set the default markup (proposed 40 %), minimum margin (proposed 15 %), quote validity (30 days), default GST (18 %) and **Approval before sending** (see section 7). *These defaults are assumptions until you confirm them.*
 4. **Agents.** In **Automation agents**, switch agents on or off and change thresholds (for example, how many days before a pipe price counts as stale).
@@ -202,13 +202,22 @@ Master BOQ lines came from the client's sheet as free text, so a quotation made 
 ### Similar item warning
 When you type a new item's name, size and make, the form lists items already in the master that look the same (same name in another order, a spelling slip, same size). Use the existing item if it is the same thing. It is a warning only.
 
+### Access per person
+**Settings & users → Users → Access** on any user shows every area of the CRM with a **Read** and a **Write** tick. The role sets the starting ticks; change any of them and click **Save access**. Write includes Read. Changed areas are marked, and **Reset to role defaults** undoes them all. Saving signs that person out, so the new access applies at once. Every change is kept in the **Audit log**.
+- **Masters are yours by default.** Items, vendors and BOQ templates can be edited only by the owner. To let Jagan, the Head of Operations or Purchase edit them, tick **Write** on **Items master**, **Vendors master** or **BOQ templates master** for that person. New items from a purchase bill, a BOQ import or the Tally import are still added as before.
+- **BDO (marketing) preset.** Under **Presets**, **Apply BDO (marketing)** sets the Sales role with customers, leads, follow-ups, quotations and customer orders (to punch POs), stock quantity read only, and no masters or reports. They see selling prices only.
+- You cannot take **Settings** or **Users** away from yourself, so you can never lock yourself out.
+
+### First sign in and passwords
+A new user, or someone whose password you reset, is sent to **Set your password** at their next sign in and cannot open anything else until they pick their own. The Users list shows "Sets own password at next sign in" until they do. Demo logins are never asked. Anyone can change their own password later in **My account** (click your name at the bottom of the menu).
+
 ## Quick help
 
-
-## Quick help
+**How do I change my password?**
+Click your name at the bottom of the menu to open **My account**, enter your current password and the new one twice, then click **Change password**. Use at least 8 characters with letters and numbers. Any other device signed in to your account is signed out.
 
 **I forgot my password. What do I do?**
-Ask Sirah Digital to reset it. As admin, you can also reset staff passwords from **Settings & users**.
+Ask Sirah Digital to reset it. As admin, you can also reset staff passwords from **Settings & users → Users → Reset password**; they then set their own at next sign in.
 
 **A staff member has left. How do I stop their access?**
 Open **Settings & users** and deactivate their login. Their past entries stay in the system for the record.

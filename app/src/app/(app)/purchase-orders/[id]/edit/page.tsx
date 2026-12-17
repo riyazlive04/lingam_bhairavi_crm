@@ -15,7 +15,7 @@ export const metadata = { title: "Edit purchase order" };
 
 export default async function EditPurchaseOrderPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ err?: string }> }) {
   const user = await requireUser("purchaseOrders");
-  if (!canWrite(user.role, "purchaseOrders")) redirect("/forbidden");
+  if (!canWrite(user, "purchaseOrders")) redirect("/forbidden");
   const { id: idStr } = await params;
   const id = Number(idStr);
   if (!Number.isInteger(id) || id <= 0) notFound();

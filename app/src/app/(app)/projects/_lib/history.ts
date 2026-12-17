@@ -70,8 +70,8 @@ export async function loadProjectHistory(db: DB, p: ProjectLike, viewer: Session
   const pid = p.id;
   const role = viewer.role;
   const can = {
-    quotes: canRead(role, "quotations"), orders: canRead(role, "orders"), pos: canRead(role, "purchaseOrders"),
-    purchases: canRead(role, "purchases"), billing: canRead(role, "billing"), returns: canRead(role, "returns"), amc: canRead(role, "amc"),
+    quotes: canRead(viewer, "quotations"), orders: canRead(viewer, "orders"), pos: canRead(viewer, "purchaseOrders"),
+    purchases: canRead(viewer, "purchases"), billing: canRead(viewer, "billing"), returns: canRead(viewer, "returns"), amc: canRead(viewer, "amc"),
   };
   const sell = (v: unknown) => (full ? round2(n(v)) : null);
   const buy = sell;

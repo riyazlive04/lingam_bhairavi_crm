@@ -25,7 +25,7 @@ export const metadata = { title: "Technical BOQ" };
  */
 export default async function TechBoqPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ ok?: string; err?: string }> }) {
   const user = await requireUser();
-  if (!canReadTechBoq(user.role)) redirect("/forbidden");
+  if (!canReadTechBoq(user)) redirect("/forbidden");
   const { id: idStr } = await params;
   const id = Number(idStr);
   if (!Number.isInteger(id) || id <= 0) notFound();
@@ -47,9 +47,9 @@ export default async function TechBoqPage({ params, searchParams }: { params: Pr
   if (q.projectName) meta.push(["Project", q.projectName]);
   if (q.siteLocation) meta.push(["Site", q.siteLocation]);
   if (q.system) meta.push(["System", SYSTEMS[q.system as SystemKey] ?? q.system]);
-  const canQuote = canRead(user.role, "quotations");
+  const canQuote = canRead(user, "quotations");
   // v6: the site engineer (and quotation writers) build the BOQ here, from scratch or from a BOQ template
-  const canEditBoq = (canApproveTechBoq(user.role) || canWrite(user.role, "quotations")) && !isQuoteLocked(q);
+  const canEditBoq = (canApproveTechBoq(user.role) || canWrite(user, "quotations")) && !isQuoteLocked(q);
   const [templates, itemRows] = canEditBoq
     ? await Promise.all([
         db.select({ id: boqTemplates.id, name: boqTemplates.name, lines: count(boqTemplateLines.id) }).from(boqTemplates)
@@ -73,9 +73,9 @@ export default async function TechBoqPage({ params, searchParams }: { params: Pr
         <>
           <Flash ok={sp.ok} err={sp.err} />
           <OfferTechBoqPanel quotationId={id} lines={lines} status={q.techBoqStatus} note={q.techBoqNote} decidedByName={decider?.name ?? null}
-            decidedAt={q.techBoqApprovedAt} canFlag={canWrite(user.role, "quotations") || canApproveTechBoq(user.role)} canDecide={canApproveTechBoq(user.role)}
+            decidedAt={q.techBoqApprovedAt} canFlag={canWrite(user, "quotations") || canApproveTechBoq(user.role)} canDecide={canApproveTechBoq(user.role)}
             editable={!isQuoteLocked(q)} from="tech" />
-          <QuoteFilesPanel quotationId={id} canEdit={canApproveTechBoq(user.role) || canWrite(user.role, "quotations")} canOpenSurvey={canRead(user.role, "surveys")} />
+          <QuoteFilesPanel quotationId={id} canEdit={canApproveTechBoq(user.role) || canWrite(user, "quotations")} canOpenSurvey={canRead(user, "surveys")} />
           {canEditBoq && (
             <TechBoqEditor quotationId={id} lines={lines.map(({ id: lid, boqRef, description, qty, uom, remarks }) => ({ id: lid, boqRef, description, qty, uom, remarks }))}
               templates={templates.map((t) => ({ id: t.id, name: t.name, lines: Number(t.lines) }))} itemNames={itemRows.map((r) => r.name)} />

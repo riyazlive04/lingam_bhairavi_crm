@@ -18,7 +18,7 @@ export const metadata = { title: "New invoice" };
 
 export default async function NewInvoicePage({ searchParams }: { searchParams: Promise<{ orderId?: string; customerId?: string; amcId?: string; amcPeriod?: string; serviceCallId?: string; type?: string; err?: string }> }) {
   const user = await requireUser("billing");
-  if (!canWrite(user.role, "billing")) redirect("/billing/invoices?err=" + encodeURIComponent("You do not have permission to create invoices"));
+  if (!canWrite(user, "billing")) redirect("/billing/invoices?err=" + encodeURIComponent("You do not have permission to create invoices"));
   const sp = await searchParams;
   const db = await getDb();
   const today = todayIST();

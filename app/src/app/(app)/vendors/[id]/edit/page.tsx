@@ -13,7 +13,7 @@ export const metadata = { title: "Edit vendor" };
 
 export default async function EditVendorPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ err?: string }> }) {
   const user = await requireUser("vendors");
-  if (!canWrite(user.role, "vendors")) redirect("/forbidden");
+  if (!canWrite(user, "vendors")) redirect("/forbidden");
   const { id } = await params;
   const sp = await searchParams;
   const vendorId = Number(id);

@@ -387,7 +387,7 @@ export async function createQuotationFromSurvey(form: FormData) {
   try {
     // v6: the site engineer can start the BOQ too; Sales prices it later
     const isEngineer = user.role === "engineer";
-    if (!canWrite(user.role, "quotations") && !isEngineer) throw new Error("You do not have permission to create quotations");
+    if (!canWrite(user, "quotations") && !isEngineer) throw new Error("You do not have permission to create quotations");
     const db = await getDb();
     const s = await loadSurvey(db, id);
     const st = parseSurveyStatus(s.status);

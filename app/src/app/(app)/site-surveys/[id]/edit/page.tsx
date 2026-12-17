@@ -16,7 +16,7 @@ export const metadata = { title: "Edit site survey" };
 
 export default async function EditSurveyPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ err?: string }> }) {
   const user = await requireUser("surveys");
-  if (!canWrite(user.role, "surveys")) redirect("/forbidden");
+  if (!canWrite(user, "surveys")) redirect("/forbidden");
   const { id } = await params;
   const sid = Number(id);
   if (!Number.isInteger(sid) || sid <= 0) notFound();

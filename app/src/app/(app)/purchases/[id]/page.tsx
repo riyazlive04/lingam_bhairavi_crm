@@ -34,7 +34,7 @@ export default async function PurchaseDetailPage({ params, searchParams }: { par
     .where(eq(purchaseInvoices.id, invoiceId));
   if (!row) notFound();
   const { inv, vendor } = row;
-  const write = canWrite(user.role, "purchases");
+  const write = canWrite(user, "purchases");
   // What we pay vendors is for Owner, Accounts and Purchase only. Store reads the bill for items and quantities.
   const rates = canSeeVendorRates(user.role);
   const today = todayIST();
@@ -50,7 +50,7 @@ export default async function PurchaseDetailPage({ params, searchParams }: { par
       : Promise.resolve([]),
   ]);
   const po = poRows[0];
-  const canSeePo = canRead(user.role, "purchaseOrders");
+  const canSeePo = canRead(user, "purchaseOrders");
 
   // Previous purchase rate of each item before this invoice (from any vendor)
   const itemIds = [...new Set(lines.map((x) => x.l.itemId))];
@@ -67,7 +67,7 @@ export default async function PurchaseDetailPage({ params, searchParams }: { par
   const status = inv.status === "posted" ? (out <= 0.5 ? "paid" : inv.paidAmount > 0 ? "partially_paid" : "posted") : inv.status;
   const jumps = lines.filter((x) => { const p = prev.get(x.l.itemId); return p && Math.abs((x.l.rate - p.rate) / p.rate) * 100 >= PRICE_JUMP_PCT; }).length;
   const canPay = write && inv.status === "posted" && out > 0.5;
-  const canReturn = inv.status === "posted" && canWrite(user.role, "returns");
+  const canReturn = inv.status === "posted" && canWrite(user, "returns");
   const isDraft = write && inv.status === "draft";
 
   type L = (typeof lines)[number];
@@ -152,9 +152,9 @@ export default async function PurchaseDetailPage({ params, searchParams }: { par
       status={<StatusPill status={status} />}
       meta={
         <>
-          <MetaChip label="Vendor" href={vendor && canRead(user.role, "vendors") ? `/vendors/${vendor.id}` : undefined}>{vendor ? vendor.name : "Unknown vendor"}</MetaChip>
+          <MetaChip label="Vendor" href={vendor && canRead(user, "vendors") ? `/vendors/${vendor.id}` : undefined}>{vendor ? vendor.name : "Unknown vendor"}</MetaChip>
           <MetaChip label="Date">{fmtDate(inv.invoiceDate)}</MetaChip>
-          <MetaChip label="Cost centre" href={inv.projectId && canRead(user.role, "projects") ? `/projects/${inv.projectId}` : undefined}>{row.projectCode ?? "Stock"}</MetaChip>
+          <MetaChip label="Cost centre" href={inv.projectId && canRead(user, "projects") ? `/projects/${inv.projectId}` : undefined}>{row.projectCode ?? "Stock"}</MetaChip>
           {po && <MetaChip label="PO" href={canSeePo ? `/purchase-orders/${po.id}` : undefined}>{po.number}</MetaChip>}
           {rates && <MetaChip label="Total">{money(inv.total)}</MetaChip>}
         </>

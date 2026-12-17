@@ -16,14 +16,16 @@ export const ACCESS: Record<Module, Access> = {
   quotations: { read: ["admin", "sales", "accounts", "purchase", "operations", "coordinator"], write: ["admin", "sales", "operations"] },
   // v5: coordinator logs independent follow-ups
   followups: { read: ["admin", "sales", "operations", "coordinator"], write: ["admin", "sales", "operations", "coordinator"] },
-  boq: { read: ["admin", "sales", "purchase", "operations"], write: ["admin", "sales"] },
+  // v6: masters (BOQ templates, items, vendors) are edited only by full-access people by default; grant per user in Settings > Users
+  boq: { read: ["admin", "sales", "purchase", "operations"], write: ["admin"] },
   orders: { read: ["admin", "sales", "purchase", "accounts", "store", "engineer", "operations"], write: ["admin", "sales", "store"] },
   projects: { read: ["admin", "sales", "accounts", "engineer", "purchase", "operations"], write: ["admin", "engineer"] },
   // everyone can submit expense vouchers; approval is restricted in code via canApproveExpenses
   expenses: { read: ALL, write: ALL },
   purchases: { read: ["admin", "purchase", "accounts", "store"], write: ["admin", "purchase", "accounts"] },
-  items: { read: ALL, write: ["admin", "purchase"] },
-  vendors: { read: ["admin", "purchase", "accounts"], write: ["admin", "purchase"] },
+  // v6: purchase no longer edits the item and vendor masters by default (new items on a bill, BOQ and Tally imports still work)
+  items: { read: ALL, write: ["admin"] },
+  vendors: { read: ["admin", "purchase", "accounts"], write: ["admin"] },
   customers: { read: ["admin", "sales", "accounts", "engineer", "operations", "coordinator"], write: ["admin", "sales", "accounts"] },
   stock: { read: ["admin", "store", "purchase", "engineer", "sales", "operations"], write: ["admin", "store"] },
   refills: { read: ["admin", "sales", "engineer", "accounts", "operations"], write: ["admin", "sales", "engineer"] },
@@ -51,8 +53,109 @@ export const ACCESS: Record<Module, Access> = {
   security: { read: ["admin"], write: ["admin"] },
 };
 
-export const canRead = (role: Role | undefined, m: Module) => !!role && ACCESS[m].read.includes(role);
-export const canWrite = (role: Role | undefined, m: Module) => !!role && ACCESS[m].write.includes(role);
+/**
+ * v6: per-user access. The role gives the defaults; the admin ticks or unticks Read and Write per module per user,
+ * stored on users.access as only the ticks that differ. Write always implies read; no read means no write.
+ */
+export type AccessTick = { read?: boolean; write?: boolean };
+export type AccessOverrides = Partial<Record<Module, AccessTick>>;
+/** a bare role (defaults only) or a signed-in user carrying their overrides */
+export type Who = Role | { role: Role; access?: AccessOverrides | null } | null | undefined;
+
+export const MODULES = Object.keys(ACCESS) as Module[];
+
+/** Names shown on the Access screen and My account. */
+export const MODULE_LABELS: Record<Module, string> = {
+  dashboard: "Dashboard", leads: "Leads", followups: "Follow-ups", surveys: "Site surveys", quotations: "Quotations and BOQs",
+  orders: "Customer orders", projects: "Projects", amc: "AMC and service calls", refills: "Refills", customers: "Customers",
+  stock: "Stock", purchaseOrders: "Purchase orders", purchases: "Purchase invoices", returns: "Returns", advisor: "Purchase advisor",
+  billing: "Billing and payments", expenses: "Expenses", reports: "Reports", items: "Items master", vendors: "Vendors master",
+  boq: "BOQ templates master", agents: "Alerts and automation", emails: "Email inbox", meetings: "Meetings",
+  integrations: "Tally and integrations", settings: "Settings and price controls", users: "Users", security: "Security checks",
+};
+
+export const roleCanRead = (role: Role | undefined, m: Module) => !!role && ACCESS[m].read.includes(role);
+export const roleCanWrite = (role: Role | undefined, m: Module) => !!role && ACCESS[m].write.includes(role);
+
+/** effective read/write for one module after the user's overrides */
+export function effectiveAccess(who: Who, m: Module): { read: boolean; write: boolean } {
+  const role = roleOf(who);
+  if (!role) return { read: false, write: false };
+  const t = typeof who === "object" && who ? who.access?.[m] : undefined;
+  // an explicit "no read" switches the area off even if the role would write it
+  if (t?.read === false && t.write !== true) return { read: false, write: false };
+  const write = typeof t?.write === "boolean" ? t.write : roleCanWrite(role, m);
+  const read = write || (typeof t?.read === "boolean" ? t.read : roleCanRead(role, m));
+  return { read, write };
+}
+
+export const canRead = (who: Who, m: Module) => effectiveAccess(who, m).read;
+export const canWrite = (who: Who, m: Module) => effectiveAccess(who, m).write;
+
+/** Keeps only valid ticks that differ from the role defaults, so a role change still moves the rest. */
+export function normaliseOverrides(role: Role, want: Partial<Record<Module, { read: boolean; write: boolean }>>): AccessOverrides | null {
+  const out: AccessOverrides = {};
+  for (const m of MODULES) {
+    const w = want[m];
+    if (!w) continue;
+    const write = !!w.write;
+    const read = write || !!w.read;
+    const t: AccessTick = {};
+    if (read !== roleCanRead(role, m)) t.read = read;
+    if (write !== roleCanWrite(role, m)) t.write = write;
+    if (Object.keys(t).length) out[m] = t;
+  }
+  return Object.keys(out).length ? out : null;
+}
+
+/** Reads overrides from untrusted JSON (DB row or token), dropping anything that is not a known module tick. */
+export function parseOverrides(v: unknown): AccessOverrides | null {
+  if (!v || typeof v !== "object" || Array.isArray(v)) return null;
+  const out: AccessOverrides = {};
+  for (const [k, t] of Object.entries(v as Record<string, unknown>)) {
+    if (!(k in ACCESS) || !t || typeof t !== "object") continue;
+    const tick: AccessTick = {};
+    const r = (t as AccessTick).read, w = (t as AccessTick).write;
+    if (typeof r === "boolean") tick.read = r;
+    if (typeof w === "boolean") tick.write = w;
+    if (Object.keys(tick).length) out[k as Module] = tick;
+  }
+  return Object.keys(out).length ? out : null;
+}
+
+/** Modules the admin may never untick on their own account (they would lock themselves out of this screen). */
+export const SELF_LOCKED: Module[] = ["settings", "users"];
+
+/**
+ * Access presets the admin can apply in one click, then fine-tune.
+ * BDO (marketing): customers, quotations and customer orders (to punch POs), stock quantity read only,
+ * no masters, no reports; selling prices only (buying cost stays hidden because the role is sales).
+ */
+export const ACCESS_PRESETS: { key: string; label: string; role: Role; description: string; modules: Partial<Record<Module, "read" | "write">> }[] = [
+  {
+    key: "bdo",
+    label: "BDO (marketing)",
+    role: "sales",
+    description: "Customers, leads, follow-ups, quotations and customer orders. Stock quantity read only. No masters, no reports, selling prices only.",
+    modules: {
+      dashboard: "read", customers: "write", leads: "write", followups: "write", quotations: "write", orders: "write",
+      stock: "read", expenses: "write", agents: "read",
+    },
+  },
+];
+
+/** The full tick set a preset gives (every module listed, so unlisted modules are switched off). */
+export function presetTicks(key: string): Partial<Record<Module, { read: boolean; write: boolean }>> | null {
+  const p = ACCESS_PRESETS.find((x) => x.key === key);
+  if (!p) return null;
+  const out: Partial<Record<Module, { read: boolean; write: boolean }>> = {};
+  for (const m of MODULES) {
+    const lvl = p.modules[m];
+    out[m] = { read: !!lvl, write: lvl === "write" };
+  }
+  return out;
+}
+export const roleOf = (who: Who): Role | undefined => (!who ? undefined : typeof who === "string" ? who : who.role);
 export const canApproveExpenses = (role: Role | undefined) => role === "admin" || role === "accounts";
 
 /**
@@ -82,7 +185,7 @@ export const canVerifyLost = (role: Role | undefined) => role === "admin" || rol
  * (canSeeSellingValues), so engineers get the price-free /tech-boq pages instead of quotations read access.
  */
 export const canApproveTechBoq = (role: Role | undefined) => role === "admin" || role === "engineer";
-export const canReadTechBoq = (role: Role | undefined) => canRead(role, "quotations") || role === "engineer";
+export const canReadTechBoq = (who: Who) => canRead(who, "quotations") || roleOf(who) === "engineer";
 
 /** URL prefix → module (used by middleware & nav). */
 export const ROUTE_MODULES: [string, Module][] = [

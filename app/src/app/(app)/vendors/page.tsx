@@ -22,7 +22,7 @@ export default async function VendorsPage({ searchParams }: { searchParams: Prom
   const user = await requireUser("vendors");
   const sp = await searchParams;
   const db = await getDb();
-  const write = canWrite(user.role, "vendors");
+  const write = canWrite(user, "vendors");
   const system = sp.system && sp.system in SYSTEMS ? sp.system : "";
 
   const conds: (SQL | undefined)[] = [];
@@ -99,7 +99,7 @@ export default async function VendorsPage({ searchParams }: { searchParams: Prom
     <ListPage
       title="Vendors"
       subtitle="Vendor master: who supplies what, at what rate, and what we owe them."
-      secondaryActions={canWrite(user.role, "settings") && <LinkButton href="/settings/imports?kind=vendors" variant="secondary" data-help="import-open"><Upload className="icon-sm" aria-hidden /> Import</LinkButton>}
+      secondaryActions={canWrite(user, "settings") && <LinkButton href="/settings/imports?kind=vendors" variant="secondary" data-help="import-open"><Upload className="icon-sm" aria-hidden /> Import</LinkButton>}
       primaryAction={write && <LinkButton href="/vendors/new" data-help="vendor-new"><Plus className="icon-sm" aria-hidden /> New vendor</LinkButton>}
       notices={<Flash ok={sp.ok} err={sp.err} />}
       stats={

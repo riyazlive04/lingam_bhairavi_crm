@@ -27,7 +27,7 @@ export default async function BillingOverview({ searchParams }: { searchParams: 
   const rt = sumAgeing(recv), pt = sumAgeing(pay);
   const dueSoon = openPI.filter((p) => p.daysOverdue <= 0 && p.dueDate <= addDays(today, 7));
   const overduePI = openPI.filter((p) => p.daysOverdue > 0).length;
-  const write = canWrite(user.role, "billing");
+  const write = canWrite(user, "billing");
 
   type Due = (typeof dueSoon)[number];
   const dueCols: Column<Due>[] = [

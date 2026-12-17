@@ -21,7 +21,7 @@ export const metadata = { title: "Edit quotation" };
 
 export default async function EditQuotationPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ ok?: string; err?: string }> }) {
   const user = await requireUser("quotations");
-  if (!canWrite(user.role, "quotations")) redirect("/forbidden");
+  if (!canWrite(user, "quotations")) redirect("/forbidden");
   const { id: idStr } = await params;
   const id = Number(idStr);
   if (!Number.isInteger(id) || id <= 0) notFound();

@@ -6,14 +6,14 @@ Why your entries matter most: **every quotation price comes from the purchase in
 
 ## Your first day
 
-1. Open https://lingam.sirahagents.com and log in with the email and password your admin gave you.
+1. Open https://lingam.sirahagents.com and log in with the email and password your admin gave you. The first time, the CRM asks you to set your own password before anything else.
 2. Open **Vendors** and check that your regular suppliers are listed, with GSTIN, phone, email and payment terms.
 3. Open **Item & price master** and search for a few items you buy often, such as "pipe ms 80". Look at the size and make on each item.
 4. Pick one recent supplier invoice from your desk and enter it in **Purchase invoices**, following section 1 below.
 5. Open the item again and see your new rate in its purchase history.
 
 ### Finding your way around
-- Your work is in the **Buy** group of the menu: **Purchase orders**, **Purchase invoices**, **Vendors**, **Item & price master** and **Stock**. You can also see **Quotations** and **BOQ templates** (under **Sell**), **Orders & delivery** and **Returns** (under **Deliver**) and **Projects** and **Expenses** (under **Projects & site**).
+- Your work is in the **Buy** group of the menu: **Purchase orders**, **Purchase invoices**, **Vendors**, **Item & price master** and **Stock**. You can look up items and vendors; adding or editing them in the masters is done by the owner unless the owner has given you that access. New items on a purchase invoice are still added for you. You can also see **Quotations** and **BOQ templates** (under **Sell**), **Orders & delivery** and **Returns** (under **Deliver**) and **Projects** and **Expenses** (under **Projects & site**).
 - The **New** button in the top bar starts a **New expense** in one click.
 - On a phone, the tab bar at the bottom gives you **Home**, **Purchase orders**, **Purchase invoices** and **Stock**. Tap **More** for everything else.
 
@@ -99,6 +99,9 @@ Keep the vendor's quote, signed PO, delivery challan and test certificates with 
 4. To delete a wrong file, click **Remove**, then **Yes, remove**. After the PO is received, closed or cancelled, only the admin can remove files.
 
 ## Quick help
+
+**How do I change my password?**
+Click your name at the bottom of the menu to open **My account**, enter your current password and the new one twice, then click **Change password**. Use at least 8 characters with letters and numbers. Any other device signed in to your account is signed out.
 
 **I saved an invoice but the price didn't change. Why?**
 It is probably still a draft. Open it in **Purchase invoices** and click **Post**. Prices, stock and payables update only after posting.

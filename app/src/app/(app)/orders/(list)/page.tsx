@@ -70,7 +70,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
   const progress = await orderProgress(db, orders.map((o) => o.id), today);
 
   const [custList, projList] = await listsP;
-  const write = canWrite(user.role, "orders") && canCreateOrders(user.role); // only used for "New order" here
+  const write = canWrite(user, "orders") && canCreateOrders(user.role); // only used for "New order" here
   const money = canSeeSellingValues(user.role); // store and engineer see quantities, never order values
 
   const tab = activeTab(sp.tab, ["orders", "pending"] as const);

@@ -15,6 +15,6 @@ export function projectAccess(user: SessionUser, project: { engineerId: number |
     full,
     assigned,
     spend: full || assigned,
-    edit: canWrite(user.role, "projects") && (user.role === "admin" || assigned),
+    edit: canWrite(user, "projects") && (user.role === "admin" || assigned),
   };
 }

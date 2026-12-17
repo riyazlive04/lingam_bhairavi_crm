@@ -15,7 +15,7 @@ export const metadata = { title: "New customer return" };
 
 export default async function NewCustomerReturnPage({ searchParams }: { searchParams: Promise<{ orderId?: string; invoiceId?: string; err?: string }> }) {
   const user = await requireUser("returns");
-  if (!canWrite(user.role, "returns")) redirect("/returns?err=" + encodeURIComponent("You do not have permission to record returns"));
+  if (!canWrite(user, "returns")) redirect("/returns?err=" + encodeURIComponent("You do not have permission to record returns"));
   const sp = await searchParams;
   const db = await getDb();
   // Store records returns by quantity only; selling rates stay on the server

@@ -16,7 +16,7 @@ type SP = { source?: string; interest?: string; customerId?: string; err?: strin
 export default async function NewLeadPage({ searchParams }: { searchParams: Promise<SP> }) {
   const user = await requireUser("leads");
   const sp = await searchParams;
-  if (!canWrite(user.role, "leads")) {
+  if (!canWrite(user, "leads")) {
     return <EmptyState title="You can view leads but not add them" action={<LinkButton href="/leads">Back to leads</LinkButton>} />;
   }
   const db = await getDb();

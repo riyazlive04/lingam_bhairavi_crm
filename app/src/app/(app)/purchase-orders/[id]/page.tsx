@@ -60,9 +60,9 @@ export default async function PurchaseOrderPage({ params, searchParams }: { para
     listPoFiles(db, id),
   ]);
 
-  const write = canWrite(user.role, "purchaseOrders");
-  const billWrite = canWrite(user.role, "purchases");
-  const billRead = canRead(user.role, "purchases");
+  const write = canWrite(user, "purchaseOrders");
+  const billWrite = canWrite(user, "purchases");
+  const billRead = canRead(user, "purchases");
   const today = todayIST();
   const receivedPct = poReceivedPct(lines.map((x) => x.l));
   const live = po.status === "sent" || po.status === "partial";
@@ -187,7 +187,7 @@ export default async function PurchaseOrderPage({ params, searchParams }: { para
       status={<PoStatusBadge status={po.status} />}
       meta={
         <>
-          <MetaChip label="Vendor" href={vendor && canRead(user.role, "vendors") ? `/vendors/${vendor.id}` : undefined}>{vendor ? vendor.name : "Unknown vendor"}</MetaChip>
+          <MetaChip label="Vendor" href={vendor && canRead(user, "vendors") ? `/vendors/${vendor.id}` : undefined}>{vendor ? vendor.name : "Unknown vendor"}</MetaChip>
           <MetaChip label="Date">{fmtDate(po.poDate)}</MetaChip>
           {row.soNumber && <MetaChip label="Customer order">{row.soNumber}</MetaChip>}
           {rates && <MetaChip label="Value">{money(po.total)}</MetaChip>}
@@ -267,13 +267,13 @@ export default async function PurchaseOrderPage({ params, searchParams }: { para
           { label: "Vendor GSTIN", value: vendor?.gstin ? <span className="font-mono">{vendor.gstin}</span> : null },
           {
             label: "Customer order", value: row.soNumber ? (
-              <span>{canRead(user.role, "orders") ? <Link href={`/orders/${po.salesOrderId}`} className="text-brand-700 hover:underline dark:text-brand-300">{row.soNumber}</Link> : row.soNumber}
+              <span>{canRead(user, "orders") ? <Link href={`/orders/${po.salesOrderId}`} className="text-brand-700 hover:underline dark:text-brand-300">{row.soNumber}</Link> : row.soNumber}
                 {row.customerName ? <span className="text-ink-soft"> · {row.customerName}</span> : null}{row.soCustomerPo ? <span className="text-ink-soft"> (PO {row.soCustomerPo})</span> : null}</span>
             ) : "Not linked",
           },
           {
             label: "Project", value: row.projectCode
-              ? (canRead(user.role, "projects") ? <Link href={`/projects/${po.projectId}`} className="text-brand-700 hover:underline dark:text-brand-300">{row.projectCode} · {row.projectName}</Link> : `${row.projectCode} · ${row.projectName}`)
+              ? (canRead(user, "projects") ? <Link href={`/projects/${po.projectId}`} className="text-brand-700 hover:underline dark:text-brand-300">{row.projectCode} · {row.projectName}</Link> : `${row.projectCode} · ${row.projectName}`)
               : "Stock",
           },
           { label: "Expected delivery", value: fmtDate(po.expectedDate) },

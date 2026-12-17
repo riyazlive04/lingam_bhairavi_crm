@@ -15,7 +15,7 @@ export const metadata = { title: "New purchase invoice" };
 
 export default async function NewPurchasePage({ searchParams }: { searchParams: Promise<{ vendor?: string; project?: string; po?: string; err?: string }> }) {
   const user = await requireUser("purchases");
-  if (!canWrite(user.role, "purchases")) redirect("/forbidden");
+  if (!canWrite(user, "purchases")) redirect("/forbidden");
   const sp = await searchParams;
   const db = await getDb();
   const today = todayIST();

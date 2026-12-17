@@ -1,5 +1,6 @@
 import { asc } from "drizzle-orm";
-import { KeyRound, UserPlus } from "lucide-react";
+import { KeyRound, ShieldCheck, UserPlus } from "lucide-react";
+import Link from "@/components/link";
 import { getDb } from "@/db";
 import { users } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
@@ -18,7 +19,10 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
   const sp = await searchParams;
   const db = await getDb();
   const list = await db
-    .select({ id: users.id, name: users.name, email: users.email, role: users.role, phone: users.phone, active: users.active, lastLoginAt: users.lastLoginAt })
+    .select({
+      id: users.id, name: users.name, email: users.email, role: users.role, phone: users.phone, active: users.active, lastLoginAt: users.lastLoginAt,
+      access: users.access, mustChangePassword: users.mustChangePassword,
+    })
     .from(users)
     .orderBy(asc(users.active), asc(users.name));
   list.sort((a, b) => Number(b.active) - Number(a.active) || a.name.localeCompare(b.name));
@@ -35,6 +39,12 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
         <>
           <div className="font-medium text-ink">{u.name}{u.id === me.id && <span className="ml-1 text-caption font-normal text-ink-soft">(you)</span>}</div>
           <div className="text-caption font-normal text-ink-soft">{u.email}{u.phone ? ` · ${u.phone}` : ""}</div>
+          {(u.access || u.mustChangePassword) && (
+            <div className="mt-1 flex flex-wrap gap-1">
+              {u.access && <Badge tone="amber">Custom access</Badge>}
+              {u.mustChangePassword && <Badge tone="blue">Sets own password at next sign in</Badge>}
+            </div>
+          )}
         </>
       ),
     },
@@ -62,6 +72,9 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
       key: "actions", header: <span className="sr-only">Actions</span>, label: "Actions", card: "actions",
       cell: (u) => (
         <div className="flex flex-col gap-2 sm:items-end">
+          <Link href={`/settings/users/${u.id}/access`} className="inline-flex h-9.5 items-center gap-1.5 rounded-lg px-3 text-sm font-medium text-brand-700 hover:bg-muted dark:text-brand-300">
+            <ShieldCheck className="icon-sm" aria-hidden /> Access
+          </Link>
           <details className="group w-full sm:w-auto">
             <summary data-help={h(u, "users-row-reset")} className="inline-flex h-9.5 cursor-pointer select-none items-center gap-1.5 rounded-lg px-3 text-sm font-medium text-brand-700 hover:bg-muted dark:text-brand-300">
               <KeyRound className="icon-sm" aria-hidden /> Reset password
@@ -101,7 +114,7 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
         </SectionCard></div>
 
         <form action={createUser} data-help="users-add" className="space-y-4">
-          <FormSection title="Add user" description="They sign in with their email and the temporary password you set.">
+          <FormSection title="Add user" description="They sign in with their email and the temporary password you set, then pick their own password before anything else.">
             <Field label="Name" required><Input data-help="users-add-name" name="name" required minLength={2} maxLength={120} autoComplete="off" /></Field>
             <Field label="Email (used to sign in)" required><Input data-help="users-add-email" name="email" type="email" required maxLength={160} autoComplete="off" /></Field>
             <Field label="Role" required>
@@ -123,13 +136,14 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
           <ul className="grid gap-2 text-sm text-ink-soft sm:grid-cols-2">
             <li><b className="text-ink">Owner or admin</b>: everything, approves expenses, settings.</li>
             <li><b className="text-ink">Sales</b>: quotations, follow-ups, customers, refills, orders. Selling prices only, no buying cost or markup.</li>
-            <li><b className="text-ink">Purchase</b>: purchase invoices, items and vendor rates, vendors. No quotation estimate or profit.</li>
+            <li><b className="text-ink">Purchase</b>: purchase invoices, POs, vendor rates. Reads items and vendors; editing those masters is granted per user. No quotation estimate or profit.</li>
             <li><b className="text-ink">Accounts</b>: billing, outstanding, approves expenses, sees buying cost and margin.</li>
             <li><b className="text-ink">Operations</b>: reads like sales and approves discounts above the sales limit (2 to 4%). No buying cost.</li>
             <li><b className="text-ink">Coordinator</b>: independent follow-up calls and lost-lead checks. No cost, cannot change prices.</li>
             <li><b className="text-ink">Site engineer</b>: own projects, expense vouchers, refills (no buying prices).</li>
             <li><b className="text-ink">Store</b>: stock and deliveries (no buying prices).</li>
           </ul>
+          <p className="mt-3 text-sm text-ink-soft">Items, vendors and BOQ templates are edited by the owner by default. Use Access on a user to grant or remove any area, or apply the BDO (marketing) preset.</p>
         </SectionCard></div>
       </div>
     </>

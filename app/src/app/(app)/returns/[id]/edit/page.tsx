@@ -19,7 +19,7 @@ export default async function EditCustomerReturnPage({ params, searchParams }: {
   const sp = await searchParams;
   const returnId = Number(id);
   if (!Number.isInteger(returnId) || returnId <= 0) notFound();
-  if (!canWrite(user.role, "returns")) redirect(`/returns/${returnId}?err=` + encodeURIComponent("You do not have permission to change returns"));
+  if (!canWrite(user, "returns")) redirect(`/returns/${returnId}?err=` + encodeURIComponent("You do not have permission to change returns"));
   const db = await getDb();
   const [row] = await db.select({ r: salesReturns, customerName: customers.name, orderNo: salesOrders.number, invNo: salesInvoices.number, invDate: salesInvoices.invoiceDate })
     .from(salesReturns).innerJoin(customers, eq(customers.id, salesReturns.customerId))

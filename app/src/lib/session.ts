@@ -1,11 +1,21 @@
 /** JWT session token helpers, edge-safe (used by middleware and server). Maintainer: Sirah Digital. */
 import { SignJWT, jwtVerify } from "jose";
 import type { Role } from "./constants";
+import { parseOverrides, type AccessOverrides } from "./rbac";
 
 export const SESSION_COOKIE = "lbe_session";
 export const SESSION_TTL_SECONDS = 60 * 60 * 12; // 12h
 
-export type SessionUser = { id: number; name: string; email: string; role: Role };
+/**
+ * access: v6 per-user ticks on top of the role defaults (null = role defaults only).
+ * mustChangePassword: v6, new users and admin resets go to Set your password before anything else.
+ */
+export type SessionUser = { id: number; name: string; email: string; role: Role; access?: AccessOverrides | null; mustChangePassword?: boolean };
+
+/** Demo logins (@lbe.demo) share a known password on purpose and are never forced to change it. */
+export const isDemoEmail = (email: string) => email.trim().toLowerCase().endsWith("@lbe.demo");
+/** the one page (and its action) a user with a pending password change may open */
+export const SET_PASSWORD_PATH = "/set-password";
 /** the token also carries the user's session version (v6), so signing out ends the session on the server too */
 export type SessionToken = SessionUser & { sv: number };
 
@@ -22,7 +32,7 @@ function secret() {
 }
 
 export async function signSession(u: SessionUser, sessionVersion = 0) {
-  return new SignJWT({ name: u.name, email: u.email, role: u.role, sv: sessionVersion })
+  return new SignJWT({ name: u.name, email: u.email, role: u.role, sv: sessionVersion, ax: u.access ?? null, pw: !!u.mustChangePassword })
     .setProtectedHeader({ alg: "HS256" })
     .setSubject(String(u.id))
     .setIssuedAt()
@@ -34,7 +44,10 @@ export async function verifySession(token: string | undefined): Promise<SessionT
   if (!token) return null;
   try {
     const { payload } = await jwtVerify(token, secret(), { algorithms: ["HS256"] });
-    return { id: Number(payload.sub), name: String(payload.name), email: String(payload.email), role: payload.role as Role, sv: Number(payload.sv ?? 0) || 0 };
+    return {
+      id: Number(payload.sub), name: String(payload.name), email: String(payload.email), role: payload.role as Role, sv: Number(payload.sv ?? 0) || 0,
+      access: parseOverrides(payload.ax), mustChangePassword: payload.pw === true,
+    };
   } catch {
     return null;
   }

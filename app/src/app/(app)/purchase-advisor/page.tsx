@@ -36,9 +36,9 @@ export default async function PurchaseAdvisorPage({ searchParams }: { searchPara
   const db = await getDb();
   const role = user.role;
   const seeCost = canSeeVendorRates(role);
-  const canPo = canWrite(role, "purchaseOrders");
-  const seeOrders = canRead(role, "orders");
-  const seeQuotes = canRead(role, "quotations");
+  const canPo = canWrite(user, "purchaseOrders");
+  const seeOrders = canRead(user, "orders");
+  const seeQuotes = canRead(user, "quotations");
   const tab: Tab = (TABS as readonly string[]).includes(sp.tab ?? "") ? (sp.tab as Tab) : "short";
   const itemId = Number(sp.item);
   const only = Number.isInteger(itemId) && itemId > 0 ? [itemId] : undefined;

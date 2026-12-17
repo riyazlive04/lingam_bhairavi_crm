@@ -18,7 +18,7 @@ const idSchema = z.coerce.number().int().positive();
 async function allowed(quotationId: number) {
   const u = await getSession();
   if (!u) throw new AttachmentError("Please sign in again.");
-  if (!canWrite(u.role, "quotations") && !canApproveTechBoq(u.role)) throw new AttachmentError("Only the site engineer, Sales, Operations or the owner can change the files.");
+  if (!canWrite(u, "quotations") && !canApproveTechBoq(u.role)) throw new AttachmentError("Only the site engineer, Sales, Operations or the owner can change the files.");
   const db = await getDb();
   const [q] = await db.select({ preparedBy: quotations.preparedBy }).from(quotations).where(eq(quotations.id, quotationId));
   if (!q) throw new AttachmentError("Quotation not found.");

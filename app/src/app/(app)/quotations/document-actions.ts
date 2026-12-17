@@ -296,7 +296,7 @@ export async function addStandardRefillRows(form: FormData) {
 async function requireSpecEditor() {
   const u = await getSession();
   if (!u) throw new Error("Not signed in");
-  if (!canWrite(u.role, "quotations") && !canApproveTechBoq(u.role)) throw new Error("You do not have permission for this action");
+  if (!canWrite(u, "quotations") && !canApproveTechBoq(u.role)) throw new Error("You do not have permission for this action");
   return u;
 }
 

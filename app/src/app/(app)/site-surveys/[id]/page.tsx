@@ -50,10 +50,10 @@ export default async function SurveyPage({ params, searchParams }: { params: Pro
 
   const status = parseSurveyStatus(s.status);
   const open = status === "draft" || status === "recommended";
-  const writable = canWrite(user.role, "surveys");
+  const writable = canWrite(user, "surveys");
   const isAdmin = user.role === "admin";
   const isEngineer = user.role === "engineer";
-  const quoteWrite = canWrite(user.role, "quotations") || isEngineer; // v6: the engineer starts the BOQ
+  const quoteWrite = canWrite(user, "quotations") || isEngineer; // v6: the engineer starts the BOQ
   const canRemoveFiles = writable && (open || isAdmin);
   const stored = parseRecommendation(s.result);
   const facts = {
@@ -94,7 +94,7 @@ export default async function SurveyPage({ params, searchParams }: { params: Pro
       <input type="hidden" name="id" value={s.id} />
       <SubmitButton pendingText="Creating…" data-help="survey-create-quote"><FilePlus2 className="icon-sm" aria-hidden /> {isEngineer ? "Create BOQ" : "Create draft quotation"}</SubmitButton>
     </form>
-  ) : status === "quoted" && quote && canRead(user.role, "quotations") ? (
+  ) : status === "quoted" && quote && canRead(user, "quotations") ? (
     <LinkButton href={`/quotations/${quote.id}`} data-help="survey-open-quote"><FileText className="icon-sm" aria-hidden /> Open quotation {quote.number}</LinkButton>
   ) : status === "quoted" && quote && isEngineer ? (
     <LinkButton href={`/tech-boq/${quote.id}`} data-help="survey-open-quote"><FileText className="icon-sm" aria-hidden /> Open BOQ {quote.number}</LinkButton>
@@ -181,10 +181,10 @@ export default async function SurveyPage({ params, searchParams }: { params: Pro
           <SectionCard title="Record">
             <KeyValueGrid columns={1} items={[
               { label: "Surveyed by", value: nameOf(s.createdBy) ? `${nameOf(s.createdBy)}, ${fmtDate(istDate(s.createdAt))}` : fmtDate(istDate(s.createdAt)) },
-              { label: "Lead", value: lead ? (canRead(user.role, "leads") ? <Link className="text-brand-700 hover:underline dark:text-brand-300" href={`/leads/${lead.id}`}>{lead.number}</Link> : lead.number) : null },
+              { label: "Lead", value: lead ? (canRead(user, "leads") ? <Link className="text-brand-700 hover:underline dark:text-brand-300" href={`/leads/${lead.id}`}>{lead.number}</Link> : lead.number) : null },
               { label: "Approved by", value: s.approvedBy ? `${nameOf(s.approvedBy) ?? "Owner"}${s.approvedAt ? `, ${fmtDate(istDate(s.approvedAt))}` : ""}` : null },
               { label: "Owner's note", value: s.reviewNote ? <span className="whitespace-pre-line">{s.reviewNote}</span> : null },
-              { label: "Quotation", value: quote ? (canRead(user.role, "quotations") ? <Link className="text-brand-700 hover:underline dark:text-brand-300" href={`/quotations/${quote.id}`}>{quote.number}</Link> : quote.number) : null },
+              { label: "Quotation", value: quote ? (canRead(user, "quotations") ? <Link className="text-brand-700 hover:underline dark:text-brand-300" href={`/quotations/${quote.id}`}>{quote.number}</Link> : quote.number) : null },
             ]} />
           </SectionCard>
         </>

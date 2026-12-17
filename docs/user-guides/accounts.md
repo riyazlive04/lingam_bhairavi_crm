@@ -6,7 +6,7 @@ This guide is for accounts staff (system role **accounts**). You will keep using
 
 ## Your first day
 
-1. Open https://lingam.sirahagents.com and log in with the email and password your admin gave you.
+1. Open https://lingam.sirahagents.com and log in with the email and password your admin gave you. The first time, the CRM asks you to set your own password before anything else.
 2. Open **Billing & outstanding** and look at the ageing view. This is your main screen.
 3. Open **Customers** and check that each regular customer has an email address, GSTIN and credit days. Reminders depend on these.
 4. Open **Expenses** and look at any vouchers waiting for approval.
@@ -183,6 +183,9 @@ Each kind has its own tick box in **Settings → What to bring in from Tally**: 
 - While the mode is **Demo (practice Tally)**, nothing reaches your real books.
 
 ## Quick help
+
+**How do I change my password?**
+Click your name at the bottom of the menu to open **My account**, enter your current password and the new one twice, then click **Change password**. Use at least 8 characters with letters and numbers. Any other device signed in to your account is signed out.
 
 **A customer says they already paid but still got a reminder. What happened?**
 The payment was probably not recorded against that invoice. Open the invoice in **Billing & outstanding**, record the payment (or apply the advance), then apologise to the customer. No further reminders will go for that invoice.

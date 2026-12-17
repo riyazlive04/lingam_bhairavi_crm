@@ -36,7 +36,7 @@ export default async function AssetPage({ params, searchParams }: { params: Prom
   if (!row) notFound();
   const a = row.a;
   const today = todayIST();
-  const writable = canWrite(user.role, "refills");
+  const writable = canWrite(user, "refills");
   // service charges are selling values: hidden from site engineers and store
   const seeAmounts = canSeeSellingValues(user.role);
   const [history, customerList] = await Promise.all([

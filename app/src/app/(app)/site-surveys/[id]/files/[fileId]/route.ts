@@ -14,7 +14,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   const user = await getSession();
   if (!user) return new Response("Not signed in", { status: 401 });
   // 404, not 403: do not reveal that the file exists
-  if (!canRead(user.role, "surveys")) return notFound();
+  if (!canRead(user, "surveys")) return notFound();
   const { id, fileId } = await params;
   const sid = Number(id), fid = Number(fileId);
   if (!Number.isInteger(sid) || sid <= 0 || !Number.isInteger(fid) || fid <= 0) return notFound();

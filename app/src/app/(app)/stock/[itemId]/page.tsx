@@ -33,9 +33,8 @@ export default async function StockItemPage({ params, searchParams }: { params: 
   const [it] = await db.select().from(items).where(eq(items.id, itemId));
   if (!it) notFound();
   const seeCost = canSeeVendorRates(user.role);
-  const write = canWrite(user.role, "stock");
+  const write = canWrite(user, "stock");
   const today = todayIST();
-  const role = user.role;
 
   const [moves, allocs] = await Promise.all([
     db.select({ m: stockMovements, projectCode: projects.code, by: users.name }).from(stockMovements)
@@ -75,7 +74,7 @@ export default async function StockItemPage({ params, searchParams }: { params: 
       .where(and(sql`${salesOrders.status} not in ('delivered','closed','cancelled')`)).orderBy(desc(salesOrders.orderDate)),
   ]) : [[], [], []];
 
-  const link = (mod: Parameters<typeof canRead>[1], href: string, text: string) => canRead(role, mod) ? <Link href={href} className="relative z-[1] hover:underline">{text}</Link> : text;
+  const link = (mod: Parameters<typeof canRead>[1], href: string, text: string) => canRead(user, mod) ? <Link href={href} className="relative z-[1] hover:underline">{text}</Link> : text;
 
   // ------------------------------------------------------------------ tabs (?tab=)
   const tabIds = ["ledger", "allocations", ...(write ? ["record" as const] : [])] as const;

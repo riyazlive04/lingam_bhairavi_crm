@@ -7,7 +7,7 @@ import { asc, eq } from "drizzle-orm";
 import { CheckCircle2, FileText, FireExtinguisher, Plus, Printer, ShieldCheck, Trash2, Wand2 } from "lucide-react";
 import { getDb } from "@/db";
 import { quotationAmcOptions, quotationRefillSchedule, users } from "@/db/schema";
-import { canApproveTechBoq, canWrite } from "@/lib/rbac";
+import { canApproveTechBoq, canWrite, type Who } from "@/lib/rbac";
 import type { Role } from "@/lib/constants";
 import { money, money0, qty } from "@/lib/format";
 import { getCompanySettings } from "@/lib/quotations";
@@ -31,7 +31,7 @@ type QuoteLike = {
 const small = "h-9 text-right tabular-nums";
 const check = "flex items-center gap-2 text-sm text-ink";
 
-export async function OfferDocumentsTab({ q, lines, role }: { q: QuoteLike; lines: TechBoqLine[]; role: Role }) {
+export async function OfferDocumentsTab({ q, lines, role, who }: { q: QuoteLike; lines: TechBoqLine[]; role: Role; who?: Who }) {
   const db = await getDb();
   const [amc, refill, company, [decider]] = await Promise.all([
     db.select().from(quotationAmcOptions).where(eq(quotationAmcOptions.quotationId, q.id)).orderBy(asc(quotationAmcOptions.sortOrder), asc(quotationAmcOptions.termYears), asc(quotationAmcOptions.id)),
@@ -40,13 +40,13 @@ export async function OfferDocumentsTab({ q, lines, role }: { q: QuoteLike; line
     q.techBoqApprovedBy != null ? db.select({ name: users.name }).from(users).where(eq(users.id, q.techBoqApprovedBy)) : Promise.resolve([]),
   ]);
   const editable = !isQuoteLocked(q); // v5: sent/issued quotes are locked, changes go through Revise
-  const can = canWrite(role, "quotations") && editable;
+  const can = canWrite(who ?? role, "quotations") && editable;
   const offerType = parseOfferType(q.offerType);
   const rt = refillTotals(refill);
 
   return (
     <div className="space-y-4">
-      {!editable && canWrite(role, "quotations") && (
+      {!editable && canWrite(who ?? role, "quotations") && (
         <Callout tone="info" title="Issued to the customer">
           The offer, annexures and technical BOQ are locked as sent. To change them, use Revise to make a new revision.
         </Callout>
@@ -202,7 +202,7 @@ export async function OfferDocumentsTab({ q, lines, role }: { q: QuoteLike; line
       {/* ---------------- technical BOQ */}
       <OfferTechBoqPanel quotationId={q.id} lines={lines} status={parseTechBoqStatus(q.techBoqStatus)} note={q.techBoqNote}
         decidedByName={decider?.name ?? null} decidedAt={q.techBoqApprovedAt}
-        canFlag={canWrite(role, "quotations") || canApproveTechBoq(role)} canDecide={canApproveTechBoq(role)} editable={editable} from="quote" />
+        canFlag={canWrite(who ?? role, "quotations") || canApproveTechBoq(role)} canDecide={canApproveTechBoq(role)} editable={editable} from="quote" />
       <p className="text-right">
         <LinkButton href={`/tech-boq/${q.id}`} variant="ghost" size="sm"><Printer className="icon-sm" aria-hidden /> Technical BOQ (no prices)</LinkButton>
       </p>

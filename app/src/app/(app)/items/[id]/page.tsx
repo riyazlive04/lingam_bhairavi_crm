@@ -43,11 +43,11 @@ export default async function ItemDetailPage({ params, searchParams }: { params:
   const seeSell = canSeeSellingValues(user.role);
   // markup % and margins are our profit: admin and accounts only (purchase sees vendor rates, not margins)
   const seeMarkup = canSeeBuyingCost(user.role);
-  const write = canWrite(user.role, "items");
+  const write = canWrite(user, "items");
   // only render links the viewer can open (avoid landing on /forbidden)
   const can = {
-    stock: canRead(user.role, "stock"), vendors: canRead(user.role, "vendors"), purchases: canRead(user.role, "purchases"),
-    customers: canRead(user.role, "customers"), quotations: canRead(user.role, "quotations"), billing: canRead(user.role, "billing"),
+    stock: canRead(user, "stock"), vendors: canRead(user, "vendors"), purchases: canRead(user, "purchases"),
+    customers: canRead(user, "customers"), quotations: canRead(user, "quotations"), billing: canRead(user, "billing"),
   };
   const today = todayIST();
   const cost = latestCostOf(it);

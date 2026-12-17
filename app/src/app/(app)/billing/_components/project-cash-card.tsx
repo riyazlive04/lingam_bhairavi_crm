@@ -13,7 +13,7 @@ import { SectionCard } from "@/components/patterns";
  */
 export async function ProjectCashCard({ projectId }: { projectId: number }) {
   const user = await getSession();
-  if (!user || !canRead(user.role, "billing")) return null;
+  if (!user || !canRead(user, "billing")) return null;
   const db = await getDb();
   const c = await projectCash(db, projectId);
   const rows: [string, number, string?][] = [

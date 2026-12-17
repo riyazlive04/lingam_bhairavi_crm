@@ -16,7 +16,7 @@ export const metadata = { title: "Return to vendor" };
 
 export default async function NewVendorReturnPage({ searchParams }: { searchParams: Promise<{ invoiceId?: string; err?: string }> }) {
   const user = await requireUser("returns");
-  if (!canWrite(user.role, "returns")) redirect("/returns?tab=vendor&err=" + encodeURIComponent("You do not have permission to record returns"));
+  if (!canWrite(user, "returns")) redirect("/returns?tab=vendor&err=" + encodeURIComponent("You do not have permission to record returns"));
   const sp = await searchParams;
   const db = await getDb();
   // What we paid the vendor: Owner, Accounts and Purchase only. Store, Sales and Operations enter quantities.
