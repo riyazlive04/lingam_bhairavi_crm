@@ -11,7 +11,7 @@ import { createProforma } from "../actions";
 
 export const metadata = { title: "New proforma invoice" };
 
-/** Raise a proforma invoice from an order: the order lines are ticked and priced as ordered; bill the full value or a percentage. */
+/** Raise a proforma invoice from an order: the order lines are ticked and priced as ordered; ask for the full value or an advance percentage. */
 export default async function NewProformaPage({ searchParams }: { searchParams: Promise<{ orderId?: string; err?: string }> }) {
   const user = await requireUser("billing", "proformas");
   const sp = await searchParams;
@@ -61,15 +61,19 @@ export default async function NewProformaPage({ searchParams }: { searchParams: 
           <FormSection title="Proforma details">
             <Field label="Proforma date" required><Input type="date" name="proformaDate" defaultValue={today} required data-help="pi-date" /></Field>
             <Field label="Valid until" hint="Optional"><Input type="date" name="validUntil" defaultValue={addDays(today, 15)} min={today} /></Field>
-            <Field label="Bill for" required hint="Percentage prints as one advance line against the PO, with GST on that amount.">
+            <Field label="Ask for" required hint="The proforma always shows every line and the full totals. An advance fills the Description with the amount to pay.">
               <Select name="billMode" defaultValue="percent" data-help="pi-bill-mode">
-                <option value="percent">A percentage of the order (advance)</option>
-                <option value="full">The full value of the lines below</option>
+                <option value="percent">An advance, a percentage of the order</option>
+                <option value="full">The full value</option>
               </Select>
             </Field>
-            <Field label="Percentage (%)" hint="Used only when billing a percentage">
+            <Field label="Advance (%)" hint={`Used only for an advance. 30% of ${money(orderValue)} before GST is ${money(round2(orderValue * 0.3))}.`}>
               <Input type="number" name="billPct" defaultValue={30} min="0.01" max="100" step="0.01" inputMode="decimal" className="text-right" data-help="pi-bill-pct" />
             </Field>
+            <label className="flex items-start gap-2 text-sm sm:col-span-2">
+              <input type="checkbox" name="advanceGst" className="mt-0.5 h-4 w-4" data-help="pi-advance-gst" />
+              <span>Add GST to the advance <span className="block text-caption text-ink-soft">Leave it off to ask for the percentage of the value before GST, as on the usual proforma.</span></span>
+            </label>
           </FormSection>
 
           <FormSection title="Lines from the order" columns={1} description="Untick a line to leave it out. Quantity, rate and GST rate can be changed for this proforma only.">
@@ -95,9 +99,13 @@ export default async function NewProformaPage({ searchParams }: { searchParams: 
             {lines.length === 0 && <Callout tone="warning">This order has no lines to bill.</Callout>}
           </FormSection>
 
-          <FormSection title="Notes and terms">
-            <Field label="Notes" hint="Printed as remarks"><Textarea name="notes" maxLength={2000} placeholder="For example: Kindly release the advance to start procurement." /></Field>
-            <Field label="Terms" hint="Printed under the declaration"><Textarea name="terms" maxLength={2000} placeholder="For example: 30% advance with PO, balance before dispatch." /></Field>
+          <FormSection title="Description and terms">
+            <Field label="Description" hint="Printed in the Description box. Leave it blank for an advance and it prints the advance line, for example: Advance payment as per the PO, 30% of payment: Rs 3,26,985.">
+              <Textarea name="notes" maxLength={2000} placeholder="Leave blank to print the advance line" data-help="pi-description" />
+            </Field>
+            <Field label="Terms and conditions" hint={o.customerPoNumber ? `Printed after "Customer po no : ${o.customerPoNumber}"` : "Printed under Terms and Conditions"}>
+              <Textarea name="terms" maxLength={2000} placeholder="For example: Balance before dispatch." />
+            </Field>
           </FormSection>
 
           <FormFooter cancelHref={`/orders/${o.id}`} note="Totals with GST are worked out when you save.">

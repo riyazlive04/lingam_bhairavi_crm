@@ -4,7 +4,7 @@
  * Checked By | Verified By (Security Officer) | Team Leader (Fire Fighting). Blank for the site to fill in by hand.
  * Server-safe. Maintainer: Sirah Digital.
  */
-import { SHEET_CSS } from "./extinguisher-report";
+import { SHEET_CSS, SheetCompany, type SheetCompanyInfo } from "./extinguisher-report";
 
 export const HYDRANT_CHECK_POINTS = [
   "Check the water level of the UG tank, it should be full",
@@ -26,12 +26,13 @@ const CSS = `
 .hy-sign td { height: 24mm; vertical-align: bottom; text-align: center; font-weight: 700; }
 `;
 
-export function HydrantSheet({ customerName, site, date }: { customerName: string; site?: string | null; date?: string }) {
+export function HydrantSheet({ customerName, site, date, company }: { customerName: string; site?: string | null; date?: string; company?: SheetCompanyInfo | null }) {
   return (
     <>
       <style>{SHEET_CSS + CSS}</style>
       <div className="lbe-doc">
         <section className="lbe-page" aria-label="Check sheet for hydrant">
+          <SheetCompany company={company} />
           <h1 className="hy-title">Check Sheet For Hydrant</h1>
           <div className="hy-meta">
             <span>{customerName}{site ? `, ${site}` : ""}</span>

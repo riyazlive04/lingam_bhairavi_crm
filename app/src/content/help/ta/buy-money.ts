@@ -9,7 +9,7 @@ export const taBuyMoney: HelpTranslations = {
     },
     "/billing/proformas/new": {
       "title": "New proforma invoice",
-      "intro": "ஒரு Order-ன் Lines-இலிருந்து Proforma invoice. முழு மதிப்புக்கோ அல்லது ஒரு சதவீதத்தை Advance ஆகவோ Bill செய்யலாம்."
+      "intro": "ஒரு Order-ன் Lines-இலிருந்து Proforma invoice, எப்போதும் முழு Total உடன். முழு மதிப்பையோ அல்லது ஒரு சதவீதத்தை Advance ஆகவோ கேட்கலாம்."
     },
     "/billing/proformas/[id]": {
       "title": "Proforma invoice",
@@ -17,7 +17,7 @@ export const taBuyMoney: HelpTranslations = {
     },
     "/billing/proformas/[id]/print": {
       "title": "Print proforma invoice",
-      "intro": "Tax invoice போன்ற அதே வடிவில் Proforma invoice என்ற தலைப்புடன், Bank details, UPI ID இருந்தால் UPI QR உடன்."
+      "intro": "Customer-ன் சொந்த வடிவில், Purchase order போல: Logo, Company, வாங்குபவர், Proforma விவரங்கள், எல்லா Lines, எழுத்தில் தொகை, Sub Total, Tax, Total, Tax table, Advance உடன் Description, UPI ID இருந்தால் UPI QR உடன் Bank details, Customer PO உடன் Terms, Signatory."
     },
     "/billing/invoices/[id]/edit": {
       "title": "Edit invoice",
@@ -167,16 +167,17 @@ export const taBuyMoney: HelpTranslations = {
   "topics": {
     "proforma-raise": {
       "title": "Advance-க்காக Proforma invoice போட",
-      "summary": "ஏற்றுக்கொண்ட Order-இலிருந்து 30% (அல்லது முழு மதிப்பு) Proforma ஆக Bill செய்யுங்கள், Customer Advance கொடுக்க.",
+      "summary": "ஏற்றுக்கொண்ட Order-இலிருந்து எல்லா Lines, முழு Total உடன் Proforma போட்டு, 30% Advance (அல்லது முழு மதிப்பு) கேளுங்கள்.",
       "steps": [
         "Orders and delivery-ல் Order-ஐ திறந்து Proforma invoice click செய்யுங்கள்.",
-        "Advance-க்கு சதவீதத்தையோ, Lines-ன் முழு மதிப்பையோ தேர்ந்தெடுங்கள்.",
-        "சதவீதத்தை type செய்யுங்கள், உதாரணமாக 30.",
+        "Advance (Order-ன் சதவீதம்) அல்லது முழு மதிப்பைத் தேர்ந்தெடுங்கள்.",
+        "Advance சதவீதத்தை type செய்யுங்கள், உதாரணமாக 30. Customer அதற்கு GST கொடுத்தால் மட்டும் Add GST to the advance tick செய்யுங்கள்.",
         "வேண்டாத Line-ஐ untick செய்து, Quantity, Rate, GST rate-ஐ சரிபாருங்கள்.",
         "Raise proforma invoice click செய்து, அதன் Page-இலிருந்து Print செய்யுங்கள்."
       ],
       "tips": [
-        "சதவீதம் ஒரே Line ஆக Print ஆகும், உதாரணமாக Advance 30% against PO 4500012345, அந்த தொகைக்கு GST உடன்.",
+        "Proforma-வில் எப்போதும் எல்லா Lines, Sub total, Tax, Total இருக்கும். Advance Description பெட்டியில் Print ஆகும், உதாரணமாக: Advance payment as per the PO, 30% of payment: Rs 3,26,985.",
+        "அந்த வரி வர Description-ஐ காலியாக விடுங்கள், அல்லது உங்கள் சொந்த வரியை type செய்யுங்கள். Customer PO எண் Terms and Conditions-ல் Print ஆகும்.",
         "Sales, Operations Order-ன் Proformas tab-இலிருந்து Proforma-வை திறந்து Print செய்யலாம்."
       ]
     },
@@ -191,17 +192,17 @@ export const taBuyMoney: HelpTranslations = {
     },
     "proforma-form": {
       "title": "Proforma invoice-ஐ நிரப்ப",
-      "summary": "எதற்கு Bill செய்வது என்று தேர்ந்தெடுத்து, Lines-ஐ சரிபார்த்து Save செய்யுங்கள்.",
+      "summary": "எதைக் கேட்பது என்று தேர்ந்தெடுத்து, Lines-ஐ சரிபார்த்து Save செய்யுங்கள்.",
       "steps": [
         "Proforma date-ஐ சரிபாருங்கள்; Valid until விருப்பமானது.",
-        "சதவீதம் (Advance) அல்லது முழு மதிப்பைத் தேர்ந்தெடுங்கள்.",
+        "Advance சதவீதம் அல்லது முழு மதிப்பைத் தேர்ந்தெடுங்கள். Description காலியாக இருந்தால் Advance வரி தானாக வரும்.",
         "வேண்டாத Lines-ஐ untick செய்து Rate-களை சரிபாருங்கள்.",
         "Raise proforma invoice click செய்யுங்கள்."
       ]
     },
     "proforma-advance": {
       "title": "Proforma-க்கு வந்த Advance-ஐ பதிவு செய்ய",
-      "summary": "Customer பணம் கொடுத்ததும், தொகையும் Proforma எண்ணும் ஏற்கனவே நிரப்பிய நிலையில் Advance-ஐ பதிவு செய்யுங்கள்.",
+      "summary": "Customer பணம் கொடுத்ததும், கேட்ட Advance தொகையும் Proforma எண்ணும் ஏற்கனவே நிரப்பிய நிலையில் Advance-ஐ பதிவு செய்யுங்கள்.",
       "steps": [
         "Proforma-வை Print செய்து Customer-க்கு அனுப்புங்கள்.",
         "பணம் வந்ததும் Record advance received click செய்யுங்கள்.",
@@ -228,7 +229,7 @@ export const taBuyMoney: HelpTranslations = {
       "summary": "Proforma-வை சரிபார்த்து Print செய்யுங்கள் அல்லது PDF-ஆக Save செய்யுங்கள்.",
       "steps": [
         "வாங்குபவர், PO எண், தேதியை சரிபாருங்கள்.",
-        "Lines அல்லது Advance line-ஐயும் GST-ஐயும் சரிபாருங்கள்.",
+        "Lines, Total-கள், Description-ல் உள்ள Advance-ஐ சரிபாருங்கள்.",
         "மேலே வலதுபுறம் Print or save PDF click செய்யுங்கள்."
       ]
     },

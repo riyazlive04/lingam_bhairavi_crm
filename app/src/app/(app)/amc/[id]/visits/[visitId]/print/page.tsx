@@ -1,3 +1,5 @@
+import type { Metadata } from "next";
+import { printTitle } from "@/lib/print-title";
 import { notFound } from "next/navigation";
 import { parseCompany } from "@/lib/companies";
 import { and, asc, eq } from "drizzle-orm";
@@ -8,8 +10,13 @@ import { fmtDate } from "@/lib/format";
 import { getCompany } from "@/lib/billing";
 import { checklistStats, systemLabel, type ChecklistResult } from "@/lib/amc";
 import { Callout, DocNotes, DocSignature, DocTable, DocumentSheet } from "@/components/patterns";
+import { getDocPrintBranding } from "@/lib/document-settings";
 
-export const metadata = { title: "Visit report" };
+/** Tab and PDF name: the document number. */
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  const id = Number((await params).id) || 0;
+  return printTitle("Visit report", async () => (await (await getDb()).select({ n: amcContracts.number }).from(amcContracts).where(eq(amcContracts.id, id)))[0]?.n);
+}
 
 /** Group "Section: item" results by section for the printed table. */
 function groupResults(list: ChecklistResult[]) {
@@ -39,9 +46,10 @@ export default async function VisitReportPrintPage({ params }: { params: Promise
     .limit(1);
   if (!row) notFound();
   const { v, c, cu } = row;
-  const [siblings, company] = await Promise.all([
+  const [siblings, company, branding] = await Promise.all([
     db.select({ id: amcVisits.id }).from(amcVisits).where(eq(amcVisits.contractId, cid)).orderBy(asc(amcVisits.scheduledDate), asc(amcVisits.id)),
     getCompany(db, parseCompany(c.company)), // v7: the contract's company
+    getDocPrintBranding(db, parseCompany(c.company)), // the company logo on every print
   ]);
   const n = siblings.findIndex((s) => s.id === v.id) + 1;
   const stats = checklistStats(v.checklist ?? []);
@@ -61,7 +69,7 @@ export default async function VisitReportPrintPage({ params }: { params: Promise
         </div>
       )}
       <DocumentSheet
-        company={company}
+        company={{ ...company, logo: branding.logo }}
         title="Visit report"
         numberLabel="Contract no."
         number={c.number}
@@ -73,10 +81,10 @@ export default async function VisitReportPrintPage({ params }: { params: Promise
       >
         {groups.length > 0 ? groups.map(([section, items]) => (
           <section key={section} className="space-y-1">
-            <p className="font-semibold">{section}</p>
+            <p className="font-semibold" style={{ breakAfter: "avoid", pageBreakAfter: "avoid" }}>{section}</p>
             <DocTable>
               <thead>
-                <tr><th className="w-8">#</th><th>Check</th><th className="w-20">Result</th><th>Remark</th></tr>
+                <tr><th className="w-[6%]">#</th><th className="w-[54%]">Check</th><th className="w-[12%]">Result</th><th className="w-[28%]">Remark</th></tr>
               </thead>
               <tbody>
                 {items.map((r, i) => (

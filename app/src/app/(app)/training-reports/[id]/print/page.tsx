@@ -1,3 +1,5 @@
+import type { Metadata } from "next";
+import { printTitle } from "@/lib/print-title";
 import type { ReactNode } from "react";
 import { notFound } from "next/navigation";
 import { asc, eq } from "drizzle-orm";
@@ -11,7 +13,11 @@ import { getCompanySettings } from "@/lib/quotations";
 import { parseTrainingSections } from "@/lib/training-report";
 import { FormatLetterhead, PrintFormat, SignatureImages, dmy } from "@/components/print-format";
 
-export const metadata = { title: "Fire fighting training report" };
+/** Tab and PDF name: the document number. */
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  const id = Number((await params).id) || 0;
+  return printTitle("Fire fighting training report", async () => (await (await getDb()).select({ n: trainingReports.number }).from(trainingReports).where(eq(trainingReports.id, id)))[0]?.n);
+}
 
 /**
  * Fire Fighting Training Report on the company letterhead (as the quotation): date, the customer, numbered sections

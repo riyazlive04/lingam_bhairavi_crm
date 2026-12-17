@@ -135,7 +135,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
   const proformaView = proformaBilling || canSeeSellingValues(user.role);
   const proformaWrite = canWriteArea(user, "billing", "proformas") && o.status !== "cancelled" && o.status !== "closed";
   const proformas = proformaView
-    ? await db.select({ id: proformaInvoices.id, number: proformaInvoices.number, date: proformaInvoices.proformaDate, billMode: proformaInvoices.billMode, billPct: proformaInvoices.billPct, total: proformaInvoices.total, status: proformaInvoices.status })
+    ? await db.select({ id: proformaInvoices.id, number: proformaInvoices.number, date: proformaInvoices.proformaDate, billMode: proformaInvoices.billMode, billPct: proformaInvoices.billPct, advanceAmount: proformaInvoices.advanceAmount, total: proformaInvoices.total, status: proformaInvoices.status })
       .from(proformaInvoices).where(eq(proformaInvoices.orderId, orderId)).orderBy(desc(proformaInvoices.proformaDate), desc(proformaInvoices.id))
     : [];
 
@@ -231,7 +231,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
     { key: "no", header: "Proforma", card: "title", nowrap: true,
       cell: (r) => <Link href={proformaBilling ? `/billing/proformas/${r.id}` : `/orders/${o.id}/proformas/${r.id}`} className="rt-stretch font-medium text-brand-700 hover:underline dark:text-brand-300">{r.number}</Link> },
     { key: "date", header: "Date", card: "subtitle", nowrap: true, cell: (r) => fmtDate(r.date) },
-    { key: "for", header: "Bill for", cell: (r) => (r.billMode === "percent" ? `${r.billPct}% advance` : "Full value") },
+    { key: "for", header: "Ask for", cell: (r) => (r.billMode === "percent" ? `${r.billPct}% advance${r.advanceAmount != null ? `: ${fmtMoney(r.advanceAmount)}` : ""}` : "Full value") },
     { key: "total", header: "Total", align: "right", card: "amount", nowrap: true, cell: (r) => money0(r.total) },
     { key: "status", header: "Status", card: "badge", cell: (r) => <StatusPill status={r.status} label={PROFORMA_STATUS_LABEL[r.status as ProformaStatus] ?? r.status} /> },
   ];

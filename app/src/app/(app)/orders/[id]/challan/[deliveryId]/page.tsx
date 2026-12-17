@@ -1,3 +1,5 @@
+import type { Metadata } from "next";
+import { printTitle } from "@/lib/print-title";
 import { parseCompany } from "@/lib/companies";
 import { notFound } from "next/navigation";
 import { and, asc, eq } from "drizzle-orm";
@@ -9,7 +11,11 @@ import { getFormatBranding } from "@/lib/document-settings";
 import { getPrintCompany, gstState, stateLabel } from "@/lib/print-company";
 import { FormatHeader, FormatParty, PrintFormat, SignatureImages, dmy } from "@/components/print-format";
 
-export const metadata = { title: "Delivery challan" };
+/** Tab and PDF name: the document number. */
+export async function generateMetadata({ params }: { params: Promise<{ deliveryId: string }> }): Promise<Metadata> {
+  const id = Number((await params).deliveryId) || 0;
+  return printTitle("Delivery challan", async () => (await (await getDb()).select({ n: deliveries.number }).from(deliveries).where(eq(deliveries.id, id)))[0]?.n);
+}
 
 /** Delivery challan in the client's own format: no prices, terms, "Received By" box and the authorised signatory. */
 export default async function ChallanPage({ params }: { params: Promise<{ id: string; deliveryId: string }> }) {

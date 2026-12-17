@@ -156,7 +156,8 @@ function PartyBlock({ p }: { p: DocParty }) {
 /** Bordered document table (wraps sideways on small screens, repeats its header when printed). */
 export function DocTable({ children, className }: { children: ReactNode; className?: string }) {
   return (
-    <div className="overflow-x-auto">
+    // scrolls on a phone; never clips in print, or the table's right border line is cut off
+    <div className="overflow-x-auto print:overflow-visible">
       <table className={cx("doc-table min-w-max sm:min-w-0", className)}>{children}</table>
     </div>
   );

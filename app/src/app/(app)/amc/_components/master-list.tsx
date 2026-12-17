@@ -3,7 +3,7 @@
  * Ex. No. | Type | Capacity | Location | Last Refill Date | Next Refill Date | Remark. Dates dd.mm.yyyy. The header
  * repeats on every printed page; each site starts on a new page. Server-safe. Maintainer: Sirah Digital.
  */
-import { SHEET_CSS } from "./extinguisher-report";
+import { SHEET_CSS, SheetCompany, type SheetCompanyInfo } from "./extinguisher-report";
 
 export type MasterRow = { no: string; type: string; capacity: string; location: string; last: string; next: string; remark: string };
 
@@ -12,13 +12,14 @@ const COLS: { label: string; w: number }[] = [
   { label: "Last Refill Date", w: 12 }, { label: "Next Refill Date", w: 12 }, { label: "Remark", w: 15 },
 ];
 
-export function MasterList({ customerName, sites }: { customerName: string; sites: { site: string; rows: MasterRow[] }[] }) {
+export function MasterList({ customerName, sites, company }: { customerName: string; sites: { site: string; rows: MasterRow[] }[]; company?: SheetCompanyInfo | null }) {
   return (
     <>
       <style>{SHEET_CSS}</style>
       <div className="lbe-doc">
         {sites.map((s) => (
           <section key={s.site} className="lbe-page" aria-label={`Master list ${s.site}`}>
+            <SheetCompany company={company} />
             <table className="lbe-table">
               <colgroup>{COLS.map((c) => <col key={c.label} style={{ width: `${c.w}%` }} />)}</colgroup>
               <thead>

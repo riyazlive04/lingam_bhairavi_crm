@@ -29,7 +29,7 @@ export default async function ProformasPage({ searchParams }: { searchParams: Pr
   }
   const rows = await db.select({
     id: proformaInvoices.id, number: proformaInvoices.number, date: proformaInvoices.proformaDate, status: proformaInvoices.status,
-    billMode: proformaInvoices.billMode, billPct: proformaInvoices.billPct, total: proformaInvoices.total,
+    billMode: proformaInvoices.billMode, billPct: proformaInvoices.billPct, advanceAmount: proformaInvoices.advanceAmount, total: proformaInvoices.total,
     orderId: proformaInvoices.orderId, orderNumber: salesOrders.number, po: salesOrders.customerPoNumber, customerName: customers.name,
   })
     .from(proformaInvoices)
@@ -55,7 +55,7 @@ export default async function ProformasPage({ searchParams }: { searchParams: Pr
     { key: "customer", header: "Customer", card: "subtitle", className: "max-w-60 truncate", cell: (r) => r.customerName },
     { key: "order", header: "Order", nowrap: true,
       cell: (r) => <>{ordersLink ? <Link href={`/orders/${r.orderId}`} className="relative z-[1] text-brand-700 hover:underline dark:text-brand-300">{r.orderNumber}</Link> : r.orderNumber}{r.po && <div className="text-caption text-ink-soft">PO {r.po}</div>}</> },
-    { key: "for", header: "Bill for", priority: 3, cell: (r) => (r.billMode === "percent" ? `${r.billPct}% advance` : "Full value") },
+    { key: "for", header: "Ask for", priority: 3, cell: (r) => (r.billMode === "percent" ? `${r.billPct}% advance${r.advanceAmount != null ? `: ${money(r.advanceAmount)}` : ""}` : "Full value") },
     { key: "total", header: "Total", align: "right", card: "amount", nowrap: true, cell: (r) => money(r.total) },
     { key: "status", header: "Status", card: "badge", cell: (r) => <StatusPill status={r.status} label={PROFORMA_STATUS_LABEL[r.status as ProformaStatus] ?? r.status} /> },
   ];

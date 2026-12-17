@@ -1,0 +1,1 @@
+ALTER TABLE "proforma_invoices" ADD COLUMN "advance_amount" double precision;

@@ -11,7 +11,7 @@ import { parseCompany } from "@/lib/companies";
 import { round2 } from "@/lib/format";
 import { nextNumber } from "@/lib/sequence";
 import { getPrintCompany } from "@/lib/print-company";
-import { BILL_MODES, isIntraState, priceProforma } from "@/lib/proforma";
+import { BILL_MODES, advanceAmount, advanceDescription, isIntraState, priceProforma } from "@/lib/proforma";
 
 class UserError extends Error {}
 function errMsg(e: unknown): string {
@@ -32,6 +32,8 @@ const header = z.object({
   validUntil: optDate,
   billMode: z.enum(BILL_MODES, { message: "Choose what to bill for" }),
   billPct: z.preprocess((v) => (v === "" || v == null ? undefined : v), z.coerce.number().gt(0, "The percentage must be more than 0").max(100, "The percentage cannot be more than 100").optional()),
+  /** "Add GST to the advance": the advance is the percentage of the total with GST, not of the sub total */
+  advanceGst: z.preprocess((v) => v === "on" || v === "1" || v === "true", z.boolean()),
   notes: optText(2000),
   terms: optText(2000),
 });
@@ -68,24 +70,28 @@ export async function createProforma(form: FormData) {
         picked.push({ orderLineId: l.id, itemId: l.itemId, description: l.description, hsn: hsn ?? null, unit: l.uom, qty: q, rate: round2(r), gstRate: g });
       }
       if (!picked.length) throw new UserError("Tick at least one order line");
-      const priced = priceProforma(picked, h.billMode, h.billPct);
+      const priced = priceProforma(picked);
       if (priced.total <= 0) throw new UserError("The proforma total is zero. Check the rates");
+      // the print always carries the full lines and totals; a percentage sets the advance asked for and the Description
+      const percent = h.billMode === "percent";
+      const advance = percent ? advanceAmount(priced, h.billPct!, h.advanceGst) : null;
+      const notes = h.notes ?? (percent ? advanceDescription(h.billPct!, advance!, h.advanceGst) : null);
       const company = parseCompany(o.company);
       const pc = await getPrintCompany(tx as unknown as DB, company);
       const number = await nextNumber(tx as unknown as DB, "proforma", h.proformaDate, company);
       const [p] = await tx.insert(proformaInvoices).values({
         company, number, orderId: o.id, customerId: o.customerId, proformaDate: h.proformaDate, validUntil: h.validUntil ?? null,
-        billMode: h.billMode, billPct: h.billMode === "percent" ? h.billPct! : null, intraState: isIntraState(pc, c.gstin, c.state),
-        orderValue: priced.orderValue, subtotal: priced.subtotal, taxAmount: priced.taxAmount, total: priced.total,
-        notes: h.notes ?? null, terms: h.terms ?? null, status: "issued", createdBy: user.id,
+        billMode: h.billMode, billPct: percent ? h.billPct! : null, intraState: isIntraState(pc, c.gstin, c.state),
+        orderValue: priced.subtotal, subtotal: priced.subtotal, taxAmount: priced.taxAmount, total: priced.total, advanceAmount: advance,
+        notes, terms: h.terms ?? null, status: "issued", createdBy: user.id,
       }).returning({ id: proformaInvoices.id });
       await tx.insert(proformaInvoiceLines).values(priced.lines.map((l, i) => ({
         proformaId: p.id, sortOrder: i + 1, orderLineId: l.orderLineId, itemId: l.itemId, description: l.description, hsn: l.hsn,
         qty: l.qty, unit: l.unit, rate: l.rate, gstRate: l.gstRate, amount: l.amount,
       })));
-      return { id: p.id, number, total: priced.total, orderNumber: o.number };
+      return { id: p.id, number, total: priced.total, advance, orderNumber: o.number };
     });
-    await audit(db, user.id, "create", "proforma_invoice", res.id, { number: res.number, orderId: h.orderId, billMode: h.billMode, billPct: h.billPct, total: res.total });
+    await audit(db, user.id, "create", "proforma_invoice", res.id, { number: res.number, orderId: h.orderId, billMode: h.billMode, billPct: h.billPct, advanceGst: h.advanceGst, total: res.total, advanceAmount: res.advance });
     revalidatePath("/billing/proformas");
     revalidatePath(`/orders/${h.orderId}`);
     target = withMsg(`/billing/proformas/${res.id}`, "ok", `Proforma invoice ${res.number} raised for order ${res.orderNumber}`);

@@ -10,7 +10,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
 import { renderToStaticMarkup } from "react-dom/server";
-import type { ReactElement } from "react";
+import { createElement, isValidElement, type ReactElement, type ReactNode } from "react";
 import { and, eq } from "drizzle-orm";
 import { auditLog, customers, items, payments, priceHistory, salesInvoiceLines, salesInvoices, salesOrders, settings, trainingAttendees, trainingReports, users } from "@/db/schema";
 import { todayIST } from "@/lib/format";
@@ -47,8 +47,24 @@ let customerId: number;
 let itemId: number;
 
 /** The print sheet with the real .pf-* rules from globals.css, for a Chrome print check. */
-function writePrint(name: string, el: ReactElement) {
-  const html = renderToStaticMarkup(el);
+/** Resolves async server components (the QR) in the tree so renderToStaticMarkup can print them. */
+async function resolveTree(node: ReactNode): Promise<ReactNode> {
+  if (Array.isArray(node)) return Promise.all(node.map(resolveTree));
+  if (!isValidElement(node)) return node;
+  const el = node as ReactElement<Record<string, unknown>>;
+  if (typeof el.type === "function") {
+    let out: unknown;
+    try { out = (el.type as (p: unknown) => unknown)(el.props); } catch { return el; }
+    if (out instanceof Promise) return resolveTree(await out as ReactNode);
+    return resolveTree(out as ReactNode);
+  }
+  const props: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(el.props)) props[k] = isValidElement(v) || Array.isArray(v) ? await resolveTree(v as ReactNode) : v;
+  return createElement(el.type, { ...props, key: el.key });
+}
+
+async function writePrint(name: string, el: ReactElement) {
+  const html = renderToStaticMarkup(await resolveTree(el) as ReactElement);
   const out = process.env.PRINT_OUT;
   if (out) {
     const css = fs.readFileSync(path.resolve("src/app/globals.css"), "utf8");
@@ -144,7 +160,7 @@ describe("cash bill", () => {
   });
 
   it("prints in the cash bill format with words that match the total", async () => {
-    const html = writePrint("cash-bill", await CashBillPrint({ params: Promise.resolve({ id: String(paidId) }) }));
+    const html = await writePrint("cash-bill", await CashBillPrint({ params: Promise.resolve({ id: String(paidId) }) }));
     expect(html).toContain("CASH BILL");
     expect(html).toContain("M/s. LINGA BHAIRAVI ENTERPRISE");
     expect(html).toContain("GSTIN/UIN: 33ABCDE1234F1Z5");
@@ -157,7 +173,7 @@ describe("cash bill", () => {
     expect(html).toContain("Karur Vysya Bank");
     expect(html).toContain("Authorized Signatory");
     expect(html).toContain("2,150.00");
-    writePrint("cash-bill-customer", await CashBillPrint({ params: Promise.resolve({ id: String(unpaidId) }) }));
+    await writePrint("cash-bill-customer", await CashBillPrint({ params: Promise.resolve({ id: String(unpaidId) }) }));
   });
 
   it("a tax invoice is sent to its own print instead", async () => {
@@ -240,7 +256,7 @@ describe("training report", () => {
   });
 
   it("prints on the letterhead with the sections, sign-off and attendee list", async () => {
-    const html = writePrint("training-report", await TrainingPrint({ params: Promise.resolve({ id: String(reportId) }) }));
+    const html = await writePrint("training-report", await TrainingPrint({ params: Promise.resolve({ id: String(reportId) }) }));
     expect(html).toContain("FIRE FIGHTING TRAINING REPORT");
     expect(html).toContain("Date: 12.12.2026");
     expect(html).toContain("Sri Balaji Textiles");

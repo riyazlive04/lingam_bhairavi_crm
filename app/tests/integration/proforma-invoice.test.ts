@@ -1,6 +1,7 @@
 /**
  * Proforma invoice (v8): raised by Accounts from an accepted order to collect an advance.
- *   - created from the order lines: own LBE/PI series, full value or a percentage, GST split by state, audited
+ *   - created from the order lines: own LBE/PI series, always the full lines and totals; a percentage sets the advance
+ *     asked for and the Description; GST split by state, audited
  *   - not a tax invoice: receivables, open invoices, GST register and monthly P&L do not change
  *   - cancel with a reason (audited), mark converted to the order's tax invoice
  *   - "Record advance received" opens the advance form filled in with the amount and the proforma number
@@ -19,7 +20,7 @@ import { todayIST } from "@/lib/format";
 import { customerOutstanding, openSalesInvoices } from "@/lib/billing";
 import { loadOpenInvoices, loadRegister } from "@/lib/gst-reports";
 import { monthlyPnl } from "@/lib/reports";
-import { PROFORMA_DISCLAIMER, advanceHrefFor } from "@/lib/proforma";
+import { PROFORMA_DISCLAIMER, advanceHrefFor, requestedAmount } from "@/lib/proforma";
 import type { SessionUser } from "@/lib/session";
 import { freshSeededDb, type TestDb } from "./helpers";
 
@@ -124,19 +125,20 @@ describe("proforma invoice", () => {
   let fullId: number;
   const before: { out: unknown; open: number; reg: number; gstOpen: number; sales: number } = { out: null, open: 0, reg: 0, gstOpen: 0, sales: 0 };
 
-  it("30% advance from the order: LBE/PI number, lines copied with HSN, GST on the advance, audited", async () => {
+  it("30% advance from the order: LBE/PI number, full lines and totals, the advance in the Description, audited", async () => {
     before.out = await customerOutstanding(t.db, today);
     before.open = (await openSalesInvoices(t.db)).length;
     before.reg = (await loadRegister(t.db, {})).length;
     before.gstOpen = (await loadOpenInvoices(t.db)).length;
     before.sales = (await monthlyPnl(t.db, { from: "2026-04-01", to: "2027-03-31" })).total.sales;
 
-    const url = await redirectOf(createProforma(form(orderId, { billMode: "percent", billPct: "30", validUntil: "2026-12-31", notes: "Kindly release the advance", terms: "30% with PO, balance before dispatch" },
+    const url = await redirectOf(createProforma(form(orderId, { billMode: "percent", billPct: "30", validUntil: "2026-12-31", terms: "30% with PO, balance before dispatch" },
       [{ id: lineIds[0], qty: 10, rate: 1500, gst: 18 }, { id: lineIds[1], qty: 1, rate: 5000, gst: 18 }])));
     expect(url).toMatch(/ok=Proforma invoice LBE\/PI\/\d{4}-\d{2}\/0001 raised/);
     advId = idFrom(url);
     const [p] = await t.db.select().from(proformaInvoices).where(eq(proformaInvoices.id, advId));
-    expect(p).toMatchObject({ company: "lbe", orderId, customerId, billMode: "percent", billPct: 30, intraState: true, orderValue: 20000, subtotal: 6000, taxAmount: 1080, total: 7080, status: "issued", createdBy: session.id });
+    expect(p).toMatchObject({ company: "lbe", orderId, customerId, billMode: "percent", billPct: 30, intraState: true, orderValue: 20000, subtotal: 20000, taxAmount: 3600, total: 23600, advanceAmount: 6000,
+      notes: "Advance payment as per the PO, 30% of payment: Rs 6,000", status: "issued", createdBy: session.id });
     const ls = await t.db.select().from(proformaInvoiceLines).where(eq(proformaInvoiceLines.proformaId, advId));
     expect(ls.map((l) => [l.description, l.hsn, l.qty, l.unit, l.amount])).toEqual([
       ["ABC fire extinguisher 6 kg", "8424", 10, "Nos", 15000],
@@ -160,14 +162,15 @@ describe("proforma invoice", () => {
     const [p] = await t.db.select().from(proformaInvoices).where(eq(proformaInvoices.id, idFrom(url)));
     expect(p.intraState).toBe(false);
     const html = await render(createElement(PrintPage, { params: Promise.resolve({ id: String(p.id) }) }), "proforma-igst");
-    expect(html).toContain("Output IGST @18%");
+    expect(html).toContain("IGST");
     expect(html).not.toContain("CGST");
 
     await t.db.update(salesOrders).set({ company: "chakraa" }).where(eq(salesOrders.id, interOrderId));
-    const url2 = await redirectOf(createProforma(form(interOrderId, { billMode: "percent", billPct: "50" }, [{ id: interLineId, qty: 4, rate: 2500, gst: 18 }])));
+    const url2 = await redirectOf(createProforma(form(interOrderId, { billMode: "percent", billPct: "50", advanceGst: "on" }, [{ id: interLineId, qty: 4, rate: 2500, gst: 18 }])));
     expect(url2).toMatch(/CF\/PI\/\d{4}-\d{2}\/0001/);
     const [p2] = await t.db.select().from(proformaInvoices).where(eq(proformaInvoices.id, idFrom(url2)));
     expect(p2.company).toBe("chakraa");
+    expect([p2.total, p2.advanceAmount, p2.notes]).toEqual([11800, 5900, "Advance payment as per the PO, 50% of payment with GST: Rs 5,900"]);
     const seqs = await t.db.select().from(sequences);
     expect(seqs.some((s) => s.key.startsWith("proforma:"))).toBe(true);
     expect(seqs.some((s) => s.key.startsWith("chakraa:proforma:"))).toBe(true);
@@ -191,22 +194,32 @@ describe("proforma invoice", () => {
     expect(await t.db.select().from(salesInvoices).where(eq(salesInvoices.orderId, orderId))).toHaveLength(0);
   });
 
-  it("prints as PROFORMA INVOICE with the PO, the advance line, CGST and SGST, bank, UPI QR, words and the note", async () => {
+  it("prints in the client's format: full lines and totals, words, SGST and CGST, the advance Description, bank with UPI QR, PO in terms", async () => {
     const html = await render(createElement(PrintPage, { params: Promise.resolve({ id: String(advId) }) }), "proforma-advance");
-    expect(html).toContain("PROFORMA INVOICE");
-    expect(html).toMatch(/LBE\/PI\/\d{4}-\d{2}\/0001/);
-    expect(html).toContain("4500012345");
-    expect(html).toContain("12-Dec-26");
-    expect(html).toContain("Advance 30% against PO 4500012345 dated 12 Dec 2026");
-    expect(html).toContain("Output CGST @9%");
-    expect(html).toContain("Output SGST @9%");
-    expect(html).toContain("7,080.00");
-    expect(html).toContain("INR Seven Thousand Eighty Only");
-    expect(html).toContain("Karur Vysya Bank");
-    expect(html).toContain("Scan to pay");
-    expect(html).toContain("<svg");
-    expect(html).toContain(PROFORMA_DISCLAIMER);
+    expect(html).toContain("Proforma Invoice");
+    expect(html).toContain("Proforma Invoice For");
+    expect(html).toContain("Proforma Invoice Details");
+    expect(html).toMatch(/Proforma Invoice No\. : LBE\/PI\/\d{4}-\d{2}\/0001/);
+    expect(html).toContain("Place of supply : 33-Tamil Nadu");
+    expect(html).toContain("ABC fire extinguisher 6 kg");
+    expect(html).toContain("Installation and commissioning");
+    expect(html).toContain("₹ 1,500.00");
+    expect(html).toContain("₹ 20,000.00");
+    expect(html).toContain("Tax (18%)");
+    expect(html).toContain("₹ 23,600.00");
+    expect(html).toContain("Twenty Three Thousand Six Hundred Rupees only");
+    expect(html).toMatch(/<td>SGST<\/td><td[^>]*>₹ 20,000.00<\/td><td[^>]*>9%<\/td><td[^>]*>₹ 1,800.00<\/td>/);
+    expect(html).toContain("<td>CGST</td>");
+    expect(html).toContain("Advance payment as per the PO, 30% of payment: Rs 6,000");
+    expect(html).toContain("Karur Vysya Bank, Hosur");
+    expect(html).toContain("IFSC code : KVBL0001234");
+    expect(html).toContain("UPI SCAN TO PAY");
+    expect(html).toContain("am=6000.00");
+    expect(html).toContain("Customer po no : 4500012345");
     expect(html).toContain("30% with PO, balance before dispatch");
+    expect(html).toContain("For : LINGA BHAIRAVI ENTERPRISE");
+    expect(html).toContain("Authorized Signatory");
+    expect(html).not.toContain(PROFORMA_DISCLAIMER);
     const full = await render(createElement(PrintPage, { params: Promise.resolve({ id: String(fullId) }) }), "proforma-full");
     expect(full).toContain("ABC fire extinguisher 6 kg");
     expect(full).toContain("8424");
@@ -214,10 +227,10 @@ describe("proforma invoice", () => {
 
   it("Record advance received opens the advance form with the amount and the proforma number", async () => {
     const [p] = await t.db.select().from(proformaInvoices).where(eq(proformaInvoices.id, advId));
-    const href = advanceHrefFor({ orderId: p.orderId, total: p.total, number: p.number });
+    const href = advanceHrefFor({ orderId: p.orderId, amount: requestedAmount(p), number: p.number });
     const sp = Object.fromEntries(new URL(href, "http://x").searchParams);
     const html = await render(createElement(AdvancesPage, { searchParams: Promise.resolve(sp) }));
-    expect(html).toContain('value="7080"');
+    expect(html).toContain('value="6000"');
     expect(html).toContain(`value="Advance against proforma ${p.number}"`);
     expect(html).toContain(`name="orderId" value="${orderId}"`);
     expect(html).toContain("The amount on the proforma invoice");

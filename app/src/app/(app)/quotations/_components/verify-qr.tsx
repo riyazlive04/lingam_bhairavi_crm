@@ -11,10 +11,11 @@ export async function verifyQrSvg(url: string): Promise<string> {
 
 /**
  * "Scan to verify" block on the customer print (v5). Creates the quotation's verification token on first print
- * (ensureVerifyToken) and points the QR at APP_URL (or the request origin) + /verify/<token>. Drafts get nothing.
+ * (ensureVerifyToken) and points the QR at APP_URL (or the request origin) + /verify/<token>. Drafts get nothing
+ * unless `always` (the printed quotation always carries a QR; the check page then says it is not issued yet).
  */
-export async function VerifyQr({ quotation }: { quotation: { id: number; status: string; issuedAt?: Date | null } }) {
-  if (!shouldShowVerifyQr(quotation)) return null;
+export async function VerifyQr({ quotation, always }: { quotation: { id: number; status: string; issuedAt?: Date | null }; always?: boolean }) {
+  if (!always && !shouldShowVerifyQr(quotation)) return null;
   const db = await getDb();
   const token = await ensureVerifyToken(db, quotation.id);
   if (!token) return null;
