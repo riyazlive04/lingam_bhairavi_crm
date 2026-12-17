@@ -1,7 +1,7 @@
 #!/bin/bash
 # LBE CRM: prepare a fresh Ubuntu/Debian VPS with self-hosted Supabase and the CRM.
 # Run as root on the server:
-#   bash setup-vps.sh --domain lingam.sirahagents.com --acme-email ops@example.com
+#   bash setup-vps.sh --domain lingam.sirahagents.com
 # Safe to run again: it skips what is already done. It does NOT start the CRM on an empty database
 # (that would load demo data); copy the data first with copy-database.sh, then: bash setup-vps.sh --start
 set -euo pipefail
@@ -9,11 +9,10 @@ set -euo pipefail
 REPO="${REPO:-https://github.com/riyazlive04/lingam_bhairavi_crm.git}"
 CRM_DIR=/opt/lbe-crm
 SUPA_DIR=/opt/supabase
-DOMAIN=""; ACME=""; START=0; NEW_SECRETS=0
+DOMAIN=""; START=0; NEW_SECRETS=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --domain) DOMAIN="$2"; shift 2 ;;
-    --acme-email) ACME="$2"; shift 2 ;;
     --start) START=1; shift ;;
     --new-secrets) NEW_SECRETS=1; shift ;;   # brand-new install with no old server to copy secrets from
     *) echo "Unknown option $1"; exit 1 ;;
@@ -75,14 +74,13 @@ getv() { grep "^$1=" .env | head -1 | cut -d= -f2-; }
 ENC_PASS="$(jq -rn --arg p "$PGPASS" '$p|@uri')"
 setv DATABASE_URL "postgresql://postgres:${ENC_PASS}@db:5432/postgres"
 [ -n "$DOMAIN" ] && { setv APP_DOMAIN "$DOMAIN"; setv APP_URL "https://${DOMAIN}"; }
-[ -n "$ACME" ] && setv ACME_EMAIL "$ACME"
 if [ "$NEW_SECRETS" = 1 ]; then
   for k in AUTH_SECRET CRON_SECRET LEADS_WEBHOOK_SECRET; do [ -n "$(getv $k)" ] || setv "$k" "$(openssl rand -hex 32)"; done
 fi
 mkdir -p "$(getv BACKUP_DIR || echo /opt/lbe-backups)"
 
 missing=""
-for k in APP_DOMAIN ACME_EMAIL DATABASE_URL AUTH_SECRET CRON_SECRET; do [ -n "$(getv $k)" ] || missing="$missing $k"; done
+for k in APP_DOMAIN DATABASE_URL AUTH_SECRET CRON_SECRET; do [ -n "$(getv $k)" ] || missing="$missing $k"; done
 if [ -n "$missing" ]; then
   echo "Fill these in ${CRM_DIR}/deploy/.env, then run this script again:$missing"
   echo "(AUTH_SECRET and CRON_SECRET: copy from the old server so sessions and Tally pairing keep working)"

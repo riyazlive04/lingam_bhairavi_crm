@@ -18,7 +18,7 @@ The same steps work on any fresh Ubuntu 22.04/24.04 or Debian 12 server. That co
 ```bash
 ssh root@SERVER
 curl -fsSL https://raw.githubusercontent.com/riyazlive04/lingam_bhairavi_crm/main/deploy/setup-vps.sh -o setup-vps.sh
-bash setup-vps.sh --domain lingam.sirahagents.com --acme-email OPS_MAILBOX
+bash setup-vps.sh --domain lingam.sirahagents.com
 ```
 
 The script does the following. It is safe to run again.

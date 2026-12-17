@@ -1,8 +1,4 @@
 # HTTPS for the CRM. Caddy gets and renews the certificate once DNS for APP_DOMAIN points at this server.
-{
-	email {$ACME_EMAIL}
-}
-
 {$APP_DOMAIN} {
 	encode zstd gzip
 	reverse_proxy app:3000 {
