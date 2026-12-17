@@ -69,8 +69,16 @@ describe("allocateItem: shortfall across orders", () => {
   it("describes a short line in plain English", () => {
     const a = allocateItem({ onHand: 3 }, [d(12, "2026-11-10", 2), d(13, "2026-11-12", 1), d(14, "2026-11-28", 2)]);
     const text = describeOrderLine("NRV 150NB", a, a.lines[2], "Nos");
-    expect(text).toBe("NRV 150NB: 3 in stock, 3 already promised to SO-0012 and SO-0013. This order needs 2 Nos, short by 2 Nos.");
+    expect(text).toBe("NRV 150NB: 3 in stock, 3 already blocked for SO-0012 and SO-0013. This order needs 2 Nos, short by 2 Nos.");
     expect(text).not.toMatch(/[–—]/);
+  });
+
+  it("names earlier BOQ sections of the same order that blocked the stock (12 needed in 3 sections, 8 in stock)", () => {
+    const a = allocateItem({ onHand: 8 }, [d(5, "2026-12-01", 4, 51), d(5, "2026-12-01", 4, 52), d(5, "2026-12-01", 4, 53)]);
+    expect(a.short).toBe(4);
+    const third = a.lines.find((l) => l.lineId === 53)!;
+    expect(describeOrderLine("Fire extinguisher ABC 6 kg", a, third, "Nos"))
+      .toBe("Fire extinguisher ABC 6 kg: 8 in stock, 8 already blocked for earlier lines of this order. This line needs 4 Nos, short by 4 Nos.");
   });
 });
 

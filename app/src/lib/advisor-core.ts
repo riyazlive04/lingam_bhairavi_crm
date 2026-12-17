@@ -178,16 +178,22 @@ export function promisedBefore(a: ItemAllocation, line: Pick<DemandLine, "orderI
 
 /**
  * One line of the order pop-up, e.g.
- * "NRV 150NB: 3 in stock, 2 already promised to SO-0012 and SO-0013. This order needs 2, short by 1."
+ * "NRV 150NB: 3 in stock, 2 already blocked for SO-0012 and SO-0013. This order needs 2, short by 1."
+ * When the same item sits in several BOQ sections of one order, the earlier sections are named too:
+ * "Fire extinguisher: 8 in stock, 8 already blocked for earlier lines of this order. This line needs 4, short by 4."
  */
 export function describeOrderLine(itemName: string, a: ItemAllocation, line: AllocatedLine, uom = ""): string {
   const u = uom ? ` ${uom}` : "";
   const parts = [`${qty(a.onHand)} in stock`];
   if (a.incoming > EPS) parts.push(`${qty(a.incoming)} on order from vendors`);
   const p = promisedBefore(a, line);
-  if (p.qty > EPS) parts.push(`${qty(p.qty)} already promised to ${joinList(p.orders)}`);
+  if (p.qty > EPS) parts.push(`${qty(p.qty)} already blocked for ${joinList(p.orders)}`);
+  // earlier lines of the same order (the same item in several BOQ sections) took stock first
+  const same = round2(a.lines.filter((l) => l.orderId === line.orderId && l.lineId !== line.lineId && compareDemand(l, line) < 0)
+    .reduce((s, l) => s + l.fromStock + l.fromIncoming, 0));
+  if (same > EPS) parts.push(`${qty(same)} already blocked for earlier lines of this order`);
   const tail = line.short > EPS ? `short by ${qty(line.short)}${u}` : "covered";
-  return `${itemName}: ${parts.join(", ")}. This order needs ${qty(line.need)}${u}, ${tail}.`;
+  return `${itemName}: ${parts.join(", ")}. ${same > EPS ? "This line" : "This order"} needs ${qty(line.need)}${u}, ${tail}.`;
 }
 
 /** One line of the quotation pop-up. `free` = stock + incoming left after every open order. */
