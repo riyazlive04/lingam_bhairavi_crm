@@ -15,11 +15,16 @@ services:
     env_file: .env
     environment:
       APP_ENV: production
+    # The CRM on this server only; Caddy (below) or the server's own nginx forwards HTTPS to it.
+    ports:
+      - "${APP_BIND:-127.0.0.1:3100}:3000"
     networks: [web, supabase]
     logging: { driver: json-file, options: { max-size: "20m", max-file: "5" } }
 
+  # HTTPS on a server of its own. On a server that already runs nginx (PROXY=nginx), Caddy is not started.
   caddy:
     image: caddy:2
+    profiles: [caddy]
     restart: unless-stopped
     depends_on: [app]
     ports:

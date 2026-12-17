@@ -19,7 +19,16 @@ The same steps work on any fresh Ubuntu 22.04/24.04 or Debian 12 server. That co
 ssh root@SERVER
 curl -fsSL https://raw.githubusercontent.com/riyazlive04/lingam_bhairavi_crm/main/deploy/setup-vps.sh -o setup-vps.sh
 bash setup-vps.sh --domain lingam.sirahagents.com
+# or, on a server that already runs nginx and other apps (like Sirah's VPS):
+bash setup-vps.sh --domain lingam.sirahagents.com --shared
 ```
+
+`--shared` changes four things:
+
+- The firewall is left alone.
+- Caddy is not started. The server's nginx forwards the domain to the CRM on 127.0.0.1:3100, and certbot issues the certificate once DNS points here.
+- Supabase's gateway and pooler move to 127.0.0.1:8100, 5442 and 6553, so they don't clash with anything already on 8000 or 5432.
+- For Studio, tunnel to port 8100 instead of 8000.
 
 The script does the following. It is safe to run again.
 
