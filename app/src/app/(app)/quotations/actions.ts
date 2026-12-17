@@ -3,16 +3,17 @@ import { getActiveCompany } from "@/lib/active-company";
 import { parseCompany } from "@/lib/companies";
 import { suggestProjectName } from "@/lib/site-visits";
 import { closeBoqReady } from "../tech-boq/_lib/boq-ready";
-import { closeOwnerApproval, notifyRequester, openOwnerApproval, quoteApprovalKey } from "@/lib/owner-approvals";
+import { closeChangeRequests, closeOwnerApproval, notifyRequester, openChangeRequests, openOwnerApproval, quoteApprovalKey } from "@/lib/owner-approvals";
+import { reviewLine } from "@/lib/owner-review";
 import { publicError } from "@/lib/errors";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { and, asc, eq, inArray, like, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, like, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { PHONE_MESSAGE, isValidPhone } from "@/lib/phone";
 import { getDb } from "@/db";
 import {
-  boqTemplates, customers, followUps, priceHistory, projects, quotationLines, quotations, salesOrderLines, salesOrders,
+  auditLog, boqTemplates, customers, followUps, priceHistory, projects, quotationLines, quotations, salesOrderLines, salesOrders,
   quotationAmcOptions, quotationOptionLines, quotationRefillSchedule,
 } from "@/db/schema";
 import { LOST_CATEGORIES, LOST_CATEGORY_LABEL } from "@/lib/lost-reasons";
@@ -27,14 +28,15 @@ import { addDays, money, round2, todayIST } from "@/lib/format";
 import { canSeeBuyingCost } from "@/lib/rbac";
 import { nextNumber } from "@/lib/sequence";
 import {
-  approvalAfterChange, approvalBlocks, approvalReasons, computeQuoteTotals, costSnapshot, getPricingSettings, parseApprovalStatus,
-  suggestRates, type ApprovalStatus, type CostSource, type PricingSettings,
+  approvalAfterChange, approvalBlocks, computeQuoteTotals, costSnapshot, getPricingSettings, isRefillQuote, parseApprovalStatus,
+  REFILL_SYSTEM, suggestRates, type ApprovalStatus, type CostSource, type PricingSettings,
 } from "@/lib/pricing";
 import { getCompanySettings, isEditableStatus, revisionNumber } from "@/lib/quotations";
 import { nextTechBoqStatus, parseTechBoqStatus, techBoqBlocksIssue } from "@/lib/offer-templates"; // v5 customer documents
-import { isQuoteLocked } from "@/lib/price-controls"; // v5 price controls
+import { isQuoteLocked, quoteApprovalReasons } from "@/lib/price-controls"; // v5 price controls
 import {
-  assertPriceControls, auditChange, carryNegotiations, checkEditorDiscount, customerCredit, quoteNegotiations, recordAutoDiscount, refreshLineFloors, withLineFloors,
+  approvalReasonsForQuote, assertOwnerConfirmed, assertPriceControls, auditChange, carryNegotiations, checkEditorDiscount, customerCredit, ownerConfirmed,
+  ownerReviewFor, quoteNegotiations, recordAutoDiscount, refreshLineFloors, withLineFloors,
 } from "@/lib/price-controls-server";
 import { linkQuotationToLead } from "@/lib/leads"; // Leads (v3): link a new quotation to its lead
 import { diffFields } from "@/lib/audit-diff"; // v5 follow-up and control
@@ -85,11 +87,9 @@ function revalidateQuote(id: number) {
 // ---------------------------------------------------------------- approval helpers (rule 11)
 type PricedLine = { itemId: number | null; qty: number; supplyRate: number; erectionRate: number; costRate: number };
 
-/** Why this quote needs approval right now (empty = it does not), from its saved lines and the current settings. */
+/** Why this quote needs approval right now (empty = it does not), from its saved lines and the current settings (floors included). */
 async function approvalReasonsFor(db: Awaited<ReturnType<typeof getDb>>, q: typeof quotations.$inferSelect, pricing?: PricingSettings) {
-  const p = pricing ?? await getPricingSettings(db);
-  const lines = await db.select().from(quotationLines).where(eq(quotationLines.quotationId, q.id));
-  return approvalReasons(lines, { mode: p.approvalMode, noApprovalBelow: p.noApprovalBelow, minMarginPct: p.minMarginPct, discountPct: q.discountPct, gstPct: q.gstPct });
+  return approvalReasonsForQuote(db, q, pricing);
 }
 
 /** Throws a friendly error when sending / emailing / winning is blocked by rule 11. Checked on the server, never only in the UI. */
@@ -101,9 +101,9 @@ async function assertApprovedToSend(db: Awaited<ReturnType<typeof getDb>>, q: ty
   if (!approvalBlocks(reasons.length > 0, q.approvalStatus)) return;
   const st = parseApprovalStatus(q.approvalStatus);
   const why = reasons[0] ? ` (${reasons[0].charAt(0).toLowerCase()}${reasons[0].slice(1)})` : "";
-  if (st === "pending") throw new Error(`This quotation is waiting for an admin's approval${why}. You can ${what} once it is approved`);
-  if (st === "rejected") throw new Error(`This quotation was not approved. Update the prices and request approval again before you ${what}`);
-  throw new Error(`This quotation needs an admin's approval before you ${what}${why}. Use “Request approval” first`);
+  if (st === "pending") throw new Error(`This quotation is waiting for the owner's approval${why}. You can ${what} once it is approved`);
+  if (st === "changes_requested") throw new Error(`The owner asked for changes on this quotation. Update it and use “Send back for approval” before you ${what}`);
+  throw new Error(`This quotation needs the owner's approval before you ${what}${why}. Use “Request approval” first`);
 }
 
 /** Stable fingerprint of what an approver looked at: priced lines + discount + GST. */
@@ -317,9 +317,15 @@ export async function saveQuotation(form: FormData) {
     const autoTier = await checkEditorDiscount(db, user.role, existing ?? null, h.discountPct);
     const t = computeQuoteTotals(rows, h.discountPct, h.gstPct);
     const pricing = await getPricingSettings(db);
-    const needs = approvalReasons(rows, { mode: pricing.approvalMode, noApprovalBelow: pricing.noApprovalBelow, minMarginPct: pricing.minMarginPct, discountPct: h.discountPct, gstPct: h.gstPct }).length > 0;
+    // a refill quotation (from the Refill tracker, ?source=refill) stays a refill quotation: it always needs the owner
+    const fromRefill = new URLSearchParams(String(form.get("back") ?? "").split("?")[1] ?? "").get("source") === "refill";
+    const system = fromRefill || (existing && isRefillQuote(existing)) ? REFILL_SYSTEM : h.system || null;
+    const needs = quoteApprovalReasons(rows, pricing, {
+      discountPct: h.discountPct, gstPct: h.gstPct, fixedOverheadAmount: existing?.fixedOverheadAmount ?? pricing.defaultFixedOverhead, targetMarginPct: existing?.targetMarginPct ?? null,
+      system,
+    }).length > 0;
     const header = {
-      customerId: h.customerId, projectName: h.projectName, siteLocation: h.siteLocation, system: h.system || null,
+      customerId: h.customerId, projectName: h.projectName, siteLocation: h.siteLocation, system,
       templateId: typeof h.templateId === "number" ? h.templateId : null, quoteDate: h.quoteDate, validUntil: h.validUntil,
       markupPct: h.markupPct, discountPct: h.discountPct, gstPct: h.gstPct, terms: h.terms, notes: h.notes, lumpSum, lumpSumSections,
       subtotalSupply: t.supply, subtotalErection: t.erection, costTotal: t.cost, taxAmount: t.tax, grandTotal: t.grand,
@@ -351,7 +357,8 @@ export async function saveQuotation(form: FormData) {
         await audit(db, user.id, "update", "quotation", qid, { approval: nextStatus, from: prevStatus, reason: "edited" });
         approvalNote = nextStatus === "pending" ? ". Prices changed after approval, so it is back with the admin for approval" : "";
       }
-      if (needs && (nextStatus === "not_required" || nextStatus === "rejected")) approvalNote = ". This quotation needs approval before it can be sent";
+      if (needs && nextStatus === "not_required") approvalNote = ". This quotation needs approval before it can be sent";
+      if (nextStatus === "changes_requested") approvalNote = ". When the owner's changes are done, use “Send back for approval”";
     } else {
       // v7: a new quotation goes into the company this session works in
       const company = await getActiveCompany(user);
@@ -647,8 +654,24 @@ async function copyQuotation(userId: number, srcId: number, mode: "revise" | "du
     return n.id;
   });
   await audit(db, userId, "create", "quotation", newId, { number, [mode === "revise" ? "revisionOf" : "duplicateOf"]: srcId });
-  if (mode === "revise") await carryNegotiations(db, srcId, newId); // v5: approved discount reaches the customer via the revision
-  else {
+  if (mode === "revise") {
+    await carryNegotiations(db, srcId, newId); // v5: approved discount reaches the customer via the revision
+    // the owner's open change request moves to the revision, where the team makes the changes and sends it back
+    if (parseApprovalStatus(q.approvalStatus) === "changes_requested") {
+      await db.update(quotations).set({
+        approvalStatus: "changes_requested", approvalNote: q.approvalNote, approvalRequestedAt: q.approvalRequestedAt,
+        approvalRequestedBy: q.approvalRequestedBy, approvedBy: q.approvedBy, approvedAt: q.approvedAt,
+      }).where(eq(quotations.id, newId));
+      await audit(db, q.approvedBy ?? userId, "update", "quotation", newId, {
+        approval: "changes_requested", from: "changes_requested", note: q.approvalNote, reason: `carried over from ${q.number}`,
+        snapshot: (await lastChangeSnapshot(db, srcId)) ?? snapshotOf(q),
+      });
+      await closeChangeRequests(db, srcId);
+      await openChangeRequests(db, newId, [q.approvalRequestedBy, userId].filter((x) => x !== q.approvedBy), {
+        title: `Update quotation ${number}: the owner asked for changes`, message: q.approvalNote ?? "The owner asked for changes", link: `/quotations/${newId}`,
+      });
+    }
+  } else {
     await refreshLineFloors(db, newId);
     if (Number(q.discountPct) > 0) await recalcQuotation(db, newId); // totals without the dropped discount
   }
@@ -783,8 +806,39 @@ export async function emailQuotation(form: FormData) {
 
 // ---------------------------------------------------------------- approval actions (rule 11)
 const requestSchema = z.object({ id: idSchema, note: optText(1000) });
+const replySchema = z.string().trim().min(3, "Please say what you changed, so the owner can see it").max(1000);
 
-/** Sales asks an admin to approve a quotation that needs approval (not_required / rejected → pending). */
+type Db = Awaited<ReturnType<typeof getDb>>;
+type Quote = typeof quotations.$inferSelect;
+/** What the owner looked at: kept with a change request so the reply can show what changed. */
+type ApprovalSnapshot = { grandTotal: number; taxable: number; discountPct: number };
+const snapshotOf = (q: Pick<Quote, "grandTotal" | "subtotalSupply" | "subtotalErection" | "discountPct">): ApprovalSnapshot => ({
+  grandTotal: round2(q.grandTotal), taxable: round2((q.subtotalSupply + q.subtotalErection) * (1 - (Number(q.discountPct) || 0) / 100)), discountPct: Number(q.discountPct) || 0,
+});
+
+/** The snapshot saved with the owner's latest change request on this quotation (null for older requests). */
+async function lastChangeSnapshot(db: Db, quotationId: number): Promise<ApprovalSnapshot | null> {
+  const [row] = await db.select({ details: auditLog.details }).from(auditLog)
+    .where(and(eq(auditLog.entityType, "quotation"), eq(auditLog.entityId, quotationId), sql`${auditLog.details}->>'approval' in ('changes_requested', 'rejected')`))
+    .orderBy(desc(auditLog.at), desc(auditLog.id)).limit(1);
+  const snap = (row?.details as Record<string, unknown> | null)?.snapshot as Partial<ApprovalSnapshot> | undefined;
+  return snap && typeof snap.grandTotal === "number" ? { grandTotal: snap.grandTotal, taxable: Number(snap.taxable) || 0, discountPct: Number(snap.discountPct) || 0 } : null;
+}
+
+/** Plain "what changed" for the owner: totals and discount before and after. */
+function changeSummary(before: ApprovalSnapshot | null, after: ApprovalSnapshot): string {
+  if (!before) return "";
+  const out: string[] = [];
+  if (Math.abs(before.grandTotal - after.grandTotal) > 0.5) out.push(`total ${money(before.grandTotal)} to ${money(after.grandTotal)}`);
+  if (Math.abs(before.discountPct - after.discountPct) > 1e-9) out.push(`discount ${before.discountPct}% to ${after.discountPct}%`);
+  return out.length ? `Changed: ${out.join(", ")}` : "Totals and discount unchanged";
+}
+
+/**
+ * Sales asks the owner to approve a quotation that needs approval (not_required → pending), or sends it back after the
+ * owner requested changes (changes_requested → pending, with a reply saying what changed; the history keeps the totals
+ * and discount before and after).
+ */
 export async function requestApproval(form: FormData) {
   const user = await requireWrite("quotations", "quotations");
   const id = idSchema.parse(form.get("id"));
@@ -793,24 +847,37 @@ export async function requestApproval(form: FormData) {
     const p = requestSchema.parse({ id: form.get("id"), note: form.get("note") });
     const { db, q } = await loadQuote(p.id);
     if (!isEditableStatus(q.status)) throw new Error(`A ${q.status} quotation doesn't need approval`);
-    const reasons = await approvalReasonsFor(db, q);
-    if (!reasons.length) throw new Error("This quotation doesn't need approval under the current pricing settings");
     const prev = parseApprovalStatus(q.approvalStatus);
     if (prev === "pending") throw new Error("Approval has already been requested");
     if (prev === "approved") throw new Error("This quotation is already approved");
+    const resubmit = prev === "changes_requested";
+    const reasons = await approvalReasonsFor(db, q);
+    if (!reasons.length && !resubmit) throw new Error("This quotation doesn't need approval under the current pricing settings");
+    const note = resubmit ? replySchema.parse(form.get("note") ?? "") : p.note;
+    const after = snapshotOf(q);
+    const before = resubmit ? await lastChangeSnapshot(db, id) : null;
+    const changed = resubmit ? changeSummary(before, after) : "";
     const upd = await db.update(quotations).set({
-      approvalStatus: "pending", approvalRequestedAt: new Date(), approvalRequestedBy: user.id, approvedBy: null, approvedAt: null, approvalNote: p.note,
-    }).where(and(eq(quotations.id, id), eq(quotations.approvalStatus, prev))).returning({ id: quotations.id });
+      approvalStatus: "pending", approvalRequestedAt: new Date(), approvalRequestedBy: user.id, approvedBy: null, approvedAt: null, approvalNote: note,
+    }).where(and(eq(quotations.id, id), inArray(quotations.approvalStatus, resubmit ? ["changes_requested", "rejected"] : [q.approvalStatus])))
+      .returning({ id: quotations.id });
     if (!upd.length) throw new Error("Someone else just changed this quotation's approval. Please reload and try again");
-    await audit(db, user.id, "update", "quotation", id, { approval: "pending", from: prev, note: p.note, reasons });
-    // REQ-110: the owner gets a bell notification, not only the dashboard tile
+    await audit(db, user.id, "update", "quotation", id, {
+      approval: "pending", from: prev, note, reasons,
+      ...(resubmit ? { reason: "sent back after changes", before, after, changed } : {}),
+    });
+    if (resubmit) await closeChangeRequests(db, id);
+    // REQ-110: the owner gets a bell notification, not only the dashboard tile, with the estimate to decide on
+    const review = await ownerReviewFor(db, q);
     await openOwnerApproval(db, quoteApprovalKey(id), {
-      title: `Quotation ${q.number} waiting for your approval`,
-      message: `${user.name} asked for price approval${q.projectName ? ` (${q.projectName})` : ""}. ${reasons.join(" ")}${p.note ? ` Note: ${p.note}` : ""}`.slice(0, 1000),
+      title: resubmit ? `Quotation ${q.number} updated and sent back for approval` : `Quotation ${q.number} waiting for your approval`,
+      message: (resubmit
+        ? `${user.name} made your changes${q.projectName ? ` (${q.projectName})` : ""}. Reply: ${note}${changed ? `. ${changed}` : ""}. ${reviewLine(review, money)}`
+        : `${user.name} asked for price approval${q.projectName ? ` (${q.projectName})` : ""}. ${reasons.join(" ")}${p.note ? ` Note: ${p.note}` : ""} ${reviewLine(review, money)}`).slice(0, 1000),
       link: `/quotations/${id}`, entityType: "quotation", entityId: id,
     });
     revalidateQuote(id);
-    target = withMsg(`/quotations/${id}`, "ok", "Approval requested. An admin will review the prices");
+    target = withMsg(`/quotations/${id}`, "ok", resubmit ? "Sent back to the owner for approval with your reply" : "Approval requested. The owner will review the prices");
   } catch (e) {
     target = withMsg(`/quotations/${id}`, "err", errMsg(e));
   }
@@ -818,15 +885,22 @@ export async function requestApproval(form: FormData) {
 }
 
 const decideSchema = z.object({ id: idSchema, note: optText(1000) });
-const rejectSchema = z.object({ id: idSchema, note: z.string().trim().min(3, "Please say why the quotation is not approved, so sales knows what to change").max(1000) });
+const changesSchema = z.object({ id: idSchema, note: z.string().trim().min(3, "Please write what the team should change").max(1000) });
 
 async function requireApprover() {
   const user = await requireWrite("quotations", "quotations");
-  if (user.role !== "admin") throw new Error("Only an admin can approve or reject quotations");
+  if (user.role !== "admin") throw new Error("Only the owner can approve quotations or request changes");
   return user;
 }
 
-/** Admin approves (pending → approved). An admin may also approve directly without a request. */
+/** The people who act on a change request: who asked for approval and who prepared the quotation (not the owner). */
+const teamOf = (q: Quote, ownerId: number) => [q.approvalRequestedBy, q.preparedBy].filter((x): x is number => x != null && x !== ownerId);
+
+/**
+ * The owner approves (pending or changes requested → approved), or approves directly without a request. Any discount
+ * and any price is allowed; below floor, below cost, low margin or above the usual discount limit must be confirmed in
+ * the popup first, and those warnings are saved in the history.
+ */
 export async function approveQuotation(form: FormData) {
   const user = await requireApprover();
   const id = idSchema.parse(form.get("id"));
@@ -839,48 +913,55 @@ export async function approveQuotation(form: FormData) {
     if (prev === "approved") throw new Error("This quotation is already approved");
     const reasons = await approvalReasonsFor(db, q);
     if (prev === "not_required" && !reasons.length) throw new Error("This quotation doesn't need approval");
+    const warnings = assertOwnerConfirmed((await ownerReviewFor(db, q)).warnings, ownerConfirmed(form));
     const upd = await db.update(quotations).set({
       approvalStatus: "approved", approvedBy: user.id, approvedAt: new Date(),
       approvalNote: p.note ?? q.approvalNote,
       ...(q.approvalRequestedAt ? {} : { approvalRequestedAt: new Date(), approvalRequestedBy: user.id }),
-    }).where(and(eq(quotations.id, id), eq(quotations.approvalStatus, prev))).returning({ id: quotations.id });
+    }).where(and(eq(quotations.id, id), eq(quotations.approvalStatus, q.approvalStatus))).returning({ id: quotations.id });
     if (!upd.length) throw new Error("Someone else just changed this quotation's approval. Please reload and try again");
-    await audit(db, user.id, "update", "quotation", id, { approval: "approved", from: prev, note: p.note });
+    await audit(db, user.id, "update", "quotation", id, { approval: "approved", from: prev, note: p.note, ...(warnings.length ? { override: warnings } : {}) });
     await closeOwnerApproval(db, quoteApprovalKey(id));
-    if (q.approvalRequestedBy && q.approvalRequestedBy !== user.id) await notifyRequester(db, q.approvalRequestedBy, quoteApprovalKey(id), {
-      title: `Quotation ${q.number} approved`, message: `${user.name} approved the prices. You can send it now.${p.note ? ` Note: ${p.note}` : ""}`,
-      link: `/quotations/${id}`, entityType: "quotation", entityId: id,
-    });
+    await closeChangeRequests(db, id);
+    for (const uid of new Set(teamOf(q, user.id))) {
+      await notifyRequester(db, uid, quoteApprovalKey(id), {
+        title: `Quotation ${q.number} approved`, message: `${user.name} approved the prices. You can send it now.${p.note ? ` Note: ${p.note}` : ""}`,
+        link: `/quotations/${id}`, entityType: "quotation", entityId: id,
+      });
+    }
     revalidateQuote(id);
-    target = withMsg(`/quotations/${id}`, "ok", "Approved. The quotation can now be sent");
+    target = withMsg(`/quotations/${id}`, "ok", warnings.length ? "Approved anyway. Your decision and the warnings are saved in the history" : "Approved. The quotation can now be sent");
   } catch (e) {
     target = withMsg(`/quotations/${id}`, "err", errMsg(e));
   }
   redirect(target);
 }
 
-/** Admin rejects a pending request with a note (pending → rejected). */
-export async function rejectQuotation(form: FormData) {
+/**
+ * The owner requests changes with a note (pending → changes_requested). The person who asked and the person who
+ * prepared it get it at the top of Home and as an alert; the quotation and its editor show the note until it is
+ * sent back for approval.
+ */
+export async function requestQuoteChanges(form: FormData) {
   const user = await requireApprover();
   const id = idSchema.parse(form.get("id"));
   let target: string;
   try {
-    const p = rejectSchema.parse({ id: form.get("id"), note: form.get("note") });
+    const p = changesSchema.parse({ id: form.get("id"), note: form.get("note") });
     const { db, q } = await loadQuote(p.id);
-    if (!isEditableStatus(q.status)) throw new Error(`A ${q.status} quotation can't be rejected`);
+    if (!isEditableStatus(q.status)) throw new Error(`A ${q.status} quotation can't be sent back for changes`);
     const prev = parseApprovalStatus(q.approvalStatus);
-    if (prev !== "pending") throw new Error("Only a quotation waiting for approval can be rejected");
-    const upd = await db.update(quotations).set({ approvalStatus: "rejected", approvedBy: user.id, approvedAt: new Date(), approvalNote: p.note })
+    if (prev !== "pending") throw new Error("Only a quotation waiting for approval can be sent back for changes");
+    const upd = await db.update(quotations).set({ approvalStatus: "changes_requested", approvedBy: user.id, approvedAt: new Date(), approvalNote: p.note })
       .where(and(eq(quotations.id, id), eq(quotations.approvalStatus, "pending"))).returning({ id: quotations.id });
     if (!upd.length) throw new Error("Someone else just changed this quotation's approval. Please reload and try again");
-    await audit(db, user.id, "update", "quotation", id, { approval: "rejected", from: prev, note: p.note });
+    await audit(db, user.id, "update", "quotation", id, { approval: "changes_requested", from: prev, note: p.note, snapshot: snapshotOf(q) });
     await closeOwnerApproval(db, quoteApprovalKey(id));
-    await notifyRequester(db, q.approvalRequestedBy, quoteApprovalKey(id), {
-      title: `Quotation ${q.number} not approved`, message: `${user.name}: ${p.note}`, severity: "warning",
-      link: `/quotations/${id}`, entityType: "quotation", entityId: id,
+    const team = await openChangeRequests(db, id, teamOf(q, user.id), {
+      title: `Update quotation ${q.number}: the owner asked for changes`, message: `${user.name}: ${p.note}`.slice(0, 1000), link: `/quotations/${id}`,
     });
     revalidateQuote(id);
-    target = withMsg(`/quotations/${id}`, "ok", "Marked as not approved. Sales can see your note");
+    target = withMsg(`/quotations/${id}`, "ok", team.length ? "Changes requested. The team has your note at the top of their Home" : "Changes requested. Your note is on the quotation");
   } catch (e) {
     target = withMsg(`/quotations/${id}`, "err", errMsg(e));
   }
@@ -932,7 +1013,7 @@ export async function useQuoteOption(form: FormData) {
     }));
     const t = computeQuoteTotals(nextMain, q.discountPct, q.gstPct);
     const pricing = await getPricingSettings(db);
-    const needs = approvalReasons(nextMain, { mode: pricing.approvalMode, noApprovalBelow: pricing.noApprovalBelow, minMarginPct: pricing.minMarginPct, discountPct: q.discountPct, gstPct: q.gstPct }).length > 0;
+    const needs = quoteApprovalReasons(nextMain, pricing, q).length > 0;
     const prevStatus = parseApprovalStatus(q.approvalStatus);
     const nextStatus = approvalAfterChange(prevStatus, needs);
     await db.transaction(async (tx) => {

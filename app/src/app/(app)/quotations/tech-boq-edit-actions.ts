@@ -16,8 +16,8 @@ import { audit } from "@/lib/audit";
 import { publicError } from "@/lib/errors";
 import { round2 } from "@/lib/format";
 import { measuredRemark } from "@/lib/boq-measure";
-import { approvalAfterChange, approvalReasons, computeQuoteTotals, getPricingSettings, parseApprovalStatus } from "@/lib/pricing";
-import { isQuoteLocked } from "@/lib/price-controls";
+import { approvalAfterChange, computeQuoteTotals, getPricingSettings, parseApprovalStatus } from "@/lib/pricing";
+import { isQuoteLocked, quoteApprovalReasons } from "@/lib/price-controls";
 import { canApproveTechBoq, canWrite } from "@/lib/rbac";
 import { assertQuoteInScope } from "@/lib/record-scope-server";
 import { notifyBoqReady } from "../tech-boq/_lib/boq-ready";
@@ -102,7 +102,7 @@ export async function saveTechBoqLines(form: FormData) {
     ];
     const t = computeQuoteTotals(rows, q.discountPct, q.gstPct);
     const pricing = await getPricingSettings(db);
-    const needs = approvalReasons(rows, { mode: pricing.approvalMode, noApprovalBelow: pricing.noApprovalBelow, minMarginPct: pricing.minMarginPct, discountPct: q.discountPct, gstPct: q.gstPct }).length > 0;
+    const needs = quoteApprovalReasons(rows, pricing, q).length > 0;
     const changed = removed > 0 || added.length > 0 || kept.some((l) => {
       const b = before.find((x) => x.id === l.id)!;
       return b.qty !== l.qty || b.description !== l.description || b.uom !== l.uom || (b.remarks ?? null) !== l.remarks;

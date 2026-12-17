@@ -27,7 +27,7 @@ The quotation reference pack sets three discount bands:
 | Operations | 4% |
 | Owner | 6% |
 
-A discount above the salesperson's band comes to you. Above your band it goes to the owner. The limits are kept in settings so the owner can change them.
+A discount above the salesperson's band comes to you. Above your band it goes to the owner, and so does any discount that takes the price under the minimum. Nothing is blocked: the owner can approve any discount after confirming a warning. The limits are kept in settings so the owner can change them.
 
 ### Follow-ups
 You can log a follow-up on any quotation: the date, how you contacted the customer, what they said and the next date.

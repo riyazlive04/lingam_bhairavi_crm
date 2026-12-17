@@ -130,7 +130,7 @@ export default async function QuotationsPage({ searchParams }: { searchParams: P
         <div className="flex flex-col items-start gap-1 max-sm:items-end">
           <StatusPill status={r.status} />
           {r.approvalStatus === "pending" && editable(r.status) && <StatusPill semantic="warning" label="Awaiting approval" noDot />}
-          {r.approvalStatus === "rejected" && editable(r.status) && <StatusPill semantic="danger" label="Not approved" noDot />}
+          {(r.approvalStatus === "changes_requested" || r.approvalStatus === "rejected") && editable(r.status) && <StatusPill semantic="danger" label="Changes requested" noDot />}
         </div>
       ),
     },

@@ -98,7 +98,9 @@ Got the BOQ as an Excel file? Open **Import BOQ** (in the **Sell** menu or the *
 The owner and accounts see where each line's cost came from, for example "₹1,250 · 12 Nov 2026 · Vendor name". You do not see costs. If a price looks old, ask purchase to reconfirm it before you send.
 
 ### Quote approval
-Some quotes need the owner's approval before they go out (for example when a line is below the minimum margin or below cost). On such a quote, **Mark sent** and **Email** stay locked. Click **Request approval**. The owner approves or rejects it with a note, and you can send it once it is approved. If you edit an approved quote and it still needs approval, it goes back for approval.
+Some quotes need the owner's approval before they go out (for example when a line is below the minimum margin or below cost). On such a quote, **Mark sent** and **Email** stay locked. Click **Request approval**. The owner approves it, or requests changes with a note, and you can send it once it is approved. If you edit an approved quote and it still needs approval, it goes back for approval. Refill quotations started from the Refill tracker always need the owner's approval.
+
+When the owner requests changes, the quote shows **Changes requested** and their note at the top, and it is first on your **Home**. Click **Edit quotation**, make the changes (the note stays at the top of the editor) and save. Then, in the **Approval** box, write what you changed and click **Send back for approval**. The owner sees your reply and the total and discount before and after. Sending stays locked until the owner approves.
 
 ### Customer returns
 If a customer sends material back, open the order and click **Record return**. Pick the lines, quantities and reason. Once posted, it becomes a credit note and the customer's **Net due** goes down. All returns are listed under **Returns**.

@@ -233,9 +233,20 @@ export function isLineCostStale(source: CostSource | null | undefined, costDate:
 }
 
 // ---------------------------------------------------------------- rule 11: approval
-export type ApprovalStatus = "not_required" | "pending" | "approved" | "rejected";
+/**
+ * Approval status of a quotation. "changes_requested" = the owner sent it back with notes; the team updates it and
+ * sends it back for approval. Older rows store that as "rejected", which reads the same.
+ */
+export type ApprovalStatus = "not_required" | "pending" | "approved" | "changes_requested";
+/** Database values that mean the owner asked for changes ("rejected" is the older name). */
+export const CHANGES_REQUESTED_VALUES = ["changes_requested", "rejected"] as const;
 export const parseApprovalStatus = (v: unknown): ApprovalStatus =>
-  v === "pending" || v === "approved" || v === "rejected" ? v : "not_required";
+  v === "pending" || v === "approved" ? v : v === "changes_requested" || v === "rejected" ? "changes_requested" : "not_required";
+
+export const REFILL_APPROVAL_REASON = "Refill quotations always need the owner's approval";
+/** The quotation system that marks a refill quotation (started from the Refill tracker, or set to refilling). */
+export const REFILL_SYSTEM = "extinguisher_refill";
+export const isRefillQuote = (q: { system?: string | null }) => q.system === REFILL_SYSTEM;
 
 export type ApprovalLine = { qty: number; supplyRate: number; erectionRate?: number; costRate?: number | null };
 
@@ -246,8 +257,14 @@ export type ApprovalLine = { qty: number; supplyRate: number; erectionRate?: num
  *   with no price at all (an unmatched BOQ row left at 0), or the whole quote's material margin after discount
  *   under the minimum (a big discount can push a healthy quote under).
  * - mode "off": never.
+ * - a refill quotation (opts.refill): always, in every mode.
  */
-export function approvalReasons(lines: readonly ApprovalLine[], opts: { mode: ApprovalMode; minMarginPct: number; discountPct?: number; gstPct?: number; noApprovalBelow?: number }): string[] {
+export function approvalReasons(lines: readonly ApprovalLine[], opts: { mode: ApprovalMode; minMarginPct: number; discountPct?: number; gstPct?: number; noApprovalBelow?: number; refill?: boolean }): string[] {
+  // owner meeting 17 Dec 2026: a refill quotation always goes to the owner, whatever the mode, size or margin
+  if (opts.refill) {
+    const rest = approvalReasons(lines, { ...opts, refill: false });
+    return [REFILL_APPROVAL_REASON, ...rest.filter((r) => r !== REFILL_APPROVAL_REASON)];
+  }
   if (opts.mode === "off") return [];
   // v6: small quotations (grand total under the owner's limit) go straight to the client; lines with no price are still caught
   if ((opts.noApprovalBelow ?? 0) > 0) {
@@ -274,17 +291,25 @@ export function approvalReasons(lines: readonly ApprovalLine[], opts: { mode: Ap
 
 export const needsApproval = (lines: readonly ApprovalLine[], opts: Parameters<typeof approvalReasons>[1]) => approvalReasons(lines, opts).length > 0;
 
-/** Sending / emailing / marking won is blocked while approval is needed and not granted. */
-export const approvalBlocks = (needs: boolean, status: string) => needs && status !== "approved";
+/**
+ * Sending / emailing / marking won is blocked while approval is needed and not granted, and always while the owner's
+ * requested changes are open (the team sends it back for approval first).
+ */
+export const approvalBlocks = (needs: boolean, status: string) => {
+  const s = parseApprovalStatus(status);
+  return s === "changes_requested" || (needs && s !== "approved");
+};
 
 /**
  * Status after the quote's priced content changed (edit, refresh prices).
  * - no longer needs approval → not_required
- * - approved → pending (needs a fresh look), pending stays pending, rejected stays rejected (sales re-requests)
+ * - changes requested stays changes requested until the team sends it back for approval (with a reply)
+ * - approved → pending (needs a fresh look), pending stays pending
  * - not_required stays not_required (the panel shows "Approval needed" until someone requests it)
  */
 export function approvalAfterChange(current: string, needs: boolean): ApprovalStatus {
   const s = parseApprovalStatus(current);
+  if (s === "changes_requested") return s;
   if (!needs) return "not_required";
   return s === "approved" ? "pending" : s;
 }

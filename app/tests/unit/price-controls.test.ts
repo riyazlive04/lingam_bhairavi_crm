@@ -1,9 +1,10 @@
 /** v5 price controls: pure rules, checked against the Quotation Reference Pack's sample hydrant project (pages 4 to 6). */
 import { describe, expect, it } from "vitest";
 import {
-  checkFloors, coveredDiscount, creditCheck, discountCovered, floorBlockReasons, isQuoteLocked, lineFloorRate, projectFloor,
-  requiredTier, resolveFloorPct, tierCovers,
+  aboveOwnerLimit, checkFloors, countLinesBelowCost, coveredDiscount, creditCheck, discountCovered, floorBlockReasons, isQuoteLocked, lineFloorRate,
+  ownerOverrideWarnings, projectFloor, quoteApprovalReasons, requiredTier, resolveFloorPct, tierCovers,
 } from "@/lib/price-controls";
+import { buildOwnerReview, estimateFromTotals } from "@/lib/owner-review";
 import { DEFAULT_DISCOUNT_TIERS } from "@/lib/pricing";
 
 // [cost, quote, floor %] per package line (qty 1), sample figures from the pack
@@ -70,14 +71,17 @@ describe("floors", () => {
 
 describe("discount authority", () => {
   const t = DEFAULT_DISCOUNT_TIERS;
-  it("bands: 0 none, <=2 sales, <=4 operations, <=6 owner, above blocked", () => {
+  it("bands: 0 none, <=2 sales, <=4 operations, above that the owner (never blocked)", () => {
     expect(requiredTier(0, t, true)).toBe("none");
     expect(requiredTier(2, t, true)).toBe("sales");
     expect(requiredTier(3, t, true)).toBe("operations");
     expect(requiredTier(4, t, true)).toBe("operations");
     expect(requiredTier(5.5, t, true)).toBe("owner");
     expect(requiredTier(6, t, true)).toBe("owner");
-    expect(requiredTier(7, t, true)).toBe("blocked");
+    expect(requiredTier(7, t, true)).toBe("owner");
+    expect(requiredTier(40, t, true)).toBe("owner");
+    expect(aboveOwnerLimit(6, t)).toBe(false);
+    expect(aboveOwnerLimit(12, t)).toBe(true);
   });
   it("kill-switch moves the sales band to operations", () => {
     expect(requiredTier(1, t, false)).toBe("operations");
@@ -111,5 +115,46 @@ describe("locking and credit", () => {
     const c = creditCheck(500000, 200000, 350000);
     expect(c).toMatchObject({ exposure: 550000, over: true, overBy: 50000 });
     expect(creditCheck(500000, -10000, 400000).over).toBe(false);
+  });
+});
+
+describe("owner override warnings (owner may approve any discount)", () => {
+  it("lists margin, cost, floor and discount warnings in plain words", () => {
+    const w = ownerOverrideWarnings({ marginPct: 3, minMarginPct: 15, linesBelowCost: 2, linesBelowFloor: 1, belowProjectFloor: true, discountPct: 12, ownerLimitPct: 6 });
+    expect(w).toEqual([
+      "Margin 3% is below the 15% floor",
+      "2 lines below buying cost",
+      "1 line below the minimum price for the item",
+      "The total is below the project's minimum price",
+      "Discount 12% is above the usual 6% limit",
+    ]);
+    expect(ownerOverrideWarnings({ marginPct: -4, minMarginPct: 15, linesBelowCost: 0, linesBelowFloor: 0, belowProjectFloor: false, discountPct: 0, ownerLimitPct: 6 })[0])
+      .toContain("makes a loss");
+    expect(ownerOverrideWarnings({ marginPct: 20, minMarginPct: 15, linesBelowCost: 0, linesBelowFloor: 0, belowProjectFloor: false, discountPct: 6, ownerLimitPct: 6 })).toEqual([]);
+  });
+  it("counts lines under buying cost after the discount", () => {
+    const ls = [{ qty: 1, supplyRate: 105, costRate: 100 }, { qty: 1, supplyRate: 200, costRate: 100 }, { qty: 0, supplyRate: 1, costRate: 100 }];
+    expect(countLinesBelowCost(ls, 0)).toBe(0);
+    expect(countLinesBelowCost(ls, 10)).toBe(1);
+  });
+  it("builds the owner's project estimate and warnings", () => {
+    const r = buildOwnerReview([{ qty: 1, supplyRate: 100000, erectionRate: 10000, costRate: 90000, lineFloor: 95000 }], {
+      discountPct: 8, minMarginPct: 15, ownerLimitPct: 6, fixedOverhead: 0, targetMarginPct: 12, estimate: { labourCostPctOfErection: 60, overheadPct: 3 },
+    });
+    expect(r.quoted).toBe(101200);
+    expect(r.materials).toBe(90000);
+    expect(r.labour).toBe(6000);
+    expect(r.linesBelowCost).toBe(0);
+    expect(r.linesBelowFloor).toBe(1);
+    expect(r.warnings).toContain("Discount 8% is above the usual 6% limit");
+    expect(r.warnings.some((x) => x.startsWith("Margin"))).toBe(true);
+    expect(estimateFromTotals({ supply: 100000, erection: 10000, cost: 90000, discountPct: 8 }, { labourCostPctOfErection: 60, overheadPct: 3 }).totalCost).toBe(r.totalCost);
+  });
+  it("floors and refill quotes become approval reasons, safe for any role", () => {
+    const pricing = { approvalMode: "off" as const, noApprovalBelow: 0, minMarginPct: 15, targetMarginPct: 12 };
+    const below = [{ qty: 1, supplyRate: 100, costRate: 90, lineFloor: 110 }];
+    expect(quoteApprovalReasons(below, pricing, { discountPct: 0, gstPct: 18 })).toEqual(["1 line is below the minimum allowed price", "The total is below the minimum allowed price for this project"]);
+    expect(quoteApprovalReasons([{ qty: 1, supplyRate: 200, costRate: 100 }], pricing, { discountPct: 0, gstPct: 18, system: "extinguisher_refill" }))
+      .toEqual(["Refill quotations always need the owner's approval"]);
   });
 });

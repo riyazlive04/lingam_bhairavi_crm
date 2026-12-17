@@ -240,29 +240,48 @@ export const taSellDeliver: HelpTranslations = {
     },
     "quotations-request-approval": {
       "title": "Owner-ன் Approval கேட்பது",
-      "summary": "Cost-க்கு கீழ் அல்லது minimum Margin-க்கு கீழ் உள்ள விலைகளுக்கு அனுப்புவதற்கு முன் Approval தேவை.",
+      "summary": "Cost-க்கு கீழ், minimum Margin-க்கு கீழ் அல்லது minimum விலைக்கு கீழ் உள்ள விலைகளுக்கும், எல்லா Refill Quotation-களுக்கும் அனுப்புவதற்கு முன் Owner-ன் Approval தேவை.",
       "steps": [
         "இந்த Quotation-க்கு Approval தேவையா என்று “Approval” box காட்டும்.",
-        "ஏன் என்று படியுங்கள், உதாரணமாக ஒரு line cost-க்கு கீழ் உள்ளது.",
+        "ஏன் என்று படியுங்கள், உதாரணமாக ஒரு line cost-க்கு கீழ் உள்ளது அல்லது இது ஒரு Refill Quotation.",
         "Owner-க்கு ஒரு சிறிய note சேருங்கள்.",
         "“Request approval” கிளிக் செய்யுங்கள்.",
         "Owner Approve செய்தவுடன் அனுப்புவதும் “Mark won”-ம் திறக்கும்."
       ],
       "tips": [
-        "Approval-க்குப் பிறகு விலைகளை மாற்றினால், Quotation மீண்டும் Approval-க்கு போகும்."
+        "Approval-க்குப் பிறகு விலைகளை மாற்றினால், Quotation மீண்டும் Approval-க்கு போகும்.",
+        "Refill tracker-ல் இருந்து தொடங்கும் Refill Quotation-கள், விலை சரியாக இருந்தாலும், எப்போதும் Owner-க்கு போகும்."
       ]
     },
     "quotations-approve": {
-      "title": "Quotation-ஐ Approve அல்லது Reject செய்வது",
-      "summary": "Margin-ஐ review செய்து விலைகளை Approve செய்யுங்கள், அல்லது ஒரு note-உடன் Sales-க்கு திருப்பி அனுப்புங்கள்.",
+      "title": "Quotation-ஐ Approve செய்வது அல்லது மாற்றங்கள் கேட்பது",
+      "summary": "முடிவுக்கு அருகிலேயே Project estimate-ஐ பாருங்கள், பிறகு Approve செய்யுங்கள், அல்லது என்ன மாற்ற வேண்டும் என்ற note-உடன் Team-க்கு திருப்பி அனுப்புங்கள்.",
       "steps": [
         "இந்த Quotation-க்கு உங்கள் Approval ஏன் தேவை என்று படியுங்கள்.",
-        "Material cost மற்றும் Margin-ஐ சரிபார்க்கவும்.",
-        "சிவப்பு rows cost-க்கு கீழ், மஞ்சள் rows குறைந்த Margin.",
+        "Project estimate-ஐ சரிபார்க்கவும்: Materials, Labour, Overheads-ன் உண்மையான cost, Discount-க்குப் பிறகு Quote மதிப்பு மற்றும் Margin.",
+        "ஒவ்வொரு line-ஐயும் பார்க்க வேண்டுமென்றால் முழு Estimate-ஐ open செய்யுங்கள்.",
         "வேண்டுமென்றால் ஒரு note சேருங்கள்.",
-        "Sales அனுப்ப அனுமதிக்க “Approve prices” கிளிக் செய்யுங்கள்.",
-        "திருப்தி இல்லையா? “Send back with a note”-ஐ open செய்யுங்கள்.",
-        "என்ன மாற்ற வேண்டும் என்று Sales-க்கு சொல்லுங்கள், பிறகு “Reject” கிளிக் செய்யுங்கள்."
+        "Team அனுப்ப அனுமதிக்க “Approve” கிளிக் செய்யுங்கள். Cost-க்கு கீழ், Margin குறைவு அல்லது பெரிய Discount என்றால் முதலில் ஒரு எச்சரிக்கை வரும்: உறுதியாக இருந்தால் “Approve anyway” கிளிக் செய்யுங்கள்.",
+        "ஏதாவது மாற்ற வேண்டுமா? “Request changes”-ஐ open செய்யுங்கள்.",
+        "Team என்ன மாற்ற வேண்டும் என்று எழுதுங்கள், பிறகு “Send back for changes” கிளிக் செய்யுங்கள்."
+      ],
+      "tips": [
+        "எந்த Discount-ஐயும் நீங்கள் Approve செய்யலாம். மீண்டும் Cost போட வேண்டியதில்லை: நீங்கள் உறுதி செய்த எச்சரிக்கைகள் History-ல் சேமிக்கப்படும்.",
+        "Approval கேட்டவரும் Quotation தயாரித்தவரும் உங்கள் note-ஐ அவர்களின் Home-ன் மேலேயும் ஒரு Alert-ஆகவும் பெறுவார்கள்."
+      ]
+    },
+    "quotations-changes-requested": {
+      "title": "Owner கேட்ட மாற்றங்களைச் செய்து திருப்பி அனுப்புவது",
+      "summary": "Owner மாற்றங்கள் கேட்டால், அவரின் note-படி Quotation-ஐ update செய்து, ஒரு பதிலுடன் Approval-க்கு திருப்பி அனுப்புங்கள்.",
+      "steps": [
+        "Quotation-ன் மேலே உள்ள Owner-ன் note-ஐ படியுங்கள்.",
+        "“Edit quotation” கிளிக் செய்து மாற்றங்களைச் செய்யுங்கள். அந்த note Editor-ன் மேலேயும் இருக்கும்.",
+        "Quotation-க்கு திரும்பி, என்ன மாற்றினீர்கள் என்று எழுதுங்கள்.",
+        "“Send back for approval” கிளிக் செய்யுங்கள்.",
+        "Owner-ன் note, உங்கள் பதில், முன்பும் பின்பும் உள்ள Total-கள் History-ல் இருக்கும்."
+      ],
+      "tips": [
+        "Update செய்த Quotation-ஐ Owner Approve செய்யும் வரை அனுப்புவது, Email மற்றும் “Mark won” பூட்டியே இருக்கும்."
       ]
     },
     "quotations-log-follow-up": {

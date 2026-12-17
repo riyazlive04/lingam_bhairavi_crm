@@ -9,12 +9,14 @@ import { auditLog, items, priceCategories, quotationLines, quotationNegotiations
 import type { Role } from "./constants";
 import { customerAdvances, netDueOf, openSalesInvoices } from "./billing";
 import { round2 } from "./format";
-import { computeQuoteTotals, getPricingSettings, type PricingSettings } from "./pricing";
+import { getEstimateSettings } from "./estimate";
+import { buildOwnerReview, type OwnerReview } from "./owner-review";
+import { computeQuoteTotals, getPricingSettings, parseApprovalStatus, type PricingSettings } from "./pricing";
 import { isEditableStatus } from "./quotations";
 import { canSeeBuyingCost, discountTierFor } from "./rbac";
 import { openCreditNotes } from "./returns";
 import {
-  checkFloors, creditCheck, discountCovered, floorBlockReasons, isQuoteLocked, lineFloorRate, requiredTier, resolveFloorPct,
+  checkFloors, creditCheck, discountCovered, floorBlockReasons, isQuoteLocked, lineFloorRate, quoteApprovalReasons, requiredTier, resolveFloorPct,
   tierCovers, TIER_LABEL, type DiscountTier, type FloorCheck,
 } from "./price-controls";
 
@@ -106,36 +108,69 @@ export async function quoteNegotiations(db: DB, quotationId: number) {
 }
 
 /**
- * Hard block before a quote is issued, sent, emailed or won (server side):
- * - the discount must be 0 or covered by an approved / auto negotiation, and never above the owner limit;
- * - no line below its floor and the total not below the project floor (regardless of role).
+ * Check before a quote is issued, sent, emailed or won (server side). Nothing is hard-blocked once the owner has
+ * approved the quotation (owner meeting 17 Dec 2026); until then:
+ * - the discount must be 0 or covered by an approved / auto negotiation;
+ * - a line below its floor, or a total below the project floor, needs the owner's approval first.
  * Closed quotes (won / lost / expired) are history and are not re-checked.
  */
 export async function assertPriceControls(db: DB, q: Quote, what: string) {
   if (!isEditableStatus(q.status)) return;
+  if (parseApprovalStatus(q.approvalStatus) === "approved") return; // the owner decided, with the warnings in front of them
   const pricing = await getPricingSettings(db);
   if (!isQuoteLocked(q)) await refreshLineFloors(db, q.id);
   const [lines, negs] = await Promise.all([
     db.select().from(quotationLines).where(eq(quotationLines.quotationId, q.id)),
     quoteNegotiations(db, q.id),
   ]);
-  const tier = requiredTier(q.discountPct, pricing.discountTiers, pricing.salesDiscountEnabled);
-  if (tier === "blocked") {
-    throw new PriceControlError(`A ${q.discountPct}% discount is above the ${pricing.discountTiers.owner}% limit and is blocked. Re-cost or change the scope instead, then ${what}`);
-  }
   if (!discountCovered(q.discountPct, negs)) {
     throw new PriceControlError(`The ${q.discountPct}% discount has not been approved. Request it from the Discount and negotiation card before you ${what}`);
   }
   const reasons = floorBlockReasons(floorCheckFor(q, lines, pricing));
   if (reasons.length) {
-    throw new PriceControlError(`${reasons.join(". ")}. This is blocked for every role until the quotation is re-costed or its scope changes, so you cannot ${what} yet`);
+    throw new PriceControlError(`${reasons.join(". ")}. It needs the owner's approval: use “Request approval” on the Approval card before you ${what}`);
   }
+}
+
+/** Why this saved quotation needs the owner's approval now (rule 11 reasons and floors). Empty = it does not. */
+export async function approvalReasonsForQuote(db: DB, q: Quote, pricing?: PricingSettings, lines?: readonly Line[]) {
+  const p = pricing ?? await getPricingSettings(db);
+  const ls = lines ?? await db.select().from(quotationLines).where(eq(quotationLines.quotationId, q.id));
+  return quoteApprovalReasons(ls, p, q);
+}
+
+/** The owner's review of a quotation at a discount (default: its own): estimate, lines under cost or floor, warnings. */
+export async function ownerReviewFor(db: DB, q: Quote, discountPct = q.discountPct, lines?: readonly Line[]): Promise<OwnerReview> {
+  const [pricing, estimate, ls] = await Promise.all([
+    getPricingSettings(db),
+    getEstimateSettings(db),
+    lines ? Promise.resolve(lines) : db.select().from(quotationLines).where(eq(quotationLines.quotationId, q.id)),
+  ]);
+  return buildOwnerReview(ls, {
+    discountPct, minMarginPct: pricing.minMarginPct, ownerLimitPct: pricing.discountTiers.owner,
+    fixedOverhead: q.fixedOverheadAmount, targetMarginPct: targetMarginOf(q, pricing), estimate,
+  });
+}
+
+/** The owner confirmed the warnings in the popup (hidden field set by the confirm dialog). */
+export const ownerConfirmed = (form: FormData) => form.get("ownerOverride") === "1";
+
+/**
+ * Refuses an owner decision that has warnings the owner has not confirmed yet (the popup normally asks first).
+ * Returns the confirmed warnings, for the history.
+ */
+export function assertOwnerConfirmed(warnings: string[], confirmed: boolean): string[] {
+  if (warnings.length && !confirmed) {
+    throw new PriceControlError(`Please confirm before approving: ${warnings.join(". ")}`);
+  }
+  return warnings;
 }
 
 // ---------------------------------------------------------------- discounts typed in the editor
 /**
  * A discount changed in the quotation editor. Returns the tier when the user may grant it themselves
  * (recorded as an `auto` negotiation after the save), null when nothing needs recording, or throws.
+ * The owner may type any discount; others up to their own limit (more goes through “Request discount”).
  */
 export async function checkEditorDiscount(db: DB, role: Role, existing: Quote | null, discountPct: number): Promise<DiscountTier | null> {
   const prev = existing?.discountPct ?? 0;
@@ -143,9 +178,6 @@ export async function checkEditorDiscount(db: DB, role: Role, existing: Quote | 
   const pricing = await getPricingSettings(db);
   const tier = requiredTier(discountPct, pricing.discountTiers, pricing.salesDiscountEnabled);
   if (tier === "none") return null;
-  if (tier === "blocked") {
-    throw new PriceControlError(`Discounts above ${pricing.discountTiers.owner}% are blocked. They need a special review (re-costing or a scope change)`);
-  }
   if (existing && discountCovered(discountPct, await quoteNegotiations(db, existing.id))) return null;
   if (tierCovers(discountTierFor(role), tier)) return tier;
   throw new PriceControlError(`A ${discountPct}% discount needs ${TIER_LABEL[tier].toLowerCase()} approval. Save the quotation without it, then use “Request discount” on the quotation page`);

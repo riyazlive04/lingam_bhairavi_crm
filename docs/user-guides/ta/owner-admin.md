@@ -75,7 +75,15 @@
 ## 6. Version 2-ல் புதியவை
 
 ### Quote approval
-Approval எப்படி வேலை செய்ய வேண்டும் என்று **Settings & users**-ல், **Approval before sending**-க்குக் கீழ் தேர்ந்தெடுங்கள்: **Off**, **Only below minimum margin** (default) அல்லது **All quotations**. ஒரு quote ஒரு நாளுக்கு மேல் உங்கள் Approval-க்குக் காத்திருந்தால், "Quote X awaiting your approval" என்ற alert வரும். Quote-ஐத் திறந்து, ஒரு சிறிய note-உடன் Approve அல்லது reject செய்யுங்கள்.
+Approval எப்படி வேலை செய்ய வேண்டும் என்று **Settings & users**-ல், **Approval before sending**-க்குக் கீழ் தேர்ந்தெடுங்கள்: **Off**, **Only below minimum margin** (default) அல்லது **All quotations**. ஒரு quote ஒரு நாளுக்கு மேல் உங்கள் Approval-க்குக் காத்திருந்தால், "Quote X awaiting your approval" என்ற alert வரும். Quote-ஐத் திறந்து, ஒரு சிறிய note-உடன் Approve செய்யுங்கள் அல்லது மாற்றங்கள் கேளுங்கள் (**Request changes**).
+
+**Approve** மற்றும் **Request changes** buttons-க்கு அருகில் **Project estimate** தெரியும்: உண்மையான cost (buying cost-ல் materials, erection labour, overheads), Discount-க்குப் பிறகு quote மதிப்பு, ரூபாயிலும் சதவீதத்திலும் Margin, cost-க்கு கீழ் அல்லது minimum விலைக்கு கீழ் விற்கும் lines. **Full estimate** Estimate tab-ஐத் திறக்கும்.
+
+எந்த Discount-ஐயும் எந்த விலையையும் நீங்கள் Approve செய்யலாம். எதுவும் தடுக்கப்படாது, மீண்டும் cost போட வேண்டியதில்லை. Margin உங்கள் minimum-க்கு கீழ், ஒரு line cost-க்கு கீழ் அல்லது minimum விலைக்கு கீழ், அல்லது Discount உங்கள் வழக்கமான limit-ஐ (6%) விட அதிகம் என்றால், முதலில் ஒரு popup எச்சரிக்கைகளைக் காட்டும். உறுதியாக இருந்தால் **Approve anyway** கிளிக் செய்யுங்கள்; உங்கள் முடிவும் எச்சரிக்கைகளும் Approval history-ல் சேமிக்கப்படும். Operations limit-ஐ விட அதிக Discount-களும், விலையை floor-க்கு கீழ் கொண்டு போகும் Discount-களும் முடிவுக்காக உங்களிடம் வரும்.
+
+**Request changes**-க்கு ஒரு note தேவை. Approval கேட்டவரும் quote தயாரித்தவரும் அதை அவர்களின் **Home**-ன் மேலேயும் ஒரு alert-ஆகவும் பெறுவார்கள். அவர்கள் ஒரு பதிலுடன் **Send back for approval** அழுத்தும் வரை உங்கள் note quote-ன் மேலேயும் அதன் editor-ன் மேலேயும் இருக்கும். பிறகு history-உடன் உங்களிடம் திரும்ப வரும்: உங்கள் note, அவர்களின் பதில், முன்பும் பின்பும் உள்ள total மற்றும் Discount. அவர்கள் வேலை செய்யும்போதே நீங்கள் நேரடியாக Approve செய்யலாம்.
+
+Refill tracker-ல் இருந்து தொடங்கும் Refill quotation-கள், விலை சரியாக இருந்தாலும், எப்போதும் உங்கள் Approval-க்கு வரும். நீங்களே ஒன்றைச் செய்தால், **Approve now** கிளிக் செய்யுங்கள்.
 
 ### Reports & profit
 **Reports & profit** (**Money**-க்குக் கீழ்) business profit-ஐ மாதம் மாதமாகக் காட்டும்: Credit note-க்குப் பிறகான sales, Delivery அல்லது issue செய்த பொருட்களின் cost, Expense-கள், gross profit, net profit. ஒவ்வொரு customer Order-லும் **Profit on this order** card இருக்கும்.

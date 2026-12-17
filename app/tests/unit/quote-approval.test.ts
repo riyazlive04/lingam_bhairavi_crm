@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
-  approvalAfterChange, approvalBlocks, approvalReasons, costAgeDays, costSnapshot, isCostStale, needsApproval, parseApprovalMode,
+  approvalAfterChange, approvalBlocks, approvalReasons, costAgeDays, costSnapshot, isCostStale, needsApproval, parseApprovalMode, parseApprovalStatus,
+  REFILL_APPROVAL_REASON,
 } from "@/lib/pricing";
 
 describe("costSnapshot (rule 10)", () => {
@@ -64,14 +65,23 @@ describe("approval transitions", () => {
     expect(approvalBlocks(true, "not_required")).toBe(true);
     expect(approvalBlocks(true, "pending")).toBe(true);
     expect(approvalBlocks(true, "approved")).toBe(false);
-    expect(approvalBlocks(false, "rejected")).toBe(false);
+    // the owner's requested changes block sending until the team sends it back, even when prices are fine now
+    expect(approvalBlocks(false, "rejected")).toBe(true);
+    expect(approvalBlocks(false, "changes_requested")).toBe(true);
+    expect(approvalBlocks(false, "not_required")).toBe(false);
+  });
+  it("reads the older 'rejected' value as changes requested", () => {
+    expect(parseApprovalStatus("rejected")).toBe("changes_requested");
+    expect(parseApprovalStatus("changes_requested")).toBe("changes_requested");
+    expect(parseApprovalStatus("junk")).toBe("not_required");
   });
   it("editing an approved quote resets it to pending, or clears it when no longer needed", () => {
     expect(approvalAfterChange("approved", true)).toBe("pending");
     expect(approvalAfterChange("approved", false)).toBe("not_required");
     expect(approvalAfterChange("pending", true)).toBe("pending");
-    expect(approvalAfterChange("rejected", true)).toBe("rejected");
-    expect(approvalAfterChange("rejected", false)).toBe("not_required");
+    // changes requested stays open until the team presses "Send back for approval"
+    expect(approvalAfterChange("rejected", true)).toBe("changes_requested");
+    expect(approvalAfterChange("changes_requested", false)).toBe("changes_requested");
     expect(approvalAfterChange("not_required", true)).toBe("not_required");
   });
 });
@@ -86,5 +96,18 @@ describe("isLineCostStale (REQ-046)", async () => {
     expect(isLineCostStale("purchase", "2026-11-29", true, "2026-12-07")).toBe(true);
     expect(isLineCostStale("purchase", "2026-11-29", false, "2026-12-07")).toBe(false);
     expect(isLineCostStale("manual", "2025-01-01", true, "2026-12-07")).toBe(false);
+  });
+});
+
+describe("refill quotations always need the owner", () => {
+  const healthy = [{ qty: 10, supplyRate: 200, costRate: 100 }];
+  it("adds the refill reason in every mode, even for small or healthy quotes", () => {
+    expect(approvalReasons(healthy, { mode: "below_margin", minMarginPct: 15 })).toEqual([]);
+    expect(approvalReasons(healthy, { mode: "below_margin", minMarginPct: 15, refill: true })).toEqual([REFILL_APPROVAL_REASON]);
+    expect(approvalReasons(healthy, { mode: "off", minMarginPct: 15, refill: true })).toEqual([REFILL_APPROVAL_REASON]);
+    expect(approvalReasons(healthy, { mode: "below_margin", minMarginPct: 15, noApprovalBelow: 1e9, refill: true })).toEqual([REFILL_APPROVAL_REASON]);
+    const low = approvalReasons([{ qty: 1, supplyRate: 90, costRate: 100 }], { mode: "below_margin", minMarginPct: 15, refill: true });
+    expect(low[0]).toBe(REFILL_APPROVAL_REASON);
+    expect(low).toContain("1 line is priced below cost");
   });
 });

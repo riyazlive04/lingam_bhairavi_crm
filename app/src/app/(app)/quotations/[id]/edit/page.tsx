@@ -2,12 +2,12 @@ import { notFound, redirect } from "next/navigation";
 import { parseCompany } from "@/lib/companies";
 import { eq } from "drizzle-orm";
 import { getDb } from "@/db";
-import { boqTemplates, customers, quotations } from "@/db/schema";
+import { boqTemplates, customers, quotations, users } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
 import { canSeeBuyingCost, canWrite } from "@/lib/rbac";
 import { canSeeQuote } from "@/lib/record-scope";
 import { todayIST } from "@/lib/format";
-import { getPricingSettings } from "@/lib/pricing";
+import { getPricingSettings, parseApprovalStatus } from "@/lib/pricing";
 import { getCompanySettings, isEditableStatus } from "@/lib/quotations";
 import { getOfferTemplateOverrides, offerTemplate, parseOfferType, resolveOfferTerms } from "@/lib/offer-templates";
 import { isQuoteLocked } from "@/lib/price-controls";
@@ -49,6 +49,10 @@ export default async function EditQuotationPage({ params, searchParams }: { para
     optionGridLines(db, q.id, showCost),
   ]);
 
+  // owner meeting 17 Dec: the owner's change notes stay in front of the team until it goes back for approval
+  const changes = parseApprovalStatus(q.approvalStatus) === "changes_requested";
+  const [owner] = changes && q.approvedBy ? await db.select({ name: users.name }).from(users).where(eq(users.id, q.approvedBy)) : [];
+
   return (
     <FormPage
       width="wide"
@@ -61,6 +65,12 @@ export default async function EditQuotationPage({ params, searchParams }: { para
       notices={
         <>
           <Flash ok={sp.ok} err={sp.err} />
+          {changes && (
+            <Callout tone="danger" title={`Changes requested by ${owner?.name ?? "the owner"}`}>
+              <span className="block whitespace-pre-line" data-help="quote-edit-change-note">{q.approvalNote ?? "The owner asked for changes."}</span>
+              <span className="mt-1 block text-caption">Make these changes and save. Then press “Send back for approval” on the quotation page and say what you changed.</span>
+            </Callout>
+          )}
           {q.status !== "draft" && (
             <Callout tone="info" title="This quotation was already sent">
               Consider using Revise on the quotation page instead, so the sent version stays on record.
