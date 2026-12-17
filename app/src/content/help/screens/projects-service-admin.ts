@@ -136,7 +136,7 @@ export const projectsServiceAdminScreens: HelpScreen[] = [
         capturePath: "/projects",
         steps: [
           click("projects-status-filter", "Tap a status to show only those projects."),
-          look("projects-search", "Search by name, code, customer or site, then Apply."),
+          look("projects-search", "Search by name, code, customer or site; the list updates as you type."),
           click("projects-table", "Tap a project name to open its costing sheet."),
         ],
       },
@@ -149,7 +149,7 @@ export const projectsServiceAdminScreens: HelpScreen[] = [
         capturePath: "/projects",
         steps: [
           click("projects-mine", "Tick My projects."),
-          look("projects-search", "Tap Apply to show only your sites."),
+          look("projects-search", "The list shows only your sites as soon as you pick."),
           click("projects-table", "Open a site to see its budget and spend."),
         ],
         tips: ["Costing is only shown for projects assigned to you."],
@@ -286,7 +286,7 @@ export const projectsServiceAdminScreens: HelpScreen[] = [
           click("project-tab-history", "Open the History tab."),
           click("project-history-filters", "Tick the kinds of events you want to see.", `${FIRST_PROJECT}?tab=history`),
           click("project-history-order", "Choose newest or oldest first.", `${FIRST_PROJECT}?tab=history`),
-          click("project-history-apply", "Tap Apply to filter the history.", `${FIRST_PROJECT}?tab=history`),
+          look("project-history-order", "The history updates as soon as you tick a type or change the order.", `${FIRST_PROJECT}?tab=history`),
           look("project-history-feed", "Each day lists what happened, with amounts.", `${FIRST_PROJECT}?tab=history`),
           click("project-history-print", "Tap Printable view to print or save a PDF.", `${FIRST_PROJECT}?tab=history`),
         ],
@@ -357,7 +357,7 @@ export const projectsServiceAdminScreens: HelpScreen[] = [
         capturePath: `${FIRST_PROJECT}/history`,
         steps: [
           click("project-history-filters", "Tick the kinds of events to include."),
-          click("project-history-apply", "Tap Apply to update the sheet."),
+          look("project-history-order", "The sheet updates as soon as you tick or change the order."),
           look(null, "Tap Print or save PDF at the top."),
         ],
       },
@@ -369,8 +369,7 @@ export const projectsServiceAdminScreens: HelpScreen[] = [
         captureAs: "accounts",
         capturePath: `${FIRST_PROJECT}/history`,
         steps: [
-          click("project-history-filters", "Tick only Invoice and Payment."),
-          click("project-history-apply", "Tap Apply."),
+          click("project-history-filters", "Tick only Invoice and Payment. The sheet updates straight away."),
           look(null, "Tap Print or save PDF, then choose Save as PDF."),
         ],
       },
@@ -409,7 +408,7 @@ export const projectsServiceAdminScreens: HelpScreen[] = [
         capturePath: "/expenses",
         steps: [
           click("expenses-status-filter", "Tap a status, like Awaiting approval."),
-          click("expenses-month", "Pick the month to look at, then Apply."),
+          click("expenses-month", "Pick the month to look at; the list updates as you type."),
           look("expenses-table", "Each voucher shows its status and amount."),
           look("expenses-metric-approved", "Approved amounts are added to the project cost."),
         ],
@@ -567,7 +566,7 @@ export const projectsServiceAdminScreens: HelpScreen[] = [
         capturePath: "/amc",
         steps: [
           click("amc-status-filter", "Tap a status to filter the contracts."),
-          look("amc-search", "Search by contract, customer or site, then Apply."),
+          look("amc-search", "Search by contract, customer or site; the list updates as you type."),
           look("amc-table", "Next visit and Expiry show what is coming up."),
           click("amc-table", "Tap a contract number to open it."),
         ],
@@ -582,7 +581,6 @@ export const projectsServiceAdminScreens: HelpScreen[] = [
         steps: [
           look("amc-metric-visits-due", "This counts visits due this week, overdue included."),
           click("amc-mine", "Tick My contracts to see only yours."),
-          look("amc-search", "Tap Apply."),
           click("amc-table", "Open a contract to record its visit."),
         ],
       },
@@ -893,7 +891,6 @@ export const projectsServiceAdminScreens: HelpScreen[] = [
         capturePath: "/service-calls",
         steps: [
           click("sc-only-mine", "Tick Only mine to see your calls."),
-          look("sc-filters", "Tap Apply."),
           click("sc-start", "Tap Start work when you reach the site."),
           click("sc-board-resolve", "Tap Mark resolved when the fault is fixed."),
         ],
@@ -1032,7 +1029,7 @@ export const projectsServiceAdminScreens: HelpScreen[] = [
         captureAs: "engineer",
         capturePath: "/refills",
         steps: [
-          click("refills-customer", "Pick the customer you serviced, then Apply."),
+          click("refills-customer", "Pick the customer you serviced; the list updates as you type."),
           click("refills-select-first", "Tick each extinguisher you refilled."),
           click("refills-record", "Tap Record refill."),
           click("refills-record-date", "Enter the date of the refill."),
@@ -1223,7 +1220,7 @@ export const projectsServiceAdminScreens: HelpScreen[] = [
         capturePath: "/alerts",
         steps: [
           click("alerts-metric-critical", "Tap Critical to see the urgent ones."),
-          click("alerts-agent", "Pick an agent to see one kind only, then Apply."),
+          click("alerts-agent", "Pick an agent to see one kind only; the list updates as you type."),
           look("alerts-list", "Work down the list from the top."),
         ],
       },
@@ -1478,7 +1475,6 @@ export const projectsServiceAdminScreens: HelpScreen[] = [
           click("settings-tab-audit", "Open Audit log."),
           click("audit-record-type", "Pick the record type, like Quotation."),
           type("audit-record-number", "42", "Type the record number."),
-          look("audit-filters", "Tap Apply."),
           look("audit-table", "Each row shows who did what and when."),
         ],
       },
@@ -1491,7 +1487,6 @@ export const projectsServiceAdminScreens: HelpScreen[] = [
         capturePath: "/settings/audit",
         steps: [
           click("audit-user", "Pick the person."),
-          look("audit-filters", "Tap Apply."),
           look("audit-table", "Their latest actions are listed first."),
         ],
       },

@@ -9,6 +9,7 @@ import { ArrowLeft, Inbox, Search, TrendingDown, TrendingUp, type LucideIcon } f
 import { STATUS_TONE } from "@/lib/constants";
 import { FlashToast } from "./flash-toast";
 import { SEMANTIC_TONE, STATUS_SEMANTIC, statusLabel } from "./patterns/status-tones";
+import { AutoSubmitForm } from "@/components/auto-submit-form";
 
 export const cx = clsx;
 
@@ -221,15 +222,14 @@ export function Select({ className, children, ...p }: ComponentProps<"select">) 
 /** Simple GET search/filter bar. Children = extra selects. */
 export function FilterBar({ q, placeholder = "Search…", children, action }: { q?: string; placeholder?: string; children?: ReactNode; action?: string }) {
   return (
-    <form method="get" action={action} role="search" className="mb-4 flex flex-col gap-2 rounded-2xl border border-line bg-surface p-2 shadow-xs sm:flex-row sm:items-center">
+    <AutoSubmitForm action={action} role="search" className="mb-4 flex flex-col gap-2 rounded-2xl border border-line bg-surface p-2 shadow-xs sm:flex-row sm:items-center">
       <label className="relative min-w-0 sm:max-w-xs sm:flex-1">
         <span className="sr-only">Search</span>
         <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-faint" aria-hidden />
         <Input name="q" type="search" defaultValue={q} placeholder={placeholder} className="pl-9" />
       </label>
       {children}
-      <Button variant="secondary" type="submit">Apply</Button>
-    </form>
+    </AutoSubmitForm>
   );
 }
 

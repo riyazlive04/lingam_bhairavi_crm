@@ -3,10 +3,11 @@ import {
   Activity, ClipboardList, FileText, FolderKanban, History, Package, PhoneCall, Receipt, ShoppingCart, StickyNote, Truck, Undo2, Wallet, Wrench,
   type LucideIcon,
 } from "lucide-react";
-import { Button, EmptyState, Select, cx } from "@/components/ui";
+import { EmptyState, Select, cx } from "@/components/ui";
 import { StatusPill, StatusTimeline, type StatusSemantic, type TimelineItem } from "@/components/patterns";
 import { fmtDate, money } from "@/lib/format";
 import { HISTORY_TYPES, type HistoryEvent, type HistoryType } from "../_lib/history";
+import { AutoSubmitForm } from "@/components/auto-submit-form";
 
 const ICON: Record<HistoryType, LucideIcon> = {
   quotation: FileText, order: FolderKanban, vendor_po: ClipboardList, purchase: ShoppingCart, material: Package, delivery: Truck,
@@ -48,7 +49,7 @@ export function HistoryFilters({ action, events, filter, hidden }: {
   const clearHref = action + (hidden ? `?${new URLSearchParams(hidden).toString()}` : "");
   const active = filter.types.length + (filter.oldestFirst ? 1 : 0);
   return (
-    <form data-help="project-history-filters" method="get" action={action} role="search" className="no-print rounded-2xl border border-line bg-surface p-3 shadow-xs">
+    <AutoSubmitForm data-help="project-history-filters" action={action} role="search" searchName={false} className="no-print rounded-2xl border border-line bg-surface p-3 shadow-xs">
       {hidden && Object.entries(hidden).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
       <fieldset>
         <legend className="mb-2 text-caption font-medium text-ink-soft">Show only these (leave all unticked to see everything)</legend>
@@ -67,12 +68,11 @@ export function HistoryFilters({ action, events, filter, hidden }: {
           <option value="newest">Newest first</option>
           <option value="oldest">Oldest first</option>
         </Select>
-        <Button data-help="project-history-apply" type="submit" variant="secondary">Apply</Button>
         {active > 0 && (
           <Link href={clearHref} className="inline-flex h-9.5 items-center justify-center rounded-lg px-3 text-sm font-medium text-ink-soft hover:bg-muted hover:text-ink">Clear</Link>
         )}
       </div>
-    </form>
+    </AutoSubmitForm>
   );
 }
 

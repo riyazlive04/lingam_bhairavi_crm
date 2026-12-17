@@ -15,6 +15,7 @@ import { listEngineers, listVisits } from "./_lib/visits";
 import { VisitItem } from "./_components/visit-item";
 import { AssignVisitForm } from "./_components/assign-visit-form";
 import { engineerLoad } from "./_components/visits-panel";
+import { AutoSubmitForm } from "@/components/auto-submit-form";
 
 export const metadata = { title: "Site visits" };
 
@@ -50,13 +51,12 @@ export default async function SiteVisitsPage({ searchParams }: { searchParams: P
       filters={assigner && engineers.length > 0 ? (
         <div className="flex flex-wrap items-center gap-3">
           {(
-            <form action="/site-visits" className="flex items-center gap-2">
+            <AutoSubmitForm action="/site-visits" searchName={false} className="flex items-center gap-2">
               <Select name="engineer" defaultValue={engineerFilter ?? ""} aria-label="Engineer" className="h-9.5">
                 <option value="">Any engineer</option>
                 {engineers.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
               </Select>
-              <button type="submit" className="h-9.5 rounded-lg border border-line px-3 text-sm font-medium hover:bg-muted">Show</button>
-            </form>
+            </AutoSubmitForm>
           )}
         </div>
       ) : undefined}

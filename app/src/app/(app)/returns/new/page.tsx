@@ -6,10 +6,11 @@ import { requireUser } from "@/lib/auth";
 import { canSeeSellingValues, canWrite } from "@/lib/rbac";
 import { fmtDate } from "@/lib/format";
 import { returnableInvoiceLines, returnableOrderLines } from "@/lib/returns";
-import { Button, EmptyState, Field, Flash, Select } from "@/components/ui";
+import { EmptyState, Field, Flash, Select } from "@/components/ui";
 import { FormPage, SectionCard } from "@/components/patterns";
 import { SalesReturnForm } from "../_components/sales-return-form";
 import { toEditorLines, withoutRates } from "../_components/lines";
+import { AutoSubmitForm } from "@/components/auto-submit-form";
 
 export const metadata = { title: "New customer return" };
 
@@ -104,27 +105,25 @@ export default async function NewCustomerReturnPage({ searchParams }: { searchPa
       <div className="grid gap-4 lg:grid-cols-2">
         <SectionCard title="From an order" description="Best when the goods were delivered but not yet billed."
           empty={orders.length === 0 && "No orders with delivered material yet."}>
-          <form method="get" className="grid gap-3">
+          <AutoSubmitForm searchName={false} className="grid gap-3">
             <Field label="Order" required>
               <Select name="orderId" required defaultValue="" data-help="return-pick-order">
                 <option value="" disabled>Select order</option>
                 {orders.map((o) => <option key={o.id} value={o.id}>{o.number} · {o.customerName} · {fmtDate(o.orderDate)}</option>)}
               </Select>
             </Field>
-            <div><Button type="submit" className="max-sm:w-full" data-help="return-next-order">Next: choose items</Button></div>
-          </form>
+          </AutoSubmitForm>
         </SectionCard>
         <SectionCard title="From an invoice" description="Use this when the goods were already billed."
           empty={invoices.length === 0 && "No invoices issued yet."}>
-          <form method="get" className="grid gap-3">
+          <AutoSubmitForm searchName={false} className="grid gap-3">
             <Field label="Invoice" required>
               <Select name="invoiceId" required defaultValue="" data-help="return-pick-invoice">
                 <option value="" disabled>Select invoice</option>
                 {invoices.map((i) => <option key={i.id} value={i.id}>{i.number} · {i.customerName} · {fmtDate(i.invoiceDate)}</option>)}
               </Select>
             </Field>
-            <div><Button type="submit" className="max-sm:w-full">Next: choose items</Button></div>
-          </form>
+          </AutoSubmitForm>
         </SectionCard>
       </div>
     </FormPage>

@@ -20,6 +20,7 @@ import {
   type Column,
 } from "@/components/patterns";
 import { REPORT_TABS, parseReportParams, periodLabel, type ReportParams, type ReportSP, type ReportTab } from "./_lib/params";
+import { AutoSubmitForm } from "@/components/auto-submit-form";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Reports and profit" };
@@ -490,11 +491,10 @@ function lossesView({ rows, summary }: { rows: LossRow[]; summary: LossSummary }
       </MetricStrip>
     ),
     filters: (
-      <form className="flex flex-wrap items-end gap-2" action="/reports">
+      <AutoSubmitForm className="flex flex-wrap items-end gap-2" action="/reports" searchName={false}>
         <input type="hidden" name="tab" value="losses" />
         <PeriodSelect p={p} today={today} all />
-        <button type="submit" className={buttonClass("secondary")}>Show</button>
-      </form>
+      </AutoSubmitForm>
     ),
     isEmpty: rows.length === 0,
     empty: <ListEmpty filtered={p.fy !== "all"} noun="lost quotations or leads" clearHref={clearHref("losses")}>When a quotation or lead is marked lost, it appears here by reason.</ListEmpty>,

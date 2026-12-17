@@ -55,7 +55,7 @@ export const buyMoneyScreens: HelpScreen[] = [
         captureAs: "purchase",
         capturePath: "/purchase-orders",
         steps: [
-          { target: "po-search", text: "Type a PO number, vendor or customer order, then Apply.", action: { kind: "look" } },
+          { target: "po-search", text: "Type a PO number, vendor or customer order; the list updates as you type.", action: { kind: "look" } },
           { target: "po-vendor-filter", text: "Or pick one vendor to see only their POs.", action: { kind: "click" } },
           { target: "po-list", text: "Click a PO number to open it.", action: { kind: "click" } },
         ],
@@ -291,7 +291,7 @@ export const buyMoneyScreens: HelpScreen[] = [
         captureAs: "purchase",
         capturePath: "/purchases",
         steps: [
-          { target: "pi-search", text: "Type the bill number or vendor name, then Apply.", action: { kind: "look" } },
+          { target: "pi-search", text: "Type the bill number or vendor name; the list updates as you type.", action: { kind: "look" } },
           { target: "pi-vendor-filter", text: "Or pick one vendor from the list.", action: { kind: "click" } },
           { target: "pi-status-filter", text: "Use the pills to see draft, unpaid or paid bills.", action: { kind: "look" } },
           { target: "pi-list", text: "Click a bill number to open it.", action: { kind: "click" } },
@@ -438,7 +438,7 @@ export const buyMoneyScreens: HelpScreen[] = [
         captureAs: "purchase",
         capturePath: "/vendors",
         steps: [
-          { target: "vendor-system-filter", text: "Pick a system, then click Apply.", action: { kind: "click" } },
+          { target: "vendor-system-filter", text: "Pick a system; the list updates as you type.", action: { kind: "click" } },
           { target: "vendor-search", text: "Or search by name, city or GSTIN.", action: { kind: "look" } },
           { target: "vendor-list", text: "Click a vendor to see their items and rates.", action: { kind: "click" } },
         ],
@@ -616,7 +616,7 @@ export const buyMoneyScreens: HelpScreen[] = [
         captureAs: "sales",
         capturePath: "/items",
         steps: [
-          { target: "item-search", text: "Type the item, size or make, then click Apply.", action: { kind: "look" } },
+          { target: "item-search", text: "Type the item, size or make; the list updates as you type.", action: { kind: "look" } },
           { target: "item-col-cost", text: "Latest cost is from the last posted supplier bill.", action: { kind: "look" } },
           { target: "item-col-age", text: "Age shows how old that price is.", action: { kind: "look" } },
           { target: "item-col-sell", text: "Suggested sell is cost plus the item markup.", action: { kind: "look" } },
@@ -631,7 +631,7 @@ export const buyMoneyScreens: HelpScreen[] = [
         captureAs: "store",
         capturePath: "/items",
         steps: [
-          { target: "item-search", text: "Type code, name, size or make, then click Apply.", action: { kind: "look" } },
+          { target: "item-search", text: "Type code, name, size or make; the list updates as you type.", action: { kind: "look" } },
           { target: "item-col-sell", text: "This is the suggested selling rate.", action: { kind: "look" } },
           { target: "item-list", text: "Click the code to open the item.", action: { kind: "click" } },
         ],
@@ -816,7 +816,7 @@ export const buyMoneyScreens: HelpScreen[] = [
         captureAs: "store",
         capturePath: "/stock",
         steps: [
-          { target: "stock-search", text: "Type the item code, name or size, then Apply.", action: { kind: "look" } },
+          { target: "stock-search", text: "Type the item code, name or size; the list updates as you type.", action: { kind: "look" } },
           { target: "stock-col-available", text: "Available is what you can still issue.", action: { kind: "look" } },
           { target: "stock-list", text: "Click an item to open its ledger.", action: { kind: "click" } },
         ],
@@ -988,7 +988,7 @@ export const buyMoneyScreens: HelpScreen[] = [
         capturePath: "/billing/invoices",
         steps: [
           { target: "inv-period", text: "Click Today, Yesterday, This week, This month or Last month.", action: { kind: "click" } },
-          { target: "inv-date-from", text: "Or type a From and To date, then click Apply. Use the same date in both for one day.", action: { kind: "click" } },
+          { target: "inv-date-from", text: "Or type a From and To date; the list updates as you type. Use the same date in both for one day.", action: { kind: "click" } },
           { target: "inv-totals", text: "The totals show what was invoiced in that period, what has been received and what is still due.", action: { kind: "look" }, path: "/billing/invoices?period=month" },
           { target: "inv-export", text: "Download Excel gives the same list with taxable value, GST and totals.", action: { kind: "look" }, path: "/billing/invoices?period=month" },
         ],
@@ -1040,7 +1040,7 @@ export const buyMoneyScreens: HelpScreen[] = [
         captureAs: "accounts",
         capturePath: "/billing/invoices",
         steps: [
-          { target: "inv-customer-filter", text: "Pick the customer, then click Apply.", action: { kind: "click" } },
+          { target: "inv-customer-filter", text: "Pick the customer; the list updates as you type.", action: { kind: "click" } },
           { target: "inv-search", text: "Or search by invoice number or customer PO.", action: { kind: "look" } },
           { target: "inv-list", text: "Click the customer name for their full statement.", action: { kind: "look" } },
         ],
@@ -1417,7 +1417,7 @@ export const buyMoneyScreens: HelpScreen[] = [
         capturePath: "/billing/payments",
         steps: [
           { target: "pmt-direction", text: "Click Received or Paid.", action: { kind: "click" } },
-          { target: "pmt-filters", text: "Pick a mode or date range, then click Apply.", action: { kind: "look" } },
+          { target: "pmt-filters", text: "Pick a mode or date range; the list updates as you type.", action: { kind: "look" } },
           { target: "pmt-list", text: "Click a reference to open the customer receipt.", action: { kind: "look" } },
         ],
       },
@@ -1439,7 +1439,7 @@ export const buyMoneyScreens: HelpScreen[] = [
         capturePath: "/reports",
         steps: [
           { target: "reports-stats", text: "Sales, gross profit and net profit for the period.", action: { kind: "look" } },
-          { target: "reports-period", text: "Pick a financial year, then click Apply.", action: { kind: "click" } },
+          { target: "reports-period", text: "Pick a financial year; the list updates as you type.", action: { kind: "click" } },
           { target: "reports-chart", text: "Bars are sales and costs. The line is net profit.", action: { kind: "look" } },
           { target: "reports-pnl-table", text: "The same numbers, month by month.", action: { kind: "look" } },
           { target: "reports-export", text: "Click Download Excel to share it.", action: { kind: "look" } },
@@ -1482,7 +1482,7 @@ export const buyMoneyScreens: HelpScreen[] = [
         capturePath: "/reports",
         steps: [
           { target: "reports-tab-items", text: "Open Item margins.", action: { kind: "click" } },
-          { target: "reports-items-flagged", text: "Tick Only selling below cost, then Apply.", action: { kind: "click" }, path: "/reports?tab=items" },
+          { target: "reports-items-flagged", text: "Tick Only selling below cost; the list updates as you type.", action: { kind: "click" }, path: "/reports?tab=items" },
           { target: "reports-items-table", text: "Red rows were last sold below cost.", action: { kind: "look" }, path: "/reports?tab=items&flagged=1" },
         ],
         tips: ["Tell sales to update the rate before the next quote."],

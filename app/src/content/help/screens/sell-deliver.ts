@@ -844,8 +844,7 @@ export const sellDeliverScreens: HelpScreen[] = [
         captureAs: "sales",
         capturePath: "/orders/new",
         steps: [
-          { target: "order-from-quote", text: "Choose the won quotation.", action: { kind: "click" } },
-          { target: "order-load-lines", text: "Click Load lines to bring in its items and rates.", action: { kind: "click" } },
+          { target: "order-from-quote", text: "Choose the won quotation. Its items and rates load straight away.", action: { kind: "click" } },
           { target: "order-po-number", text: "Type the customer's PO number.", action: { kind: "type", text: "PO/4500012345" } },
           { target: "order-po-date", text: "Set the PO date.", action: { kind: "look" } },
           { target: "order-expected", text: "Set the expected delivery date.", action: { kind: "look" } },
@@ -999,8 +998,7 @@ export const sellDeliverScreens: HelpScreen[] = [
         capturePath: "/returns",
         steps: [
           { target: "return-new", text: "Click Customer return.", action: { kind: "click" } },
-          { target: "return-pick-order", text: "Pick the order the goods were delivered on.", action: { kind: "click" }, path: "/returns/new" },
-          { target: "return-next-order", text: "Click Next: choose items.", action: { kind: "click" }, path: "/returns/new" },
+          { target: "return-pick-order", text: "Pick the order the goods were delivered on. Its items open straight away.", action: { kind: "click" }, path: "/returns/new" },
         ],
       },
       {
@@ -1046,8 +1044,7 @@ export const sellDeliverScreens: HelpScreen[] = [
         capturePath: "/returns/new",
         steps: [
           { target: "return-pick-order", text: "Not billed yet? Pick the order.", action: { kind: "click" } },
-          { target: "return-pick-invoice", text: "Already billed? Pick the invoice instead.", action: { kind: "click" } },
-          { target: "return-next-order", text: "Click Next: choose items.", action: { kind: "click" } },
+          { target: "return-pick-invoice", text: "Already billed? Pick the invoice instead. The items open as soon as you pick.", action: { kind: "click" } },
         ],
       },
       {

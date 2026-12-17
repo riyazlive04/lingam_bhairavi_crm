@@ -11,6 +11,7 @@ import { FormFooter, FormPage, FormSection } from "@/components/patterns";
 import { SubmitButton } from "@/components/submit-button";
 import { VendorReturnForm } from "../../_components/vendor-return-form";
 import { toVendorEditorLines, withoutRates } from "../../_components/lines";
+import { AutoSubmitForm } from "@/components/auto-submit-form";
 
 export const metadata = { title: "Return to vendor" };
 
@@ -62,7 +63,7 @@ export default async function NewVendorReturnPage({ searchParams }: { searchPara
       {bills.length === 0 ? (
         <EmptyState title="No posted vendor bills yet">Post the vendor bill first, then come back to return goods against it.</EmptyState>
       ) : (
-        <form method="get">
+        <AutoSubmitForm searchName={false}>
           <FormSection title="Choose the vendor bill" description="Only posted purchase invoices are listed." columns={1}>
             <Field label="Purchase invoice" required>
               <Select name="invoiceId" required defaultValue="" data-help="return-pick-bill">
@@ -71,10 +72,10 @@ export default async function NewVendorReturnPage({ searchParams }: { searchPara
               </Select>
             </Field>
           </FormSection>
-          <FormFooter cancelHref="/returns?tab=vendor">
+          <FormFooter cancelHref="/returns?tab=vendor" note="Pick a bill to choose the items.">
             <SubmitButton pendingText="Loading…" data-help="return-vendor-next">Next: choose items</SubmitButton>
           </FormFooter>
-        </form>
+        </AutoSubmitForm>
       )}
     </FormPage>
   );

@@ -5,12 +5,13 @@ import { requireUser } from "@/lib/auth";
 import { canCreateOrders, canWrite } from "@/lib/rbac";
 import { canSeeQuote, quoteScope } from "@/lib/record-scope";
 import { fmtDate, money0, round2, todayIST } from "@/lib/format";
-import { Button, Field, Flash, Input, LinkButton, Select, Textarea } from "@/components/ui";
+import { Field, Flash, Input, LinkButton, Select, Textarea } from "@/components/ui";
 import { Callout, FormFooter, FormPage, FormSection, SectionCard } from "@/components/patterns";
 import { SubmitButton } from "@/components/submit-button";
 import { createOrder } from "../actions";
 import { OrderLineEditor, type EditorLine, type PickItem } from "../_components/order-line-editor";
 import { redirect } from "next/navigation";
+import { AutoSubmitForm } from "@/components/auto-submit-form";
 
 export const metadata = { title: "New customer order" };
 
@@ -81,7 +82,7 @@ export default async function NewOrderPage({ searchParams }: { searchParams: Pro
       <div className="space-y-4">
         <SectionCard title="Start from a won quotation" description="Optional. Loads the quotation lines and rates so you only check quantities."
           empty={won.length === 0 && "No quotations are marked as won yet. Enter the order by hand below."}>
-          <form method="get" className="flex flex-col gap-2 sm:flex-row sm:items-end">
+          <AutoSubmitForm searchName={false} className="flex flex-col gap-2 sm:flex-row sm:items-end">
             <Field label="Won quotation" className="flex-1">
               <Select name="quotationId" defaultValue={quotationId ? String(quotationId) : ""} data-help="order-from-quote">
                 <option value="">Manual entry</option>
@@ -90,8 +91,7 @@ export default async function NewOrderPage({ searchParams }: { searchParams: Pro
                 ))}
               </Select>
             </Field>
-            <Button type="submit" variant="secondary" data-help="order-load-lines">Load lines</Button>
-          </form>
+          </AutoSubmitForm>
           {quote && (
             <p className="mt-2 text-caption text-ink-soft">
               Loaded {initial.length} line{initial.length === 1 ? "" : "s"} from {quote.number} ({fmtDate(quote.quoteDate)}). Rate is supply plus erection{Number(quote.discountPct) ? `, less ${quote.discountPct}% discount` : ""}, ex-GST.

@@ -5,9 +5,10 @@
 import Link from "@/components/link";
 import type { ReactNode } from "react";
 import { ChevronLeft, ChevronRight, Search, X } from "lucide-react";
-import { Button, EmptyState, Input, PageHeader, cx } from "../ui";
+import { EmptyState, Input, PageHeader, cx } from "../ui";
 import { DensityToggle } from "./density-toggle";
 import { FilterDisclosure } from "./filter-disclosure";
+import { AutoSubmitForm } from "@/components/auto-submit-form";
 
 export type ListPageProps = {
   title: ReactNode;
@@ -89,7 +90,8 @@ export function ListPage({
 }
 
 /**
- * GET filter bar: search box, any selects / date inputs as children, Apply and Clear.
+ * GET filter bar: search box, any selects / date inputs as children, and Clear. Filters apply as they change
+ * (AutoSubmitForm): no Apply button.
  * Keep current non-filter params (status pill, tab) with `hidden`.
  * On phones the children fold behind a "Filters (n)" button (open when a filter is active);
  * from 640px they are always shown.
@@ -104,7 +106,7 @@ export function ListFilters({ q, placeholder = "Search", children, clearHref, ac
   hidden?: Record<string, string | number | null | undefined>; action?: string; searchName?: string | false;
 }) {
   return (
-    <form method="get" action={action} role="search"
+    <AutoSubmitForm action={action} role="search" searchName={searchName}
       className={cx(
         "grid grid-cols-[minmax(0,1fr)_auto] gap-2 rounded-2xl border border-line bg-surface p-2 shadow-xs",
         "sm:flex sm:flex-col lg:flex-row lg:flex-wrap lg:items-center",
@@ -123,14 +125,13 @@ export function ListFilters({ q, placeholder = "Search", children, clearHref, ac
         </FilterDisclosure>
       )}
       <div className={cx("flex items-center gap-2 lg:ml-auto", children ? "max-sm:col-start-2 max-sm:justify-self-end" : "col-span-2")}>
-        <Button variant="secondary" type="submit" className={cx(!children && "max-lg:flex-1", children && "sm:max-lg:flex-1")}>Apply</Button>
         {clearHref && activeCount > 0 && (
           <Link href={clearHref} className="inline-flex h-9.5 items-center gap-1 rounded-lg px-3 text-sm font-medium text-ink-soft hover:bg-muted hover:text-ink">
             <X className="icon-sm" aria-hidden /> Clear{activeCount > 1 ? ` (${activeCount})` : ""}
           </Link>
         )}
       </div>
-    </form>
+    </AutoSubmitForm>
   );
 }
 
