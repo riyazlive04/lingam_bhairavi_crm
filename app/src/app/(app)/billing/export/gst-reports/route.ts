@@ -27,7 +27,7 @@ const bold = (r: ExcelJS.Row) => { r.font = { bold: true }; };
 
 /** GET /billing/export/gst-reports?from&to&gst: the four GST reports as one workbook (sales register, receivables split, payments received, monthly summary). */
 export async function GET(req: Request) {
-  const user = await requireUser("billing");
+  const user = await requireUser("billing", "gst");
   const sp = new URL(req.url).searchParams;
   const today = todayIST();
   let from = isDate(sp.get("from") ?? "") ? sp.get("from")! : fyStart(today);

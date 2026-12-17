@@ -20,7 +20,7 @@ import { AutoSubmitForm } from "@/components/auto-submit-form";
 export const metadata = { title: "Site visits" };
 
 export default async function SiteVisitsPage({ searchParams }: { searchParams: Promise<{ ok?: string; err?: string; engineer?: string; view?: string }> }) {
-  const user = await requireUser("surveys");
+  const user = await requireUser("surveys", "visits");
   const sp = await searchParams;
   const db = await getDb();
   const today = todayIST();

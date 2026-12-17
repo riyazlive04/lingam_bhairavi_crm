@@ -27,7 +27,7 @@ const truncateText = (s: string, n: number) => (s.length > n ? `${s.slice(0, n -
 const PRIORITY_RANK: Record<string, number> = { critical: 0, high: 1, normal: 2, low: 3 };
 
 export default async function ServiceCallsPage({ searchParams }: { searchParams: Promise<SP> }) {
-  const user = await requireUser("amc");
+  const user = await requireUser("amc", "serviceCalls");
   const company = await getActiveCompany(user); // v7: active company
   const sp = await searchParams;
   const db = await getDb();

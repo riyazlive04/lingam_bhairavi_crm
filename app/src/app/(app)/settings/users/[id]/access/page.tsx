@@ -4,17 +4,17 @@ import { getDb } from "@/db";
 import { users } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
 import { ROLES, type Role } from "@/lib/constants";
-import {
-  ACCESS_PRESETS, MODULE_LABELS, MODULES, SELF_LOCKED, effectiveAccess, parseOverrides, roleCanRead, roleCanWrite,
-} from "@/lib/rbac";
-import { Badge, Flash, PageHeader } from "@/components/ui";
+import { ACCESS_PRESETS, SELF_LOCKED, parseOverrides } from "@/lib/rbac";
+import { stateFor } from "@/lib/access-state";
+import { AccessEditor } from "@/components/access-editor";
+import { Flash, PageHeader } from "@/components/ui";
 import { Callout, FormFooter, SectionCard } from "@/components/patterns";
 import { SubmitButton } from "@/components/submit-button";
 import { saveAccess } from "../../../access-actions";
 
 export const metadata = { title: "User access" };
 
-/** v6: per-user Read and Write ticks per module. The role gives the starting ticks; changed ones are marked. */
+/** v6: per-user Read and Write ticks per module; v8: and the areas inside each module. The role gives the starting ticks; changed ones are marked. */
 export default async function UserAccessPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ ok?: string; err?: string }> }) {
   const me = await requireUser("users");
   const { id: raw } = await params;
@@ -27,10 +27,6 @@ export default async function UserAccessPage({ params, searchParams }: { params:
   const role = u.role as Role;
   const who = { role, access: parseOverrides(u.access) };
   const self = u.id === me.id;
-  const changed = MODULES.filter((m) => {
-    const e = effectiveAccess(who, m);
-    return e.read !== roleCanRead(role, m) || e.write !== roleCanWrite(role, m);
-  }).length;
 
   return (
     <>
@@ -38,35 +34,16 @@ export default async function UserAccessPage({ params, searchParams }: { params:
       <div className="space-y-6">
         <Flash ok={sp.ok} err={sp.err} />
         <Callout tone="info" title="How access works">
-          The role sets the starting ticks. Tick or untick Read and Write for any area; Write includes Read. Buying cost and vendor
+          The role sets the starting ticks. Tick or untick Read and Write for any module, and the areas inside it; Write includes Read.
+          Untick an area to hide its menu entries, cards and pages and to block its actions and downloads. Buying cost and vendor
           rates still follow the role (only Owner and Accounts see buying cost). Saving signs {self ? "you" : "them"} out so the new access applies at once.
         </Callout>
         <form action={saveAccess} className="space-y-4">
           <input type="hidden" name="userId" value={u.id} />
-          <SectionCard title="Areas" description={changed ? `${changed} area${changed === 1 ? "" : "s"} differ from the ${ROLES[role]} defaults` : `Same as the ${ROLES[role]} defaults`} flush>
-            <table className="w-full text-sm">
-              <thead><tr className="border-b border-line text-left text-ink-soft">
-                <th className="px-4 py-2 font-medium">Area</th><th className="px-4 py-2 text-center font-medium">Read</th><th className="px-4 py-2 text-center font-medium">Write</th>
-              </tr></thead>
-              <tbody>
-                {MODULES.map((m) => {
-                  const e = effectiveAccess(who, m);
-                  const diff = e.read !== roleCanRead(role, m) || e.write !== roleCanWrite(role, m);
-                  const locked = self && SELF_LOCKED.includes(m);
-                  return (
-                    <tr key={m} className="border-b border-line last:border-0">
-                      <td className="px-4 py-2 text-ink">{MODULE_LABELS[m]} {diff && <Badge tone="amber">changed</Badge>} {locked && <Badge tone="gray">your own, locked</Badge>}</td>
-                      <td className="px-4 py-2 text-center">
-                        <input type="checkbox" name={`r:${m}`} defaultChecked={e.read} aria-label={`Read ${MODULE_LABELS[m]}`} className={locked ? "pointer-events-none opacity-60" : undefined} tabIndex={locked ? -1 : undefined} />
-                      </td>
-                      <td className="px-4 py-2 text-center">
-                        <input type="checkbox" name={`w:${m}`} defaultChecked={e.write} aria-label={`Write ${MODULE_LABELS[m]}`} className={locked ? "pointer-events-none opacity-60" : undefined} tabIndex={locked ? -1 : undefined} />
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+          <SectionCard title="Modules and areas" description="Tick a module to give all its areas, or tick only the areas they need." flush>
+            <div className="overflow-x-auto">
+              <AccessEditor role={role} initial={stateFor(role, who.access)} locked={self ? SELF_LOCKED : []} />
+            </div>
           </SectionCard>
           <FormFooter note="Every change is recorded in the audit log.">
             <SubmitButton name="intent" value="reset" variant="secondary" pendingText="Resetting…" confirm={`Put ${u.name} back on the ${ROLES[role]} defaults?`}>Reset to role defaults</SubmitButton>

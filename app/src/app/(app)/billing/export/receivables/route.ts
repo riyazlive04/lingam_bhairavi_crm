@@ -12,7 +12,7 @@ export const dynamic = "force-dynamic";
 
 /** GET /billing/export/receivables → .xlsx (customer ageing with credit notes, advances and net due, open invoices, open credits). */
 export async function GET(req: Request) {
-  const user = await requireUser("billing");
+  const user = await requireUser("billing", "receivables");
   const db = await getDb();
   const today = todayIST();
   const co = await getActiveCompany(user); // v7: active company

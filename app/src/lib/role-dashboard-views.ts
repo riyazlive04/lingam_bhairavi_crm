@@ -3,7 +3,7 @@
  * Edge-safe and pure, so it is unit-tested. Maintainer: Sirah Digital.
  */
 import type { Role } from "./constants";
-import { canRead, canReadTechBoq, canSeeSellingValues, roleOf, type Who } from "./rbac";
+import { canRead, canReadArea, canReadTechBoq, canSeeSellingValues, roleOf, type Who } from "./rbac";
 
 export type DashboardView = "accounts" | "sales" | "engineer";
 
@@ -28,14 +28,17 @@ export function defaultViewFor(role: Role | undefined): DashboardView | null {
 /**
  * Views this person may open, after their per-user access. Accounts needs billing; Sales needs leads or quotations
  * and selling values; the site engineer's view is for engineers (their own work) and the admin (the whole team).
+ * v8: none at all when the Role dashboards area is off, and each view needs at least one of its areas.
  */
 export function viewsFor(who: Who): DashboardView[] {
   const role = roleOf(who);
-  if (!role) return [];
+  if (!role || !canReadArea(who, "dashboard", "roleDashboards")) return [];
   const out: DashboardView[] = [];
-  if (canRead(who, "billing")) out.push("accounts");
-  if (canSeeSellingValues(role) && (canRead(who, "leads") || canRead(who, "quotations"))) out.push("sales");
-  if ((role === "engineer" || role === "admin") && (canRead(who, "surveys") || canReadTechBoq(who) || canRead(who, "projects"))) out.push("engineer");
+  const billing = (["invoices", "receivables", "payments"] as const).some((a) => canReadArea(who, "billing", a));
+  if (billing) out.push("accounts");
+  if (canSeeSellingValues(role) && (canRead(who, "leads") || canReadArea(who, "quotations", "quotations"))) out.push("sales");
+  const surveys = canReadArea(who, "surveys", "visits") || canReadArea(who, "surveys", "surveys");
+  if ((role === "engineer" || role === "admin") && (surveys || canReadTechBoq(who) || canRead(who, "projects"))) out.push("engineer");
   return out;
 }
 

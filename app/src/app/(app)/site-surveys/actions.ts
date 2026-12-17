@@ -58,7 +58,7 @@ function revalidateSurvey(id?: number) {
   if (id) revalidatePath(`/site-surveys/${id}`);
 }
 async function requireAdmin() {
-  const user = await requireWrite("surveys");
+  const user = await requireWrite("surveys", "surveys");
   if (user.role !== "admin") throw new Error("Only the owner (admin) can do this");
   return user;
 }
@@ -116,7 +116,7 @@ const surveySchema = z.object({
 });
 
 export async function saveSurvey(form: FormData) {
-  const user = await requireWrite("surveys");
+  const user = await requireWrite("surveys", "surveys");
   const rawId = Number(form.get("id")) || null;
   let target: string;
   try {
@@ -208,7 +208,7 @@ const form3Schema = z.object(Object.fromEntries(
 
 /** Saves the hand-typed rows of Form 3. Allowed at any survey status: it does not change the recommendation. */
 export async function saveForm3(form: FormData) {
-  const user = await requireWrite("surveys");
+  const user = await requireWrite("surveys", "surveys");
   const id = Number(form.get("id")) || 0;
   let target: string;
   try {
@@ -229,7 +229,7 @@ export async function saveForm3(form: FormData) {
 /** Called from the browser once per file (photos already resized), so each request stays under Vercel's 4.5 MB cap. */
 export async function uploadSurveyFile(form: FormData): Promise<{ error?: string }> {
   try {
-    const user = await requireWrite("surveys");
+    const user = await requireWrite("surveys", "surveys");
     const id = idSchema.parse(form.get("id"));
     const file = form.get("file");
     if (!(file instanceof File)) throw new AttachmentError("Choose a file to add.");
@@ -243,7 +243,7 @@ export async function uploadSurveyFile(form: FormData): Promise<{ error?: string
 }
 
 export async function removeSurveyFile(form: FormData) {
-  const user = await requireWrite("surveys");
+  const user = await requireWrite("surveys", "surveys");
   const id = idSchema.parse(form.get("id"));
   const fileId = idSchema.parse(form.get("fileId"));
   let target: string;
@@ -260,7 +260,7 @@ export async function removeSurveyFile(form: FormData) {
 
 // ---------------------------------------------------------------- survey: workflow
 export async function sendForApproval(form: FormData) {
-  const user = await requireWrite("surveys");
+  const user = await requireWrite("surveys", "surveys");
   const id = idSchema.parse(form.get("id"));
   let target: string;
   try {
@@ -345,7 +345,7 @@ export async function reopenSurvey(form: FormData) {
 }
 
 export async function recalculateSurvey(form: FormData) {
-  const user = await requireWrite("surveys");
+  const user = await requireWrite("surveys", "surveys");
   const id = idSchema.parse(form.get("id"));
   let target: string;
   try {
@@ -366,7 +366,7 @@ export async function recalculateSurvey(form: FormData) {
 
 /** AI second opinion: advisory text stored in ai_review. Never touches result, matchedRuleId or the owner's decision. */
 export async function generateAiReview(form: FormData) {
-  const user = await requireWrite("surveys");
+  const user = await requireWrite("surveys", "surveys");
   const id = idSchema.parse(form.get("id"));
   let target: string;
   try {
@@ -395,7 +395,7 @@ type QuoteRow = {
 const SECTION_LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
 
 export async function createQuotationFromSurvey(form: FormData) {
-  const user = await requireWrite("surveys");
+  const user = await requireWrite("surveys", "surveys");
   const id = idSchema.parse(form.get("id"));
   let target: string;
   try {

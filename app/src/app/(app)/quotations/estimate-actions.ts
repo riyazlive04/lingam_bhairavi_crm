@@ -40,7 +40,7 @@ function approvalPatch(next: ApprovalStatus, prev: string, userId: number) {
 }
 
 export async function recheckPrices(form: FormData) {
-  const user = await requireWrite("quotations");
+  const user = await requireWrite("quotations", "quotations");
   const id = idSchema.parse(form.get("id"));
   const back = `/quotations/${id}?tab=estimate`;
   let target: string;
@@ -73,7 +73,7 @@ export async function recheckPrices(form: FormData) {
 }
 
 export async function applyPriceCheck(form: FormData) {
-  const user = await requireWrite("quotations");
+  const user = await requireWrite("quotations", "quotations");
   const id = idSchema.parse(form.get("id"));
   const checkId = idSchema.parse(form.get("checkId"));
   const back = `/quotations/${id}?tab=estimate`;

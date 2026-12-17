@@ -20,7 +20,7 @@ import { assignCall, resolveCall, updateCallStatus, updateCharge } from "../acti
 export const metadata = { title: "Service call" };
 
 export default async function CallPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ ok?: string; err?: string }> }) {
-  const user = await requireUser("amc");
+  const user = await requireUser("amc", "serviceCalls");
   const { id } = await params;
   const sp = await searchParams;
   const callId = Number(id);

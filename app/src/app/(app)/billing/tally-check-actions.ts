@@ -6,7 +6,7 @@ import { findTallySalesDuplicates, salesInvoiceTotal, type TallyCheckResult } fr
 
 export async function checkSalesTallyDuplicates(fd: FormData): Promise<TallyCheckResult> {
   try {
-    await requireWrite("billing");
+    await requireWrite("billing", "invoices");
     const customerId = Number(fd.get("customerId"));
     const invoiceDate = String(fd.get("invoiceDate") ?? "");
     const raw: unknown = JSON.parse(String(fd.get("lines") ?? "[]"));

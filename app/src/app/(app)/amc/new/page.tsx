@@ -14,7 +14,7 @@ import { amcAccess } from "../_lib/access";
 export const metadata = { title: "New AMC contract" };
 
 export default async function NewContractPage({ searchParams }: { searchParams: Promise<{ customerId?: string; projectId?: string; err?: string; ok?: string }> }) {
-  const user = await requireUser("amc");
+  const user = await requireUser("amc", "contracts");
   const company = await getActiveCompany(user); // v7: active company
   if (!amcAccess(user).manage) redirect("/amc?err=" + encodeURIComponent("Only the owner or sales can create contracts"));
   const sp = await searchParams;

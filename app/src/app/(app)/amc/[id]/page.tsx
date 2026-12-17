@@ -24,7 +24,7 @@ import { assignContractEngineer, cancelContract, renewContract } from "../action
 export const metadata = { title: "AMC contract" };
 
 export default async function ContractPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ ok?: string; err?: string; tab?: string }> }) {
-  const user = await requireUser("amc");
+  const user = await requireUser("amc", "contracts");
   const { id } = await params;
   const sp = await searchParams;
   const cid = Number(id);

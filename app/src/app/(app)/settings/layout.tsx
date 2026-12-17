@@ -1,6 +1,7 @@
 import { requireUser } from "@/lib/auth";
 import { PageHeader } from "@/components/ui";
 import { RouteTabs } from "@/components/patterns";
+import { canOpen } from "@/lib/rbac";
 
 const SECTIONS = [
   { label: <span data-help="settings-tab-company">Company and pricing</span>, href: "/settings" },
@@ -15,11 +16,13 @@ const SECTIONS = [
 
 /** Settings header (the one h1 for every settings route) and the section tabs. */
 export default async function SettingsLayout({ children }: { children: React.ReactNode }) {
-  await requireUser("settings");
+  const user = await requireUser("settings");
+  // v8: only the sections (areas) this person may open
+  const items = SECTIONS.filter((x) => canOpen(user, x.href));
   return (
     <div className="max-w-5xl">
       <PageHeader title="Settings" subtitle="Company details, pricing rules, users and system health. Owner and admin only." />
-      <RouteTabs label="Settings sections" items={SECTIONS} className="mb-4" />
+      <RouteTabs label="Settings sections" items={items} className="mb-4" />
       {children}
     </div>
   );

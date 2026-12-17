@@ -31,7 +31,7 @@ const ENTITY_LINK: Record<string, (id: number) => string> = {
 const label = (s: string) => { const t = s.replace(/_/g, " "); return t.charAt(0).toUpperCase() + t.slice(1); };
 
 export default async function AuditPage({ searchParams }: { searchParams: Promise<{ entity?: string; userId?: string; entityId?: string; ok?: string; err?: string }> }) {
-  await requireUser("settings");
+  await requireUser("settings", "audit");
   const sp = await searchParams;
   const db = await getDb();
   const conds: SQL[] = [];

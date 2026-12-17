@@ -6,7 +6,7 @@ import { Ban, FileText, Mail, Printer, Undo2, Wallet } from "lucide-react";
 import { getDb } from "@/db";
 import { amcContracts, auditLog, customers, emailOutbox, paymentAllocations, payments, projects, salesInvoiceLines, salesInvoices, salesOrders, salesReturns } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
-import { canRead, canWrite } from "@/lib/rbac";
+import { canRead, canWrite, canWriteArea } from "@/lib/rbac";
 import { PAYMENT_MODES } from "@/lib/constants";
 import { daysBetween, fmtDate, fmtDateTime, money, qty, round2, todayIST } from "@/lib/format";
 import { OPEN_INVOICE_STATUSES, customerAdvances, outstandingOf, receiptNumber } from "@/lib/billing";
@@ -23,7 +23,7 @@ import { pendingCancelRequest } from "../../_lib/cancel-request";
 export const metadata = { title: "Invoice" };
 
 export default async function InvoicePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ ok?: string; err?: string; tab?: string; cancel?: string }> }) {
-  const user = await requireUser("billing");
+  const user = await requireUser("billing", "invoices");
   const { id } = await params;
   const sp = await searchParams;
   const invoiceId = Number(id);
@@ -57,7 +57,7 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
   const outstanding = inv.status === "cancelled" ? 0 : outstandingOf(inv.total, inv.paidAmount);
   const isOpen = (OPEN_INVOICE_STATUSES as readonly string[]).includes(inv.status);
   const od = isOpen ? daysBetween(inv.dueDate, today) : 0;
-  const write = canWrite(user, "billing");
+  const write = canWriteArea(user, "billing", "invoices");
   const showEmails = canRead(user, "emails");
   const returnsRead = canRead(user, "returns");
   const returnsWrite = canWrite(user, "returns");

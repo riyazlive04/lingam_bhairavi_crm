@@ -1,7 +1,7 @@
 "use server";
 /**
  * Settings › Imports: preview and import a masters sheet (customers, vendors, items, BOQ templates). Admin only on the
- * server (requireWrite("settings")). The import re-reads the uploaded file and re-matches it against a fresh read,
+ * server (requireWrite("settings", "imports")). The import re-reads the uploaded file and re-matches it against a fresh read,
  * so what is written is exactly what the plan says now, never a stale preview. Maintainer: Sirah Digital.
  */
 import { revalidatePath } from "next/cache";
@@ -45,7 +45,7 @@ const failure = (e: unknown): MasterImportState => {
 
 export async function previewMasterImport(_prev: MasterImportState, form: FormData): Promise<MasterImportState> {
   try {
-    await requireWrite("settings");
+    await requireWrite("settings", "imports");
     const { kind, fileName, addOnly, plan } = await planFrom(form);
     // changes first, so the preview shows what will actually happen
     const order = { new: 0, update: 1, same: 2 } as const;
@@ -61,7 +61,7 @@ export async function previewMasterImport(_prev: MasterImportState, form: FormDa
 
 export async function applyMasterImport(_prev: MasterImportState, form: FormData): Promise<MasterImportState> {
   try {
-    const user = await requireWrite("settings");
+    const user = await requireWrite("settings", "imports");
     const { kind, fileName, plan } = await planFrom(form);
     if (!plan.counts.new && !plan.counts.update) throw new CreditFileError("Nothing to import: every row is already saved or skipped.");
     const result = await applyMasterPlan(await getDb(), user.id, plan, fileName);

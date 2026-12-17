@@ -31,8 +31,8 @@ export const users = pgTable("users", {
   sessionVersion: integer("session_version").default(0).notNull(),
   /** v6: true for new users and after an admin password reset; every page sends them to Set your password until done */
   mustChangePassword: boolean("must_change_password").default(false).notNull(),
-  /** v6: per-user access ticks that differ from the role defaults, { module: { read?: boolean, write?: boolean } } */
-  access: jsonb("access").$type<Record<string, { read?: boolean; write?: boolean }>>(),
+  /** v6: per-user access ticks that differ from the role defaults, { module: { read?, write? } }; v8: areas?: { area: false } narrows the module */
+  access: jsonb("access").$type<Record<string, { read?: boolean; write?: boolean; areas?: Record<string, boolean> }>>(),
   /** v6 site visits: systems this person handles (SYSTEMS keys), so the visit form can suggest the right engineer */
   systems: jsonb("systems").$type<string[]>().default([]).notNull(),
   /** v7: companies this person may work in (null = both) */

@@ -28,7 +28,7 @@ const STATUS_PILLS: { id: string; label: string }[] = [
 ];
 
 export default async function AmcPage({ searchParams }: { searchParams: Promise<SP> }) {
-  const user = await requireUser("amc");
+  const user = await requireUser("amc", "contracts");
   const company = await getActiveCompany(user); // v7: active company
   const sp = await searchParams;
   const db = await getDb();

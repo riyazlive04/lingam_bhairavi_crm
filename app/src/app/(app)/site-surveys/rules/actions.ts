@@ -15,7 +15,7 @@ const PAGE = "/site-surveys/rules";
 const withMsg = (key: "ok" | "err", msg: string) => `${PAGE}?${key}=${encodeURIComponent(msg)}`;
 
 export async function approveTnfrsRows() {
-  const user = await requireWrite("surveys");
+  const user = await requireWrite("surveys", "surveys");
   let target: string;
   try {
     if (user.role !== "admin") throw new Error("Only the owner (admin) can do this");

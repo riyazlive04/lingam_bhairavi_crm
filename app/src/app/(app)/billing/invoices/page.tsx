@@ -5,7 +5,7 @@ import { Download, Plus } from "lucide-react";
 import { getDb } from "@/db";
 import { customers, salesInvoices, salesOrders } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
-import { canWrite } from "@/lib/rbac";
+import { canWriteArea } from "@/lib/rbac";
 import { daysBetween, fmtDate, money, round2, todayIST } from "@/lib/format";
 import { OPEN_INVOICE_STATUSES, outstandingOf } from "@/lib/billing";
 import { Flash, Input, LinkButton, Select, buttonClass } from "@/components/ui";
@@ -18,7 +18,7 @@ import { INVOICE_STATUSES, PERIODS, invoiceQuery, invoiceWhere, parseInvoiceFilt
 export const metadata = { title: "Sales invoices" };
 
 export default async function InvoicesPage({ searchParams }: { searchParams: Promise<InvoiceSearch & { ok?: string; err?: string }> }) {
-  const user = await requireUser("billing");
+  const user = await requireUser("billing", "invoices");
   const sp = await searchParams;
   const db = await getDb();
   const today = todayIST();
@@ -55,7 +55,7 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
   const received = round2(Number(tot?.received ?? 0));
   const count = Number(tot?.n ?? 0);
   const custList = await db.select({ id: customers.id, name: customers.name }).from(customers).orderBy(asc(customers.name));
-  const write = canWrite(user, "billing");
+  const write = canWriteArea(user, "billing", "invoices");
   const filtered = !!(q || status || customerId || overdueOnly || from || to || f.gst);
 
   const href = (patch: Record<string, string | undefined>) => {

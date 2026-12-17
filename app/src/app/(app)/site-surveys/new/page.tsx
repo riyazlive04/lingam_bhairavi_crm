@@ -25,7 +25,7 @@ const leadProjectName = (l: { company: string | null; name: string; requirement:
   (l.company || l.name) + (l.requirement?.trim() ? `: ${l.requirement.trim().split(/\r?\n/)[0].trim().slice(0, 120)}` : "");
 
 export default async function NewSurveyPage({ searchParams }: { searchParams: Promise<{ leadId?: string; customerId?: string; visitId?: string; err?: string }> }) {
-  const user = await requireUser("surveys");
+  const user = await requireUser("surveys", "surveys");
   if (!canWrite(user, "surveys")) redirect("/forbidden");
   const db = await getDb();
   const sp = await searchParams;

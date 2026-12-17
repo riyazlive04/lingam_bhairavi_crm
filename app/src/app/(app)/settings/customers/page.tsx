@@ -11,7 +11,7 @@ export const metadata = { title: "Customer and credit settings" };
 
 /** Owner settings for customers: the default credit limit for new customers and a bulk credit limit update. Admin only. */
 export default async function CustomerSettingsPage({ searchParams }: { searchParams: Promise<{ ok?: string; err?: string }> }) {
-  await requireUser("settings");
+  await requireUser("settings", "customers");
   const sp = await searchParams;
   const d = await getCustomerDefaults(await getDb());
 

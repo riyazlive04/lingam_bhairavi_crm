@@ -17,7 +17,7 @@ import { effectiveStatus } from "../../_components/rec-view";
 export const metadata = { title: "Fire protection recommendation" };
 
 export default async function SurveyPrintPage({ params }: { params: Promise<{ id: string }> }) {
-  const user = await requireUser("surveys");
+  const user = await requireUser("surveys", "surveys");
   const { id } = await params;
   const sid = Number(id);
   if (!Number.isInteger(sid) || sid <= 0) notFound();

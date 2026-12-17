@@ -1,4 +1,6 @@
 import { Tabs } from "@/components/patterns";
+import { getSession } from "@/lib/auth";
+import { canOpen } from "@/lib/rbac";
 
 const TABS = [
   { id: "overview", href: "/billing", label: "Overview" },
@@ -12,7 +14,12 @@ const TABS = [
 
 export type BillingSection = (typeof TABS)[number]["id"];
 
-/** Billing section tabs (separate routes) on the shared kit Tabs. Pass it to the ListPage `tabs` slot (or under PageHeader on the overview). */
-export function BillingTabs({ active }: { active: BillingSection }) {
-  return <Tabs label="Billing sections" active={active} items={TABS.map((t) => ({ id: t.id, label: <span data-help={`billing-tab-${t.id}`}>{t.label}</span>, href: t.href }))} />;
+/**
+ * Billing section tabs (separate routes) on the shared kit Tabs. Pass it to the ListPage `tabs` slot (or under PageHeader on the overview).
+ * v8: only the sections (areas) this person may open are shown.
+ */
+export async function BillingTabs({ active }: { active: BillingSection }) {
+  const user = await getSession();
+  const tabs = TABS.filter((t) => canOpen(user, t.href));
+  return <Tabs label="Billing sections" active={active} items={tabs.map((t) => ({ id: t.id, label: <span data-help={`billing-tab-${t.id}`}>{t.label}</span>, href: t.href }))} />;
 }

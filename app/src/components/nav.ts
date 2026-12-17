@@ -10,7 +10,7 @@ import {
   Inbox, Ruler, Lightbulb, RefreshCw, ShieldCheck, ClipboardCheck,
   type LucideIcon,
 } from "lucide-react";
-import { canRead, canWrite, roleOf, type Module, type Who } from "@/lib/rbac";
+import { canReadPath, canWrite, roleOf, type Module, type Who } from "@/lib/rbac";
 import type { Role } from "@/lib/constants";
 
 /** module null = open to every signed-in user. */
@@ -73,10 +73,13 @@ export const NAV: NavGroup[] = [
   ] },
 ];
 
-/** who: a bare role (defaults) or the signed-in user with their v6 per-user access ticks */
+/**
+ * who: a bare role (defaults) or the signed-in user with their v6 per-user access ticks.
+ * v8: the area of the item's link counts too (canReadPath), so a switched-off area drops out of the menus.
+ */
 export const canSee = (who: Who, i: NavItem) => {
   const role = roleOf(who);
-  return !!role && !i.hideFor?.includes(role) && (i.module == null || (i.write ? canWrite(who, i.module) : canRead(who, i.module)));
+  return !!role && !i.hideFor?.includes(role) && (i.module == null || (canReadPath(who, i.module, i.href) && (!i.write || canWrite(who, i.module))));
 };
 
 export function navFor(who: Who): NavGroup[] {
@@ -107,7 +110,8 @@ export const QUICK_CREATE: QuickCreate[] = [
   { href: "/expenses/new", label: "New expense", icon: Receipt, module: "expenses", keywords: "voucher claim" },
   { href: "/service-calls/new", label: "New service call", icon: Headset, module: "amc", keywords: "complaint breakdown ticket" },
 ];
-export const quickCreateFor = (who: Who) => QUICK_CREATE.filter((q) => canWrite(who, q.module));
+/** v8: also needs the area of the link (for example Record advance needs the Advances area) */
+export const quickCreateFor = (who: Who) => QUICK_CREATE.filter((q) => canWrite(who, q.module) && canReadPath(who, q.module, q.href));
 
 // ---------------------------------------------------------------- mobile bottom tab bar
 

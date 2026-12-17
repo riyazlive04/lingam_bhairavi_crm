@@ -4,7 +4,7 @@ import { getActiveCompany } from "@/lib/active-company";
 import { BarChart3, Briefcase, FileCheck2, Landmark, Users } from "lucide-react";
 import { getDb } from "@/db";
 import { requireUser } from "@/lib/auth";
-import { canRead } from "@/lib/rbac";
+import { canOpen, type Module } from "@/lib/rbac";
 import { fmtDate, money0, moneyShort, todayIST } from "@/lib/format";
 import { ownerReport } from "@/lib/owner-report";
 import { Input } from "@/components/ui";
@@ -18,7 +18,7 @@ type SP = { period?: string; from?: string; to?: string; scope?: string };
 
 /** Owner's report: the CEO view of a day or period (default today = the end-of-day report), plus where the business stands now. */
 export default async function OwnerReportPage({ searchParams }: { searchParams: Promise<SP> }) {
-  const user = await requireUser("reports");
+  const user = await requireUser("reports", "owner");
   const sp = await searchParams;
   const today = todayIST();
   const typed = isDate(sp.from) || isDate(sp.to);
@@ -33,7 +33,8 @@ export default async function OwnerReportPage({ searchParams }: { searchParams: 
   const both = sp.scope === "both" && (user.companies?.length ?? 0) > 1;
   const r = await ownerReport(db, { from, to }, today, both ? undefined : active);
   const label = from === to ? (from === today ? `Today, ${fmtDate(from)}` : fmtDate(from)) : `${fmtDate(from)} to ${fmtDate(to)}`;
-  const link = (m: Parameters<typeof canRead>[1], href: string) => (canRead(user, m) ? href : undefined);
+  // v8: module and area of the link (canOpen), so a card never leads to a page this person cannot open
+  const link = (_m: Module, href: string) => (canOpen(user, href) ? href : undefined);
   const net = r.received.value - r.paidOut.value - r.expenses.value;
 
   const scopeQ = both ? "&scope=both" : "";

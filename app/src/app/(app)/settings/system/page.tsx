@@ -17,7 +17,7 @@ function Check({ ok, yes, no }: { ok: boolean; yes: string; no: string }) {
 }
 
 export default async function SystemPage({ searchParams }: { searchParams: Promise<{ ok?: string; err?: string }> }) {
-  await requireUser("settings");
+  await requireUser("settings", "system");
   const sp = await searchParams;
   const db = await getDb();
   const demo = isDemoDatabase();

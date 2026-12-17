@@ -16,7 +16,7 @@ import type { ReactNode } from "react";
 import { getDb, type DB } from "@/db";
 import { agentRuns, alerts, amcContracts, amcVisits, customers, extinguisherAssets, projects, purchaseInvoices, quotations, salesInvoices, siteSurveys, siteVisits, vendors } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
-import { canAssignVisits, canRead, canSeeBuyingCost, canSeeSellingValues, canWrite } from "@/lib/rbac";
+import { canAssignVisits, canOpen, canRead, canReadArea, canReadTechBoq, canSeeBuyingCost, canSeeSellingValues, canWriteArea } from "@/lib/rbac";
 import { ROLES, type Role } from "@/lib/constants";
 import { addDays, addMonths, daysBetween, fmtDate, money0, moneyShort, pct, qty, todayIST } from "@/lib/format";
 import { lastMonths, istDayStart, monthStart, describeDue } from "@/lib/agents/rules";
@@ -185,29 +185,32 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const money = canSeeSellingValues(role);
   const showMargin = canSeeBuyingCost(role); // v5: margin is owner/accounts only (operations and sales see selling values, never margin)
   const show = {
-    quotes: money && canRead(user, "quotations"),
+    // v8: each block also needs its area (Settings > Users > Access), so Home never shows or links to a switched-off area
+    quotes: money && canReadArea(user, "quotations", "quotations"),
     followups: canRead(user, "followups"),
     deliveries: canRead(user, "orders"),
-    receivables: canRead(user, "billing"),
+    receivables: canReadArea(user, "billing", "receivables"),
     payables: canRead(user, "purchases") && ["admin", "accounts", "purchase"].includes(role),
     // v6 (REQ-093): no refill tiles on the engineer's home (admin / owner and Sales keep them)
     refills: canRead(user, "refills") && role !== "engineer",
-    visits: role === "engineer" || canAssignVisits(role),
+    visits: (role === "engineer" || canAssignVisits(role)) && canReadArea(user, "surveys", "visits"),
     projects: canRead(user, "projects"),
     stale: ["admin", "purchase", "sales"].includes(role),
     lowStock: ["admin", "purchase", "store"].includes(role),
     // invoiced figures are billing data: only roles that can read billing see the invoiced tile and the chart
-    chart: money && canRead(user, "quotations") && canRead(user, "billing"),
-    profit: money && canRead(user, "reports"),
-    approval: role === "admin",
-    amc: ["admin", "sales", "engineer"].includes(role),
+    chart: money && canReadArea(user, "quotations", "quotations") && canReadArea(user, "billing", "invoices"),
+    profit: money && canReadArea(user, "reports", "profit"),
+    approval: role === "admin" && canReadArea(user, "quotations", "quotations"),
+    amc: ["admin", "sales", "engineer"].includes(role) && canReadArea(user, "amc", "contracts"),
     // v6 next actions: owner approves surveys, engineer builds and approves the BOQ, Sales and Operations price it
-    surveyApprove: role === "admin",
-    boqWork: role === "admin" || role === "engineer",
-    boqPrice: money && canWrite(user, "quotations"),
+    surveyApprove: role === "admin" && canReadArea(user, "surveys", "surveys"),
+    boqWork: (role === "admin" || role === "engineer") && canReadTechBoq(user),
+    boqPrice: money && canWriteArea(user, "quotations", "quotations"),
     surveyWatch: role === "sales" || role === "operations",
   };
   const none = Promise.resolve(null);
+  /** a card links only to a page this person may open (module and area) */
+  const go = (href: string) => (canOpen(user, href) ? href : undefined);
 
   const [qk, pd, rk, pk, rf, pj, stale, low, saved, attention, lines, refills, recent, series, profit, approvals, amc] = await Promise.all([
     show.quotes || show.followups ? quoteKpis(db, today, company) : none,
@@ -222,7 +225,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     topAlerts(db, user, 8),
     show.deliveries ? pendingDeliveryLines(db, 8, company) : Promise.resolve([]),
     show.refills ? refillsDueByCustomer(db, today, 10, 6) : Promise.resolve([]),
-    canRead(user, "quotations")
+    canReadArea(user, "quotations", "quotations")
       ? db.select({ id: quotations.id, number: quotations.number, status: quotations.status, quoteDate: quotations.quoteDate, grandTotal: quotations.grandTotal, customer: customers.name })
         .from(quotations).innerJoin(customers, eq(customers.id, quotations.customerId)).where(and(quoteScope(user), eq(quotations.company, company))).orderBy(desc(quotations.createdAt), desc(quotations.id)).limit(6)
       : Promise.resolve([]),
@@ -231,7 +234,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     show.approval ? approvalKpi(db, company) : none,
     show.amc ? amcKpi(db, today, company) : none,
   ]);
-  const sf = canRead(user, "surveys") || show.boqWork || show.boqPrice ? await surveyFlowKpis(db, user) : null;
+  const sf = canReadArea(user, "surveys", "surveys") || show.boqWork || show.boqPrice ? await surveyFlowKpis(db, user) : null;
   // 17 Dec: each person's own priorities come first on Home (tasks, follow-ups, visits, dues, approvals, their alerts)
   const [mine, taskPeople] = await Promise.all([
     myPriorities(db, user, today),
@@ -258,51 +261,51 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const focus: ReactNode[] = [];
   if (show.approval && approvals != null) focus.push(
     tile("approvals", <Metric icon={ClipboardCheck} label="Awaiting your approval" value={qty(approvals)}
-      hint={approvals ? "Quotes waiting before they can be sent" : "No quotes waiting"} tone={approvals ? "warn" : "good"} href="/quotations?approval=pending" />),
+      hint={approvals ? "Quotes waiting before they can be sent" : "No quotes waiting"} tone={approvals ? "warn" : "good"} href={go("/quotations?approval=pending")} />),
   );
   if (vk) focus.push(
     tile("site-visits", <Metric icon={MapPinned} label={role === "engineer" ? "Site visits today" : "Site visits today (team)"} value={qty(vk.today)}
       hint={vk.overdue ? `${vk.overdue} overdue, not marked visited` : vk.upcoming ? `${vk.upcoming} more coming up` : "None planned"}
-      tone={vk.overdue ? "bad" : vk.today ? "warn" : "good"} href="/site-visits" />),
+      tone={vk.overdue ? "bad" : vk.today ? "warn" : "good"} href={go("/site-visits")} />),
   );
   if (sf && show.surveyApprove) focus.push(
     tile("surveys-approve", <Metric icon={ClipboardList} label="Site surveys to approve" value={qty(sf.toApprove)}
-      hint={sf.toApprove ? "Sent by the site engineer for your approval" : "No surveys waiting"} tone={sf.toApprove ? "warn" : "good"} href="/site-surveys?status=recommended" />),
+      hint={sf.toApprove ? "Sent by the site engineer for your approval" : "No surveys waiting"} tone={sf.toApprove ? "warn" : "good"} href={go("/site-surveys?status=recommended")} />),
   );
   if (sf && show.surveyWatch) focus.push(
     tile("surveys-owner", <Metric icon={ClipboardList} label="Surveys with the owner" value={qty(sf.toApprove)}
-      hint={sf.readyForBoq ? `${sf.readyForBoq} approved, waiting for the engineer's BOQ` : "Waiting for owner approval"} href="/site-surveys?status=recommended" />),
+      hint={sf.readyForBoq ? `${sf.readyForBoq} approved, waiting for the engineer's BOQ` : "Waiting for owner approval"} href={go("/site-surveys?status=recommended")} />),
   );
   if (sf && show.boqWork) focus.push(
     tile("boq-create", <Metric icon={FilePlus2} label="Surveys ready for a BOQ" value={qty(sf.readyForBoq)}
-      hint={sf.readyForBoq ? "Owner approved. Create the BOQ" : "Nothing to create"} tone={sf.readyForBoq ? "warn" : "good"} href="/tech-boq" />),
+      hint={sf.readyForBoq ? "Owner approved. Create the BOQ" : "Nothing to create"} tone={sf.readyForBoq ? "warn" : "good"} href={go("/tech-boq")} />),
     tile("boq-approve", <Metric icon={HardHat} label="BOQs to approve" value={qty(sf.boqToApprove)}
-      hint={sf.boqToApprove ? "Specifications to confirm" : "No BOQs waiting"} tone={sf.boqToApprove ? "warn" : "good"} href="/tech-boq" />),
+      hint={sf.boqToApprove ? "Specifications to confirm" : "No BOQs waiting"} tone={sf.boqToApprove ? "warn" : "good"} href={go("/tech-boq")} />),
   );
   if (sf && show.boqPrice) focus.push(
     tile("boq-price", <Metric icon={FileText} label="BOQs to price" value={qty(sf.toPrice)}
-      hint={sf.toPrice ? "Saved by the site engineer. Price and send" : "None waiting"} tone={sf.toPrice ? "warn" : "good"} href="/alerts" />),
+      hint={sf.toPrice ? "Saved by the site engineer. Price and send" : "None waiting"} tone={sf.toPrice ? "warn" : "good"} href={go("/alerts")} />),
   );
   if (show.followups && qk) focus.push(
     tile("followups", <Metric icon={PhoneCall} label="Follow-ups due" value={qty(qk.fuOverdue + qk.fuToday)}
-      hint={`${qk.fuToday} today · ${qk.fuOverdue} overdue`} tone={qk.fuOverdue ? "bad" : qk.fuToday ? "warn" : "good"} href="/follow-ups" />),
+      hint={`${qk.fuToday} today · ${qk.fuOverdue} overdue`} tone={qk.fuOverdue ? "bad" : qk.fuToday ? "warn" : "good"} href={go("/follow-ups")} />),
   );
   if (show.amc && amc) focus.push(
     tile("amc", <Metric icon={Wrench} label="AMC visits this week" value={qty(amc.due)}
-      hint={amc.overdue ? `${amc.overdue} overdue` : "Next 7 days"} tone={amc.overdue ? "bad" : amc.due ? "warn" : "good"} href="/amc" />),
+      hint={amc.overdue ? `${amc.overdue} overdue` : "Next 7 days"} tone={amc.overdue ? "bad" : amc.due ? "warn" : "good"} href={go("/amc")} />),
   );
   if (show.deliveries && pd) focus.push(
     tile("deliveries", <Metric icon={Truck} label="PO lines to deliver" value={qty(pd.total)}
-      hint={`${pd.overdue} overdue across ${pd.orders} orders`} tone={pd.overdue ? "bad" : pd.total ? "warn" : "good"} href="/orders" />),
+      hint={`${pd.overdue} overdue across ${pd.orders} orders`} tone={pd.overdue ? "bad" : pd.total ? "warn" : "good"} href={go("/orders")} />),
   );
 
   const sales: ReactNode[] = [];
   if (show.quotes && qk) {
     sales.push(
-      tile("pipeline", <Metric icon={TrendingUp} label="Open pipeline" value={moneyShort(qk.pipeline)} hint={`${qk.pipelineCount} quotes sent or in negotiation`} href="/quotations?status=sent" />),
+      tile("pipeline", <Metric icon={TrendingUp} label="Open pipeline" value={moneyShort(qk.pipeline)} hint={`${qk.pipelineCount} quotes sent or in negotiation`} href={go("/quotations?status=sent")} />),
       tile("quoted", <Metric icon={FileText} label="Quoted this month" value={moneyShort(qk.thisMonthValue)}
         trend={quoteTrend == null ? undefined : { value: quoteTrend, goodWhen: "up", label: "vs same days last month" }}
-        hint={`${qty(qk.thisMonth)} quotes · win rate ${qk.decided ? pct((qk.won / qk.decided) * 100, 0) : "-"} (12 months)`} href="/quotations" />),
+        hint={`${qty(qk.thisMonth)} quotes · win rate ${qk.decided ? pct((qk.won / qk.decided) * 100, 0) : "-"} (12 months)`} href={go("/quotations")} />),
     );
   }
   if (show.chart && lastFull) sales.push(
@@ -315,32 +318,32 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   if (show.profit && profit) moneyTiles.push(
     tile("profit", <Metric icon={LineChart} label="Profit this month" value={moneyShort(profit.netProfit)}
       hint={`${moneyShort(profit.sales)} sales · gross ${moneyShort(profit.grossProfit)}${profit.sales ? ` (${pct(profit.grossMarginPct, 0)})` : ""}`}
-      tone={profit.netProfit < 0 ? "bad" : profit.sales ? "good" : "default"} href="/reports?tab=pnl" />),
+      tone={profit.netProfit < 0 ? "bad" : profit.sales ? "good" : "default"} href={go("/reports?tab=pnl")} />),
   );
   if (show.receivables && rk) moneyTiles.push(
     tile("receivables", <Metric icon={Wallet} label="Receivables" value={moneyShort(rk.netDue)}
-      hint={`${moneyShort(rk.overdue)} overdue${rk.credits ? ` · after ${moneyShort(rk.credits)} credits and advances` : ""}`} tone={rk.overdue ? "bad" : "default"} href="/billing" />),
+      hint={`${moneyShort(rk.overdue)} overdue${rk.credits ? ` · after ${moneyShort(rk.credits)} credits and advances` : ""}`} tone={rk.overdue ? "bad" : "default"} href={go("/billing")} />),
   );
   if (show.payables && pk) moneyTiles.push(
     tile("payables", <Metric icon={ShoppingCart} label="Payables due in 7 days" value={moneyShort(pk.due)}
-      hint={`${pk.count} vendor bills, overdue included`} tone={pk.count ? "warn" : "good"} href="/purchases" />),
+      hint={`${pk.count} vendor bills, overdue included`} tone={pk.count ? "warn" : "good"} href={go("/purchases")} />),
   );
 
   const ops: ReactNode[] = [];
   if (show.refills && rf) ops.push(
     tile("refills", <Metric icon={FireExtinguisher} label="Refills due in 10 days" value={qty(rf.units)}
-      hint={`${rf.customers} customers · ${rf.overdue} overdue`} tone={rf.overdue ? "bad" : rf.units ? "warn" : "good"} href="/refills" />),
+      hint={`${rf.customers} customers · ${rf.overdue} overdue`} tone={rf.overdue ? "bad" : rf.units ? "warn" : "good"} href={go("/refills")} />),
   );
   if (show.projects && pj) ops.push(
     tile("projects", <Metric icon={FolderKanban} label="Active projects" value={qty(pj.active)}
       hint={showMargin ? `Average margin ${pj.avgMargin == null ? "-" : pct(pj.avgMargin, 0)}` : "Open the list for site details"}
-      tone={showMargin && pj.avgMargin != null && pj.avgMargin < 10 ? "warn" : "default"} href="/projects" />),
+      tone={showMargin && pj.avgMargin != null && pj.avgMargin < 10 ? "warn" : "default"} href={go("/projects")} />),
   );
   if (show.stale && stale != null) ops.push(
-    tile("stale-prices", <Metric icon={Tags} label="Prices to confirm again" value={qty(stale)} hint="Item groups with old prices" tone={stale ? "warn" : "good"} href="/alerts?agent=stale_price" />),
+    tile("stale-prices", <Metric icon={Tags} label="Prices to confirm again" value={qty(stale)} hint="Item groups with old prices" tone={stale ? "warn" : "good"} href={go("/alerts?agent=stale_price")} />),
   );
   if (show.lowStock && low != null) ops.push(
-    tile("low-stock", <Metric icon={Warehouse} label="Low stock items" value={qty(low)} hint="Below the reorder level" tone={low ? "warn" : "good"} href="/alerts?agent=low_stock" />),
+    tile("low-stock", <Metric icon={Warehouse} label="Low stock items" value={qty(low)} hint="Below the reorder level" tone={low ? "warn" : "good"} href={go("/alerts?agent=low_stock")} />),
   );
 
   const groups = [
@@ -402,17 +405,17 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
-            {canWrite(user, "quotations") && (
+            {canWriteArea(user, "quotations", "quotations") && (
               <Link href="/quotations/new" data-help="home-new-quote" className={buttonClass("secondary", "lg", "border-transparent text-brand-700 dark:text-brand-300")}>
                 <Plus className="icon-sm" aria-hidden /> New quotation
               </Link>
             )}
-            {role === "admin" && canRead(user, "reports") && (
+            {role === "admin" && canReadArea(user, "reports", "owner") && (
               <Link href="/reports/owner" data-help="home-owner-report" className={buttonClass("ghost", "lg", "bg-white/15 text-white ring-1 ring-inset ring-white/25 hover:bg-white/25 hover:text-white")}>
                 <BarChart3 className="icon-sm" aria-hidden /> Today&apos;s report
               </Link>
             )}
-            {canRead(user, "billing") && (role === "accounts" || role === "admin") && (
+            {viewsFor(user).includes("accounts") && (role === "accounts" || role === "admin") && (
               <Link href={`${DASHBOARD_PATH}?view=accounts&period=today`} data-help="home-end-of-day" className={buttonClass("secondary", "lg", "border-transparent text-brand-700 dark:text-brand-300")}>
                 <Scale className="icon-sm" aria-hidden /> End of day dues
               </Link>
@@ -489,7 +492,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
                 const late = a.dueDate != null && a.dueDate < today;
                 return (
                   <li key={a.id}>
-                    <Link href={a.link ?? "/alerts"} className="flex min-h-14 items-start gap-3 px-4 py-3 hover:bg-muted sm:px-5">
+                    <Link href={a.link && canOpen(user, a.link) ? a.link : "/alerts"} className="flex min-h-14 items-start gap-3 px-4 py-3 hover:bg-muted sm:px-5">
                       <span className={cx("grid h-8 w-8 shrink-0 place-items-center rounded-lg", s.cls)}><Icon className="icon-sm" aria-label={s.label} /></span>
                       <span className="min-w-0 flex-1">
                         <span className="block text-sm text-ink">{a.title}</span>

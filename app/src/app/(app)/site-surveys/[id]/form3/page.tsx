@@ -20,7 +20,7 @@ export const metadata = { title: "Fire licence application (Form 3)" };
 const INDENT = ["", "pl-4", "pl-8"] as const;
 
 export default async function Form3Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ ok?: string; err?: string }> }) {
-  const user = await requireUser("surveys");
+  const user = await requireUser("surveys", "surveys");
   const { id } = await params;
   const sid = Number(id);
   if (!Number.isInteger(sid) || sid <= 0) notFound();

@@ -10,6 +10,7 @@ import { Badge, Field, Flash, Input, Select } from "@/components/ui";
 import { ConfirmButton, FormFooter, FormSection, ResponsiveTable, SectionCard, StatusPill, type Column } from "@/components/patterns";
 import { SubmitButton } from "@/components/submit-button";
 import { PasswordInput } from "../_components/password-input";
+import { NewUserAccess } from "@/components/access-editor";
 import { changeUserRole, createUser, resetPassword, savePasswordExpiry, setUserActive, setUserCompanies, setUserSystems } from "../actions";
 import { COMPANIES, COMPANY_KEYS, allowedCompanies } from "@/lib/companies";
 import { PASSWORD_EXPIRY_CHOICES, getPasswordExpiryDays } from "@/lib/password-expiry";
@@ -157,18 +158,14 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
         </SectionCard></div>
 
         <form action={createUser} data-help="users-add" className="space-y-4">
-          <FormSection title="Add user" description="They sign in with their email and the temporary password you set, then pick their own password before anything else.">
+          <FormSection title="Add user" description="They sign in with their email and the temporary password you set, then pick their own password before anything else. The access ticks start on the role defaults; untick modules or areas they should not see.">
             <Field label="Name" required><Input data-help="users-add-name" name="name" required minLength={2} maxLength={120} autoComplete="off" /></Field>
             <Field label="Email (used to sign in)" required><Input data-help="users-add-email" name="email" type="email" required maxLength={160} autoComplete="off" /></Field>
-            <Field label="Role" required>
-              <Select data-help="users-add-role" name="role" defaultValue="engineer" required>
-                {Object.entries(ROLES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-              </Select>
-            </Field>
             <Field label="Phone"><Input data-help="users-add-phone" name="phone" type="tel" maxLength={20} /></Field>
             <Field label="Temporary password" required className="sm:col-span-2" hint="At least 8 characters with letters and numbers. Share it privately and ask the user to keep it safe.">
               <PasswordInput help="users-add-password" />
             </Field>
+            <NewUserAccess />
           </FormSection>
           <FormFooter>
             <SubmitButton data-help="users-add-save" pendingText="Adding…"><UserPlus className="icon-sm" aria-hidden /> Add user</SubmitButton>

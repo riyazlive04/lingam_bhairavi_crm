@@ -3,7 +3,7 @@ import { getActiveCompany } from "@/lib/active-company";
 import { Download, FileText, X } from "lucide-react";
 import { getDb } from "@/db";
 import { requireUser } from "@/lib/auth";
-import { canRead, canWrite } from "@/lib/rbac";
+import { canRead, canWriteArea } from "@/lib/rbac";
 import { PAYMENT_MODES } from "@/lib/constants";
 import { fmtDate, money, moneyShort, todayIST } from "@/lib/format";
 import { openPurchaseInvoices, sumAgeing, vendorOutstanding } from "@/lib/billing";
@@ -18,7 +18,7 @@ import { BillingTabs } from "../_components/billing-tabs";
 export const metadata = { title: "Vendor payables" };
 
 export default async function PayablesPage({ searchParams }: { searchParams: Promise<OutstandingSearch & { vendor?: string; pay?: string; ok?: string; err?: string }> }) {
-  const user = await requireUser("billing");
+  const user = await requireUser("billing", "payables");
   const sp = await searchParams;
   const db = await getDb();
   const today = todayIST();
@@ -28,7 +28,7 @@ export default async function PayablesPage({ searchParams }: { searchParams: Pro
   const shown = new Set(rows.map((r) => r.partyId));
   const docs = f.q ? allDocs.filter((d) => shown.has(d.partyId)) : allDocs;
   const t = sumAgeing(rows);
-  const write = canWrite(user, "billing");
+  const write = canWriteArea(user, "billing", "payables");
   const purchasesLink = canRead(user, "purchases");
   const vendorName = vendorId ? rows.find((r) => r.partyId === vendorId)?.name : undefined;
   const back = `/billing/payables${outstandingQuery(f, { vendor: vendorId })}`;

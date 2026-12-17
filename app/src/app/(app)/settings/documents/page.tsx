@@ -22,7 +22,7 @@ const IMAGES = [
  * (Annexure C) and the Form 3 divisions. Stored as JSON in the settings table. Owner (admin) only.
  */
 export default async function DocumentSettingsPage({ searchParams }: { searchParams: Promise<{ ok?: string; err?: string; company?: string }> }) {
-  await requireUser("settings");
+  await requireUser("settings", "documents");
   const sp = await searchParams;
   const db = await getDb();
   // v7 two companies: logo and signatory are kept per company

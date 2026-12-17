@@ -16,7 +16,7 @@ const STATUS_LABEL: Record<string, string> = { issued: "Issued", partially_paid:
 
 /** GET /billing/export/invoices?…: the Invoices list as .xlsx, with the same filters as the page (every matching row, oldest first). */
 export async function GET(req: Request) {
-  const user = await requireUser("billing");
+  const user = await requireUser("billing", "invoices");
   const sp = Object.fromEntries(new URL(req.url).searchParams) as InvoiceSearch;
   const today = todayIST();
   const f = parseInvoiceFilters(sp, today);

@@ -17,7 +17,7 @@ import { OfferTemplatesSettings } from "../quotations/_components/offer-template
 export const metadata = { title: "Settings" };
 
 export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ ok?: string; err?: string; company?: string }> }) {
-  await requireUser("settings");
+  await requireUser("settings", "company");
   const sp = await searchParams;
   const db = await getDb();
   // v7 two companies: each has its own profile (name, address, GSTIN, bank, terms); pricing is shared

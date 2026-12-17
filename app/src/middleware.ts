@@ -1,8 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { SESSION_COOKIE, SET_PASSWORD_PATH, isDemoEmail, verifySession } from "@/lib/session";
-import { canRead, moduleForPath } from "@/lib/rbac";
+import { canReadPath, moduleForPath } from "@/lib/rbac";
 
-/** Edge gate: unauthenticated → /login; role without module access → /forbidden. Pages also re-check server-side. */
+/** Edge gate: unauthenticated → /login; no access to the module or to the area of the path (v8) → /forbidden. Pages also re-check server-side. */
 export async function middleware(req: NextRequest) {
   const { pathname, search } = req.nextUrl;
   const user = await verifySession(req.cookies.get(SESSION_COOKIE)?.value);
@@ -16,7 +16,7 @@ export async function middleware(req: NextRequest) {
     return NextResponse.redirect(new URL(SET_PASSWORD_PATH, req.url));
   }
   const m = moduleForPath(pathname);
-  if (m && !canRead(user, m)) return NextResponse.redirect(new URL("/forbidden", req.url));
+  if (m && !canReadPath(user, m, pathname)) return NextResponse.redirect(new URL("/forbidden", req.url));
   const res = NextResponse.next();
   res.headers.set("X-Frame-Options", "DENY");
   res.headers.set("X-Content-Type-Options", "nosniff");

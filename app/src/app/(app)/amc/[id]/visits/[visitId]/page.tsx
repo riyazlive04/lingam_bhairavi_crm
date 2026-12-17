@@ -17,7 +17,7 @@ import { assignVisitEngineer, markVisitMissed, rescheduleVisit } from "../../../
 export const metadata = { title: "AMC visit" };
 
 export default async function VisitPage({ params, searchParams }: { params: Promise<{ id: string; visitId: string }>; searchParams: Promise<{ ok?: string; err?: string; edit?: string }> }) {
-  const user = await requireUser("amc");
+  const user = await requireUser("amc", "contracts");
   const { id, visitId } = await params;
   const sp = await searchParams;
   const cid = Number(id), vid = Number(visitId);

@@ -103,7 +103,7 @@ const requestSchema = z.object({
 
 /** Request a discount. Within the user's own limit it is granted at once (auto); otherwise it waits for the right approver. */
 export async function requestDiscount(form: FormData) {
-  const user = await requireWrite("quotations");
+  const user = await requireWrite("quotations", "quotations");
   const id = idSchema.parse(form.get("id"));
   const back = `/quotations/${id}`;
   let target: string;
@@ -156,7 +156,7 @@ function assertCanDecide(role: Parameters<typeof discountTierFor>[0], tier: stri
 }
 
 export async function approveDiscount(form: FormData) {
-  const user = await requireWrite("quotations");
+  const user = await requireWrite("quotations", "quotations");
   const id = idSchema.parse(form.get("id"));
   const back = `/quotations/${id}`;
   let target: string;
@@ -184,7 +184,7 @@ export async function approveDiscount(form: FormData) {
 }
 
 export async function rejectDiscount(form: FormData) {
-  const user = await requireWrite("quotations");
+  const user = await requireWrite("quotations", "quotations");
   const id = idSchema.parse(form.get("id"));
   const back = `/quotations/${id}`;
   let target: string;
@@ -207,7 +207,7 @@ export async function rejectDiscount(form: FormData) {
 }
 
 export async function withdrawDiscount(form: FormData) {
-  const user = await requireWrite("quotations");
+  const user = await requireWrite("quotations", "quotations");
   const id = idSchema.parse(form.get("id"));
   const back = `/quotations/${id}`;
   let target: string;
@@ -236,7 +236,7 @@ const floorInputsSchema = z.object({
 
 /** Re-costing: the quote's overhead / risk allowance and target margin (blank = the policy default). Internal figures only. */
 export async function setProjectFloorInputs(form: FormData) {
-  const user = await requireWrite("quotations");
+  const user = await requireWrite("quotations", "quotations");
   const id = idSchema.parse(form.get("id"));
   const back = `/quotations/${id}`;
   let target: string;
@@ -275,7 +275,7 @@ const categorySchema = z.object({
 }).refine((c) => c.floorMarkupPct <= c.markupPct, { message: "The floor markup cannot be higher than the starting markup", path: ["floorMarkupPct"] });
 
 export async function savePriceCategory(form: FormData) {
-  const user = await requireWrite("settings");
+  const user = await requireWrite("settings", "priceControls");
   let target: string;
   try {
     assertOwner(user.role);
@@ -318,7 +318,7 @@ const policySchema = z.object({
 }).refine((p) => p.sales <= p.operations && p.operations <= p.owner, { message: "Limits must rise: sales ≤ operations ≤ owner", path: ["operations"] });
 
 export async function saveDiscountPolicy(form: FormData) {
-  const user = await requireWrite("settings");
+  const user = await requireWrite("settings", "priceControls");
   let target: string;
   try {
     assertOwner(user.role);

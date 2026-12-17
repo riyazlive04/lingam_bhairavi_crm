@@ -12,7 +12,7 @@ export const dynamic = "force-dynamic";
 
 /** GET /billing/export/payables → .xlsx (vendor ageing with debit notes and net due, unpaid posted bills, open debit notes). */
 export async function GET(req: Request) {
-  const user = await requireUser("billing");
+  const user = await requireUser("billing", "payables");
   const db = await getDb();
   const today = todayIST();
   const co = await getActiveCompany(user); // v7: active company

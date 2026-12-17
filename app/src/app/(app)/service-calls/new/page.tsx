@@ -15,7 +15,7 @@ import { amcAccess } from "../../amc/_lib/access";
 export const metadata = { title: "New service call" };
 
 export default async function NewCallPage({ searchParams }: { searchParams: Promise<{ customerId?: string; contractId?: string; err?: string; ok?: string }> }) {
-  const user = await requireUser("amc");
+  const user = await requireUser("amc", "serviceCalls");
   const company = await getActiveCompany(user); // v7: active company
   const sp = await searchParams;
   if (!canWrite(user, "amc")) {
