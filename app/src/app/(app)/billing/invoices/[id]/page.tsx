@@ -2,7 +2,7 @@ import Link from "@/components/link";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 import { and, asc, desc, eq, sql } from "drizzle-orm";
-import { Ban, FileText, Mail, Printer, Undo2, Wallet } from "lucide-react";
+import { Ban, FileText, Mail, Pencil, Printer, Undo2, Wallet } from "lucide-react";
 import { getDb } from "@/db";
 import { amcContracts, auditLog, customers, emailOutbox, paymentAllocations, payments, projects, salesInvoiceLines, salesInvoices, salesOrders, salesReturns } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
@@ -17,7 +17,8 @@ import {
   type Column, type TabItem,
 } from "@/components/patterns";
 import { SubmitButton } from "@/components/submit-button";
-import { applyAdvance, approveInvoiceCancel, cancelInvoice, recordPayment, rejectInvoiceCancel, sendReminderNow } from "../../actions";
+import { applyAdvance, approveInvoiceCancel, approveInvoiceEdit, cancelInvoice, recordPayment, rejectInvoiceCancel, rejectInvoiceEdit, sendReminderNow } from "../../actions";
+import { invoiceEditBlockerFor, pendingEditRequest } from "../../_lib/invoice-edit-server";
 import { pendingCancelRequest } from "../../_lib/cancel-request";
 
 export const metadata = { title: "Invoice" };
@@ -98,6 +99,10 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
   const cancelReq = inv.status !== "cancelled" ? await pendingCancelRequest(db, inv.id) : null;
   const isAdmin = user.role === "admin";
   const showCancelForm = canCancel && !cancelReq && sp.cancel === "1";
+  // v8: editing also needs the owner (lib/invoice-edit); blocked once money or a credit note is applied, or for Tally imports
+  const editReq = inv.status !== "cancelled" ? await pendingEditRequest(db, inv.id) : null;
+  const editBlocker = write && inv.status !== "cancelled" ? await invoiceEditBlockerFor(db, inv.id) : "not allowed";
+  const canEdit = write && !editBlocker && !editReq;
 
   type Line = (typeof lines)[number];
   const taxOf = (l: Line) => (Number(l.amount) * Number(l.gstRate)) / 100;
@@ -180,11 +185,21 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
           )}
         </>
       ) : undefined}
-      moreActions={canCancel && !cancelReq ? (
-        <Link href={`/billing/invoices/${inv.id}?cancel=1#cancel`} scroll={false} data-help="inv-cancel"
-          className="inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium text-danger hover:bg-muted">
-          <Ban className="icon-sm" aria-hidden /> {isAdmin ? "Cancel invoice" : "Ask to cancel"}
-        </Link>
+      moreActions={canEdit || (canCancel && !cancelReq) ? (
+        <>
+          {canEdit && (
+            <Link href={`/billing/invoices/${inv.id}/edit`} data-help="inv-edit"
+              className="inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium text-ink hover:bg-muted">
+              <Pencil className="icon-sm" aria-hidden /> {isAdmin ? "Edit invoice" : "Ask to edit"}
+            </Link>
+          )}
+          {canCancel && !cancelReq && (
+            <Link href={`/billing/invoices/${inv.id}?cancel=1#cancel`} scroll={false} data-help="inv-cancel"
+              className="inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium text-danger hover:bg-muted">
+              <Ban className="icon-sm" aria-hidden /> {isAdmin ? "Cancel or delete invoice" : "Ask to cancel or delete"}
+            </Link>
+          )}
+        </>
       ) : undefined}
       notices={<>
         <Flash ok={sp.ok} err={sp.err} />
@@ -207,8 +222,29 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
             )}
           </Callout></div>
         )}
+        {editReq && (
+          <div data-help="inv-edit-request"><Callout tone="warning" title={isAdmin ? "A change is waiting for your approval" : "A change is waiting for the owner"}>
+            <p>{editReq.userName ?? "Someone"} asked to change this invoice on {fmtDateTime(editReq.at)}. Reason: <span className="font-medium">{editReq.reason}</span></p>
+            <ul className="mt-2 list-disc space-y-0.5 pl-5 text-sm">{editReq.changes.map((ch, i) => <li key={i}>{ch}</li>)}</ul>
+            {isAdmin && write && (
+              <div className="mt-3 flex flex-wrap items-end gap-2">
+                <form action={approveInvoiceEdit}>
+                  <input type="hidden" name="invoiceId" value={inv.id} />
+                  <ConfirmButton variant="primary" pendingText="Applying…" confirmLabel="Yes, apply it"
+                    confirm={`Apply this change to invoice ${inv.number}? Totals, order invoiced quantities and price history are updated.`}>Approve change</ConfirmButton>
+                </form>
+                <form action={rejectInvoiceEdit} className="flex flex-wrap items-end gap-2">
+                  <input type="hidden" name="invoiceId" value={inv.id} />
+                  <Input name="note" maxLength={500} placeholder="Note for them (optional)" aria-label="Note" className="w-64" />
+                  <SubmitButton variant="secondary" pendingText="Saving…">Keep it as it is</SubmitButton>
+                </form>
+              </div>
+            )}
+          </Callout></div>
+        )}
         {showCancelForm && (
-          <div id="cancel" data-help="inv-cancel-form"><Callout tone="danger" title={isAdmin ? `Cancel invoice ${inv.number}` : `Ask the owner to cancel invoice ${inv.number}`}>
+          <div id="cancel" data-help="inv-cancel-form"><Callout tone="danger" title={isAdmin ? `Cancel or delete invoice ${inv.number}` : `Ask the owner to cancel or delete invoice ${inv.number}`}>
+            <p className="text-sm">Deleting an invoice cancels it: the number {inv.number} stays in the list marked cancelled, because GST invoice numbers must not have gaps.</p>
             <form action={cancelInvoice} className="mt-2 space-y-3">
               <input type="hidden" name="invoiceId" value={inv.id} />
               <Field label="Reason" required hint={isAdmin ? "Kept in the history with your name." : "The owner sees this with your name and decides."}>

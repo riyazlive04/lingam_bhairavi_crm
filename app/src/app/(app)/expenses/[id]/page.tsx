@@ -1,12 +1,13 @@
+import { parseCompany } from "@/lib/companies";
 import Link from "@/components/link";
 import { notFound, redirect } from "next/navigation";
 import { eq } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { Camera, Check, FolderKanban, Pencil, Trash2, X } from "lucide-react";
 import { getDb } from "@/db";
-import { expenseAllocations, expenses, projects, users } from "@/db/schema";
+import { expenseAllocations, expenses, users } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
-import { canApproveExpenses, canRead } from "@/lib/rbac";
+import { canApproveExpenses, canOpen } from "@/lib/rbac";
 import { EXPENSE_CATEGORIES } from "@/lib/constants";
 import { addDays, fmtDate, fmtDateTime, money, todayIST } from "@/lib/format";
 import { Flash, LinkButton } from "@/components/ui";
@@ -17,7 +18,9 @@ import { deleteExpense, removeExpenseFile, reviewExpenses, saveExpense, uploadEx
 import { EXPENSE_FILES_PER_VOUCHER, listExpenseFiles } from "../_lib/files";
 import { FileUpload } from "@/components/file-upload";
 import { AttachmentList } from "@/components/attachment-list";
-import { bookableProjects, categoryLabel } from "../_lib/data";
+import { categoryLabel } from "../_lib/data";
+import { COST_TARGET_LABEL, targetHref, targetKey, targetOfRow } from "@/lib/expense-targets";
+import { bookableTargets, targetLabels } from "@/lib/expense-targets-server";
 
 export default async function ExpenseDetailPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ ok?: string; err?: string }> }) {
   const user = await requireUser("expenses");
@@ -40,34 +43,41 @@ export default async function ExpenseDetailPage({ params, searchParams }: { para
   const own = e.userId === user.id;
   if (!approver && !own) redirect("/forbidden");
 
-  const [allocs, files] = await Promise.all([
-    db.select({ id: expenseAllocations.id, projectId: expenseAllocations.projectId, amount: expenseAllocations.amount, code: projects.code, name: projects.name })
-      .from(expenseAllocations)
-      .innerJoin(projects, eq(projects.id, expenseAllocations.projectId))
-      .where(eq(expenseAllocations.expenseId, e.id)),
+  const [allocRows, files] = await Promise.all([
+    db.select().from(expenseAllocations).where(eq(expenseAllocations.expenseId, e.id)).orderBy(expenseAllocations.id),
     listExpenseFiles(db, e.id),
   ]);
+  const labels = await targetLabels(db, allocRows.map((a) => targetOfRow(a)));
+  const allocs = allocRows.map((a) => {
+    const target = targetOfRow(a);
+    const key = targetKey(target);
+    return { id: a.id, amount: Number(a.amount), target, key, label: labels.get(key) ?? COST_TARGET_LABEL[target.kind] };
+  });
+  // a voucher with only overhead rows reads the same as one with no rows
+  const onlyOverhead = allocs.every((a) => a.target.kind === "overhead");
 
   const canEdit = e.status === "pending" && (own || user.role === "admin");
   const canReview = approver && e.status === "pending" && (user.role === "admin" || !own);
   const canDelete = user.role === "admin" ? e.status !== "approved" : own && e.status === "pending";
-  const projectList = canEdit ? await bookableProjects(db) : [];
-  // keep currently-allocated projects selectable even if they were closed since
-  for (const a of allocs) if (canEdit && !projectList.some((p) => p.id === a.projectId)) projectList.push({ id: a.projectId, code: a.code, name: a.name });
+  const targetList = canEdit ? (await bookableTargets(db, parseCompany(e.company))).map((t) => ({ key: t.key, label: t.label })) : [];
+  // keep currently-allocated targets selectable even if they were closed since
+  for (const a of allocs) if (canEdit && a.key !== "overhead" && !targetList.some((t) => t.key === a.key)) targetList.push({ key: a.key, label: a.label });
 
-  const projectsReadable = canRead(user, "projects");
   type Alloc = (typeof allocs)[number];
   const allocCols: Column<Alloc>[] = [
     {
-      key: "project", header: "Project", card: "title",
-      cell: (a) => (
-        <>
-          {projectsReadable
-            ? <Link href={`/projects/${a.projectId}`} className="rt-stretch font-medium text-brand-700 hover:underline dark:text-brand-300">{a.code}</Link>
-            : <span className="font-medium">{a.code}</span>}
-          <div className="text-caption font-normal text-ink-soft">{a.name}</div>
-        </>
-      ),
+      key: "target", header: "Charged to", card: "title",
+      cell: (a) => {
+        const href = targetHref(a.target);
+        return (
+          <>
+            {href && canOpen(user, href)
+              ? <Link href={href} className="rt-stretch font-medium text-brand-700 hover:underline dark:text-brand-300">{a.label}</Link>
+              : <span className="font-medium">{a.label}</span>}
+            <div className="text-caption font-normal text-ink-soft">{COST_TARGET_LABEL[a.target.kind]}</div>
+          </>
+        );
+      },
     },
     { key: "amount", header: "Amount", align: "right", card: "amount", nowrap: true, cell: (a) => money(a.amount) },
   ];
@@ -80,7 +90,7 @@ export default async function ExpenseDetailPage({ params, searchParams }: { para
         <SubmitButton data-help="expense-approve" name="decision" value="approve" variant="success" pendingText="Approving…"><Check className="icon-sm" aria-hidden /> Approve voucher</SubmitButton>
       ) : (
         <ConfirmButton data-help="expense-reject" name="decision" value="reject" variant="secondary" className="text-danger" confirmVariant="danger" stacked pendingText="Rejecting…"
-          confirm="Reject this voucher? It will not be added to the project cost." confirmLabel="Yes, reject voucher">
+          confirm="Reject this voucher? It will not be added to any cost." confirmLabel="Yes, reject voucher">
           <X className="icon-sm" aria-hidden /> Reject voucher
         </ConfirmButton>
       )}
@@ -127,9 +137,10 @@ export default async function ExpenseDetailPage({ params, searchParams }: { para
         ]} />
       </SectionCard></div>
 
-      <div data-help="expense-charged-to"><SectionCard title="Charged to" icon={FolderKanban} count={allocs.length} flush={allocs.length > 0}
-        empty={allocs.length === 0 && "Office overhead. This voucher is not charged to any project."}>
-        <ResponsiveTable flush rows={allocs} columns={allocCols} rowKey={(a) => a.id} caption="Project allocations" />
+      <div data-help="expense-charged-to"><SectionCard title="Charged to" icon={FolderKanban} count={allocs.length} flush={!onlyOverhead}
+        description={e.status === "pending" ? "Counted in the cost once the voucher is approved." : e.status === "rejected" ? "Rejected, so it is not counted in any cost." : undefined}
+        empty={onlyOverhead && "Office / general overhead. This voucher is not charged to a project, order, AMC contract or service call."}>
+        <ResponsiveTable flush rows={allocs} columns={allocCols} rowKey={(a) => a.id} caption="Cost allocations" />
       </SectionCard></div>
 
       <SectionCard id="bill-photos" title="Bill photos" icon={Camera} count={files.length} dataHelp="expense-photos"
@@ -146,13 +157,13 @@ export default async function ExpenseDetailPage({ params, searchParams }: { para
           <h2 className="text-subheading text-ink">Edit voucher</h2>
           <VoucherForm
             action={saveExpense}
-            projects={projectList}
+            targets={targetList}
             categories={EXPENSE_CATEGORIES}
             maxDate={addDays(todayIST(), 1)}
             stickyFooter={false}
             initial={{
               id: e.id, date: e.date, category: e.category, amount: String(e.amount), paidTo: e.paidTo ?? "", billRef: e.billRef ?? "",
-              description: e.description ?? "", allocations: allocs.map((a) => ({ projectId: a.projectId, amount: Number(a.amount) })),
+              description: e.description ?? "", allocations: allocs.map((a) => ({ target: a.key, amount: a.amount })),
             }}
           />
         </section>

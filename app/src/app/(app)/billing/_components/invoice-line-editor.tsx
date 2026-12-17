@@ -28,7 +28,11 @@ export type InvDocType = "tax_invoice" | "bill_of_supply";
  * Invoice line editor with live GST totals. Posts JSON in hidden input "lines" and the bill type in "docType".
  * Without GST (bill of supply) hides the GST column and sends every line at 0%; switching back restores each line's rate.
  */
-export function InvoiceLineEditor({ items, initial, initialDocType = "tax_invoice" }: { items: InvPickItem[]; initial: InvEditorLine[]; initialDocType?: InvDocType }) {
+export function InvoiceLineEditor({ items, initial, initialDocType = "tax_invoice", lockDocType = false }: {
+  items: InvPickItem[]; initial: InvEditorLine[]; initialDocType?: InvDocType;
+  /** editing an issued bill: the type (and so the number series) cannot change */
+  lockDocType?: boolean;
+}) {
   const listId = useId();
   const [docType, setDocType] = useState<InvDocType>(initialDocType);
   const noGst = docType === "bill_of_supply";
@@ -52,6 +56,9 @@ export function InvoiceLineEditor({ items, initial, initialDocType = "tax_invoic
 
   return (
     <div className="space-y-3">
+      {lockDocType ? (
+        <p className="text-sm text-ink-soft"><input type="hidden" name="docType" value={docType} />{noGst ? "Bill of supply, no GST on any line." : "Tax invoice, GST added on each line."} The bill type cannot change after it is issued.</p>
+      ) : (
       <fieldset data-help="inv-doc-type" className="rounded-xl border border-line p-3">
         <legend className="px-1 text-sm font-semibold text-ink">Bill type</legend>
         <input type="hidden" name="docType" value={docType} />
@@ -68,6 +75,7 @@ export function InvoiceLineEditor({ items, initial, initialDocType = "tax_invoic
           ))}
         </div>
       </fieldset>
+      )}
       <datalist id={listId}>{items.map((i) => <option key={i.id} value={label(i)} />)}</datalist>
       <input type="hidden" name="lines" value={JSON.stringify(valid.map((l) => ({
         orderLineId: l.orderLineId, itemId: l.itemId, description: l.description.trim(), qty: l.qty, rate: l.rate || 0, gstRate: noGst ? 0 : l.gstRate,

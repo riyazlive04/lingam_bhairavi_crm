@@ -1,5 +1,6 @@
 import { fyBounds, isFyLabel, last12Months, type OrderSort } from "@/lib/reports";
-import { PROJECT_STATUSES, SYSTEMS } from "@/lib/constants";
+import { EXPENSE_CATEGORIES, PROJECT_STATUSES, SYSTEMS } from "@/lib/constants";
+import { COST_TARGET_KINDS, type CostTargetKind } from "@/lib/expense-targets";
 
 export const REPORT_TABS = {
   pnl: "Monthly P&L",
@@ -9,12 +10,17 @@ export const REPORT_TABS = {
   items: "Item margins",
   quoted: "Quoted vs actual",
   losses: "Lost business",
+  expenses: "Expenses by cost",
 } as const;
 export type ReportTab = keyof typeof REPORT_TABS;
 
 export type ReportSP = {
   tab?: string; fy?: string; q?: string; kind?: string; sort?: string; status?: string; system?: string; flagged?: string;
+  /** expenses tab: own date range (overrides the period), cost target kind and category */
+  from?: string; to?: string; target?: string; category?: string;
 };
+
+const ISO = /^\d{4}-\d{2}-\d{2}$/;
 
 const SORTS: OrderSort[] = ["margin_asc", "margin_desc", "profit_desc", "revenue_desc", "date_desc"];
 
@@ -36,10 +42,19 @@ export function parseReportParams(sp: ReportSP, today: string) {
     status: sp.status && (PROJECT_STATUSES as readonly string[]).includes(sp.status) ? sp.status : undefined,
     system: sp.system && sp.system in SYSTEMS ? sp.system : undefined,
     flagged: sp.flagged === "1",
+    from: sp.from && ISO.test(sp.from) ? sp.from : undefined,
+    to: sp.to && ISO.test(sp.to) ? sp.to : undefined,
+    target: (COST_TARGET_KINDS as readonly string[]).includes(sp.target ?? "") ? (sp.target as CostTargetKind) : undefined,
+    category: sp.category && sp.category in EXPENSE_CATEGORIES ? sp.category : undefined,
   };
 }
 export type ReportParams = ReturnType<typeof parseReportParams>;
 
 export function periodLabel(fy: string) {
   return fy === "last12" ? "Last 12 months" : fy === "all" ? "All time" : `FY ${fy} (Apr to Mar)`;
+}
+
+/** Expenses tab: the typed dates win over the period; either end may be open. */
+export function expenseRange(p: ReportParams): { from?: string; to?: string } {
+  return p.from || p.to ? { from: p.from, to: p.to } : { from: p.range?.from, to: p.range?.to };
 }

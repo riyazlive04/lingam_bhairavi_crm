@@ -6,8 +6,10 @@ import { Button, Field, Input, Select, Textarea, buttonClass, cx } from "@/compo
 import { FormFooter, FormSection } from "@/components/patterns";
 import { SubmitButton } from "@/components/submit-button";
 
-type ProjectOpt = { id: number; code: string; name: string };
-type Row = { key: number; projectId: string; amount: string };
+/** A cost target offered on the form (lib/expense-targets-server bookableTargets). */
+export type TargetOpt = { key: string; label: string };
+type Row = { key: number; label: string; amount: string };
+const OVERHEAD: TargetOpt = { key: "overhead", label: "Office / general overhead" };
 export type VoucherInitial = {
   id?: number;
   date: string;
@@ -16,7 +18,7 @@ export type VoucherInitial = {
   paidTo: string;
   billRef: string;
   description: string;
-  allocations: { projectId: number; amount: number }[];
+  allocations: { target: string; amount: number }[];
 };
 
 const r2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
@@ -24,12 +26,19 @@ const inr = (n: number) => new Intl.NumberFormat("en-IN", { style: "currency", c
 /** Phone-friendly controls: 44px tall, 16px text so iOS does not zoom in. */
 const big = "h-11 text-base sm:h-9.5 sm:text-sm";
 
-/** Mobile-first expense voucher with multi-project allocation (manual or equal split). */
+/**
+ * Mobile-first expense voucher. Each share goes to one cost target (project, supply order, AMC contract,
+ * service call) or to office overhead; type to search the list. Manual shares or an equal split.
+ */
 export function VoucherForm({
-  action, projects, categories, initial, maxDate, cancelHref, stickyFooter = true,
+  action, targets, categories, initial, maxDate, cancelHref, stickyFooter = true, presetTarget, note,
 }: {
   action: (fd: FormData) => Promise<void>;
-  projects: ProjectOpt[];
+  targets: TargetOpt[];
+  /** target the form was opened from (kept when the save fails) */
+  presetTarget?: string;
+  /** shown above the target rows, e.g. why an order's expense goes to its project */
+  note?: string;
   categories: Record<string, string>;
   initial: VoucherInitial;
   maxDate: string;
@@ -38,29 +47,33 @@ export function VoucherForm({
   stickyFooter?: boolean;
 }) {
   const [amount, setAmount] = useState(initial.amount);
+  const options = [...targets, OVERHEAD];
+  const keyOf = new Map(options.map((o) => [o.label, o.key]));
+  const labelOf = new Map(options.map((o) => [o.key, o.label]));
   const [rows, setRows] = useState<Row[]>(() =>
     initial.allocations.length
-      ? initial.allocations.map((a, i) => ({ key: i + 1, projectId: String(a.projectId), amount: a.amount ? String(a.amount) : "" }))
-      : [{ key: 1, projectId: "", amount: "" }],
+      ? initial.allocations.map((a, i) => ({ key: i + 1, label: labelOf.get(a.target) ?? "", amount: a.amount ? String(a.amount) : "" }))
+      : [{ key: 1, label: "", amount: "" }],
   );
   const [nextKey, setNextKey] = useState(rows.length + 1);
 
   const total = Number(amount) || 0;
-  const active = rows.filter((r) => r.projectId);
+  const active = rows.filter((r) => r.label.trim()).map((r) => ({ ...r, target: keyOf.get(r.label) ?? "" }));
+  const unknown = active.some((r) => !r.target);
   // a single project row with a blank amount takes the full voucher amount
   const effective = active.length === 1 && !active[0].amount ? [{ ...active[0], amount: String(total) }] : active;
   const allocated = r2(effective.reduce((s, r) => s + (Number(r.amount) || 0), 0));
   const diff = r2(total - allocated);
-  const dupes = new Set(active.map((r) => r.projectId)).size !== active.length;
+  const dupes = new Set(active.map((r) => r.target)).size !== active.length;
   const mismatch = active.length > 0 && Math.abs(diff) > 0.01;
-  const payload = JSON.stringify(effective.map((r) => ({ projectId: Number(r.projectId), amount: r2(Number(r.amount) || 0) })));
-  const blocked = mismatch || dupes || !total;
+  const payload = JSON.stringify(effective.map((r) => ({ target: r.target, amount: r2(Number(r.amount) || 0) })));
+  const blocked = mismatch || dupes || unknown || !total;
 
   const update = (key: number, patch: Partial<Row>) => setRows((rs) => rs.map((r) => (r.key === key ? { ...r, ...patch } : r)));
-  const addRow = () => { setRows((rs) => [...rs, { key: nextKey, projectId: "", amount: "" }]); setNextKey((k) => k + 1); };
-  const removeRow = (key: number) => setRows((rs) => (rs.length > 1 ? rs.filter((r) => r.key !== key) : [{ key: nextKey, projectId: "", amount: "" }]));
+  const addRow = () => { setRows((rs) => [...rs, { key: nextKey, label: "", amount: "" }]); setNextKey((k) => k + 1); };
+  const removeRow = (key: number) => setRows((rs) => (rs.length > 1 ? rs.filter((r) => r.key !== key) : [{ key: nextKey, label: "", amount: "" }]));
   const splitEqually = () => {
-    const sel = rows.filter((r) => r.projectId);
+    const sel = rows.filter((r) => r.label.trim());
     if (!sel.length || !total) return;
     const paise = Math.round(total * 100);
     const base = Math.floor(paise / sel.length);
@@ -74,18 +87,21 @@ export function VoucherForm({
     setRows((rs) => rs.map((r) => (amounts.has(r.key) ? { ...r, amount: amounts.get(r.key)! } : r)));
   };
 
-  const status = dupes
-    ? "The same project is selected twice."
+  const status = unknown
+    ? "Pick each cost target from the list as you type."
+    : dupes
+    ? "The same cost target is selected twice."
     : mismatch
       ? `Allocated ${inr(allocated)} of ${inr(total)}: ${diff > 0 ? `${inr(diff)} left to allocate` : `${inr(-diff)} too much`}.`
       : active.length > 0
-        ? `Allocated ${inr(allocated)} across ${active.length} project${active.length === 1 ? "" : "s"}.`
-        : total ? "Not charged to a project, so it counts as office overhead." : "Enter the amount to submit.";
+        ? `Allocated ${inr(allocated)} across ${active.length} cost target${active.length === 1 ? "" : "s"}.`
+        : total ? "Not charged to anything, so it counts as office overhead." : "Enter the amount to submit.";
 
   return (
     <form action={action} className="space-y-4">
       {initial.id && <input type="hidden" name="voucherId" value={initial.id} />}
       <input type="hidden" name="allocations" value={payload} />
+      {presetTarget && <input type="hidden" name="presetTarget" value={presetTarget} />}
 
       <FormSection title="Voucher" description="What was spent, when and on what.">
         <Field label="Amount (₹)" required className="sm:col-span-2">
@@ -115,31 +131,33 @@ export function VoucherForm({
         </Field>
       </FormSection>
 
-      <FormSection title="Charge to projects" columns={1}
-        description="Pick the project this expense is for. One trip for two sites? Add both and tap Split equally, or type each share. Leave it empty for office overhead.">
+      <FormSection title="Charge to" columns={1}
+        description="Type to find the project, order, AMC contract or service call this expense is for. One trip for two sites? Add both and tap Split equally, or type each share. Leave it empty for office overhead.">
+        {note && <p data-help="expense-target-note" className="rounded-lg bg-info-soft px-3 py-2 text-sm text-info">{note}</p>}
+        <datalist id="expense-targets">{options.map((o) => <option key={o.key} value={o.label} />)}</datalist>
         <ul className="space-y-3">
           {rows.map((r, i) => (
             <li key={r.key} className="grid grid-cols-[1fr_auto] gap-2 rounded-xl border border-line bg-surface-2 p-2 sm:grid-cols-[1fr_10rem_auto] sm:border-0 sm:bg-transparent sm:p-0">
-              <Select
-                aria-label={`Project ${i + 1}`}
-                data-help={i < 2 ? `expense-project-${i + 1}` : undefined}
-                value={r.projectId}
-                onChange={(e) => update(r.key, { projectId: e.target.value })}
-                className={cx("col-span-2 sm:col-span-1", big)}
-              >
-                <option value="">Select a project</option>
-                {projects.map((p) => <option key={p.id} value={p.id}>{p.code} · {p.name}</option>)}
-              </Select>
               <Input
-                aria-label={`Amount for project ${i + 1}`}
+                aria-label={`Cost target ${i + 1}`}
+                data-help={i < 2 ? `expense-project-${i + 1}` : undefined}
+                list="expense-targets"
+                value={r.label}
+                onChange={(e) => update(r.key, { label: e.target.value })}
+                placeholder="Search project, order, AMC or service call"
+                aria-invalid={r.label.trim() !== "" && !keyOf.has(r.label) ? true : undefined}
+                className={cx("col-span-2 sm:col-span-1", big, r.label.trim() !== "" && !keyOf.has(r.label) && "border-danger")}
+              />
+              <Input
+                aria-label={`Amount for cost target ${i + 1}`}
                 data-help={i < 2 ? `expense-project-amount-${i + 1}` : undefined}
                 type="number" min={0} step="0.01" inputMode="decimal"
-                placeholder={active.length === 1 && r.projectId ? String(total || "") : "0.00"}
+                placeholder={active.length === 1 && r.label.trim() ? String(total || "") : "0.00"}
                 value={r.amount}
                 onChange={(e) => update(r.key, { amount: e.target.value })}
                 className={cx("text-right tabular-nums", big)}
               />
-              <Button type="button" variant="ghost" onClick={() => removeRow(r.key)} aria-label={`Remove project row ${i + 1}`} className="h-11 w-11 px-0 sm:h-9.5 sm:w-9.5">
+              <Button type="button" variant="ghost" onClick={() => removeRow(r.key)} aria-label={`Remove row ${i + 1}`} className="h-11 w-11 px-0 sm:h-9.5 sm:w-9.5">
                 <Trash2 className="icon-sm" aria-hidden />
               </Button>
             </li>
@@ -147,7 +165,7 @@ export function VoucherForm({
         </ul>
         <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
           <Button data-help="expense-add-project" type="button" variant="secondary" onClick={addRow} disabled={rows.length >= 20} className="h-11 sm:h-8">
-            <Plus className="icon-sm" aria-hidden /> Add project
+            <Plus className="icon-sm" aria-hidden /> Add another
           </Button>
           <Button data-help="expense-split-equally" type="button" variant="secondary" onClick={splitEqually} disabled={active.length < 1 || !total} className="h-11 sm:h-8">
             <Split className="icon-sm" aria-hidden /> Split equally

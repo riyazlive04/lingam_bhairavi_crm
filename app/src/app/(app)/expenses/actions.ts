@@ -5,7 +5,9 @@ import { redirect } from "next/navigation";
 import { and, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { getDb, type DB } from "@/db";
-import { expenseAllocations, expenseFiles, expenses, projects } from "@/db/schema";
+import { expenseAllocations, expenseFiles, expenses } from "@/db/schema";
+import { newExpenseHref, parseTargetKey } from "@/lib/expense-targets";
+import { TargetError, resolveAllocations, type AllocationInput } from "@/lib/expense-targets-server";
 import { requireWrite } from "@/lib/auth";
 import { audit } from "@/lib/audit";
 import { EXPENSE_CATEGORIES } from "@/lib/constants";
@@ -19,7 +21,14 @@ import { addExpenseFile, deleteExpenseFile } from "./_lib/files";
 
 const CATEGORY_KEYS = Object.keys(EXPENSE_CATEGORIES) as [keyof typeof EXPENSE_CATEGORIES, ...(keyof typeof EXPENSE_CATEGORIES)[]];
 
-const Allocation = z.object({ projectId: z.coerce.number().int().positive(), amount: z.coerce.number().positive("Each project amount must be more than 0") });
+const Allocation = z.object({
+  target: z.string().transform((k, ctx) => {
+    const t = parseTargetKey(k);
+    if (!t) { ctx.addIssue({ code: "custom", message: "Pick what each share is for, or Office / general overhead" }); return z.NEVER; }
+    return t;
+  }),
+  amount: z.coerce.number().positive("Each share must be more than 0"),
+});
 
 const VoucherInput = z.object({
   id: zOptId,
@@ -36,25 +45,19 @@ function parseAllocations(raw: FormDataEntryValue | null) {
   try {
     data = raw ? JSON.parse(String(raw)) : [];
   } catch {
-    throw new UserError("Project allocation data is invalid");
+    throw new UserError("The cost allocation data is invalid");
   }
-  return z.array(Allocation).max(20, "Too many project rows").parse(data);
+  return z.array(Allocation).max(20, "Too many rows").parse(data);
 }
 
-/** Validate allocations against the voucher total (server-side source of truth). */
-async function checkAllocations(db: DB, total: number, allocs: { projectId: number; amount: number }[]) {
-  const ids = allocs.map((a) => a.projectId);
-  if (new Set(ids).size !== ids.length) throw new UserError("The same project is selected twice. Please merge the rows");
-  if (!allocs.length) return [];
-  const found = await db.select({ id: projects.id, status: projects.status }).from(projects).where(inArray(projects.id, ids));
-  if (found.length !== ids.length) throw new UserError("One of the selected projects no longer exists");
-  if (found.some((p) => p.status === "closed")) throw new UserError("Expenses cannot be booked to a closed project");
-  const rounded = allocs.map((a) => ({ projectId: a.projectId, amount: round2(a.amount) }));
-  const sum = round2(rounded.reduce((s, a) => s + a.amount, 0));
-  if (Math.abs(sum - round2(total)) > 0.01) {
-    throw new UserError(`Project amounts add up to ₹${sum.toFixed(2)} but the voucher total is ₹${round2(total).toFixed(2)}`);
+/** Validate allocations against the voucher total (server-side source of truth, see lib/expense-targets). */
+async function checkAllocations(db: DB, total: number, allocs: AllocationInput[]) {
+  try {
+    return await resolveAllocations(db, total, allocs);
+  } catch (e) {
+    if (e instanceof TargetError) throw new UserError(e.message);
+    throw e;
   }
-  return rounded;
 }
 
 export async function saveExpense(form: FormData) {
@@ -62,7 +65,8 @@ export async function saveExpense(form: FormData) {
   const db = await getDb();
   const rawId = Number(form.get("voucherId")) || 0;
   let target = "/expenses";
-  const back = rawId > 0 ? `/expenses/${rawId}` : "/expenses/new";
+  const preset = parseTargetKey(String(form.get("presetTarget") ?? ""));
+  const back = rawId > 0 ? `/expenses/${rawId}` : preset ? newExpenseHref(preset) : "/expenses/new";
   try {
     const d = VoucherInput.parse(Object.fromEntries(form));
     if (d.date > addDays(todayIST(), 1)) throw new UserError("Voucher date cannot be in the future");
@@ -103,8 +107,7 @@ export async function saveExpense(form: FormData) {
   } catch (e) {
     target = flashUrl(back, "err", errMsg(e));
   }
-  revalidatePath("/expenses");
-  revalidatePath("/projects");
+  revalidateCostPages();
   redirect(target);
 }
 
@@ -134,8 +137,7 @@ export async function reviewExpenses(form: FormData) {
   } catch (e) {
     target = flashUrl(safeBack, "err", errMsg(e));
   }
-  revalidatePath("/expenses");
-  revalidatePath("/projects");
+  revalidateCostPages();
   redirect(target);
 }
 
@@ -161,9 +163,13 @@ export async function deleteExpense(form: FormData) {
     const id = Number(form.get("id")) || 0;
     target = flashUrl(id > 0 ? `/expenses/${id}` : "/expenses", "err", errMsg(e));
   }
-  revalidatePath("/expenses");
-  revalidatePath("/projects");
+  revalidateCostPages();
   redirect(target);
+}
+
+/** Expenses show on projects, orders, AMC contracts, service calls and reports. */
+function revalidateCostPages() {
+  for (const p of ["/expenses", "/projects", "/orders", "/amc", "/service-calls", "/reports"]) revalidatePath(p, "layout");
 }
 
 // ---------------------------------------------------------------- bill photos

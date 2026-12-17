@@ -1,8 +1,10 @@
 import Link from "@/components/link";
-import { hrefIfReadable } from "@/lib/rbac";
+import { canWrite, hrefIfReadable } from "@/lib/rbac";
+import { newExpenseHref } from "@/lib/expense-targets";
+import { CostCard } from "../../expenses/_components/cost-card";
 import { notFound } from "next/navigation";
 import { and, asc, desc, eq, ne } from "drizzle-orm";
-import { Ban, CalendarClock, ClipboardCheck, FileText, Printer, Receipt, RefreshCw, UserCog, Wrench } from "lucide-react";
+import { Ban, CalendarClock, ClipboardCheck, FileText, Printer, Receipt, RefreshCw, UserCog, Wallet, Wrench } from "lucide-react";
 import { getDb } from "@/db";
 import { amcContracts, amcVisits, customers, projects, serviceCalls, users } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
@@ -186,6 +188,9 @@ export default async function ContractPage({ params, searchParams }: { params: P
       {canBill && nextPer && (
         <LinkButton variant="secondary" href={invoiceHrefFor(nextPer.index)} data-help="amc-create-invoice"><Receipt className="icon-sm" aria-hidden /> Create invoice</LinkButton>
       )}
+      {canWrite(user, "expenses") && c.status !== "cancelled" && (
+        <LinkButton variant="secondary" href={newExpenseHref({ kind: "amc", id: c.id })} data-help="amc-add-expense"><Wallet className="icon-sm" aria-hidden /> Add expense</LinkButton>
+      )}
     </>
   );
   const more = showManage && (
@@ -316,6 +321,7 @@ export default async function ContractPage({ params, searchParams }: { params: P
           {!acc.billing && <p className="mt-3 text-caption text-ink-soft">Accounts raises the invoice from Billing.</p>}
         </SectionCard>
       )}
+      {tab === "billing" && acc.money && <CostCard kind="amc" id={c.id} />}
 
       {tab === "manage" && showManage && (
         <>

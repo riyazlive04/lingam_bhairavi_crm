@@ -379,6 +379,9 @@ export const salesOrders = pgTable("sales_orders", {
   expectedDelivery: date("expected_delivery"),
   total: doublePrecision("total").default(0).notNull(),
   notes: text("notes"),
+  /** v8: the owner allowed one invoice before the goods are fully delivered (cleared when that invoice is issued) */
+  earlyInvoiceApprovedBy: integer("early_invoice_approved_by"),
+  earlyInvoiceApprovedAt: timestamp("early_invoice_approved_at", { withTimezone: true }),
   createdBy: integer("created_by"),
   createdAt: ts(),
 }, (t) => [uniqueIndex("so_number_uq").on(t.number)]);
@@ -615,13 +618,26 @@ export const expenseFiles = pgTable("expense_files", {
   createdAt: ts(),
 }, (t) => [index("expense_files_expense_idx").on(t.expenseId)]);
 
-/** An expense may be split across several projects (e.g. one trip covering 2 sites). */
+/**
+ * An expense may be split across several cost targets (e.g. one trip covering 2 sites).
+ * v8: each row has at most one target: a project, a supply order (an order without a project), an AMC contract or a
+ * service call. A row with none of them is office / general overhead. An order that belongs to a project is booked to
+ * that project (lib/expense-targets), so project costing and order P&L never count the same rupee twice.
+ */
 export const expenseAllocations = pgTable("expense_allocations", {
   id: serial("id").primaryKey(),
   expenseId: integer("expense_id").notNull(),
-  projectId: integer("project_id").notNull(),
+  projectId: integer("project_id"),
+  orderId: integer("order_id"),
+  amcContractId: integer("amc_contract_id"),
+  serviceCallId: integer("service_call_id"),
   amount: doublePrecision("amount").notNull(),
-});
+}, (t) => [
+  index("expense_alloc_expense_idx").on(t.expenseId),
+  index("expense_alloc_order_idx").on(t.orderId),
+  index("expense_alloc_amc_idx").on(t.amcContractId),
+  index("expense_alloc_call_idx").on(t.serviceCallId),
+]);
 
 // ---------------------------------------------------------------- billing
 export const salesInvoices = pgTable("sales_invoices", {

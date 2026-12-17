@@ -12,8 +12,11 @@ import {
 import { requireWrite } from "@/lib/auth";
 import { canWriteArea } from "@/lib/rbac";
 import { audit } from "@/lib/audit";
-import { closeOwnerApproval, invoiceCancelKey, notifyRequester, openOwnerApproval, ownerApprovalOpen } from "@/lib/owner-approvals";
+import { closeOwnerApproval, earlyInvoiceKey, invoiceCancelKey, invoiceEditKey, notifyRequester, openOwnerApproval, ownerApprovalOpen } from "@/lib/owner-approvals";
+import { orderInvoiceReadiness, pendingEarlyInvoiceRequest } from "@/lib/invoice-readiness-server";
 import { pendingCancelRequest } from "./_lib/cancel-request";
+import { InvoiceEditError, applyInvoiceEdit, currentProposal, invoiceEditBlockerFor, pendingEditRequest } from "./_lib/invoice-edit-server";
+import { priceInvoice, summariseInvoiceEdit, type InvoiceEditProposal } from "@/lib/invoice-edit";
 import { flushOutbox, queueEmail, smtpConfigured } from "@/lib/email";
 import { PAYMENT_MODES } from "@/lib/constants";
 import { addDays, fmtDate, round2, todayIST } from "@/lib/format";
@@ -31,7 +34,7 @@ import type { Tx } from "@/lib/orders";
 class UserError extends Error {}
 function errMsg(e: unknown): string {
   if (e instanceof z.ZodError) return e.issues[0]?.message ?? "Invalid input";
-  if (e instanceof UserError || e instanceof BillingError) return e.message;
+  if (e instanceof UserError || e instanceof BillingError || e instanceof InvoiceEditError) return e.message;
   console.error(e);
   return "Something went wrong. Please try again.";
 }
@@ -91,6 +94,7 @@ export async function createInvoice(form: FormData) {
 
     // v7: the invoice goes into the company of what it bills (order, project, AMC, service call), else the session's company
     const active = await getActiveCompany(user);
+    const st: { early: { delivered: number; ordered: number; approvedBy: number | null } | null } = { early: null };
     const res = await db.transaction(async (tx) => {
       let projectId = h.projectId ?? null;
       let parent: { company: string } | null = null;
@@ -101,6 +105,16 @@ export async function createInvoice(form: FormData) {
         if (o.status === "cancelled") throw new UserError("Order is cancelled");
         projectId = projectId ?? o.projectId;
         parent = o;
+        // v8 delivery challan before invoice: goods are billed once the order is fully delivered; earlier needs the owner
+        const rd = await orderInvoiceReadiness(tx, o.id);
+        if (rd && !rd.ready) {
+          if (user.role === "admin") {
+            if (form.get("earlyConfirmed") !== "1") throw new UserError(`${rd.message}. Confirm that you want to invoice early`);
+          } else if (!o.earlyInvoiceApprovedAt) {
+            throw new UserError(`${rd.message}. To bill earlier, send a request to the owner from the order page`);
+          }
+          st.early = { delivered: rd.delivered, ordered: rd.ordered, approvedBy: user.role === "admin" ? user.id : o.earlyInvoiceApprovedBy };
+        }
       }
       if (!parent && projectId) {
         const [pr] = await tx.select({ company: projects.company }).from(projects).where(eq(projects.id, projectId));
@@ -179,9 +193,11 @@ export async function createInvoice(form: FormData) {
       }
       if (h.serviceCallId) await tx.update(serviceCalls).set({ salesInvoiceId: inv.id }).where(eq(serviceCalls.id, h.serviceCallId));
       if (h.amcId) await refreshNextBillingDate(tx, h.amcId);
+      // an owner approval covers one early invoice
+      if (st.early && h.orderId) await tx.update(salesOrders).set({ earlyInvoiceApprovedBy: null, earlyInvoiceApprovedAt: null }).where(eq(salesOrders.id, h.orderId));
       return { id: inv.id, number, total, tallyDuplicateConfirmed: tallyDups.length ? tallyDups.map((d) => d.id) : undefined };
     });
-    await audit(db, user.id, "create", "sales_invoice", res.id, { number: res.number, docType: h.docType, total: res.total, orderId: h.orderId, lines: lines.length, amcId: h.amcId, amcPeriod: h.amcPeriod, serviceCallId: h.serviceCallId, tallyDuplicateConfirmed: res.tallyDuplicateConfirmed });
+    await audit(db, user.id, "create", "sales_invoice", res.id, { number: res.number, docType: h.docType, total: res.total, orderId: h.orderId, lines: lines.length, amcId: h.amcId, amcPeriod: h.amcPeriod, serviceCallId: h.serviceCallId, tallyDuplicateConfirmed: res.tallyDuplicateConfirmed, ...(st.early ? { earlyInvoice: st.early } : {}) });
     if (h.serviceCallId) revalidatePath(`/service-calls/${h.serviceCallId}`);
     if (h.amcId) revalidatePath(`/amc/${h.amcId}`);
     revalidatePath("/billing");
@@ -412,6 +428,211 @@ export async function rejectInvoiceCancel(form: FormData) {
     target = withMsg(`/billing/invoices/${invoiceId}`, "ok", "Cancellation not approved. The invoice stays as it is");
   } catch (e) {
     target = withMsg(invoiceId ? `/billing/invoices/${invoiceId}` : "/billing/invoices", "err", errMsg(e));
+  }
+  redirect(target);
+}
+
+// ---------------------------------------------------------------- edit invoice (v8: edit or delete needs the owner)
+// The owner (any admin) saves an edit straight away after a confirmation popup. Anyone else sends it as a request with a
+// reason; the owner sees before and after on the invoice page and approves (applied) or rejects with a note.
+// "Delete" is a cancellation (cancelInvoice): the number is kept and marked cancelled, so GST numbering has no gaps.
+
+const editHeader = z.object({
+  invoiceId: z.coerce.number().int().positive("Invalid invoice"),
+  invoiceDate: isoDate,
+  dueDate: isoDate,
+  notes: optText(4000),
+  reason: z.preprocess((v) => (typeof v === "string" ? v.trim() : ""), z.string().max(500)),
+});
+
+function revalidateEdited(invoiceId: number, res: { orderId: number | null; amcContractId: number | null }) {
+  revalidatePath("/billing", "layout");
+  revalidatePath(`/billing/invoices/${invoiceId}`);
+  if (res.orderId) revalidatePath(`/orders/${res.orderId}`);
+  if (res.amcContractId) revalidatePath(`/amc/${res.amcContractId}`);
+}
+
+export async function saveInvoiceEdit(form: FormData) {
+  const user = await requireWrite("billing", "invoices");
+  const invoiceId = Number(form.get("invoiceId"));
+  let target: string;
+  try {
+    const h = editHeader.parse(Object.fromEntries(form));
+    const lines = z.array(invLine).min(1, "Keep at least one line. To remove the whole invoice, cancel it").parse(JSON.parse(String(form.get("lines") ?? "[]")));
+    const proposal: InvoiceEditProposal = { invoiceDate: h.invoiceDate, dueDate: h.dueDate, notes: h.notes ?? null, lines };
+    if (h.dueDate < h.invoiceDate) throw new UserError("Due date cannot be before the invoice date");
+    const db = await getDb();
+    const before = await currentProposal(db, h.invoiceId);
+    if (!before) throw new UserError("Invoice not found");
+    const blocker = await invoiceEditBlockerFor(db, h.invoiceId);
+    if (blocker) throw new UserError(blocker);
+    const after = { ...proposal, total: priceInvoice(lines, before.docType === "bill_of_supply").total };
+    const changes = summariseInvoiceEdit(before, after);
+    if (!changes.length) throw new UserError("Nothing was changed");
+    if (user.role === "admin") {
+      const res = await db.transaction((tx) => applyInvoiceEdit(tx as Tx, h.invoiceId, proposal));
+      await audit(db, user.id, "update", "sales_invoice", h.invoiceId, { number: res.number, edited: true, reason: h.reason || null, changes, before, after: proposal });
+      await closeOwnerApproval(db, invoiceEditKey(h.invoiceId));
+      revalidateEdited(h.invoiceId, res);
+      target = withMsg(`/billing/invoices/${h.invoiceId}`, "ok", `Invoice ${res.number} updated`);
+    } else {
+      if (h.reason.length < 5) throw new UserError("Say why the invoice needs to change (at least a few words)");
+      if (await ownerApprovalOpen(db, invoiceEditKey(h.invoiceId))) throw new UserError("A change to this invoice is already waiting for the owner");
+      await audit(db, user.id, "edit_request", "sales_invoice", h.invoiceId, { number: before.number, reason: h.reason, proposal, changes });
+      await openOwnerApproval(db, invoiceEditKey(h.invoiceId), {
+        title: `Change invoice ${before.number}? Waiting for your approval`,
+        message: `${user.name} asked to change invoice ${before.number}. Reason: ${h.reason}. Changes: ${changes.join("; ")}`.slice(0, 2000),
+        link: `/billing/invoices/${h.invoiceId}`, entityType: "sales_invoice", entityId: h.invoiceId,
+      });
+      revalidatePath(`/billing/invoices/${h.invoiceId}`);
+      target = withMsg(`/billing/invoices/${h.invoiceId}`, "ok", "Change sent to the owner for approval");
+    }
+  } catch (e) {
+    target = withMsg(invoiceId ? `/billing/invoices/${invoiceId}/edit` : "/billing/invoices", "err", errMsg(e));
+  }
+  redirect(target);
+}
+
+/** Owner approves a waiting change: it is applied as requested (checked again against payments and quantities). */
+export async function approveInvoiceEdit(form: FormData) {
+  const invoiceId = Number(form.get("invoiceId"));
+  let target: string;
+  try {
+    const user = await requireBillingAdmin();
+    const db = await getDb();
+    const req = await pendingEditRequest(db, invoiceId);
+    if (!req) throw new UserError("There is no change waiting for this invoice");
+    const before = await currentProposal(db, invoiceId);
+    const res = await db.transaction((tx) => applyInvoiceEdit(tx as Tx, invoiceId, req.proposal));
+    await audit(db, user.id, "update", "sales_invoice", invoiceId, { number: res.number, edited: true, reason: req.reason, requestedBy: req.userId, approved: true, changes: req.changes, before, after: req.proposal });
+    await closeOwnerApproval(db, invoiceEditKey(invoiceId));
+    await notifyRequester(db, req.userId, invoiceEditKey(invoiceId), {
+      title: `Invoice ${res.number} changed`, message: `${user.name} approved your change.`,
+      link: `/billing/invoices/${invoiceId}`, entityType: "sales_invoice", entityId: invoiceId,
+    });
+    revalidateEdited(invoiceId, res);
+    target = withMsg(`/billing/invoices/${invoiceId}`, "ok", `Change approved. Invoice ${res.number} updated`);
+  } catch (e) {
+    target = withMsg(invoiceId ? `/billing/invoices/${invoiceId}` : "/billing/invoices", "err", errMsg(e));
+  }
+  redirect(target);
+}
+
+/** Owner rejects a waiting change; the invoice stays as it is. */
+export async function rejectInvoiceEdit(form: FormData) {
+  const invoiceId = Number(form.get("invoiceId"));
+  let target: string;
+  try {
+    const user = await requireBillingAdmin();
+    const db = await getDb();
+    const req = await pendingEditRequest(db, invoiceId);
+    if (!req) throw new UserError("There is no change waiting for this invoice");
+    const note = String(form.get("note") ?? "").trim().slice(0, 500);
+    const [inv] = await db.select({ number: salesInvoices.number }).from(salesInvoices).where(eq(salesInvoices.id, invoiceId));
+    await audit(db, user.id, "edit_rejected", "sales_invoice", invoiceId, { number: inv?.number, reason: req.reason, requestedBy: req.userId, note: note || null, changes: req.changes });
+    await closeOwnerApproval(db, invoiceEditKey(invoiceId));
+    await notifyRequester(db, req.userId, invoiceEditKey(invoiceId), {
+      title: `Invoice ${inv?.number ?? ""} not changed`, severity: "warning",
+      message: `${user.name} did not approve the change.${note ? ` ${note}` : ""}`,
+      link: `/billing/invoices/${invoiceId}`, entityType: "sales_invoice", entityId: invoiceId,
+    });
+    revalidatePath(`/billing/invoices/${invoiceId}`);
+    target = withMsg(`/billing/invoices/${invoiceId}`, "ok", "Change not approved. The invoice stays as it is");
+  } catch (e) {
+    target = withMsg(invoiceId ? `/billing/invoices/${invoiceId}` : "/billing/invoices", "err", errMsg(e));
+  }
+  redirect(target);
+}
+
+// ---------------------------------------------------------------- early invoice (v8, delivery challan before invoice)
+// An order is invoiced once its goods are fully delivered. Billing earlier needs the owner: an admin invoices after a
+// confirmation popup on the invoice form; anyone else sends this request, and once approved can issue one invoice.
+
+const earlySchema = z.object({
+  orderId: z.coerce.number().int().positive("Invalid order"),
+  reason: z.string().trim().min(5, "Say why the order should be invoiced before it is fully delivered").max(500),
+});
+
+export async function requestEarlyInvoice(form: FormData) {
+  const user = await requireWrite("billing", "invoices");
+  const orderId = Number(form.get("orderId"));
+  let target: string;
+  try {
+    const p = earlySchema.parse({ orderId: form.get("orderId"), reason: form.get("reason") });
+    const db = await getDb();
+    const [o] = await db.select({ number: salesOrders.number, status: salesOrders.status, approvedAt: salesOrders.earlyInvoiceApprovedAt }).from(salesOrders).where(eq(salesOrders.id, p.orderId));
+    if (!o) throw new UserError("Order not found");
+    if (o.status === "cancelled") throw new UserError("Order is cancelled");
+    const rd = await orderInvoiceReadiness(db, p.orderId);
+    if (rd?.ready) throw new UserError("This order is fully delivered, so it can be invoiced now without approval");
+    if (o.approvedAt) throw new UserError("The owner has already approved an early invoice for this order");
+    if (await ownerApprovalOpen(db, earlyInvoiceKey(p.orderId))) throw new UserError("A request is already waiting for the owner");
+    await audit(db, user.id, "early_invoice_request", "sales_order", p.orderId, { number: o.number, reason: p.reason, delivered: rd?.delivered, ordered: rd?.ordered });
+    await openOwnerApproval(db, earlyInvoiceKey(p.orderId), {
+      title: `Invoice order ${o.number} early? Waiting for your approval`,
+      message: `${user.name} asked to invoice order ${o.number} before it is fully delivered (${rd?.delivered ?? 0} of ${rd?.ordered ?? 0} delivered). Reason: ${p.reason}`,
+      link: `/orders/${p.orderId}`, entityType: "sales_order", entityId: p.orderId,
+    });
+    revalidatePath(`/orders/${p.orderId}`);
+    target = withMsg(`/orders/${p.orderId}`, "ok", "Request sent to the owner. You can invoice once it is approved");
+  } catch (e) {
+    target = withMsg(orderId ? `/orders/${orderId}` : "/orders", "err", errMsg(e));
+  }
+  redirect(target);
+}
+
+async function requireOwner() {
+  const user = await requireWrite("billing", "invoices");
+  if (user.role !== "admin") throw new UserError("Only the owner or an admin can decide this request");
+  return user;
+}
+
+/** Owner approves a waiting early-invoice request: the requester may issue one invoice before full delivery. */
+export async function approveEarlyInvoice(form: FormData) {
+  const orderId = Number(form.get("orderId"));
+  let target: string;
+  try {
+    const user = await requireOwner();
+    const db = await getDb();
+    const req = await pendingEarlyInvoiceRequest(db, orderId);
+    if (!req) throw new UserError("There is no early invoice request waiting for this order");
+    const [o] = await db.update(salesOrders).set({ earlyInvoiceApprovedBy: user.id, earlyInvoiceApprovedAt: new Date() }).where(eq(salesOrders.id, orderId)).returning({ number: salesOrders.number });
+    await audit(db, user.id, "early_invoice_approved", "sales_order", orderId, { number: o?.number, reason: req.reason, requestedBy: req.userId });
+    await closeOwnerApproval(db, earlyInvoiceKey(orderId));
+    await notifyRequester(db, req.userId, earlyInvoiceKey(orderId), {
+      title: `Early invoice for ${o?.number ?? "the order"} approved`, message: `${user.name} approved it. You can now issue one invoice for this order.`,
+      link: `/billing/invoices/new?orderId=${orderId}`, entityType: "sales_order", entityId: orderId,
+    });
+    revalidatePath(`/orders/${orderId}`);
+    target = withMsg(`/orders/${orderId}`, "ok", "Early invoice approved");
+  } catch (e) {
+    target = withMsg(orderId ? `/orders/${orderId}` : "/orders", "err", errMsg(e));
+  }
+  redirect(target);
+}
+
+/** Owner rejects a waiting early-invoice request; the order waits for full delivery. */
+export async function rejectEarlyInvoice(form: FormData) {
+  const orderId = Number(form.get("orderId"));
+  let target: string;
+  try {
+    const user = await requireOwner();
+    const db = await getDb();
+    const req = await pendingEarlyInvoiceRequest(db, orderId);
+    if (!req) throw new UserError("There is no early invoice request waiting for this order");
+    const note = String(form.get("note") ?? "").trim().slice(0, 500);
+    const [o] = await db.select({ number: salesOrders.number }).from(salesOrders).where(eq(salesOrders.id, orderId));
+    await audit(db, user.id, "early_invoice_rejected", "sales_order", orderId, { number: o?.number, reason: req.reason, requestedBy: req.userId, note: note || null });
+    await closeOwnerApproval(db, earlyInvoiceKey(orderId));
+    await notifyRequester(db, req.userId, earlyInvoiceKey(orderId), {
+      title: `Early invoice for ${o?.number ?? "the order"} not approved`, severity: "warning",
+      message: `${user.name} did not approve it, so the invoice waits until the order is fully delivered.${note ? ` ${note}` : ""}`,
+      link: `/orders/${orderId}`, entityType: "sales_order", entityId: orderId,
+    });
+    revalidatePath(`/orders/${orderId}`);
+    target = withMsg(`/orders/${orderId}`, "ok", "Request not approved. The invoice waits for full delivery");
+  } catch (e) {
+    target = withMsg(orderId ? `/orders/${orderId}` : "/orders", "err", errMsg(e));
   }
   redirect(target);
 }

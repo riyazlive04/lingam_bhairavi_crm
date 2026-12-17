@@ -15,6 +15,10 @@ export const quoteApprovalKey = (quotationId: number) => `approve:quote:${quotat
 /** One open "update this quotation" alert per person when the owner requests changes. */
 export const quoteChangesKey = (quotationId: number, userId: number) => `changes:quote:${quotationId}:${userId}`;
 export const invoiceCancelKey = (invoiceId: number) => `approve:invoice-cancel:${invoiceId}`;
+/** v8: invoice an order before all its goods are delivered (part delivery or in advance) */
+export const earlyInvoiceKey = (orderId: number) => `approve:invoice-early:${orderId}`;
+/** v8: change an issued invoice (lines, rates, dates, notes) */
+export const invoiceEditKey = (invoiceId: number) => `approve:invoice-edit:${invoiceId}`;
 
 type Content = { title: string; message: string; link: string; entityType: string; entityId: number };
 

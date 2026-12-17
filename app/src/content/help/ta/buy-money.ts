@@ -3,6 +3,10 @@ import type { HelpTranslations } from "../i18n";
 /** Tamil help text for screens/buy-money.ts (same routes and topic ids). Maintainer: Sirah Digital. */
 export const taBuyMoney: HelpTranslations = {
   "screens": {
+    "/billing/invoices/[id]/edit": {
+      "title": "Edit invoice",
+      "intro": "Issue ஆன Invoice-ன் Lines, Rates, தேதிகள் அல்லது Notes-ஐ மாற்றுங்கள். மாற்றத்தை Owner Approve செய்வார்."
+    },
     "/purchase-orders": {
       "title": "Purchase orders",
       "intro": "Vendor-களுக்கு நீங்கள் போடும் Order-கள், பெரும்பாலும் ஒரு Customer order-க்காக. இன்னும் வர வேண்டியது எது, தாமதமானது எது என்று இங்கே பார்க்கலாம்."
@@ -137,6 +141,47 @@ export const taBuyMoney: HelpTranslations = {
     }
   },
   "topics": {
+    "invoices-early-request": {
+      "title": "முழு Delivery-க்கு முன் Invoice போட Owner-இடம் கேட்பது",
+      "summary": "Order-ன் ஒரு பகுதி இன்னும் Delivery ஆகவில்லை என்றால், இப்போது Bill போடலாமா என்று Owner முடிவு செய்வார்.",
+      "steps": [
+        "எவ்வளவு Delivery ஆனது, மீதி எவ்வளவு என்று பக்கம் காட்டும்.",
+        "இப்போதே ஏன் Bill போட வேண்டும் என்று டைப் செய்யுங்கள்.",
+        "“Ask the owner” கிளிக் செய்யுங்கள். அவர் முடிவு செய்ததும் Bell-ல் குறிப்பு வரும்."
+      ]
+    },
+    "invoices-edit": {
+      "title": "Invoice-ஐ Edit, Cancel அல்லது Delete செய்வது",
+      "summary": "Issue ஆன Invoice-ல் மாற்றம் செய்ய Owner-ன் Approval தேவை.",
+      "steps": [
+        "“Ask to edit” கிளிக் செய்யுங்கள் (Owner-க்கு “Edit invoice” தெரியும்).",
+        "காத்திருக்கும் மாற்றம் முன்பும் பின்பும் இங்கே தெரியும். Owner Approve செய்வார் அல்லது அப்படியே வைப்பார்.",
+        "“Cancel or delete” Invoice-ஐ Cancelled என்று குறிக்கும். GST எண்களில் இடைவெளி வரக்கூடாது என்பதால் அதன் Number அப்படியே இருக்கும்."
+      ],
+      "tips": [
+        "Payment, Advance அல்லது Credit note சேர்ந்த Invoice-ஐ Edit செய்ய முடியாது. அதற்கு பதில் Credit note போடுங்கள்.",
+        "Tally-ல் இருந்து வந்த Invoice-களை Tally-லேயே சரி செய்யுங்கள்."
+      ]
+    },
+    "invoices-edit-save": {
+      "title": "Issue ஆன Invoice-ஐ மாற்றுவது",
+      "summary": "Rate, Quantity, தேதி அல்லது Note-ஐ சரி செய்து Approval-க்கு அனுப்புங்கள்.",
+      "steps": [
+        "தேதிகள், Notes மற்றும் Lines-ஐ மாற்றுங்கள்.",
+        "ஏன் மாற்ற வேண்டும் என்று டைப் செய்யுங்கள்.",
+        "“Send to the owner” கிளிக் செய்யுங்கள். Owner உறுதிப்படுத்தியதும் உடனே Save ஆகும்."
+      ]
+    },
+    "reports-expenses": {
+      "title": "Project, Order, AMC அல்லது Service call வாரியாக செலவுகள்",
+      "summary": "Approve ஆன மற்றும் காத்திருக்கும் Voucher-கள், எதற்கு சேர்க்கப்பட்டன மற்றும் Category வாரியாக.",
+      "steps": [
+        "“Expenses by cost” திறங்கள்.",
+        "ஒரு காலத்தை தேர்வு செய்யுங்கள் அல்லது தேதிகளை டைப் செய்யுங்கள்.",
+        "எதை பார்க்க வேண்டும் என்று தேர்வு செய்யுங்கள்: Projects, Orders, AMC, Service calls அல்லது Overhead.",
+        "Pending தொகைகள் காட்டப்படும், ஆனால் கணக்கில் சேராது. அதே பட்டியலுக்கு “Download Excel”."
+      ]
+    },
     "purchase-orders-list-overdue": {
       "title": "தாமதமான Vendor delivery-களை கண்டுபிடிக்க",
       "summary": "எந்த PO-கள் Expected date தாண்டிவிட்டன, எவ்வளவு வந்து சேர்ந்தது என்று பாருங்கள்.",

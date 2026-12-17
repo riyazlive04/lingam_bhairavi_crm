@@ -11,7 +11,10 @@ import {
 import { quotedVsActual } from "@/lib/estimate-data";
 import { lossReport } from "@/lib/loss-report";
 import { LOST_CATEGORY_LABEL } from "@/lib/lost-reasons";
-import { REPORT_TABS, parseReportParams, periodLabel, type ReportSP } from "../_lib/params";
+import { REPORT_TABS, expenseRange, parseReportParams, periodLabel, type ReportSP } from "../_lib/params";
+import { expensesByTarget } from "@/lib/expense-targets-server";
+import { COST_TARGET_LABEL } from "@/lib/expense-targets";
+import { EXPENSE_CATEGORIES } from "@/lib/constants";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -80,8 +83,10 @@ export async function GET(req: Request) {
       { header: "Invoiced", fmt: "inr", width: 15 }, { header: "Credit notes", fmt: "inr", width: 14 }, { header: "Revenue", fmt: "inr", width: 15 },
       { header: "Delivery cost", fmt: "inr", width: 15 }, { header: "Returned cost", fmt: "inr", width: 14 }, { header: "Cost", fmt: "inr", width: 15 },
       { header: "Gross profit", fmt: "inr", width: 15 }, { header: "Margin %", fmt: "pct" }, { header: "Delivered %", fmt: "pct" }, { header: "Lines without cost" },
+      { header: "Expenses (approved)", fmt: "inr", width: 18 }, { header: "Expenses pending", fmt: "inr", width: 16 }, { header: "Profit after expenses", fmt: "inr", width: 18 },
     ], rows.map((r) => [r.number, r.orderDate, r.customerPoNumber, r.customerName, r.supplyOnly ? "Supply" : "Project", r.projectCode, r.status, r.orderValue,
-      r.invoiced, r.creditNotes, r.revenue, r.deliveryCost, r.returnedCost, r.cost, r.grossProfit, r.revenue ? r.marginPct : null, r.deliveredPct, r.linesWithoutCost]));
+      r.invoiced, r.creditNotes, r.revenue, r.deliveryCost, r.returnedCost, r.cost, r.grossProfit, r.revenue ? r.marginPct : null, r.deliveredPct, r.linesWithoutCost,
+      r.expenses, r.pendingExpenses, r.netProfit]));
   } else if (p.tab === "projects") {
     const rows = await projectProfitability(db, { status: p.status, company });
     sheet("Project profit", "Project profitability", [
@@ -109,6 +114,16 @@ export async function GET(req: Request) {
     ], rows.map((r) => [r.number, r.customerName, r.projectName, r.estimate.quoted, r.estimate.totalCost, r.estimate.marginPct,
       r.actual ? (r.actual.kind === "project" ? "Project" : "Sales order") : "", r.actual?.status ?? "", r.actual?.value ?? null, r.actual?.cost ?? null,
       r.actual?.hasActual ? r.actual.marginPct : null, r.gapPts]));
+  } else if (p.tab === "expenses") {
+    const r = expenseRange(p);
+    const rows = await expensesByTarget(db, { ...r, company, kind: p.target, category: p.category });
+    const label = r.from || r.to ? `${r.from ?? "start"} to ${r.to ?? today}` : periodLabel(p.fy);
+    const tot = rows.reduce((a, x) => ({ approved: a.approved + x.approved, pending: a.pending + x.pending, vouchers: a.vouchers + x.vouchers }), { approved: 0, pending: 0, vouchers: 0 });
+    sheet("Expenses by cost", `Expenses by cost target and category, ${label}`, [
+      { header: "Charged to", width: 44 }, { header: "Type", width: 22 }, { header: "Category", width: 20 }, { header: "Vouchers" },
+      { header: "Approved", fmt: "inr", width: 16 }, { header: "Pending approval", fmt: "inr", width: 16 },
+    ], rows.map((x) => [x.label, COST_TARGET_LABEL[x.kind], EXPENSE_CATEGORIES[x.category as keyof typeof EXPENSE_CATEGORIES] ?? x.category, x.vouchers, x.approved, x.pending]),
+    ["Total", "", "", tot.vouchers, tot.approved, tot.pending]);
   } else if (p.tab === "losses") {
     const { rows, summary } = await lossReport(db, p.range);
     sheet("Lost business", `Lost quotations and leads, ${periodLabel(p.fy)}`, [

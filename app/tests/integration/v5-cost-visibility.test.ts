@@ -63,7 +63,15 @@ describe("migration 0008_v5_pricing_controls", () => {
       expect(m).toBeTruthy();
       expect(m.sql).not.toMatch(/\bDROP\b|\bRENAME\b|ALTER COLUMN/i);
     }
-    expect(MIGRATIONS[MIGRATIONS.length - 1].name).toBe("0018_v7_companies_password_expiry.sql");
+  });
+  it("0021_v8_challan_expense_targets only adds, apart from letting an expense allocation have no project", () => {
+    const m = MIGRATIONS.find((x) => x.name === "0021_v8_challan_expense_targets.sql")!;
+    expect(m).toBeTruthy();
+    // the only relaxing change allowed: project_id may now be empty (an order, AMC, service call or overhead row)
+    const relaxed = 'ALTER TABLE "expense_allocations" ALTER COLUMN "project_id" DROP NOT NULL;';
+    expect(m.sql).toContain(relaxed);
+    expect(m.sql.replace(relaxed, "")).not.toMatch(/\bDROP\b|\bRENAME\b|ALTER COLUMN/i);
+    expect(MIGRATIONS[MIGRATIONS.length - 1].name).toBe("0021_v8_challan_expense_targets.sql");
   });
 });
 

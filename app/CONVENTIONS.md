@@ -59,6 +59,11 @@ If you need a shared helper that doesn't exist yet, create it inside **your** mo
 25. **NBC recommendations** come only from rows in `nbc_rules`. Anything the table does not decide goes to "Owner review". Never hard-code code requirements.
 26. **Tally** sync is idempotent through `tally_links` (hash for pushes, Tally GUID for pulled receipts). See docs/TALLY_INTEGRATION.md.
 
+### Version 8 rules (meeting 17 Dec 2026)
+27. **Delivery challan before invoice.** An order's goods are invoiced once the order is fully delivered: every non-cancelled line with an item has net delivered (delivered less returned) at least its ordered qty. Lines without an item (erection, labour, service, AMC, transport) never wait for a challan and are billed with the goods; an order with only such lines is always ready; a closed order is ready. Invoicing earlier needs the owner: an admin after a confirmation popup (`earlyConfirmed`), anyone else with an approval request (`requestEarlyInvoice`, owner alert `approve:invoice-early:<orderId>`); an approval sets `sales_orders.earlyInvoiceApprovedAt` and covers one invoice (`src/lib/invoice-readiness.ts`).
+28. **Invoice edit or delete needs the owner.** Admins edit after a popup; others send a change request (audit `edit_request` with the proposal, owner alert `approve:invoice-edit:<id>`) that the owner approves (applied in one transaction: lines, order invoiced qty, sale price history, totals) or rejects. Not allowed once a payment, advance or credit note is applied, or for invoices pulled from Tally. Delete is a cancellation: the number stays (no gaps in GST numbering) (`src/lib/invoice-edit.ts`).
+29. **Expense cost targets.** Each `expense_allocations` row has at most one of projectId, orderId (supply order only), amcContractId, serviceCallId; none = office overhead. An order inside a project is booked to the project, so project costing (rule 5) and order P&L never count the same voucher twice. Order P&L, AMC contract and service call profit subtract approved vouchers; pending ones are shown, not counted. AMC profit also includes vouchers on its service calls (`src/lib/expense-targets.ts`).
+
 ## Commands
 - Type-check: `npx tsc --noEmit -p .` (ignore errors in files you don't own, since other developers may be working on them at the same time).
 - Lint: `npx eslint <your files>`.

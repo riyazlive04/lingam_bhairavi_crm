@@ -26,8 +26,16 @@ export async function OrderPnlCard({ orderId }: { orderId: number }) {
         { label: "Cost of goods", value: money(r.cost), hint: r.returnedCost > 0 ? `After ${money(r.returnedCost)} returned to stock` : undefined },
         { label: "Gross profit", value: <span className={cx("font-semibold", loss ? "text-danger" : "text-success")}>{money(r.grossProfit)}</span> },
         { label: "Margin", value: <span className={cx("font-semibold", loss && "text-danger")}>{r.revenue ? pct(r.marginPct) : "-"}</span>, hint: `${pct(r.deliveredPct, 0)} delivered` },
+        ...(r.supplyOnly ? [
+          { label: "Expenses", value: money(r.expenses), hint: r.pendingExpenses > 0 ? `${money(r.pendingExpenses)} more waiting for approval, not counted yet` : "Approved vouchers booked to this order" },
+          { label: "Profit after expenses", value: <span data-help="order-net-profit" className={cx("font-semibold", r.netProfit < 0 ? "text-danger" : "text-success")}>{money(r.netProfit)}</span>,
+            hint: r.revenue ? `${pct(r.netMarginPct)} of revenue` : undefined },
+        ] : []),
       ]} />
-      <p className="mt-3 text-caption text-ink-soft">Revenue is invoiced value before GST less credit notes. Cost is what the delivered goods cost us on the day they went out.</p>
+      <p className="mt-3 text-caption text-ink-soft">
+        Revenue is invoiced value before GST less credit notes. Cost is what the delivered goods cost us on the day they went out.
+        {r.supplyOnly ? " Expenses are approved vouchers charged to this order." : " Expense vouchers for this order go on the project's cost, so they show in the project costing, not here."}
+      </p>
       {r.linesWithoutCost > 0 && (
         <Callout tone="warning" className="mt-3" title={`${r.linesWithoutCost} delivered line${r.linesWithoutCost === 1 ? " has" : "s have"} no cost recorded`}>
           The real profit is lower than shown. Add a purchase rate for those items.

@@ -6,7 +6,7 @@ import { getDb } from "@/db";
 import { requireUser } from "@/lib/auth";
 import { canRead, canReadArea, canSeeBuyingCost, hrefIfReadable } from "@/lib/rbac";
 import { searchString } from "@/lib/url";
-import { PROJECT_STATUSES, SYSTEMS } from "@/lib/constants";
+import { EXPENSE_CATEGORIES, PROJECT_STATUSES, SYSTEMS } from "@/lib/constants";
 import { fmtDate, money0, moneyShort, pct, qty, todayIST } from "@/lib/format";
 import {
   customerProfitability, financialYearOptions, itemMargins, monthLabel, monthlyPnl, orderProfitability, projectProfitability,
@@ -15,12 +15,14 @@ import {
 import { quotedVsActual, type QuotedVsActualRow } from "@/lib/estimate-data";
 import { lossReport, type LossRow, type LossSummary } from "@/lib/loss-report";
 import { LOST_CATEGORY_LABEL } from "@/lib/lost-reasons";
-import { EmptyState, Flash, LinkButton, Select, buttonClass, cx } from "@/components/ui";
+import { EmptyState, Flash, Input, LinkButton, Select, buttonClass, cx } from "@/components/ui";
 import {
   BarChart, Callout, ListEmpty, ListFilters, ListPage, Metric, MetricStrip, ProgressBar, ResponsiveTable, SectionCard, StatusPill, Tabs, statusLabel,
   type Column,
 } from "@/components/patterns";
-import { REPORT_TABS, parseReportParams, periodLabel, type ReportParams, type ReportSP, type ReportTab } from "./_lib/params";
+import { REPORT_TABS, expenseRange, parseReportParams, periodLabel, type ReportParams, type ReportSP, type ReportTab } from "./_lib/params";
+import { expensesByTarget, type ExpenseByTargetRow } from "@/lib/expense-targets-server";
+import { COST_TARGET_KINDS, COST_TARGET_LABEL, targetHref } from "@/lib/expense-targets";
 import { AutoSubmitForm } from "@/components/auto-submit-form";
 
 export const dynamic = "force-dynamic";
@@ -54,7 +56,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
 
   const db = await getDb();
   const company = await getActiveCompany(user); // v7: reports are per company
-  const exportHref = `/reports/export?${searchString({ tab: p.tab, fy: p.fy, q: p.q, kind: p.kind, sort: p.sort, status: p.status, system: p.system, flagged: p.flagged })}`;
+  const exportHref = `/reports/export?${searchString({ tab: p.tab, fy: p.fy, q: p.q, kind: p.kind, sort: p.sort, status: p.status, system: p.system, flagged: p.flagged, from: p.from, to: p.to, target: p.target, category: p.category })}`;
 
   /** Summary cards link out only where this user can read the target. */
   const to: LinkTo = (href) => hrefIfReadable(user, href);
@@ -64,6 +66,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   else if (p.tab === "projects") view = projectsView(await projectProfitability(db, { status: p.status, company }), p, to);
   else if (p.tab === "customers") view = customersView(await customerProfitability(db, { q: p.q, company }), p, canRead(user, "customers"));
   else if (p.tab === "quoted") view = quotedView(await quotedVsActual(db, { q: p.q, company }), p, canRead(user, "quotations"), to);
+  else if (p.tab === "expenses") view = expensesView(await expensesByTarget(db, { ...expenseRange(p), company, kind: p.target, category: p.category }), p, today, to);
   else if (p.tab === "losses") view = lossesView(await lossReport(db, p.range), p, today, canRead(user, "quotations"), canRead(user, "leads"), to);
   else view = itemsView(await itemMargins(db, { q: p.q, system: p.system, today, onlyFlagged: p.flagged }), p);
 
@@ -214,6 +217,10 @@ function ordersView(rows: OrderPnl[], p: ReportParams, today: string, canOrders:
       cell: (r) => <span className={cx("font-medium", r.grossProfit < 0 ? "text-danger" : "text-ink")}>{money0(r.grossProfit)}</span> },
     { key: "margin", header: <span data-help="reports-orders-margin">Margin</span>, label: "Margin", align: "right", nowrap: true,
       cell: (r) => <span className={marginTone(r.marginPct, r.revenue !== 0)}>{r.revenue ? pct(r.marginPct) : "Not billed"}</span> },
+    { key: "expenses", header: "Expenses", align: "right", nowrap: true, priority: 3,
+      cell: (r) => r.supplyOnly ? <>{money0(r.expenses)}{r.pendingExpenses > 0 && <div className="text-caption font-normal text-warning">{money0(r.pendingExpenses)} pending</div>}</> : <span className="text-caption text-ink-faint">On project</span> },
+    { key: "net", header: "After expenses", align: "right", nowrap: true, priority: 3,
+      cell: (r) => <span className={cx(r.netProfit < 0 ? "text-danger" : "text-ink")}>{money0(r.netProfit)}</span> },
     { key: "delivered", header: "Delivered", cell: (r) => <ProgressBar value={r.deliveredPct} label="Delivered" /> },
   ];
   return {
@@ -249,6 +256,59 @@ function ordersView(rows: OrderPnl[], p: ReportParams, today: string, canOrders:
       <>
         <div data-help="reports-orders-table"><ResponsiveTable tall rows={rows} columns={cols} rowKey={(r) => r.orderId} caption="Order profit" /></div>
         <Footnote>Revenue is invoiced value before GST less posted credit notes. Cost is each delivered line at the cost on the day it went out, less goods returned to stock.</Footnote>
+      </>
+    ),
+  };
+}
+
+// ------------------------------------------------------------------------------------------------ expenses by cost target (v8)
+function expensesView(rows: ExpenseByTargetRow[], p: ReportParams, today: string, to: LinkTo): TabView {
+  const t = rows.reduce((a, r) => ({ approved: a.approved + r.approved, pending: a.pending + r.pending, overhead: a.overhead + (r.kind === "overhead" ? r.approved : 0) }), { approved: 0, pending: 0, overhead: 0 });
+  const range = expenseRange(p);
+  const label = p.from || p.to ? `${p.from ? fmtDate(p.from) : "Start"} to ${p.to ? fmtDate(p.to) : "today"}` : periodLabel(p.fy);
+  const active = [p.fy !== "all" ? p.fy : undefined, p.from, p.to, p.target, p.category].filter(Boolean).length;
+  const cols: Column<ExpenseByTargetRow>[] = [
+    { key: "target", header: "Charged to", card: "title", className: "max-w-72 whitespace-normal",
+      cell: (r) => {
+        const href = r.kind !== "overhead" && r.targetId ? to(targetHref({ kind: r.kind, id: r.targetId }) ?? "") : undefined;
+        return <>{href ? <Link href={href} className={linkCls}>{r.label}</Link> : <span className="font-medium">{r.label}</span>}<div className="text-caption font-normal text-ink-soft">{COST_TARGET_LABEL[r.kind]}</div></>;
+      } },
+    { key: "category", header: "Category", card: "subtitle", cell: (r) => EXPENSE_CATEGORIES[r.category as keyof typeof EXPENSE_CATEGORIES] ?? r.category },
+    { key: "vouchers", header: "Vouchers", align: "right", priority: 3, cell: (r) => qty(r.vouchers) },
+    { key: "approved", header: "Approved", align: "right", card: "amount", nowrap: true, cell: (r) => money0(r.approved) },
+    { key: "pending", header: "Pending", align: "right", nowrap: true, cell: (r) => <span className={cx(r.pending ? "text-warning" : "text-ink-faint")}>{money0(r.pending)}</span> },
+  ];
+  return {
+    stats: (
+      <MetricStrip>
+        <Metric href={to(`/expenses?status=approved&month=all`)} label="Approved expenses" value={moneyShort(t.approved)} hint={label} />
+        <Metric href={to(`/expenses?status=pending&month=all`)} label="Waiting for approval" value={moneyShort(t.pending)} hint="Shown, not counted in any cost yet" tone={t.pending ? "warn" : "good"} />
+        <Metric label="Charged to jobs" value={moneyShort(t.approved - t.overhead)} hint="Projects, orders, AMC and service calls" />
+        <Metric label="Office / general overhead" value={moneyShort(t.overhead)} hint="Approved, not charged to a job" />
+      </MetricStrip>
+    ),
+    filters: (
+      <ListFilters searchName={false} hidden={{ tab: "expenses" }} clearHref={clearHref("expenses")} activeCount={active}>
+        <PeriodSelect p={p} today={today} all />
+        <Input type="date" name="from" defaultValue={p.from ?? ""} aria-label="From date" data-help="reports-expenses-from" />
+        <Input type="date" name="to" defaultValue={p.to ?? ""} aria-label="To date" />
+        <Select name="target" defaultValue={p.target ?? ""} aria-label="Charged to" data-help="reports-expenses-target">
+          <option value="">Everything</option>
+          {COST_TARGET_KINDS.map((k) => <option key={k} value={k}>{COST_TARGET_LABEL[k]}</option>)}
+        </Select>
+        <Select name="category" defaultValue={p.category ?? ""} aria-label="Category">
+          <option value="">All categories</option>
+          {Object.entries(EXPENSE_CATEGORIES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+        </Select>
+      </ListFilters>
+    ),
+    isEmpty: rows.length === 0,
+    empty: <ListEmpty filtered={active > 0} noun="expenses" clearHref={clearHref("expenses")}>Approved and pending expense vouchers show here by what they were charged to.</ListEmpty>,
+    summary: `${rows.length} row${rows.length === 1 ? "" : "s"}${range.from || range.to ? ` · ${label}` : ""}`,
+    content: (
+      <>
+        <div data-help="reports-expenses-table"><ResponsiveTable tall rows={rows} columns={cols} rowKey={(r) => `${r.kind}:${r.targetId ?? 0}:${r.category}`} caption="Expenses by cost target" /></div>
+        <Footnote>By voucher date. Approved vouchers are counted in the cost of what they were charged to; pending ones are shown but not counted. Expenses for an order inside a project are on the project.</Footnote>
       </>
     ),
   };

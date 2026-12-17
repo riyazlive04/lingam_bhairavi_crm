@@ -5,7 +5,8 @@ import { Plus } from "lucide-react";
 import { getDb } from "@/db";
 import { customers, projects, salesOrders } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
-import { canCreateOrders, canSeeSellingValues, canWrite } from "@/lib/rbac";
+import { canCreateOrders, canReadArea, canSeeSellingValues, canWrite } from "@/lib/rbac";
+import { readyToInvoiceOrderIds } from "@/lib/invoice-readiness-server";
 import { ORDER_STATUSES } from "@/lib/constants";
 import { fmtDate, money0, qty, todayIST } from "@/lib/format";
 import { LINE_STATUS_LABEL, OPEN_ORDER_STATUSES, orderProgress, pendingDeliveryLines, type PendingLine } from "@/lib/orders";
@@ -17,7 +18,7 @@ import {
 
 export const metadata = { title: "Orders & delivery" };
 
-type SP = { q?: string; status?: string; customer?: string; project?: string; pending?: string; tab?: string; ok?: string; err?: string };
+type SP = { q?: string; status?: string; customer?: string; project?: string; pending?: string; ready?: string; tab?: string; ok?: string; err?: string };
 
 function OverdueChip({ l, today }: { l: PendingLine; today: string }) {
   if (l.daysOverdue == null) return <span className="text-ink-faint">No date</span>;
@@ -45,6 +46,9 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
   const overdueCount = pending.filter((l) => (l.daysOverdue ?? 0) > 0).length;
   const inTransit = pending.filter((l) => l.deliveryStatus === "in_transit").length;
   const pendingOrderIds = new Set(pending.map((l) => l.orderId));
+  // v8: fully delivered orders with something still to bill (goods are invoiced once the order is fully delivered)
+  const showReady = canReadArea(user, "billing", "invoices");
+  const readyIds = showReady ? await readyToInvoiceOrderIds(db, { company }) : [];
 
   const where: SQL[] = [eq(salesOrders.company, company)];
   if (status) where.push(eq(salesOrders.status, status));
@@ -55,6 +59,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
     const c = or(ilike(salesOrders.number, like), ilike(salesOrders.customerPoNumber, like), ilike(customers.name, like));
     if (c) where.push(c);
   }
+  if (sp.ready === "1") where.push(readyIds.length ? inArray(salesOrders.id, readyIds) : eq(salesOrders.id, -1));
   if (sp.pending === "1") where.push(pendingOrderIds.size ? inArray(salesOrders.id, [...pendingOrderIds]) : eq(salesOrders.id, -1));
 
   const orders = await db
@@ -82,7 +87,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
     const s = p.toString();
     return s ? `/orders?${s}` : "/orders";
   };
-  const orderFilters = [q, status, customerId, projectId, sp.pending === "1" ? "1" : undefined].filter(Boolean).length;
+  const orderFilters = [q, status, customerId, projectId, sp.pending === "1" ? "1" : undefined, sp.ready === "1" ? "1" : undefined].filter(Boolean).length;
   const lineFilters = [customerId, projectId].filter(Boolean).length;
 
   type Order = (typeof orders)[number];
@@ -161,6 +166,10 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
         <div data-help="order-metrics"><MetricStrip>
           <Metric label="Pending lines" value={pending.length} hint={`Across ${pendingOrderIds.size} open order${pendingOrderIds.size === 1 ? "" : "s"}`}
             tone={pending.length ? "warn" : "good"} href={qs({ tab: "pending" })} />
+          {showReady && (
+            <div data-help="order-metric-ready"><Metric label="Ready to invoice" value={readyIds.length} hint="Fully delivered, not yet billed in full"
+              tone={readyIds.length ? "warn" : "good"} href={qs({ tab: "orders", ready: "1", pending: undefined })} /></div>
+          )}
           <Metric label="Overdue lines" value={overdueCount} hint="Expected date has passed" tone={overdueCount ? "bad" : "good"} href={qs({ tab: "pending" })} />
           <Metric href={qs({ tab: "pending" })} label="In transit" value={inTransit} hint="Waiting for vendor supply" />
           {money
@@ -188,6 +197,12 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
                 <option value="">Any delivery state</option>
                 <option value="1">Has pending lines</option>
               </Select>
+              {showReady && (
+                <Select name="ready" defaultValue={sp.ready === "1" ? "1" : ""} aria-label="Billing">
+                  <option value="">Any billing state</option>
+                  <option value="1">Ready to invoice</option>
+                </Select>
+              )}
             </ListFilters></div>
           ) : (
             <div data-help="order-pending-filters"><ListFilters searchName={false} clearHref="/orders?tab=pending" activeCount={lineFilters} hidden={{ tab: "pending" }}>

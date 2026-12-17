@@ -14,7 +14,7 @@ import "server-only";
 import { and, asc, desc, eq, gte, ilike, inArray, isNull, lte, ne, notInArray, or, sql, type AnyColumn, type SQL } from "drizzle-orm";
 import type { DB } from "@/db";
 import {
-  customers, deliveries, deliveryLines, expenses, items, payments, priceHistory, projects, quotationLines, salesInvoiceLines,
+  customers, deliveries, deliveryLines, expenseAllocations, expenses, items, payments, priceHistory, projects, quotationLines, salesInvoiceLines,
   salesInvoices, salesOrderLines, salesOrders, salesReturnLines, salesReturns, stockMovements,
 } from "@/db/schema";
 import { projectCostSummary, type ProjectCost } from "./costing";
@@ -260,7 +260,20 @@ export type OrderPnl = {
   deliveredPct: number;
   /** delivered lines that were recorded with no cost (cost of goods is understated) */
   linesWithoutCost: number;
+  /** v8: approved expense vouchers booked to this order (supply orders only; a project order's go on the project) */
+  expenses: number;
+  /** expense vouchers still waiting for approval: shown, not counted */
+  pendingExpenses: number;
+  /** gross profit less approved expenses */
+  netProfit: number;
+  netMarginPct: number;
 };
+
+/** v8: order profit after its approved expense vouchers (pending ones are not counted). */
+export function orderNetProfit(grossProfit: number, revenue: number, expenses: number) {
+  const netProfit = round2((Number(grossProfit) || 0) - (Number(expenses) || 0));
+  return { netProfit, netMarginPct: marginOf(netProfit, revenue) };
+}
 
 async function loadOrderPnl(db: DB, where: SQL | undefined): Promise<OrderPnl[]> {
   const orders = await db
@@ -277,7 +290,7 @@ async function loadOrderPnl(db: DB, where: SQL | undefined): Promise<OrderPnl[]>
   if (!orders.length) return [];
   const ids = orders.map((o) => o.id);
 
-  const [inv, cn, del, ret, lines] = await Promise.all([
+  const [inv, cn, del, ret, lines, exp] = await Promise.all([
     db.select({ id: salesInvoices.orderId, v: sql<number>`coalesce(sum(${salesInvoices.subtotal}),0)`.mapWith(Number) })
       .from(salesInvoices)
       .where(and(inArray(salesInvoices.orderId, ids), notInArray(salesInvoices.status, INVOICE_EXCLUDED)))
@@ -308,9 +321,18 @@ async function loadOrderPnl(db: DB, where: SQL | undefined): Promise<OrderPnl[]>
       .from(salesOrderLines)
       .where(and(inArray(salesOrderLines.orderId, ids), ne(salesOrderLines.deliveryStatus, "cancelled")))
       .groupBy(salesOrderLines.orderId),
+    db.select({
+      id: expenseAllocations.orderId,
+      v: sql<number>`coalesce(sum(${expenseAllocations.amount}) filter (where ${expenses.status} = 'approved'),0)`.mapWith(Number),
+      pending: sql<number>`coalesce(sum(${expenseAllocations.amount}) filter (where ${expenses.status} = 'pending'),0)`.mapWith(Number),
+    })
+      .from(expenseAllocations)
+      .innerJoin(expenses, eq(expenses.id, expenseAllocations.expenseId))
+      .where(inArray(expenseAllocations.orderId, ids))
+      .groupBy(expenseAllocations.orderId),
   ]);
   const byId = <T extends { id: number | null }>(rows: T[]) => new Map(rows.map((r) => [Number(r.id), r]));
-  const invM = byId(inv), cnM = byId(cn), delM = byId(del), retM = byId(ret), lineM = byId(lines);
+  const invM = byId(inv), cnM = byId(cn), delM = byId(del), retM = byId(ret), lineM = byId(lines), expM = byId(exp);
 
   return orders.map((o) => {
     const parts = {
@@ -318,13 +340,17 @@ async function loadOrderPnl(db: DB, where: SQL | undefined): Promise<OrderPnl[]>
       deliveryCost: round2(n(delM.get(o.id)?.v)), returnedCost: round2(n(retM.get(o.id)?.v)),
     };
     const l = lineM.get(o.id);
+    const profit = orderProfit(parts);
+    const expensesApproved = round2(n(expM.get(o.id)?.v));
     return {
       orderId: o.id, number: o.number, customerPoNumber: o.customerPoNumber, orderDate: o.orderDate, status: o.status,
       customerId: o.customerId, customerName: o.customerName, projectId: o.projectId, projectCode: o.projectCode ?? null,
       supplyOnly: o.projectId == null, orderValue: round2(n(o.total)),
-      ...parts, ...orderProfit(parts),
+      ...parts, ...profit,
       deliveredPct: deliveredPctOf(n(l?.ordered), n(l?.delivered)),
       linesWithoutCost: n(delM.get(o.id)?.missing),
+      expenses: expensesApproved, pendingExpenses: round2(n(expM.get(o.id)?.pending)),
+      ...orderNetProfit(profit.grossProfit, profit.revenue, expensesApproved),
     };
   });
 }

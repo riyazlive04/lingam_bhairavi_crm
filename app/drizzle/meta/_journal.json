@@ -134,6 +134,13 @@
       "when": 1797489020750,
       "tag": "0018_v7_companies_password_expiry",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1797497462098,
+      "tag": "0021_v8_challan_expense_targets",
+      "breakpoints": true
     }
   ]
 }
