@@ -65,6 +65,26 @@ export async function UpiQr({ upiId, payee, amount, size = "24mm" }: { upiId: st
   return <div className="pf-qr" style={{ width: size, height: size }} data-upi={url} aria-label="UPI payment QR code" dangerouslySetInnerHTML={{ __html: svg }} />;
 }
 
+/**
+ * The QR printed on bills: the UPI "Scan to pay" QR when the company profile has a valid UPI ID, otherwise a QR that
+ * opens the document's public verification page when there is one, otherwise nothing (no empty box).
+ */
+export async function PayQr({ upiId, payee, amount, verifyUrl, size = "24mm", label = "Scan to pay", verifyLabel = "Scan to verify" }: {
+  upiId?: string | null; payee: string; amount?: number; verifyUrl?: string | null; size?: string; label?: string; verifyLabel?: string;
+}) {
+  const pay = upiId ? upiPayUrl(upiId, payee, amount) : null;
+  const url = pay ?? (verifyUrl || null);
+  if (!url) return null;
+  const svg = await qrSvg(url);
+  return (
+    <div className="pf-payqr" data-qr={pay ? "upi" : "verify"} data-qr-url={url}>
+      {/* qrcode emits a self-contained <svg> built only from our own UPI or verification link */}
+      <div className="pf-qr" style={{ width: size, height: size }} aria-label={pay ? "UPI payment QR code" : "Verification QR code"} dangerouslySetInnerHTML={{ __html: svg }} />
+      <div className="pf-qr-label">{pay ? label : verifyLabel}</div>
+    </div>
+  );
+}
+
 /** dd-mm-yyyy, as the client's purchase order and challan print dates (cash bill: dd/mm/yyyy, training report: dd.mm.yyyy). */
 export function dmy(d: string | null | undefined, sep: "-" | "/" | "." = "-"): string {
   if (!d) return "-";

@@ -9,6 +9,13 @@ import { getDocPrintBranding } from "@/lib/document-settings";
 import { groupBySite, remarkText, sheetDate, splitExtType } from "@/lib/amc-extinguishers";
 import type { ReportSite } from "../_components/extinguisher-report";
 
+/** Logo, name and phone for the top of an AMC sheet, from the contract's company. */
+export async function loadSheetCompany(db: DB, company: string | null | undefined): Promise<{ name: string; logo: string | null; phone: string | null }> {
+  const key = parseCompany(company);
+  const [co, branding] = await Promise.all([getCompany(db, key), getDocPrintBranding(db, key)]);
+  return { name: co.name, logo: branding.logo, phone: co.phone ?? null };
+}
+
 export async function loadExtinguisherReport(db: DB, contractId: number, visitId: number | null, opts: { letterhead: boolean }) {
   const [row] = await db.select({ c: amcContracts, customerName: customers.name })
     .from(amcContracts).innerJoin(customers, eq(customers.id, amcContracts.customerId)).where(eq(amcContracts.id, contractId)).limit(1);
@@ -42,11 +49,7 @@ export async function loadExtinguisherReport(db: DB, contractId: number, visitId
   }));
 
   let company: { name: string; logo: string | null; phone: string | null } | null = null;
-  if (opts.letterhead) {
-    const key = parseCompany(row.c.company);
-    const [co, branding] = await Promise.all([getCompany(db, key), getDocPrintBranding(db, key)]);
-    company = { name: co.name, logo: branding.logo, phone: co.phone ?? null };
-  }
+  if (opts.letterhead) company = await loadSheetCompany(db, row.c.company);
   return {
     contract: row.c, customerName: row.customerName, visit, sites, company, checked: checks.length,
     serviceOn: sheetDate(visit ? visit.doneDate ?? visit.scheduledDate : null, "."),

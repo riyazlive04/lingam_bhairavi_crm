@@ -13,7 +13,7 @@ export default async function ExtinguisherBlankSheetPage({ params, searchParams 
   await requireUser("amc");
   const cid = Number((await params).id);
   if (!Number.isInteger(cid) || cid <= 0) notFound();
-  const letterhead = (await searchParams).letterhead === "1";
+  const letterhead = (await searchParams).letterhead !== "0"; // the logo prints by default; "Customer format" leaves it out
   const data = await loadExtinguisherReport(await getDb(), cid, null, { letterhead });
   if (!data) notFound();
   const base = `/amc/${cid}/extinguishers/print`;
@@ -21,7 +21,7 @@ export default async function ExtinguisherBlankSheetPage({ params, searchParams 
     <ExtinguisherReport
       customerName={data.customerName} sites={data.sites} serviceOn={data.serviceOn} serviceDue={data.serviceDue} blank company={data.company}
       backHref={`/amc/${cid}?tab=extinguishers`} backLabel={`Back to ${data.contract.number}`}
-      actions={<LinkButton variant="ghost" href={letterhead ? base : `${base}?letterhead=1`}>{letterhead ? "Customer format (no letterhead)" : "Add our letterhead"}</LinkButton>}
+      actions={<LinkButton variant="ghost" href={letterhead ? `${base}?letterhead=0` : base}>{letterhead ? "Customer format (no letterhead)" : "Add our letterhead"}</LinkButton>}
       notice={data.sites.length === 0 ? <Callout tone="info" title="No extinguishers on this contract">Import the customer&apos;s list first.</Callout> : null}
     />
   );

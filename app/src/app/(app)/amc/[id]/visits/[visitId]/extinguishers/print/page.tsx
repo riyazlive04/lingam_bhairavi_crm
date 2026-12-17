@@ -17,11 +17,11 @@ export default async function ExtinguisherReportPrintPage({ params, searchParams
   const cid = Number(id), vid = Number(visitId);
   if (!Number.isInteger(cid) || cid <= 0 || !Number.isInteger(vid) || vid <= 0) notFound();
   const blank = sp.blank === "1";
-  const letterhead = sp.letterhead === "1";
+  const letterhead = sp.letterhead !== "0"; // the logo prints by default; "Customer format" leaves it out
   const data = await loadExtinguisherReport(await getDb(), cid, vid, { letterhead });
   if (!data) notFound();
   const base = `/amc/${cid}/visits/${vid}/extinguishers/print`;
-  const q = (b: boolean, l: boolean) => { const p = new URLSearchParams(); if (b) p.set("blank", "1"); if (l) p.set("letterhead", "1"); const s = p.toString(); return s ? `${base}?${s}` : base; };
+  const q = (b: boolean, l: boolean) => { const p = new URLSearchParams(); if (b) p.set("blank", "1"); if (!l) p.set("letterhead", "0"); const s = p.toString(); return s ? `${base}?${s}` : base; };
   return (
     <ExtinguisherReport
       customerName={data.customerName} sites={data.sites} serviceOn={data.serviceOn} serviceDue={data.serviceDue} blank={blank} company={data.company}

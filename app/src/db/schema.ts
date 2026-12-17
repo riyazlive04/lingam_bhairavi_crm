@@ -1402,18 +1402,22 @@ export const proformaInvoices = pgTable("proforma_invoices", {
   customerId: integer("customer_id").notNull(),
   proformaDate: date("proforma_date").notNull(),
   validUntil: date("valid_until"),
-  /** full = the lines as priced | percent = an advance of billPct % of the lines' value */
+  /** full = ask for the whole total | percent = ask for an advance of billPct % (the print always shows the full lines and totals) */
   billMode: varchar("bill_mode", { length: 10 }).default("full").notNull(),
   billPct: doublePrecision("bill_pct"),
   /** buyer in the company's state (CGST + SGST) or not (IGST), worked out when raised */
   intraState: boolean("intra_state").default(true).notNull(),
   /** value of the lines before GST (the full order value the percentage is taken from) */
   orderValue: doublePrecision("order_value").default(0).notNull(),
-  /** billed amount before GST, its GST and the total */
+  /** value before GST, its GST and the total (since v8 0024 always the full lines; older percent rows hold the advance share) */
   subtotal: doublePrecision("subtotal").default(0).notNull(),
   taxAmount: doublePrecision("tax_amount").default(0).notNull(),
   total: doublePrecision("total").default(0).notNull(),
+  /** v8 (0024): advance asked for in percent mode (billPct % of the subtotal, plus that share of GST when ticked); null = the total */
+  advanceAmount: doublePrecision("advance_amount"),
+  /** printed as the Description box (percent mode defaults it to the advance line) */
   notes: text("notes"),
+  /** printed under Terms and Conditions, after "Customer po no" */
   terms: text("terms"),
   /** issued | cancelled | converted */
   status: varchar("status", { length: 20 }).default("issued").notNull(),

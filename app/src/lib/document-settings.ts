@@ -109,7 +109,8 @@ export async function getDocBranding(db: DB, company: CompanyKey = "lbe"): Promi
  */
 export async function getDocPrintBranding(db: DB, company: CompanyKey = "lbe"): Promise<{ logo: string | null; signatory: DocSignatory }> {
   const b = await getDocBranding(db, company);
-  return { logo: b.logo ?? (company === "lbe" ? null : COMPANIES[company].logo), signatory: docSignatory(b) };
+  // every print carries a logo: the uploaded one, else the company's own default (LBE's red logo, Chakraa's mark)
+  return { logo: printLogos(b, company).letterhead, signatory: docSignatory(b) };
 }
 
 /**

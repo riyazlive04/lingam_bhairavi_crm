@@ -7,7 +7,7 @@ import { customers, proformaInvoiceLines, proformaInvoices, salesInvoices, sales
 import { requireUser } from "@/lib/auth";
 import { canOpen, canWriteArea } from "@/lib/rbac";
 import { fmtDate, money, qty } from "@/lib/format";
-import { PROFORMA_DISCLAIMER, PROFORMA_STATUS_LABEL, advanceHrefFor, splitTax, type ProformaStatus } from "@/lib/proforma";
+import { PROFORMA_DISCLAIMER, PROFORMA_STATUS_LABEL, advanceHrefFor, requestedAmount, splitTax, type ProformaStatus } from "@/lib/proforma";
 import { Field, Flash, Input, LinkButton, Select } from "@/components/ui";
 import {
   Callout, ConfirmButton, DetailPage, KeyValueGrid, MetaChip, MoneySummary, ResponsiveTable, SectionCard, StatusPill, type Column,
@@ -47,6 +47,10 @@ export default async function ProformaPage({ params, searchParams }: { params: P
   const open = p.status === "issued";
   const canAdvance = open && canWriteArea(user, "billing", "advances");
   const percent = p.billMode === "percent" && p.billPct != null;
+  // since 0024 a percent proforma keeps the full totals and the advance apart; older ones billed the share as the total
+  const legacyShare = percent && p.advanceAmount == null;
+  const asked = requestedAmount(p);
+  const withGst = percent && !legacyShare && Number(p.advanceAmount) > Number(p.subtotal) * (Number(p.billPct) / 100) + 0.5;
   const tax = splitTax(Number(p.taxAmount), p.intraState);
   const base = `/billing/proformas/${p.id}`;
 
@@ -73,7 +77,7 @@ export default async function ProformaPage({ params, searchParams }: { params: P
       </>}
       primaryAction={<LinkButton href={`${base}/print`} data-help="pi-print"><Printer className="icon-sm" aria-hidden /> Print proforma</LinkButton>}
       secondaryActions={canAdvance ? (
-        <LinkButton href={advanceHrefFor({ orderId: p.orderId, total: Number(p.total), number: p.number })} variant="secondary" data-help="pi-record-advance">
+        <LinkButton href={advanceHrefFor({ orderId: p.orderId, amount: asked, number: p.number })} variant="secondary" data-help="pi-record-advance">
           <Wallet className="icon-sm" aria-hidden /> Record advance received
         </LinkButton>
       ) : undefined}
@@ -86,20 +90,25 @@ export default async function ProformaPage({ params, searchParams }: { params: P
         <>
           <SectionCard title="Amount">
             <MoneySummary
-              rows={percent ? [{ label: "Order value before GST", value: Number(p.orderValue) }] : undefined}
-              subtotal={Number(p.subtotal)} subtotalLabel={percent ? `Advance ${p.billPct}% before GST` : "Value before GST"}
+              rows={legacyShare ? [{ label: "Order value before GST", value: Number(p.orderValue) }] : undefined}
+              subtotal={Number(p.subtotal)} subtotalLabel={legacyShare ? `Advance ${p.billPct}% before GST` : "Sub total"}
               {...(p.intraState ? { cgst: tax.cgst, sgst: tax.sgst } : { igst: tax.igst })}
               total={Number(p.total)} totalLabel="Proforma total" />
+            {percent && !legacyShare && (
+              <p className="mt-3 flex justify-between gap-3 border-t border-line pt-3 text-sm font-semibold" data-help="pi-advance-asked">
+                <span>Advance asked for ({p.billPct}%{withGst ? " with GST" : " before GST"})</span><span className="tabular-nums">{money(asked)}</span>
+              </p>
+            )}
           </SectionCard>
           <SectionCard title="Details">
             <KeyValueGrid columns={1} items={[
               { label: "Customer PO", value: row.po ? `${row.po}${row.poDate ? ` dated ${fmtDate(row.poDate)}` : ""}` : null },
               { label: "Valid until", value: p.validUntil ? fmtDate(p.validUntil) : null },
-              { label: "Bill for", value: percent ? `${p.billPct}% advance` : "Full value" },
+              { label: "Ask for", value: percent ? `${p.billPct}% advance` : "Full value" },
               { label: "Raised by", value: row.createdByName },
               { label: "Tax invoice", value: linkedInvoice ? <Link href={`/billing/invoices/${linkedInvoice.id}`} className={lnk}>{linkedInvoice.number}</Link> : null },
-              { label: "Notes", value: p.notes },
-              { label: "Terms", value: p.terms },
+              { label: "Description", value: p.notes },
+              { label: "Terms and conditions", value: p.terms },
             ]} />
           </SectionCard>
         </>
@@ -107,7 +116,7 @@ export default async function ProformaPage({ params, searchParams }: { params: P
     >
       <div className="space-y-4">
         <SectionCard title="Lines" icon={FileText} count={lines.length} flush
-          description={percent ? `The print shows one advance line of ${p.billPct}% of these lines, with GST on that amount.` : undefined}>
+          description={percent ? "The print shows every line and the full totals, with the advance in the Description." : undefined}>
           <ResponsiveTable flush rows={lines} columns={cols} rowKey={(l) => l.id} caption="Proforma lines" />
         </SectionCard>
 

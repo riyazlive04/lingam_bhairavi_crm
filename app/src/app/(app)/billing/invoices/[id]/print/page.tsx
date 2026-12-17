@@ -8,8 +8,9 @@ import { requireUser } from "@/lib/auth";
 import { daysBetween, qty, round2 } from "@/lib/format";
 import { amountInWords } from "@/lib/billing";
 import { getFormatBranding } from "@/lib/document-settings";
-import { getPrintCompany, gstState, inrWords, panFromGstin, phones } from "@/lib/print-company";
-import { PrintFormat, SignatureImages, UpiQr, tallyDate } from "@/components/print-format";
+import { getPrintCompany, gstState, inrWords, panFromGstin, phones, upiPayUrl } from "@/lib/print-company";
+import { invoiceVerifyLink } from "@/lib/invoice-verify";
+import { PayQr, PrintFormat, SignatureImages, tallyDate } from "@/components/print-format";
 
 export const metadata = { title: "Tax invoice" };
 
@@ -90,6 +91,12 @@ export default async function InvoicePrintPage({ params }: { params: Promise<{ i
   const vehicle = dcs.find((d) => d.vehicleNo)?.vehicleNo ?? "";
   const pad = Math.max(0, 8 - lines.length - taxRows.length - (roundOff ? 1 : 0));
 
+  // QR: UPI "Scan to pay" when the company has a UPI ID, else the public check of this invoice, else none
+  const pay = upiPayUrl(company.upiId, company.name, Number(inv.total));
+  const verifyLink = pay ? "" : await invoiceVerifyLink(inv.id);
+  const hasQr = !!pay || !!verifyLink;
+  const qr = <PayQr upiId={company.upiId} payee={company.name} amount={Number(inv.total)} verifyUrl={verifyLink} size="24mm" />;
+
   const box = (label: string, value: ReactNode) => (<><div className="lbl">{label}</div><div className="val">{value || " "}</div></>);
   const kv = (rows: [string, ReactNode][]) => (
     <table className="kv"><tbody>{rows.map(([k, v]) => <tr key={k}><td>{k}</td><td>: {v}</td></tr>)}</tbody></table>
@@ -109,12 +116,18 @@ export default async function InvoicePrintPage({ params }: { params: Promise<{ i
         <tbody>
           <tr>
             <td rowSpan={3}>
-              <div className="b up">{company.name}</div>
-              {company.address && <div className="pre">{company.address}</div>}
-              {company.gstin && <div>GSTIN/UIN: {company.gstin}</div>}
-              <div>State Name : {company.state}{company.stateCode ? `, Code : ${company.stateCode}` : ""}</div>
-              {phones(company) && <div>Contact : {phones(company)}</div>}
-              {company.email && <div>E-Mail : {company.email}</div>}
+              <div className="seller">
+                {/* eslint-disable-next-line @next/next/no-img-element -- validated data URL from settings or a bundled brand file */}
+                <img className="seller-logo" src={branding.letterhead} alt="" />
+                <div>
+                  <div className="b up">{company.name}</div>
+                  {company.address && <div className="pre">{company.address}</div>}
+                  {company.gstin && <div>GSTIN/UIN: {company.gstin}</div>}
+                  <div>State Name : {company.state}{company.stateCode ? `, Code : ${company.stateCode}` : ""}</div>
+                  {phones(company) && <div>Contact : {phones(company)}</div>}
+                  {company.email && <div>E-Mail : {company.email}</div>}
+                </div>
+              </div>
             </td>
             <td>{box(noGst ? "Bill No." : "Invoice No.", inv.number)}</td>
             <td>{box("Dated", tallyDate(inv.invoiceDate))}</td>
@@ -245,13 +258,17 @@ export default async function InvoicePrintPage({ params }: { params: Promise<{ i
         </table>
 
         {noGst ? (
-          <table className="open" style={{ borderLeft: "0.75pt solid #000", borderRight: "0.75pt solid #000" }}>
-            <tbody><tr><td style={{ border: 0 }}><span className="b">Bill of supply.</span> No GST is charged on this bill.</td></tr></tbody>
+          <table className="open" style={{ borderLeft: "0.75pt solid #000", borderRight: "0.75pt solid #000", borderTop: "0.75pt solid #000" }}>
+            {hasQr && <colgroup><col /><col style={{ width: "32mm" }} /></colgroup>}
+            <tbody><tr>
+              <td style={{ border: 0, verticalAlign: "middle" }}><span className="b">Bill of supply.</span> No GST is charged on this bill.</td>
+              {hasQr && <td className="c" style={{ border: 0, borderLeft: "0.75pt solid #000", padding: "1.5mm" }}>{qr}</td>}
+            </tr></tbody>
           </table>
         ) : (
           <table className="hsn" style={{ borderTop: "0.75pt solid #000" }}>
             <colgroup>
-              {company.upiId && <col style={{ width: "30mm" }} />}
+              {hasQr && <col style={{ width: "30mm" }} />}
               <col /><col style={{ width: "22mm" }} />
               {intra ? <><col style={{ width: "11mm" }} /><col style={{ width: "19mm" }} /><col style={{ width: "11mm" }} /><col style={{ width: "19mm" }} /></>
                 : <><col style={{ width: "12mm" }} /><col style={{ width: "21mm" }} /></>}
@@ -259,11 +276,8 @@ export default async function InvoicePrintPage({ params }: { params: Promise<{ i
             </colgroup>
             <tbody>
               <tr>
-                {company.upiId && (
-                  <td rowSpan={summary.length + 3} className="c" style={{ verticalAlign: "middle", border: "0.75pt solid #000" }}>
-                    <UpiQr upiId={company.upiId} payee={company.name} amount={Number(inv.total)} size="24mm" />
-                    <div style={{ fontSize: "7.5pt", marginTop: "1mm" }}>Scan to pay</div>
-                  </td>
+                {hasQr && (
+                  <td rowSpan={summary.length + 3} className="c" style={{ verticalAlign: "middle", border: "0.75pt solid #000" }}>{qr}</td>
                 )}
                 <th rowSpan={2}>HSN/SAC</th><th rowSpan={2}>Taxable<br />Value</th>
                 {intra ? <><th colSpan={2}>CGST</th><th colSpan={2}>SGST/UTGST</th></> : <th colSpan={2}>IGST</th>}

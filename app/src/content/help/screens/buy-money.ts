@@ -1312,19 +1312,20 @@ export const buyMoneyScreens: HelpScreen[] = [
       {
         id: "proforma-raise",
         title: "Raise a proforma invoice for an advance",
-        summary: "From an accepted order, bill 30% (or the full value) as a proforma so the customer can pay the advance.",
+        summary: "From an accepted order, raise a proforma with every line and the full total, asking for a 30% advance (or the full value).",
         roles: ["admin", "accounts"],
         captureAs: "accounts",
         capturePath: "/billing/proformas",
         steps: [
           { target: null, text: "Open the order in Orders and delivery and click Proforma invoice." },
-          { target: "pi-bill-mode", text: "Choose a percentage for an advance, or the full value of the lines.", action: { kind: "click" }, path: "/billing/proformas/new?orderId=1" },
-          { target: "pi-bill-pct", text: "Type the percentage, for example 30.", action: { kind: "type", text: "30" } },
+          { target: "pi-bill-mode", text: "Choose an advance, a percentage of the order, or the full value.", action: { kind: "click" }, path: "/billing/proformas/new?orderId=1" },
+          { target: "pi-bill-pct", text: "Type the advance percentage, for example 30. Tick Add GST to the advance only if the customer pays GST on it.", action: { kind: "type", text: "30" } },
           { target: "pi-lines", text: "Untick any line to leave out, and check the quantity, rate and GST rate.", action: { kind: "look" } },
           { target: "pi-save", text: "Click Raise proforma invoice, then print it from its page.", action: { kind: "click" } },
         ],
         tips: [
-          "A percentage prints as one line, for example Advance 30% against PO 4500012345, with GST on that amount.",
+          "The proforma always lists every line with the sub total, tax and total. The advance prints in the Description box, for example: Advance payment as per the PO, 30% of payment: Rs 3,26,985.",
+          "Leave Description blank to print that line, or type your own. The customer PO number prints under Terms and Conditions.",
           "Sales and operations can open and print the proforma from the order's Proformas tab.",
         ],
       },
@@ -1346,18 +1347,18 @@ export const buyMoneyScreens: HelpScreen[] = [
   {
     route: "/billing/proformas/new",
     title: "New proforma invoice",
-    intro: "A proforma invoice made from an order's lines. Bill the full value or a percentage as an advance.",
+    intro: "A proforma invoice made from an order's lines, always with the full totals. Ask for the full value or a percentage as an advance.",
     topics: [
       {
         id: "proforma-form",
         title: "Fill in the proforma invoice",
-        summary: "Pick what to bill for, check the lines and save.",
+        summary: "Pick what to ask for, check the lines and save.",
         roles: ["admin", "accounts"],
         captureAs: "accounts",
         capturePath: "/billing/proformas/new?orderId=1",
         steps: [
           { target: "pi-date", text: "Check the proforma date; Valid until is optional.", action: { kind: "look" } },
-          { target: "pi-bill-mode", text: "Choose a percentage (advance) or the full value.", action: { kind: "click" } },
+          { target: "pi-bill-mode", text: "Choose an advance percentage or the full value. The Description fills in with the advance when you leave it blank.", action: { kind: "click" } },
           { target: "pi-lines", text: "Untick lines you do not want and check the rates.", action: { kind: "look" } },
           { target: "pi-save", text: "Click Raise proforma invoice.", action: { kind: "click" } },
         ],
@@ -1372,7 +1373,7 @@ export const buyMoneyScreens: HelpScreen[] = [
       {
         id: "proforma-advance",
         title: "Record the advance paid against a proforma",
-        summary: "When the customer pays, record the advance with the amount and proforma already filled in.",
+        summary: "When the customer pays, record the advance with the amount asked for and the proforma already filled in.",
         roles: ["admin", "accounts"],
         captureAs: "accounts",
         capturePath: "{first:/billing/proformas?status=issued|/billing/proformas/\\d+}",
@@ -1402,7 +1403,7 @@ export const buyMoneyScreens: HelpScreen[] = [
   {
     route: "/billing/proformas/[id]/print",
     title: "Print proforma invoice",
-    intro: "The proforma in the same layout as the tax invoice, titled Proforma Invoice, with the bank details and the UPI QR when a UPI ID is set.",
+    intro: "The proforma in the client's own format, like the purchase order: logo and company, the buyer and proforma details, every line, amount in words, Sub Total, Tax and Total, the tax table, the Description with the advance, bank details with the UPI QR when a UPI ID is set, terms with the customer PO, and the signatory.",
     topics: [
       {
         id: "proforma-print",
@@ -1413,7 +1414,7 @@ export const buyMoneyScreens: HelpScreen[] = [
         capturePath: "{first:/billing/proformas|/billing/proformas/\\d+}/print",
         steps: [
           { target: "pi-print-header", text: "Check the buyer, the PO number and date.", action: { kind: "look" } },
-          { target: "pi-print-lines", text: "Check the lines or the advance line and the GST.", action: { kind: "look" } },
+          { target: "pi-print-lines", text: "Check the lines, the totals and the advance in the Description.", action: { kind: "look" } },
           { target: null, text: "Click Print or save PDF at the top right." },
         ],
       },

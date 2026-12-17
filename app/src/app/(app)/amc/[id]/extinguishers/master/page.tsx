@@ -5,6 +5,7 @@ import { amcContracts, customers, extinguisherAssets } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
 import { groupBySite, sheetDate, splitExtType } from "@/lib/amc-extinguishers";
 import { Callout } from "@/components/patterns";
+import { loadSheetCompany } from "../../../_lib/extinguisher-report-data";
 import { SheetToolbar } from "../../../_components/extinguisher-report";
 import { MasterList } from "../../../_components/master-list";
 
@@ -15,7 +16,7 @@ export default async function MasterListPage({ params }: { params: Promise<{ id:
   const cid = Number((await params).id);
   if (!Number.isInteger(cid) || cid <= 0) notFound();
   const db = await getDb();
-  const [row] = await db.select({ number: amcContracts.number, customerName: customers.name })
+  const [row] = await db.select({ number: amcContracts.number, company: amcContracts.company, customerName: customers.name })
     .from(amcContracts).innerJoin(customers, eq(customers.id, amcContracts.customerId)).where(eq(amcContracts.id, cid)).limit(1);
   if (!row) notFound();
   const assets = await db.select().from(extinguisherAssets)
@@ -33,7 +34,7 @@ export default async function MasterListPage({ params }: { params: Promise<{ id:
     <>
       <SheetToolbar backHref={`/amc/${cid}?tab=extinguishers`} backLabel={`Back to ${row.number}`} printHelp="amc-ext-master-print"
         notice={sites.length === 0 ? <Callout tone="info" title="No extinguishers on this contract">Import the customer&apos;s list first.</Callout> : null} />
-      <MasterList customerName={row.customerName} sites={sites} />
+      <MasterList customerName={row.customerName} company={await loadSheetCompany(db, row.company)} sites={sites} />
     </>
   );
 }
