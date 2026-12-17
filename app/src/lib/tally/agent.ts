@@ -20,7 +20,11 @@ import { and, desc, eq, inArray, lt, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { DB } from "@/db";
 import { settings, tallyAgentJobs, tallySyncRuns } from "@/db/schema";
-import type { TallyConfig } from "./config";
+import { sealSecret, openSecret, type TallyConfig } from "./config";
+import {
+  CONNECTOR_VERSION, applyAcks, enqueue, newCommand, parseAcks, parseConnectorStatus, takeQueued, takesCommands,
+  type CommandType, type ConnectorCommand, type ConnectorStatus,
+} from "./connector";
 import { TallyConnectionError, type SyncTrigger, type Transport } from "./sync";
 
 export const AGENT_STATE_KEY = "tally.agent";
@@ -48,11 +52,21 @@ export type AgentState = {
   requestedKind: RequestKind | null;
   requestedBy: number | null;
   runLockAt: number;
+  /** v1.2: the status report sent with the latest check-in (older connectors send none) */
+  status: ConnectorStatus | null;
+  statusAt: string | null;
+  /** the key, sealed with AUTH_SECRET, so a repair file can carry the same key (keys made before v1.2 have none) */
+  keySealed: string;
+  /** optional: where tally.exe is on the Tally PC (blank = the connector looks for it) */
+  tallyExe: string;
+  /** set while an offline alert is open, so the next check-in resolves it at once */
+  offlineAlerted: boolean;
 };
 
 const EMPTY: AgentState = {
   tokenHash: "", hint: "", createdAt: null, lastSeenAt: null, nextPollBy: 0, host: null, version: null,
   requestedAt: null, requestedKind: null, requestedBy: null, runLockAt: 0,
+  status: null, statusAt: null, keySealed: "", tallyExe: "", offlineAlerted: false,
 };
 
 const sha = (s: string) => createHash("sha256").update(s).digest("hex");
@@ -77,12 +91,27 @@ export async function patchAgentState(db: DB, patch: Partial<AgentState>): Promi
 /** Makes a new connector key, replacing any old one (the old connector stops working). Returns the key once. */
 export async function createAgentKey(db: DB): Promise<string> {
   const token = `lbetc_${randomBytes(32).toString("base64url")}`;
-  await patchAgentState(db, { tokenHash: sha(token), hint: token.slice(-4), createdAt: new Date().toISOString(), lastSeenAt: null, nextPollBy: 0, host: null, version: null });
+  await patchAgentState(db, {
+    tokenHash: sha(token), hint: token.slice(-4), createdAt: new Date().toISOString(), lastSeenAt: null, nextPollBy: 0, host: null, version: null,
+    keySealed: sealSecret(token), status: null, statusAt: null,
+  });
   return token;
 }
 
+/**
+ * The current key for a repair file, so the connector keeps working with the same key. Keys made before v1.2 were
+ * never stored (only their hash), so then a new key is made: the old connector is offline anyway and the repair
+ * file replaces it.
+ */
+export async function repairKey(db: DB): Promise<{ key: string; renewed: boolean }> {
+  const st = await loadAgentState(db);
+  const old = st.keySealed ? openSecret(st.keySealed) : "";
+  if (old && keyMatches(st, `Bearer ${old}`)) return { key: old, renewed: false };
+  return { key: await createAgentKey(db), renewed: true };
+}
+
 export async function removeAgentKey(db: DB): Promise<void> {
-  await patchAgentState(db, { tokenHash: "", hint: "", lastSeenAt: null, nextPollBy: 0, host: null, version: null, requestedAt: null, requestedKind: null });
+  await patchAgentState(db, { tokenHash: "", hint: "", lastSeenAt: null, nextPollBy: 0, host: null, version: null, requestedAt: null, requestedKind: null, keySealed: "", status: null, statusAt: null });
 }
 
 /** Checks "Authorization: Bearer <key>" against the stored hash, in constant time. */
@@ -204,23 +233,88 @@ export async function pruneJobs(db: DB): Promise<void> {
   await db.delete(tallyAgentJobs).where(lt(tallyAgentJobs.createdAt, new Date(Date.now() - 24 * 3600_000)));
 }
 
+// ---------------------------------------------------------------- remote commands (v1.2)
+
+export const COMMANDS_KEY = "tally.agent.commands";
+
+const readList = (v: unknown): ConnectorCommand[] => {
+  const list = v && typeof v === "object" ? (v as { list?: unknown }).list : null;
+  return Array.isArray(list) ? (list as ConnectorCommand[]).filter((c) => c && typeof c.id === "string") : [];
+};
+
+export async function loadConnectorCommands(db: Pick<DB, "select">): Promise<ConnectorCommand[]> {
+  const [row] = await db.select({ value: settings.value }).from(settings).where(eq(settings.key, COMMANDS_KEY));
+  return readList(row?.value);
+}
+
+/** Changes the command list under a row lock, so a click on the page and a check-in never overwrite each other. */
+async function changeCommands<T>(db: DB, fn: (list: ConnectorCommand[]) => { list: ConnectorCommand[]; out: T }): Promise<T> {
+  return db.transaction(async (tx) => {
+    await tx.execute(sql`INSERT INTO settings(key, value) VALUES (${COMMANDS_KEY}, '{"list":[]}'::jsonb) ON CONFLICT (key) DO NOTHING`);
+    const [row] = rowsOf<{ value: unknown }>(await tx.execute(sql`SELECT value FROM settings WHERE key = ${COMMANDS_KEY} FOR UPDATE`));
+    const before = readList(typeof row?.value === "string" ? JSON.parse(row.value) : row?.value);
+    const r = fn(before);
+    if (r.list !== before) await tx.update(settings).set({ value: { list: r.list } }).where(eq(settings.key, COMMANDS_KEY));
+    return r.out;
+  });
+}
+
+/** Queues a command for the connector's next check-in. */
+export async function queueConnectorCommand(db: DB, type: CommandType, userId: number | null): Promise<ConnectorCommand> {
+  const cmd = newCommand(type, userId);
+  await changeCommands(db, (list) => ({ list: enqueue(list, cmd), out: null }));
+  return cmd;
+}
+
+/** Records answers and hands over waiting commands, in one locked step. */
+export async function exchangeCommands(db: DB, acks: ReturnType<typeof parseAcks>, deliver: boolean, now = Date.now()) {
+  return changeCommands(db, (list) => {
+    const acked = applyAcks(list, acks, now);
+    if (!deliver) return { list: acked, out: [] as { id: string; type: CommandType }[] };
+    const t = takeQueued(acked, now);
+    return { list: t.deliver.length || acked !== list ? t.list : list, out: t.deliver };
+  });
+}
+
 // ---------------------------------------------------------------- one poll
 
-export type PollResult = { status: 200 | 401; body: { action: "job"; id: number; xml: string } | { action: "idle"; wait: number } | { error: string } };
+export type PollExtras = {
+  /** v1.2: the CRM's sync direction, so the connector follows Settings without a new file */
+  readOnly: boolean;
+  /** v1.2: the newest connector version; an older connector updates itself */
+  latestVersion: string;
+  /** v1.2: tally.exe path set on the Tally sync page (blank = the connector looks for it) */
+  tallyExe: string;
+  /** v1.2: commands from the Connector controls */
+  commands?: { id: string; type: CommandType }[];
+};
+export type PollResult = {
+  status: 200 | 401;
+  body: ({ action: "job"; id: number; xml: string } & PollExtras) | ({ action: "idle"; wait: number } & PollExtras) | { error: string };
+  /** an offline alert was open and the connector is back: the route resolves it */
+  cameBack?: boolean;
+};
 export type RunStarter = (trigger: SyncTrigger, userId: number | null) => void;
 
 /**
  * One check-in from the connector. Hands over a waiting message; while a run is going, waits up to longPollMs
  * for its next message; otherwise starts a requested or due run (through startRun, which the route wires to
  * next/server after()) and tells the connector when to come back.
+ * v1.2: payload (POST body) may carry a status report and answers to commands; GET check-ins from older connectors
+ * have none, and the extra fields in the answer are ignored by them.
  */
 export async function handlePoll(db: DB, o: {
-  authorization: string | null; host?: string | null; version?: string | null;
+  authorization: string | null; host?: string | null; version?: string | null; payload?: unknown;
   loadConfig: () => Promise<TallyConfig>; startRun: RunStarter; now?: () => number; longPollMs?: number;
 }): Promise<PollResult> {
   const now = o.now ?? Date.now;
   const state = await loadAgentState(db);
   if (!keyMatches(state, o.authorization)) return { status: 401, body: { error: "This connector key is not valid. Set up the connector again from the Tally page" } };
+
+  const payload = (o.payload && typeof o.payload === "object" ? o.payload : {}) as { status?: unknown; acks?: unknown };
+  const status = parseConnectorStatus(payload.status);
+  const acks = parseAcks(payload.acks);
+  const version = (o.version ?? "").replace(/[^\w.-]/g, "").slice(0, 20) || status?.version || null;
 
   let job = await claimNextJob(db);
   if (!job && lockHeld(state, now())) {
@@ -228,9 +322,9 @@ export async function handlePoll(db: DB, o: {
     while (!job && now() < until) { await sleep(100); job = await claimNextJob(db); }
   }
 
+  const cfg = await o.loadConfig();
   let wait = officeHours(now()) ? DAY_WAIT_S : NIGHT_WAIT_S;
   if (!job && !lockHeld(state, now())) {
-    const cfg = await o.loadConfig();
     const kind: SyncTrigger | null = state.requestedAt
       ? (state.requestedKind === "preview" ? "preview" : state.requestedKind === "cron" ? "cron" : "manual")
       : (await autoRunDue(db, cfg, now())) ? "auto" : null;
@@ -243,12 +337,31 @@ export async function handlePoll(db: DB, o: {
   }
   if (job) wait = 0;
 
+  // commands go out only between syncs, and only to connectors that understand them
+  let commands: { id: string; type: CommandType }[] = [];
+  const canTake = !job && takesCommands(version);
+  if (acks.length || canTake) {
+    const waiting = acks.length || (await loadConnectorCommands(db)).some((c) => c.status === "queued");
+    if (waiting) commands = await exchangeCommands(db, acks, canTake, now());
+  }
+  if (commands.length) wait = 0;
+
   await patchAgentState(db, {
     lastSeenAt: new Date(now()).toISOString(), nextPollBy: now() + wait * 1000,
-    host: (o.host ?? "").replace(/[^\w .-]/g, "").slice(0, 60) || state.host,
-    version: (o.version ?? "").replace(/[^\w.-]/g, "").slice(0, 20) || state.version,
+    host: (o.host ?? "").replace(/[^\w .-]/g, "").slice(0, 60) || status?.pc || state.host,
+    version: version || state.version,
+    ...(status ? { status, statusAt: new Date(now()).toISOString() } : {}),
+    ...(state.offlineAlerted ? { offlineAlerted: false } : {}),
   });
-  return job ? { status: 200, body: { action: "job", id: job.id, xml: job.xml } } : { status: 200, body: { action: "idle", wait } };
+  const extras: PollExtras = {
+    readOnly: cfg.direction === "pull", latestVersion: CONNECTOR_VERSION, tallyExe: state.tallyExe || "",
+    ...(commands.length ? { commands } : {}),
+  };
+  return {
+    status: 200,
+    body: job ? { action: "job", id: job.id, xml: job.xml, ...extras } : { action: "idle", wait, ...extras },
+    cameBack: state.offlineAlerted,
+  };
 }
 
 // ---------------------------------------------------------------- one reply

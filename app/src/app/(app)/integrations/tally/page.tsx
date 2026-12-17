@@ -4,7 +4,7 @@
  */
 import Link from "@/components/link";
 import { and, eq, gte, sql } from "drizzle-orm";
-import { BookOpen, Cable, Download, Eye, History, MonitorSmartphone, PlugZap, RefreshCw, Scale, Settings2, ShieldCheck, Trash2 } from "lucide-react";
+import { BookOpen, Cable, Download, Eye, History, MonitorSmartphone, PlugZap, RefreshCw, Scale, Settings2, ShieldCheck, Trash2, Wrench } from "lucide-react";
 import { getDb } from "@/db";
 import { customers, tallyAgentJobs, tallyLinks } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
@@ -18,9 +18,13 @@ import { Field, Flash, Input, PageHeader, Select } from "@/components/ui";
 import {
   Callout, FormFooter, FormSection, KeyValueGrid, Metric, MetricStrip, ResponsiveTable, SectionCard, StatusPill, Tabs, activeTab, type Column,
 } from "@/components/patterns";
-import { agentOnline, loadAgentState, lockHeld } from "@/lib/tally/agent";
+import { agentOnline, loadAgentState, loadConnectorCommands, lockHeld } from "@/lib/tally/agent";
+import { COMMAND_LABEL, CONNECTOR_VERSION, commandView, compareVersions, takesCommands } from "@/lib/tally/connector";
 import { loadImportState } from "@/lib/tally/import";
-import { previewTallySyncAction, removeConnectorAction, restartTallyImportAction, saveTallySettingsAction, syncTallyNowAction, testTallyConnectionAction } from "./actions";
+import {
+  connectorCommandAction, previewTallySyncAction, removeConnectorAction, restartTallyImportAction, saveTallyExeAction, saveTallySettingsAction, syncTallyNowAction,
+  testTallyConnectionAction,
+} from "./actions";
 import { AutoRefresh } from "./_components/auto-refresh";
 import { ConnectorSetup } from "./_components/connector-setup";
 
@@ -55,6 +59,12 @@ export default async function TallyPage({ searchParams }: { searchParams: Promis
   const chakraaState = cfg.chakraaCompany ? await loadImportState(db, "chakraa") : null;
   const isAgent = cfg.mode === "agent";
   const online = agentOnline(agent);
+  // v1.2 connector controls: admin only
+  const controls = isAgent && !!agent.tokenHash && user.role === "admin";
+  const commands = controls ? await loadConnectorCommands(db) : [];
+  const st = agent.status;
+  const oldConnector = !!agent.version && !takesCommands(agent.version);
+  const dirMismatch = !!st && st.readOnly != null && st.readOnly !== (cfg.direction === "pull");
   // a sync handed to the Tally PC is waiting or running: keep the page fresh until it is done
   const liveRun = runs.find((r) => !r.finishedAt && Date.now() - new Date(r.startedAt).getTime() < 3 * 60_000);
   const agentBusy = isAgent && (!!agent.requestedAt || lockHeld(agent) || !!liveRun);
@@ -137,7 +147,7 @@ export default async function TallyPage({ searchParams }: { searchParams: Promis
         ) : null}
       />
       <Flash ok={sp.ok} err={sp.err} />
-      <AutoRefresh active={agentBusy} />
+      <AutoRefresh active={agentBusy || (online && commands.some((c) => { const v = commandView(c).status; return v === "queued" || v === "sent"; }))} />
       {agentBusy && (
         <Callout tone="info" title={agent.requestedAt && !lockHeld(agent) ? "Waiting for the Tally PC to start the sync" : "The Tally PC is syncing now"}>
           {progress && <span className="mb-1 block font-medium text-ink">{progress.done} step{progress.done === 1 ? "" : "s"} done with Tally so far{progress.failed ? `, ${progress.failed} failed` : ""}. Started {fmtDateTime(liveRun!.startedAt)}.</span>}
@@ -147,7 +157,17 @@ export default async function TallyPage({ searchParams }: { searchParams: Promis
       {isAgent && agent.tokenHash && !online && (
         <Callout tone="warning" title="The Tally PC is offline">
           {agent.lastSeenAt ? `Last seen ${fmtDateTime(agent.lastSeenAt)}${agent.host ? ` on ${agent.host}` : ""}. ` : "The connector has not checked in yet. "}
-          Switch on the PC, log in to Windows and open Tally. The connector starts by itself.
+          Switch on the PC, log in to Windows and open Tally. The connector starts by itself, and it starts Tally if Tally is closed.
+          {write && (
+            <div className="mt-3 space-y-2" data-help="tally-connector-offline">
+              <ol className="list-decimal space-y-1 pl-5 text-caption">
+                <li>On the Tally PC, check that it is switched on and logged in to Windows, and that the internet works.</li>
+                <li>Still offline after 5 minutes? Download the repair file below and copy it to the Tally PC.</li>
+                <li>Right-click the file and choose Run with PowerShell. It reinstalls the connector with the same key, and this page shows Online within a minute.</li>
+              </ol>
+              <ConnectorSetup hasKey repair />
+            </div>
+          )}
         </Callout>
       )}
       {cfg.mode === "demo" && (
@@ -219,6 +239,77 @@ export default async function TallyPage({ searchParams }: { searchParams: Promis
                 </div>
               )}
             </SectionCard>
+          )}
+
+          {controls && (
+            <div id="connector-controls" className="scroll-mt-20">
+              <SectionCard title="Connector controls" icon={Wrench} dataHelp="tally-connector-controls"
+                description="Fix the Tally PC from here. Each button is collected by the connector at its next check-in (a few seconds while it is online) and the answer shows below."
+                actions={<StatusPill semantic={online ? "success" : "danger"} label={online ? "Online" : "Offline"} />}>
+                <KeyValueGrid columns={3} items={[
+                  { label: "Last seen", value: agent.lastSeenAt ? fmtDateTime(agent.lastSeenAt) : "Never" },
+                  { label: "Tally", value: !st ? "Not reported" : st.tallyReachable ? "Answering" : st.tallyRunning ? "Open but not answering" : "Not running" },
+                  { label: "Company open in Tally", value: st?.company || (st ? "None found" : "Not reported") },
+                  { label: "Connector version", value: agent.version ? `${agent.version}${compareVersions(agent.version, CONNECTOR_VERSION) < 0 ? ` (newest is ${CONNECTOR_VERSION})` : ""}` : "Not reported" },
+                  { label: "Tally PC", value: [st?.pc || agent.host, st?.windowsUser].filter(Boolean).join(", ") || "Not reported" },
+                  { label: "Mode on the PC", value: st?.readOnly == null ? "Not reported" : st.readOnly ? "Read-only (Tally to CRM)" : "2-way" },
+                  { label: "Tally port", value: st?.tallyPort ? String(st.tallyPort) : "Not reported" },
+                  { label: "Connector running for", value: st?.uptimeMinutes != null ? (st.uptimeMinutes >= 120 ? `${Math.floor(st.uptimeMinutes / 60)} hours` : `${st.uptimeMinutes} minutes`) : "Not reported" },
+                  { label: "Report received", value: agent.statusAt ? fmtDateTime(agent.statusAt) : "Never" },
+                ]} />
+                {st?.lastError && <p className="mt-3 rounded-lg bg-muted px-3 py-2 text-caption text-ink-soft">Last problem on the PC: {st.lastError}</p>}
+                {oldConnector && (
+                  <div className="mt-3"><Callout tone="warning" title={`The Tally PC has connector version ${agent.version}`}>
+                    This version does not report its status or take commands. Download the repair file, run it once on the Tally PC, and from then on it updates itself.
+                  </Callout></div>
+                )}
+                {dirMismatch && (
+                  <div className="mt-3"><Callout tone="info" title="The PC is not on the sync direction from Settings yet">
+                    Press Apply sync direction, or wait: the connector picks it up at its next check-in.
+                  </Callout></div>
+                )}
+                <div className="mt-4 flex flex-wrap gap-2 border-t border-line pt-3">
+                  {([
+                    ["check", "secondary", "Checks Tally, the open company, the port and the mode, and reports back"],
+                    ["start_tally", "secondary", "Starts Tally on the PC if it is not already running"],
+                    ["restart", "secondary", "Closes the connector; Windows starts it again within a minute"],
+                    ["update", "secondary", "Downloads the newest connector from the CRM and restarts it"],
+                    ["apply_direction", "secondary", cfg.direction === "pull" ? "Makes the PC read-only (Tally to CRM)" : "Makes the PC 2-way"],
+                  ] as const).map(([type, variant, title]) => (
+                    <form key={type} action={connectorCommandAction}>
+                      <input type="hidden" name="command" value={type} />
+                      <SubmitButton variant={variant} size="sm" pendingText="Sending…" title={title} data-help={`tally-cmd-${type}`}>
+                        {type === "apply_direction" ? (cfg.direction === "pull" ? "Switch to read-only" : "Switch to 2-way") : COMMAND_LABEL[type]}
+                      </SubmitButton>
+                    </form>
+                  ))}
+                </div>
+                <form action={saveTallyExeAction} className="mt-4 grid gap-2 border-t border-line pt-3 sm:grid-cols-[1fr_auto] sm:items-end">
+                  <Field label="Tally program on the PC (optional)" hint="Leave blank and the connector finds tally.exe by itself. Used by Start Tally and when the connector starts Tally after it stops answering.">
+                    <Input name="tallyExe" defaultValue={agent.tallyExe} placeholder="C:\Program Files\TallyPrime\tally.exe" maxLength={260} />
+                  </Field>
+                  <SubmitButton variant="secondary" size="sm" pendingText="Saving…">Save path</SubmitButton>
+                </form>
+                {commands.length > 0 && (
+                  <ul className="mt-4 divide-y divide-line rounded-lg border border-line" data-help="tally-connector-commands">
+                    {commands.map((c) => {
+                      const v = commandView(c);
+                      const pill = v.status === "done" ? { s: "success" as const, l: "Done" } : v.status === "failed" ? { s: "danger" as const, l: "Failed" } : v.status === "sent" ? { s: "progress" as const, l: "With the PC" } : { s: "neutral" as const, l: "Waiting" };
+                      return (
+                        <li key={c.id} className="flex flex-col gap-1 px-3 py-2 text-sm sm:flex-row sm:items-start sm:gap-3">
+                          <span className="shrink-0"><StatusPill semantic={pill.s} label={pill.l} /></span>
+                          <span className="min-w-0">
+                            <span className="font-medium text-ink">{COMMAND_LABEL[c.type] ?? c.type}</span>
+                            <span className="text-caption text-ink-soft"> · {fmtDateTime(c.queuedAt)}</span>
+                            {v.result && <span className="block whitespace-pre-line text-ink-soft">{v.result}</span>}
+                          </span>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </SectionCard>
+            </div>
           )}
 
           {preview && (

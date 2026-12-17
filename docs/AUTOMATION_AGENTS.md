@@ -142,6 +142,15 @@ All thresholds are **defaults** and can be changed. The live values are shown, a
 | Thresholds | Low rate (`lowRatePct`) = **15 %**; invoice against order (`orderTolerancePct`) = **1 %**; look-back (`lookbackDays`) = **60** days |
 | Owner role | admin |
 
+### 3.14 Tally PC watch (`tally_connector`), new on 17 Dec 2026
+| | |
+|---|---|
+| Purpose | Tally should never be offline without someone knowing: the LBE Tally Connector on the office PC is the only way the CRM reaches Tally |
+| Rule logic | When the Tally sync runs through the connector and a key is set up, the connector is offline when it has not checked in for **10** minutes after the time it said it would be back. During office hours (**9:00** to **19:00** India time) one alert goes to admin and one to accounts (keys `tally:connector-offline:admin` and `tally:connector-offline:accounts`), linking to the Tally sync page with the last time it was seen. Outside office hours no new alert is raised, but an open one stays open. Both clear by themselves when the connector checks in again (straight away, from the check-in), or when the connector is removed or the mode changes. Rule in `offlineDecision()` (`src/lib/tally/connector.ts`) |
+| When it runs | With the other agents, and every 5 minutes from the ops cron (`/api/cron/tally-watch`); that frequent check records no agent run, so the on-login refresh is not affected |
+| Thresholds | Offline minutes (`offlineMinutes`) = **10**; office hours start (`startHour`) = **9**, end (`endHour`) = **19** |
+| Owner role | admin (alerts for admin and accounts) |
+
 ## 4. Estimated staff hours saved per month
 
 **Assumptions** (Sirah Digital estimates, *not client data*, to be replaced with real volumes after go-live): 30 quotations a month with about 40 open at any time; 10 customer POs a month averaging 15 lines; 25 purchase invoices a month; 40 unpaid sales invoices at any time; 200 extinguisher refill records; 6 to 8 active projects; about 500 items in the master; **15 active AMC contracts with 4 visits a year each (about 5 visits a month), 6 service calls a month and 1 or 2 renewals a month; 8 quotations a month needing the owner's approval.** Minutes per task are our estimates of the manual effort today.
