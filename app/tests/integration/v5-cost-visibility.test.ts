@@ -82,11 +82,16 @@ describe("migration 0008_v5_pricing_controls", () => {
     expect(m).toBeTruthy();
     expect(m.sql).not.toMatch(/\bDROP\b|\bRENAME\b|ALTER COLUMN/i);
   });
-  it("0024_v8_proforma_advance only adds a column and is the last migration", () => {
+  it("0024_v8_proforma_advance only adds a column", () => {
     const m = MIGRATIONS.find((x) => x.name === "0024_v8_proforma_advance.sql")!;
     expect(m.sql).toMatch(/ADD COLUMN "advance_amount"/);
     expect(m.sql).not.toMatch(/\bDROP\b|\bRENAME\b|ALTER COLUMN/i);
-    expect(MIGRATIONS[MIGRATIONS.length - 1].name).toBe("0024_v8_proforma_advance.sql");
+  });
+  it("0025_v8_invoice_line_refill_date only adds a column and is the last migration", () => {
+    const m = MIGRATIONS.find((x) => x.name === "0025_v8_invoice_line_refill_date.sql")!;
+    expect(m.sql).toMatch(/ADD COLUMN "next_refill_date"/);
+    expect(m.sql).not.toMatch(/\bDROP\b|\bRENAME\b|ALTER COLUMN/i);
+    expect(MIGRATIONS[MIGRATIONS.length - 1].name).toBe("0025_v8_invoice_line_refill_date.sql");
   });
 });
 

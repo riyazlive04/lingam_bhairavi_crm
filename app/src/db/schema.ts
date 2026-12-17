@@ -688,6 +688,8 @@ export const salesInvoiceLines = pgTable("sales_invoice_lines", {
   amount: doublePrecision("amount").notNull(),
   /** v8 unit printed on the cash bill (Nos, Kg, Set); blank falls back to the item's unit */
   unit: varchar("unit", { length: 20 }),
+  /** v8 (0025): next refill date of the extinguishers on this line (refill or new); null = invoice date + 12 months */
+  nextRefillDate: date("next_refill_date"),
 });
 
 export const payments = pgTable("payments", {

@@ -1369,6 +1369,19 @@ export const projectsServiceAdminScreens: HelpScreen[] = [
         ],
       },
       {
+        id: "refills-last-invoice",
+        title: "See the invoice a unit was refilled or sold on",
+        summary: "Units from an invoice show the invoice number and date.",
+        roles: REFILL_READERS,
+        captureAs: "sales",
+        capturePath: FIRST_ASSET,
+        steps: [
+          look("refill-last-invoice", "Last invoice shows the bill this unit was last refilled or sold on. Click it to open the invoice."),
+          look("refill-history", "History entries from an invoice say so and link to it."),
+        ],
+        tips: ["Reminder alerts and e-mails carry the same invoice number and date."],
+      },
+      {
         id: "refills-edit-retire",
         title: "Edit or retire an extinguisher",
         summary: "Change the interval or details, or retire a scrapped unit.",

@@ -233,6 +233,32 @@ export const taBuyMoney: HelpTranslations = {
         "மேலே வலதுபுறம் Print or save PDF click செய்யுங்கள்."
       ]
     },
+    "invoices-next-refill-date": {
+      "title": "Extinguisher-களுக்கு அடுத்த Refill தேதியை அமைப்பது",
+      "summary": "Refill மற்றும் புதிய Extinguisher Lines Refill tracker-ல் சேரும், அதனால் அடுத்த Refill-க்கு முன் Customer-க்கு நினைவூட்டல் போகும்.",
+      "steps": [
+        "Refilling Item அல்லது புதிய Fire extinguisher-ஐ தேர்வு செய்யுங்கள்.",
+        "“Next refill date” Invoice தேதியிலிருந்து ஒரு வருடம் கழித்து தானாக வரும். மாற்றலாம் அல்லது அப்படியே விடலாம்.",
+        "Invoice-ஐ Issue செய்யுங்கள். அந்த Due தேதியுடன் Units Refill tracker-ல் Refill ஆகும் அல்லது சேரும்."
+      ],
+      "tips": [
+        "இந்த தேதி கட்டாயம் இல்லை. காலியாக விட்டால் Invoice தேதியிலிருந்து 12 மாதங்கள்.",
+        "Cash bill மற்றும் Invoice edit-லும் இதே Field உண்டு. Invoice-ஐ Cancel செய்தால் மாற்றம் திரும்பப் பெறப்படும்."
+      ]
+    },
+    "invoices-refill-tracker": {
+      "title": "இந்த Invoice எந்த Extinguisher-களை Refill செய்தது அல்லது சேர்த்தது என்று பார்ப்பது",
+      "summary": "Refill tracker Card Units-ஐயும் அவற்றின் அடுத்த Refill தேதியையும் காட்டும்.",
+      "steps": [
+        "எத்தனை Units Refill ஆனது அல்லது சேர்ந்தது, அடுத்த Refill எப்போது என்று பாருங்கள். ஒரு Unit-ஐ கிளிக் செய்தால் அது திறக்கும்.",
+        "Due தேதிக்கு முன் இந்த Invoice எண்ணுடன் Customer-க்கு நினைவூட்டல் E-mail போகும், Sales-க்கு அழைக்க Alert வரும்."
+      ],
+      "tips": [
+        "Tracker-ல் இல்லாத Units Invoice-லிருந்து சேர்க்கப்படும், Location “From invoice” மற்றும் எண்ணுடன்.",
+        "Walk-in Cash bill-ல் வாங்கியவரின் பெயர், Phone Unit-ல் இருக்கும், ஏனெனில் அவருக்கு E-mail நினைவூட்டல் அனுப்ப முடியாது.",
+        "Tally-லிருந்து வந்த Invoice-கள் Tracker-ஐ மாற்றாது."
+      ]
+    },
     "invoices-early-request": {
       "title": "முழு Delivery-க்கு முன் Invoice போட Owner-இடம் கேட்பது",
       "summary": "Order-ன் ஒரு பகுதி இன்னும் Delivery ஆகவில்லை என்றால், இப்போது Bill போடலாமா என்று Owner முடிவு செய்வார்.",

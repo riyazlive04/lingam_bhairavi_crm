@@ -1053,6 +1053,17 @@ export const taProjectsServiceAdmin: HelpTranslations = {
         "“Record service” tap செய்யுங்கள். அடுத்த due தேதி நகரும்."
       ]
     },
+    "refills-last-invoice": {
+      "title": "ஒரு Unit எந்த Invoice-ல் Refill ஆனது அல்லது விற்கப்பட்டது என்று பார்ப்பது",
+      "summary": "Invoice-லிருந்து வந்த Units Invoice எண்ணையும் தேதியையும் காட்டும்.",
+      "steps": [
+        "“Last invoice” இந்த Unit கடைசியாக Refill ஆன அல்லது விற்கப்பட்ட Bill-ஐ காட்டும். கிளிக் செய்தால் Invoice திறக்கும்.",
+        "Invoice-லிருந்து வந்த History பதிவுகள் அதைச் சொல்லி Invoice-க்கு Link தரும்."
+      ],
+      "tips": [
+        "நினைவூட்டல் Alert மற்றும் E-mail-களிலும் இதே Invoice எண் மற்றும் தேதி இருக்கும்."
+      ]
+    },
     "refills-history": {
       "title": "Service history-ஐ பாருங்கள்",
       "summary": "இந்த extinguisher-க்கு பதிவான ஒவ்வொரு Refill, test, replacement.",

@@ -3,9 +3,9 @@
  * Customer reminder emails are sent by the Refill & HPT Reminder Agent (src/lib/agents/operations.ts) on the days set by the admin.
  */
 import "server-only";
-import { and, asc, desc, eq, lte, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, lte, ne, sql, type SQL } from "drizzle-orm";
 import type { DB } from "@/db";
-import { customers, emailOutbox, extinguisherAssets, refillReminders } from "@/db/schema";
+import { customers, emailOutbox, extinguisherAssets, refillReminders, refillServices, salesInvoices } from "@/db/schema";
 import { addDays, addMonths, daysBetween, todayIST } from "./format";
 
 export const REFILL_INTERVALS = [12, 36] as const;
@@ -17,6 +17,26 @@ export const HPT_INTERVAL_MONTHS = 60;
 /** Rule 8: next due = date + interval months. */
 export function computeNextDue(fromDate: string, intervalMonths: number) {
   return addMonths(fromDate, intervalMonths);
+}
+
+/** History labels: the kinds staff record by hand, plus "supply" written when an invoice sells a new extinguisher. */
+export const SERVICE_KIND_LABELS: Record<string, string> = { ...REFILL_KINDS, supply: "New extinguisher supplied" };
+
+/**
+ * What recording a service does to one unit (rule 8), shared by "Record refill" and invoices:
+ * refill and replacement set lastRefillDate = date and nextDueDate = date + interval (replacement also resets the
+ * install date and brings a retired unit back); an HPT sets the next pressure test (given date or date + 5 years).
+ */
+export function refillPatch(a: { refillIntervalMonths: number; status: string }, kind: RefillKind, date: string, hptDueDate?: string | null) {
+  const patch: { lastRefillDate?: string; nextDueDate?: string; installDate?: string; hptDueDate?: string; status?: string } = {};
+  if (kind === "refill" || kind === "replacement") {
+    patch.lastRefillDate = date;
+    patch.nextDueDate = computeNextDue(date, a.refillIntervalMonths);
+    if (kind === "replacement") patch.installDate = date;
+  }
+  if (kind === "hpt" || hptDueDate) patch.hptDueDate = hptDueDate ?? addMonths(date, HPT_INTERVAL_MONTHS);
+  if (a.status === "retired" && kind === "replacement") patch.status = "active";
+  return patch;
 }
 
 export type RefillBucket = "overdue" | "due10" | "due30" | "later";
@@ -126,4 +146,26 @@ export async function reminderHistory(
     rows: rows.map((r) => ({ ...r, kind: r.kind === "hpt" ? "hpt" : "refill", units: Number(r.units) })),
     total: cnt?.n ?? 0,
   };
+}
+
+export type AssetInvoice = { invoiceId: number; number: string; date: string };
+
+/**
+ * The latest invoice (not cancelled) each unit was refilled or supplied on, from refill_services.salesInvoiceId.
+ * Used by the refill lists, the unit page and the reminder agent's alerts and e-mails.
+ */
+export async function lastInvoiceByAsset(db: DB, assetIds: number[]): Promise<Map<number, AssetInvoice>> {
+  const out = new Map<number, AssetInvoice>();
+  const ids = [...new Set(assetIds)];
+  for (let i = 0; i < ids.length; i += 500) {
+    const part = ids.slice(i, i + 500);
+    const rows = await db
+      .select({ assetId: refillServices.assetId, invoiceId: salesInvoices.id, number: salesInvoices.number, date: salesInvoices.invoiceDate })
+      .from(refillServices)
+      .innerJoin(salesInvoices, eq(salesInvoices.id, refillServices.salesInvoiceId))
+      .where(and(inArray(refillServices.assetId, part), ne(salesInvoices.status, "cancelled")))
+      .orderBy(desc(refillServices.date), desc(refillServices.id));
+    for (const r of rows) if (!out.has(r.assetId)) out.set(r.assetId, { invoiceId: r.invoiceId, number: r.number, date: r.date });
+  }
+  return out;
 }

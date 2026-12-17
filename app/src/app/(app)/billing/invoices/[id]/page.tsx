@@ -6,7 +6,9 @@ import { Ban, FileText, Mail, Pencil, Printer, Undo2, Wallet } from "lucide-reac
 import { getDb } from "@/db";
 import { amcContracts, auditLog, customers, emailOutbox, paymentAllocations, payments, projects, salesInvoiceLines, salesInvoices, salesOrders, salesReturns } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
-import { canRead, canWrite, canWriteArea } from "@/lib/rbac";
+import { canOpen, canRead, canWrite, canWriteArea } from "@/lib/rbac";
+import { invoiceExtinguisherLines, invoiceRefillSummary, isPulledFromTally } from "@/lib/refill-invoice";
+import { RefillTrackerCard } from "../_components/refill-tracker-card";
 import { PAYMENT_MODES } from "@/lib/constants";
 import { daysBetween, fmtDate, fmtDateTime, money, qty, round2, todayIST } from "@/lib/format";
 import { OPEN_INVOICE_STATUSES, customerAdvances, outstandingOf, receiptNumber } from "@/lib/billing";
@@ -63,6 +65,10 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
       .from(salesReturns).where(and(eq(salesReturns.salesInvoiceId, invoiceId), sql`${salesReturns.status} <> 'cancelled'`)).orderBy(desc(salesReturns.date)),
   ]);
 
+  // v8: what this invoice did to the customer's refill tracker
+  const [refillUnits, extLines, fromTally] = await Promise.all([
+    invoiceRefillSummary(db, invoiceId), invoiceExtinguisherLines(db, invoiceId), isPulledFromTally(db, invoiceId),
+  ]);
   const outstanding = inv.status === "cancelled" ? 0 : outstandingOf(inv.total, inv.paidAmount);
   const isOpen = (OPEN_INVOICE_STATUSES as readonly string[]).includes(inv.status);
   const od = isOpen ? daysBetween(inv.dueDate, today) : 0;
@@ -310,6 +316,10 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
             { label: "Notes", value: inv.notes },
           ]} />
         </SectionCard>
+        {(refillUnits.length > 0 || extLines.length > 0) && (
+          <RefillTrackerCard units={refillUnits} hasExtLines={extLines.length > 0} cancelled={inv.status === "cancelled"} fromTally={fromTally}
+            walkIn={!!inv.walkInName} customerEmail={!!c.email?.trim() && c.autoReminders} customerId={inv.customerId} openRefills={canOpen(user, "/refills")} />
+        )}
       </>}
     >
       {tab === "lines" && (

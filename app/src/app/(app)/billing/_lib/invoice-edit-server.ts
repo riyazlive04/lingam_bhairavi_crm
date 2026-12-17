@@ -10,6 +10,7 @@ import { invoiceEditBlocker, priceInvoice, type InvoiceEditProposal } from "@/li
 import { invoiceEditKey, ownerApprovalOpen } from "@/lib/owner-approvals";
 import { round2 } from "@/lib/format";
 import type { Tx } from "@/lib/orders";
+import { applyInvoiceRefills, refillSafely, undoInvoiceRefills } from "@/lib/refill-invoice";
 
 export class InvoiceEditError extends Error {}
 
@@ -36,7 +37,9 @@ export async function currentProposal(db: DB | Tx, invoiceId: number): Promise<(
   const lines = await db.select().from(salesInvoiceLines).where(eq(salesInvoiceLines.invoiceId, invoiceId)).orderBy(salesInvoiceLines.id);
   return {
     invoiceDate: inv.invoiceDate, dueDate: inv.dueDate, notes: inv.notes, total: Number(inv.total), docType: inv.docType, orderId: inv.orderId, number: inv.number,
-    lines: lines.map((l) => ({ orderLineId: l.orderLineId, itemId: l.itemId, description: l.description, qty: Number(l.qty), rate: Number(l.rate), gstRate: Number(l.gstRate) })),
+    lines: lines.map((l) => ({
+      orderLineId: l.orderLineId, itemId: l.itemId, description: l.description, qty: Number(l.qty), rate: Number(l.rate), gstRate: Number(l.gstRate), nextRefillDate: l.nextRefillDate ?? null,
+    })),
   };
 }
 
@@ -60,13 +63,15 @@ export async function pendingEditRequest(db: DB, invoiceId: number): Promise<Edi
  * ordered, counting this invoice's own lines as free again), lines replaced, order invoiced quantities and sale price
  * history redone, totals and status recalculated. The number, customer, bill type and links stay as they are.
  */
-export async function applyInvoiceEdit(tx: Tx, invoiceId: number, p: InvoiceEditProposal) {
+export async function applyInvoiceEdit(tx: Tx, invoiceId: number, p: InvoiceEditProposal, userId: number | null = null) {
   const blocker = await invoiceEditBlockerFor(tx, invoiceId);
   if (blocker) throw new InvoiceEditError(blocker);
   const [inv] = await tx.select().from(salesInvoices).where(eq(salesInvoices.id, invoiceId)).for("update");
   if (!inv) throw new InvoiceEditError("Invoice not found");
   if (p.dueDate < p.invoiceDate) throw new InvoiceEditError("Due date cannot be before the invoice date");
   if (!p.lines.length) throw new InvoiceEditError("Keep at least one line. To remove the whole invoice, cancel it");
+  const early = p.lines.find((l) => l.nextRefillDate && l.nextRefillDate <= p.invoiceDate);
+  if (early) throw new InvoiceEditError(`"${early.description.slice(0, 60)}": the next refill date must be after the invoice date`);
   const old = await tx.select().from(salesInvoiceLines).where(eq(salesInvoiceLines.invoiceId, invoiceId));
 
   const olIds = [...new Set([...p.lines, ...old].map((l) => l.orderLineId).filter((v): v is number => v != null))];
@@ -100,7 +105,7 @@ export async function applyInvoiceEdit(tx: Tx, invoiceId: number, p: InvoiceEdit
   await tx.delete(salesInvoiceLines).where(eq(salesInvoiceLines.invoiceId, invoiceId));
   await tx.insert(salesInvoiceLines).values(priced.lines.map((l) => ({
     invoiceId, orderLineId: l.orderLineId, itemId: l.itemId, description: l.description, qty: l.qty, rate: l.rate, gstRate: l.gstRate, amount: l.amount,
-    unit: unitOf.get(`${l.itemId ?? ""}|${l.description}`) ?? null,
+    unit: unitOf.get(`${l.itemId ?? ""}|${l.description}`) ?? null, nextRefillDate: l.nextRefillDate ?? null,
   })));
   // sale price history follows the edited lines (rule 6), and each item's last sale rate is worked out again
   await tx.delete(priceHistory).where(and(eq(priceHistory.refType, "sales_invoice"), eq(priceHistory.refId, invoiceId)));
@@ -118,5 +123,11 @@ export async function applyInvoiceEdit(tx: Tx, invoiceId: number, p: InvoiceEdit
     invoiceDate: p.invoiceDate, dueDate: p.dueDate, notes: p.notes, subtotal: priced.subtotal, taxAmount: priced.taxAmount, total: priced.total,
     status: invoiceStatusFor(priced.total, Number(inv.paidAmount), inv.status),
   }).where(eq(salesInvoices.id, invoiceId));
-  return { number: inv.number, orderId: inv.orderId, amcContractId: inv.amcContractId, total: priced.total };
+  // the refill tracker follows the edited lines and date: what the invoice did is taken back, then applied again
+  const refill = await refillSafely(tx, async (sp) => {
+    const undo = await undoInvoiceRefills(sp, invoiceId, "edit");
+    const applied = await applyInvoiceRefills(sp, invoiceId, userId ?? inv.createdBy);
+    return { undo, applied };
+  });
+  return { number: inv.number, orderId: inv.orderId, amcContractId: inv.amcContractId, total: priced.total, refill };
 }

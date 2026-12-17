@@ -31,6 +31,7 @@ import {
 import { creditedQtyByOrderLine } from "@/lib/returns";
 import { findTallySalesDuplicates, tallyDuplicateConfirmed, tallyDuplicateMessage } from "@/lib/tally-duplicates";
 import type { Tx } from "@/lib/orders";
+import { applyInvoiceRefills, auditInvoiceRefills, refillSafely, undoInvoiceRefills } from "@/lib/refill-invoice";
 
 class UserError extends Error {}
 function errMsg(e: unknown): string {
@@ -60,7 +61,14 @@ const invLine = z.object({
   qty: z.number().positive("Quantity must be greater than 0"),
   rate: z.number().min(0, "Rate cannot be negative"),
   gstRate: z.number().min(0).max(28, "GST rate looks wrong"),
+  /** extinguisher lines: optional next refill date (blank = invoice date + 12 months) */
+  nextRefillDate: z.preprocess((v) => (v === "" || v == null ? null : v), isoDate.nullable()).optional(),
 });
+/** A next refill date on a line must come after the bill date. */
+function checkRefillDates(lines: { nextRefillDate?: string | null; description: string }[], invoiceDate: string) {
+  const bad = lines.find((l) => l.nextRefillDate && l.nextRefillDate <= invoiceDate);
+  if (bad) throw new UserError(`"${bad.description.slice(0, 60)}": the next refill date must be after the invoice date`);
+}
 const invHeader = z.object({
   customerId: z.preprocess((v) => (v === "" || v == null ? undefined : v), z.coerce.number({ message: "Select a customer" }).int().positive("Select a customer")),
   orderId: optId,
@@ -92,6 +100,7 @@ export async function createInvoice(form: FormData) {
     if (!cust) throw new UserError("Customer not found");
     const dueDate = h.dueDate ?? addDays(h.invoiceDate, Number(cust.paymentTermsDays ?? 30));
     if (dueDate < h.invoiceDate) throw new UserError("Due date cannot be before the invoice date");
+    checkRefillDates(lines, h.invoiceDate);
 
     // v7: the invoice goes into the company of what it bills (order, project, AMC, service call), else the session's company
     const active = await getActiveCompany(user);
@@ -179,6 +188,7 @@ export async function createInvoice(form: FormData) {
       }).returning({ id: salesInvoices.id });
       await tx.insert(salesInvoiceLines).values(priced.map((l) => ({
         invoiceId: inv.id, orderLineId: l.orderLineId, itemId: l.itemId, description: l.description, qty: l.qty, rate: l.rate, gstRate: l.gstRate, amount: l.amount,
+        nextRefillDate: l.nextRefillDate ?? null,
       })));
       for (const [olId, q] of perLine) {
         await tx.update(salesOrderLines).set({ invoicedQty: sql`${salesOrderLines.invoicedQty} + ${q}` }).where(eq(salesOrderLines.id, olId));
@@ -196,9 +206,13 @@ export async function createInvoice(form: FormData) {
       if (h.amcId) await refreshNextBillingDate(tx, h.amcId);
       // an owner approval covers one early invoice
       if (st.early && h.orderId) await tx.update(salesOrders).set({ earlyInvoiceApprovedBy: null, earlyInvoiceApprovedAt: null }).where(eq(salesOrders.id, h.orderId));
-      return { id: inv.id, number, total, tallyDuplicateConfirmed: tallyDups.length ? tallyDups.map((d) => d.id) : undefined };
+      // refills and new extinguishers on the invoice go into the customer's refill tracker (never fails the invoice)
+      const refill = await refillSafely(tx, (sp) => applyInvoiceRefills(sp, inv.id, user.id));
+      return { id: inv.id, number, total, refill, tallyDuplicateConfirmed: tallyDups.length ? tallyDups.map((d) => d.id) : undefined };
     });
     await audit(db, user.id, "create", "sales_invoice", res.id, { number: res.number, docType: h.docType, total: res.total, orderId: h.orderId, lines: lines.length, amcId: h.amcId, amcPeriod: h.amcPeriod, serviceCallId: h.serviceCallId, tallyDuplicateConfirmed: res.tallyDuplicateConfirmed, ...(st.early ? { earlyInvoice: st.early } : {}) });
+    await auditInvoiceRefills(db, user.id, res.id, res.refill);
+    if (res.refill?.changes.length) revalidatePath("/refills");
     if (h.serviceCallId) revalidatePath(`/service-calls/${h.serviceCallId}`);
     if (h.amcId) revalidatePath(`/amc/${h.amcId}`);
     revalidatePath("/billing");
@@ -337,7 +351,9 @@ async function doCancelInvoice(db: DB, invoiceId: number) {
       await tx.update(salesInvoices).set({ status: "cancelled" }).where(eq(salesInvoices.id, invoiceId));
       // a cancelled AMC invoice frees its billing period so it can be billed again
       if (inv.amcContractId) await refreshNextBillingDate(tx, inv.amcContractId);
-      return { number: inv.number, orderId: inv.orderId, amcContractId: inv.amcContractId, docType: inv.docType };
+      // the refill tracker goes back to how it was before this invoice
+      const refillUndo = await refillSafely(tx, (sp) => undoInvoiceRefills(sp, invoiceId, "cancel"));
+      return { number: inv.number, orderId: inv.orderId, amcContractId: inv.amcContractId, docType: inv.docType, refillUndo };
     });
   return res;
 }
@@ -367,6 +383,7 @@ export async function cancelInvoice(form: FormData) {
     } else {
       const res = await doCancelInvoice(db, p.invoiceId);
       await audit(db, user.id, "update", "sales_invoice", p.invoiceId, { status: "cancelled", number: res.number, reason: p.reason });
+      await auditInvoiceRefills(db, user.id, p.invoiceId, null, res.refillUndo);
       await closeOwnerApproval(db, invoiceCancelKey(p.invoiceId));
       revalidateCancelled(p.invoiceId, res);
       target = withMsg(`/billing/invoices/${p.invoiceId}`, "ok", `${res.docType === "bill_of_supply" ? "Bill of supply" : "Invoice"} ${res.number} cancelled`);
@@ -379,6 +396,7 @@ export async function cancelInvoice(form: FormData) {
 
 function revalidateCancelled(invoiceId: number, res: { orderId: number | null; amcContractId: number | null }) {
   revalidatePath("/billing", "layout");
+  revalidatePath("/refills");
   revalidatePath(`/billing/invoices/${invoiceId}`);
   if (res.orderId) revalidatePath(`/orders/${res.orderId}`);
   if (res.amcContractId) revalidatePath(`/amc/${res.amcContractId}`);
@@ -401,6 +419,7 @@ export async function approveInvoiceCancel(form: FormData) {
     if (!req) throw new UserError("There is no cancellation request waiting for this invoice");
     const res = await doCancelInvoice(db, invoiceId);
     await audit(db, user.id, "update", "sales_invoice", invoiceId, { status: "cancelled", number: res.number, reason: req.reason, requestedBy: req.userId, approved: true });
+    await auditInvoiceRefills(db, user.id, invoiceId, null, res.refillUndo);
     await closeOwnerApproval(db, invoiceCancelKey(invoiceId));
     await notifyRequester(db, req.userId, invoiceCancelKey(invoiceId), {
       title: `Invoice ${res.number} cancelled`, message: `${user.name} approved your request to cancel it.`,
@@ -455,6 +474,7 @@ const editHeader = z.object({
 
 function revalidateEdited(invoiceId: number, res: { orderId: number | null; amcContractId: number | null }) {
   revalidatePath("/billing", "layout");
+  revalidatePath("/refills");
   revalidatePath(`/billing/invoices/${invoiceId}`);
   if (res.orderId) revalidatePath(`/orders/${res.orderId}`);
   if (res.amcContractId) revalidatePath(`/amc/${res.amcContractId}`);
@@ -469,6 +489,7 @@ export async function saveInvoiceEdit(form: FormData) {
     const lines = z.array(invLine).min(1, "Keep at least one line. To remove the whole invoice, cancel it").parse(JSON.parse(String(form.get("lines") ?? "[]")));
     const proposal: InvoiceEditProposal = { invoiceDate: h.invoiceDate, dueDate: h.dueDate, notes: h.notes ?? null, lines };
     if (h.dueDate < h.invoiceDate) throw new UserError("Due date cannot be before the invoice date");
+    checkRefillDates(lines, h.invoiceDate);
     const db = await getDb();
     const before = await currentProposal(db, h.invoiceId);
     if (!before) throw new UserError("Invoice not found");
@@ -478,8 +499,9 @@ export async function saveInvoiceEdit(form: FormData) {
     const changes = summariseInvoiceEdit(before, after);
     if (!changes.length) throw new UserError("Nothing was changed");
     if (user.role === "admin") {
-      const res = await db.transaction((tx) => applyInvoiceEdit(tx as Tx, h.invoiceId, proposal));
+      const res = await db.transaction((tx) => applyInvoiceEdit(tx as Tx, h.invoiceId, proposal, user.id));
       await audit(db, user.id, "update", "sales_invoice", h.invoiceId, { number: res.number, edited: true, reason: h.reason || null, changes, before, after: proposal });
+      await auditInvoiceRefills(db, user.id, h.invoiceId, res.refill?.applied ?? null, res.refill?.undo);
       await closeOwnerApproval(db, invoiceEditKey(h.invoiceId));
       revalidateEdited(h.invoiceId, res);
       target = withMsg(`/billing/invoices/${h.invoiceId}`, "ok", `Invoice ${res.number} updated`);
@@ -511,8 +533,9 @@ export async function approveInvoiceEdit(form: FormData) {
     const req = await pendingEditRequest(db, invoiceId);
     if (!req) throw new UserError("There is no change waiting for this invoice");
     const before = await currentProposal(db, invoiceId);
-    const res = await db.transaction((tx) => applyInvoiceEdit(tx as Tx, invoiceId, req.proposal));
+    const res = await db.transaction((tx) => applyInvoiceEdit(tx as Tx, invoiceId, req.proposal, user.id));
     await audit(db, user.id, "update", "sales_invoice", invoiceId, { number: res.number, edited: true, reason: req.reason, requestedBy: req.userId, approved: true, changes: req.changes, before, after: req.proposal });
+    await auditInvoiceRefills(db, user.id, invoiceId, res.refill?.applied ?? null, res.refill?.undo);
     await closeOwnerApproval(db, invoiceEditKey(invoiceId));
     await notifyRequester(db, req.userId, invoiceEditKey(invoiceId), {
       title: `Invoice ${res.number} changed`, message: `${user.name} approved your change.`,

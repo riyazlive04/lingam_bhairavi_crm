@@ -7,8 +7,8 @@ import { getDb } from "@/db";
 import { customers, extinguisherAssets, refillServices } from "@/db/schema";
 import { requireWrite } from "@/lib/auth";
 import { audit } from "@/lib/audit";
-import { addDays, addMonths, fmtDate, round2, todayIST } from "@/lib/format";
-import { HPT_INTERVAL_MONTHS, REFILL_KINDS, computeNextDue, type RefillKind } from "@/lib/refills";
+import { addDays, fmtDate, round2, todayIST } from "@/lib/format";
+import { REFILL_KINDS, computeNextDue, refillPatch, type RefillKind } from "@/lib/refills";
 import { UserError, errMsg, flashUrl, zDate, zId, zOptDate, zOptId, zOptText, zText } from "../projects/_lib/forms";
 
 const zInterval = z.coerce.number().int().min(1, "Interval must be at least 1 month").max(120, "Interval cannot exceed 120 months");
@@ -185,14 +185,7 @@ export async function recordRefill(form: FormData) {
           assetId: a.id, date: d.date, kind: d.kind, notes: d.notes ?? null, userId: user.id,
           amount: d.amount != null ? round2((d.amount * a.qty) / units) : null,
         });
-        const patch: Partial<typeof extinguisherAssets.$inferInsert> = {};
-        if (d.kind === "refill" || d.kind === "replacement") {
-          patch.lastRefillDate = d.date;
-          patch.nextDueDate = computeNextDue(d.date, a.refillIntervalMonths);
-          if (d.kind === "replacement") patch.installDate = d.date;
-        }
-        if (d.kind === "hpt" || d.hptDueDate) patch.hptDueDate = d.hptDueDate ?? addMonths(d.date, HPT_INTERVAL_MONTHS);
-        if (a.status === "retired" && d.kind === "replacement") patch.status = "active";
+        const patch = refillPatch(a, d.kind, d.date, d.hptDueDate);
         if (Object.keys(patch).length) await tx.update(extinguisherAssets).set(patch).where(eq(extinguisherAssets.id, a.id));
       }
     });

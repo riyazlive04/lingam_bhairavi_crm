@@ -1110,6 +1110,23 @@ export const buyMoneyScreens: HelpScreen[] = [
           { target: "inv-early-send", text: "Click Ask the owner. You get a note in the bell when they decide.", action: { kind: "click" } },
         ],
       },
+      {
+        id: "invoices-next-refill-date",
+        title: "Set the next refill date for extinguishers",
+        summary: "Refill and new extinguisher lines go into the Refill tracker, so the customer is reminded before the next refill.",
+        roles: ["admin", "accounts", "sales"],
+        captureAs: "accounts",
+        capturePath: "/billing/invoices/new",
+        steps: [
+          { target: "inv-lines", text: "Pick a refilling item or a new fire extinguisher.", action: { kind: "look" } },
+          { target: "inv-next-refill", text: "Next refill date fills in one year after the invoice date. Change it or leave it as it is.", action: { kind: "look" } },
+          { target: "inv-issue", text: "Issue the invoice. The units are refilled or added in the Refill tracker with that due date.", action: { kind: "look" } },
+        ],
+        tips: [
+          "The date is not required. Blank means 12 months after the invoice date.",
+          "Cash bills and invoice edits have the same field. Cancelling the invoice takes the change back.",
+        ],
+      },
     ],
   },
   {
@@ -1117,6 +1134,23 @@ export const buyMoneyScreens: HelpScreen[] = [
     title: "Sales invoice",
     intro: "One tax invoice: its lines, payments and credits, and reminders sent to the customer.",
     topics: [
+      {
+        id: "invoices-refill-tracker",
+        title: "See which extinguishers this invoice refilled or added",
+        summary: "The Refill tracker card lists the units and their next refill date.",
+        roles: ["admin", "accounts", "sales"],
+        captureAs: "accounts",
+        capturePath: INVOICE_ANY,
+        steps: [
+          { target: "inv-refill-tracker", text: "See how many units were refilled or added and when the next refill is due. Click a unit to open it.", action: { kind: "look" } },
+          { target: null, text: "Before the due date the customer gets reminder e-mails with this invoice number, and sales gets an alert to call." },
+        ],
+        tips: [
+          "Units missing from the tracker are added from the invoice, with the location From invoice and the number.",
+          "A walk-in cash bill keeps the buyer's name and phone on the unit, because reminders cannot be e-mailed to them.",
+          "Invoices brought in from Tally do not change the tracker.",
+        ],
+      },
       {
         id: "billing-record-payment",
         title: "Record a customer payment",

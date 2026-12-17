@@ -3,9 +3,11 @@ import { useId, useMemo, useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { Button, cx } from "@/components/ui";
 import { LineItemsTable, MoneySummary, li } from "@/components/patterns";
-import { money, qty as fmtQty, round2 } from "@/lib/format";
+import { money, qty as fmtQty, round2, todayIST } from "@/lib/format";
+import { NextRefillField, isExtinguisherLine, refillDateToPost, useFormInvoiceDate } from "./next-refill";
 
-export type InvPickItem = { id: number; code: string; name: string; uom: string; rate: number; gstRate: number };
+/** ext: the item refills or supplies fire extinguishers (lines get an optional next refill date) */
+export type InvPickItem = { id: number; code: string; name: string; uom: string; rate: number; gstRate: number; ext?: boolean };
 export type InvEditorLine = {
   orderLineId: number | null;
   itemId: number | null;
@@ -17,6 +19,8 @@ export type InvEditorLine = {
   /** order-linked lines: max invoiceable (ordered minus invoiced) and info */
   maxQty?: number;
   info?: string;
+  /** extinguisher lines: next refill date the user chose (undefined = default, invoice date + 12 months) */
+  nextRefillDate?: string;
 };
 
 const label = (i: InvPickItem) => `${i.code} · ${i.name}`;
@@ -28,12 +32,15 @@ export type InvDocType = "tax_invoice" | "bill_of_supply";
  * Invoice line editor with live GST totals. Posts JSON in hidden input "lines" and the bill type in "docType".
  * Without GST (bill of supply) hides the GST column and sends every line at 0%; switching back restores each line's rate.
  */
-export function InvoiceLineEditor({ items, initial, initialDocType = "tax_invoice", lockDocType = false }: {
+export function InvoiceLineEditor({ items, initial, initialDocType = "tax_invoice", lockDocType = false, invoiceDate }: {
   items: InvPickItem[]; initial: InvEditorLine[]; initialDocType?: InvDocType;
+  /** starting invoice date; the editor then follows the form's invoiceDate input */
+  invoiceDate?: string;
   /** editing an issued bill: the type (and so the number series) cannot change */
   lockDocType?: boolean;
 }) {
   const listId = useId();
+  const [invDate, rootRef] = useFormInvoiceDate(invoiceDate ?? todayIST());
   const [docType, setDocType] = useState<InvDocType>(initialDocType);
   const noGst = docType === "bill_of_supply";
   const [lines, setLines] = useState<InvEditorLine[]>(
@@ -41,6 +48,7 @@ export function InvoiceLineEditor({ items, initial, initialDocType = "tax_invoic
   );
   const byLabel = useMemo(() => new Map(items.map((i) => [label(i), i])), [items]);
   const byId = useMemo(() => new Map(items.map((i) => [i.id, i])), [items]);
+  const isExt = (l: InvEditorLine) => isExtinguisherLine(l, l.itemId ? byId.get(l.itemId)?.ext : undefined);
   const set = (idx: number, patch: Partial<InvEditorLine>) => setLines((ls) => ls.map((l, i) => (i === idx ? { ...l, ...patch } : l)));
 
   const pickText = (idx: number, text: string) => {
@@ -55,7 +63,7 @@ export function InvoiceLineEditor({ items, initial, initialDocType = "tax_invoic
   const over = lines.some((l) => l.maxQty != null && l.qty > l.maxQty + 1e-6);
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-3" ref={rootRef}>
       {lockDocType ? (
         <p className="text-sm text-ink-soft"><input type="hidden" name="docType" value={docType} />{noGst ? "Bill of supply, no GST on any line." : "Tax invoice, GST added on each line."} The bill type cannot change after it is issued.</p>
       ) : (
@@ -79,6 +87,7 @@ export function InvoiceLineEditor({ items, initial, initialDocType = "tax_invoic
       <datalist id={listId}>{items.map((i) => <option key={i.id} value={label(i)} />)}</datalist>
       <input type="hidden" name="lines" value={JSON.stringify(valid.map((l) => ({
         orderLineId: l.orderLineId, itemId: l.itemId, description: l.description.trim(), qty: l.qty, rate: l.rate || 0, gstRate: noGst ? 0 : l.gstRate,
+        nextRefillDate: isExt(l) ? refillDateToPost(l.nextRefillDate) : null,
       })))} />
       <div data-help="inv-lines"><LineItemsTable minWidth={820} caption="Invoice lines">
         <thead>
@@ -109,6 +118,7 @@ export function InvoiceLineEditor({ items, initial, initialDocType = "tax_invoic
                       onChange={(e) => pickText(idx, e.target.value)} placeholder="Item code or name, or free text such as Transport" />
                   )}
                   {l.info && <span className="mt-0.5 block px-2 text-caption text-ink-soft">{l.info}</span>}
+                  {isExt(l) && <NextRefillField value={l.nextRefillDate} invoiceDate={invDate} line={idx + 1} help={idx === lines.findIndex(isExt)} onChange={(v) => set(idx, { nextRefillDate: v })} />}
                 </td>
                 <td>
                   <input className={li.numInput} type="number" inputMode="decimal" step="any" min={0} max={l.maxQty} value={Number.isFinite(l.qty) ? l.qty : ""}
