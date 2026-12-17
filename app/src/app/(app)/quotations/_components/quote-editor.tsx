@@ -15,6 +15,7 @@ import { SYSTEMS } from "@/lib/constants";
 import { fmtDate, money, pct, round2 } from "@/lib/format";
 import { approvalReasons, computeQuoteTotals, isLineCostStale, lineMarginPct, linePriceWarning, type ApprovalMode, type CostSource } from "@/lib/pricing";
 import { groupBySection, numberToIndianWords } from "@/lib/quotations";
+import { COMMON_UOMS, isLumpSumUom } from "@/lib/units";
 import { CostMeta } from "./cost-meta";
 import { ItemPicker } from "./item-picker";
 import type { CatalogItem, CustomerPrice } from "../_lib/data";
@@ -62,6 +63,12 @@ export type QuoteHeader = {
   gstPct: number;
   terms: string;
   notes: string;
+  /** v6: print the whole quotation as one lump-sum amount */
+  lumpSum?: boolean;
+  /** v6: sections printed as one lump-sum amount each */
+  lumpSumSections?: string[];
+  /** v6: sections that are alternative options (not in the total), with the section each would replace */
+  options?: { section: string; replacesSection: string }[];
 };
 
 let seq = 0;
@@ -100,22 +107,31 @@ export function QuoteEditor({
   const [onlyQty, setOnlyQty] = useState(false);
   const [find, setFind] = useState("");
   const [addSection, setAddSection] = useState("");
+  const [lumpWhole, setLumpWhole] = useState(!!header.lumpSum);
+  const [lumpSecs, setLumpSecs] = useState<string[]>(header.lumpSumSections ?? []);
+  const [optionMap, setOptionMap] = useState<Record<string, string>>(() => Object.fromEntries((header.options ?? []).map((o) => [o.section, o.replacesSection])));
   // A refused save (?err=) brings the grid back as it was typed (form-restore.tsx).
-  useKeepOnError("quote-grid", { lines, markup, discount, gst }, (s) => { setLines(s.lines); setMarkup(s.markup); setDiscount(s.discount); setGst(s.gst); });
+  useKeepOnError("quote-grid", { lines, markup, discount, gst, lumpWhole, lumpSecs, optionMap }, (s) => {
+    setLines(s.lines); setMarkup(s.markup); setDiscount(s.discount); setGst(s.gst);
+    setLumpWhole(!!s.lumpWhole); setLumpSecs(s.lumpSecs ?? []); setOptionMap(s.optionMap ?? {});
+  });
   const catalogById = useMemo(() => new Map(catalog.map((c) => [c.id, c])), [catalog]);
+  /** v6: lines in an alternative-option section are shown but never counted in the totals or approvals */
+  const isOpt = (section: string) => !!section && Object.prototype.hasOwnProperty.call(optionMap, section);
+  const mainLines = useMemo(() => lines.filter((l) => !(l.section && Object.prototype.hasOwnProperty.call(optionMap, l.section))), [lines, optionMap]);
 
   const totals = useMemo(
-    () => computeQuoteTotals(lines.map((l) => ({ qty: l.qty, supplyRate: l.supplyRate, erectionRate: l.erectionRate, costRate: l.costRate ?? 0 })), discount, gst),
-    [lines, discount, gst],
+    () => computeQuoteTotals(mainLines.map((l) => ({ qty: l.qty, supplyRate: l.supplyRate, erectionRate: l.erectionRate, costRate: l.costRate ?? 0 })), discount, gst),
+    [mainLines, discount, gst],
   );
   const warnings = useMemo(
     () => (showCost ? lines.filter((l) => l.qty > 0 && linePriceWarning({ supplyRate: l.supplyRate, costRate: l.costRate }, minMarginPct)) : []),
     [lines, showCost, minMarginPct],
   );
   const approvalNeeded = useMemo(
-    () => approvalReasons(lines.map((l) => ({ qty: l.qty, supplyRate: l.supplyRate, erectionRate: l.erectionRate, costRate: l.costRate ?? 0 })),
+    () => approvalReasons(mainLines.map((l) => ({ qty: l.qty, supplyRate: l.supplyRate, erectionRate: l.erectionRate, costRate: l.costRate ?? 0 })),
       { mode: approvalMode, noApprovalBelow, minMarginPct, discountPct: discount, gstPct: gst }),
-    [lines, approvalMode, noApprovalBelow, minMarginPct, discount, gst],
+    [mainLines, approvalMode, noApprovalBelow, minMarginPct, discount, gst],
   );
   const staleCount = useMemo(
     () => lines.filter((l) => l.qty > 0 && isLineCostStale(l.costSource, l.costDate, l.volatile, today)).length,
@@ -130,11 +146,55 @@ export function QuoteEditor({
   /** Help tour: the first quantity cell on screen carries data-help="quote-qty-cell". */
   const firstVisibleKey = groups[0]?.lines[0]?.key;
   const withQty = lines.filter((l) => l.qty > 0).length;
+  const mainWithQty = mainLines.filter((l) => l.qty > 0).length;
+  const mainSections = sections.filter((s) => !isOpt(s));
   const targetSection = addSection.trim() || (lines.length ? lines[lines.length - 1].section : "Additional Items");
 
   function update(key: string, patch: Partial<GridLine>) {
     setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l)));
   }
+  /** Unit change: a lump-sum (LS) line always has quantity 1. */
+  function setUom(l: GridLine, uom: string) {
+    update(l.key, isLumpSumUom(uom) && l.qty > 0 ? { uom, qty: 1 } : { uom });
+  }
+  function toggleLump(section: string, on: boolean) {
+    setLumpSecs((xs) => (on ? [...new Set([...xs, section])] : xs.filter((x) => x !== section)));
+  }
+  function toggleOption(section: string, on: boolean) {
+    setOptionMap((m) => {
+      const next = { ...m };
+      if (on) next[section] = "";
+      else delete next[section];
+      return next;
+    });
+  }
+  /** Lump-sum and alternative-option switches on a section heading (v6). */
+  const sectionControls = (section: string) => {
+    if (!section) return null;
+    const opt = isOpt(section);
+    return (
+      <span className="flex flex-wrap items-center gap-x-4 gap-y-1 text-caption font-normal text-ink-soft">
+        {!lumpWhole && (
+          <label className="inline-flex items-center gap-1.5" title="The customer copy shows one amount for this section; lines keep quantities without rates">
+            <input type="checkbox" checked={lumpSecs.includes(section)} onChange={(e) => toggleLump(section, e.target.checked)} /> Show as lump sum
+          </label>
+        )}
+        <label className="inline-flex items-center gap-1.5" title="Printed as an alternative with its own subtotal, not added to the grand total">
+          <input type="checkbox" checked={opt} onChange={(e) => toggleOption(section, e.target.checked)} data-help="quote-option-toggle" /> Alternative option
+        </label>
+        {opt && (
+          <label className="inline-flex items-center gap-1.5">
+            In place of
+            <select className="h-7 rounded-md border border-line bg-surface px-1.5 text-caption text-ink" value={optionMap[section] ?? ""}
+              onChange={(e) => setOptionMap((m) => ({ ...m, [section]: e.target.value }))}>
+              <option value="">Nothing (an addition)</option>
+              {mainSections.map((s) => <option key={s} value={s}>{s}</option>)}
+            </select>
+          </label>
+        )}
+      </span>
+    );
+  };
   function remove(key: string) {
     setLines((ls) => ls.filter((l) => l.key !== key));
   }
@@ -157,7 +217,8 @@ export function QuoteEditor({
   function addItem(c: CatalogItem) {
     setLines((ls) => [...ls, {
       key: newKey(), lineId: null, section: targetSection, boqRef: "", itemId: c.id,
-      description: [c.name, c.make ? `(Make: ${c.make})` : ""].filter(Boolean).join(" "), uom: c.uom, qty: 1,
+      // the item's long description goes in full under the name (REQ-075)
+      description: [[c.name, c.make ? `(Make: ${c.make})` : ""].filter(Boolean).join(" "), c.longDescription].filter(Boolean).join("\n"), uom: c.uom, qty: 1,
       costRate: c.cost, supplyRate: c.cost != null ? priceFor(c.cost, markup) : c.supply, erectionRate: c.erectionRate, remarks: "", manual: false,
       costDate: c.costDate, costVendorName: c.costVendorName, costSource: c.costSource, volatile: c.volatile, repriced: true,
     }]);
@@ -177,6 +238,9 @@ export function QuoteEditor({
     uom: l.uom || "Nos", qty: l.qty, supplyRate: l.supplyRate, erectionRate: l.erectionRate,
     costRate: l.itemId == null && showCost ? l.costRate ?? 0 : null, remarks: l.remarks || null, repriced: l.repriced ? true : undefined,
   })));
+  const optionsPayload = JSON.stringify(Object.entries(optionMap).filter(([sec]) => sections.includes(sec))
+    .map(([section, replacesSection]) => ({ section, replacesSection: replacesSection && !isOpt(replacesSection) ? replacesSection : null })));
+  const lumpPayload = JSON.stringify(lumpSecs.filter((x) => sections.includes(x)));
   const colCount = showCost ? 12 : 10;
   const lineLabel = (l: GridLine) => l.boqRef || l.description.slice(0, 40) || "new line";
 
@@ -210,7 +274,7 @@ export function QuoteEditor({
     <div className="flex items-baseline gap-x-3 gap-y-0.5 max-sm:justify-between sm:flex-col sm:gap-0">
       <span className="font-display text-heading font-bold tabular-nums text-ink">{money(totals.grand)}</span>
       <span className="truncate">
-        {withQty} {plural(withQty, "line", "lines")} · incl. GST
+        {mainWithQty} {plural(mainWithQty, "line", "lines")} · incl. GST
         {showCost && totals.supply > 0 && <> · margin <span className={cx(totals.marginPct < minMarginPct && "font-medium text-danger")}>{pct(totals.marginPct)}</span></>}
       </span>
     </div>
@@ -226,6 +290,9 @@ export function QuoteEditor({
       <input type="hidden" name="markupPct" value={markup} />
       <input type="hidden" name="discountPct" value={discount} />
       <input type="hidden" name="gstPct" value={gst} />
+      <input type="hidden" name="options" value={optionsPayload} />
+      <input type="hidden" name="lumpSumSections" value={lumpPayload} />
+      <datalist id="quote-uoms">{COMMON_UOMS.map((u) => <option key={u.value} value={u.value}>{u.label}</option>)}</datalist>
 
       <div className="grid gap-4 xl:grid-cols-2">
         <FormSection title="Customer and project">
@@ -306,6 +373,11 @@ export function QuoteEditor({
               <input type="checkbox" checked={onlyQty} onChange={(e) => setOnlyQty(e.target.checked)} />
               Only lines with a quantity
             </label>
+            <label className="inline-flex h-9.5 items-center gap-2 rounded-lg border border-line px-3 text-sm text-ink" data-help="quote-lump-sum"
+              title="The customer copy shows one price for the whole quotation; lines keep quantities without rates. Totals and GST do not change.">
+              <input type="checkbox" name="lumpSum" checked={lumpWhole} onChange={(e) => setLumpWhole(e.target.checked)} />
+              Show whole quote as lump sum
+            </label>
             {showCost && canChangeMarkup && (
               <ConfirmButton variant="ghost" data-help="quote-reapply-markup" confirm={`Re-price every item line at ${markup}%? Hand-typed rates are replaced.`}
                 confirmLabel="Yes, re-price all" onConfirm={() => applyMarkup(markup, true)}>
@@ -343,13 +415,19 @@ export function QuoteEditor({
               <tbody>
                 {groups.map((g) => {
                   const sub = g.lines.reduce((s, l) => s + (l.qty > 0 ? l.qty * (l.supplyRate + l.erectionRate) : 0), 0);
+                  const opt = isOpt(g.section);
                   return (
                     <Fragment key={g.section || "_none"}>
                       {g.section && (
                         <tr>
-                          <td colSpan={colCount} className="bg-surface-2 py-2! text-sm font-semibold text-ink">
-                            {g.section}
-                            {sub > 0 && <span className="ml-3 text-caption font-normal text-ink-soft tabular-nums">Section total {money(sub)}</span>}
+                          <td colSpan={colCount} className={cx("py-2! text-sm font-semibold text-ink", opt ? "bg-warning-soft" : "bg-surface-2")}>
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <span>
+                                {g.section}
+                                {sub > 0 && <span className="ml-3 text-caption font-normal text-ink-soft tabular-nums">{opt ? `Option total ${money(sub)}, not in the grand total` : `Section total ${money(sub)}`}</span>}
+                              </span>
+                              {sectionControls(g.section)}
+                            </div>
                           </td>
                         </tr>
                       )}
@@ -384,7 +462,7 @@ export function QuoteEditor({
                                 onChange={(e) => update(l.key, { qty: n(e.target.value) })} />
                             </td>
                             <td>
-                              <input aria-label={`Unit for ${lineLabel(l)}`} className={li.input} value={l.uom} maxLength={20} onChange={(e) => update(l.key, { uom: e.target.value })} />
+                              <input aria-label={`Unit for ${lineLabel(l)}`} list="quote-uoms" className={li.input} value={l.uom} maxLength={20} onChange={(e) => setUom(l, e.target.value)} />
                             </td>
                             <td>
                               <input aria-label={`Supply rate for ${lineLabel(l)}`} type="number" min={0} step="0.01" inputMode="decimal" className={li.numInput}
@@ -440,7 +518,12 @@ export function QuoteEditor({
             <div className="divide-y divide-line sm:hidden">
               {groups.map((g) => (
                 <div key={g.section || "_none"}>
-                  {g.section && <h3 className="sticky top-16 z-[1] bg-surface-2 px-4 py-2 text-sm font-semibold text-ink">{g.section}</h3>}
+                  {g.section && (
+                    <div className={cx("sticky top-16 z-[1] space-y-1 px-4 py-2", isOpt(g.section) ? "bg-warning-soft" : "bg-surface-2")}>
+                      <h3 className="text-sm font-semibold text-ink">{g.section}{isOpt(g.section) && <span className="ml-2 text-caption font-normal text-ink-soft">Option, not in the grand total</span>}</h3>
+                      {sectionControls(g.section)}
+                    </div>
+                  )}
                   <ul className="divide-y divide-line">
                     {g.lines.map((l) => {
                       const warn = showCost && l.qty > 0 ? linePriceWarning({ supplyRate: l.supplyRate, costRate: l.costRate }, minMarginPct) : null;
@@ -455,9 +538,15 @@ export function QuoteEditor({
                                 <textarea aria-label="Description" className={cx(inputClass, "min-h-14")} rows={2} value={l.description} placeholder="Description of the work or item"
                                   onChange={(e) => update(l.key, { description: e.target.value })} />
                               ) : (
-                                <p className={cx("line-clamp-3 whitespace-pre-line", active ? "text-ink" : "text-ink-soft")}>
-                                  {l.boqRef && <span className="mr-1.5 text-caption text-ink-faint">{l.boqRef}</span>}{l.description || <em>No description</em>}
-                                </p>
+                                <details>
+                                  <summary className="cursor-pointer list-none">
+                                    <span className={cx("line-clamp-3 whitespace-pre-line", active ? "text-ink" : "text-ink-soft")}>
+                                      {l.boqRef && <span className="mr-1.5 text-caption text-ink-faint">{l.boqRef}</span>}{l.description || <em>No description</em>}
+                                    </span>
+                                  </summary>
+                                  <textarea aria-label="Edit description" className={cx(inputClass, "mt-1 min-h-20")} rows={4} value={l.description}
+                                    onChange={(e) => update(l.key, { description: e.target.value })} />
+                                </details>
                               )}
                             </div>
                             <button type="button" aria-label={`Remove ${lineLabel(l)}`} onClick={() => remove(l.key)}
@@ -465,7 +554,7 @@ export function QuoteEditor({
                           </div>
                           <div className="grid grid-cols-3 gap-2">
                             <label className="min-w-0">
-                              <span className="mb-0.5 block text-caption text-ink-soft">Qty ({l.uom || "Nos"})</span>
+                              <span className="mb-0.5 block text-caption text-ink-soft">Qty ({isLumpSumUom(l.uom) ? "Lump sum" : l.uom || "Nos"})</span>
                               <input type="number" min={0} step="any" inputMode="decimal" className={cx(inputClass, "h-9.5 text-right tabular-nums", active && "border-brand-500 font-semibold")}
                                 value={l.qty === 0 ? "" : l.qty} placeholder="0" onChange={(e) => update(l.key, { qty: n(e.target.value) })} />
                             </label>
@@ -554,7 +643,7 @@ export function QuoteEditor({
       </div>
 
       <FormFooter cancelHref={cancelHref} note={footerNote}>
-        <SubmitButton disabled={withQty === 0} pendingText="Saving…" data-help="quote-save">{header.id ? "Save changes" : "Save quotation"}</SubmitButton>
+        <SubmitButton disabled={mainWithQty === 0} pendingText="Saving…" data-help="quote-save">{header.id ? "Save changes" : "Save quotation"}</SubmitButton>
       </FormFooter>
     </form>
   );

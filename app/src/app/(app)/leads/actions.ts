@@ -1,5 +1,6 @@
 "use server";
 /** Leads: server actions (capture, activity log, status, customer and quotation links). Maintainer: Sirah Digital. */
+import { LOST_CATEGORIES, LOST_CATEGORY_LABEL } from "@/lib/lost-reasons";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { eq } from "drizzle-orm";
@@ -149,7 +150,7 @@ export async function changeLeadStatus(form: FormData) {
     const closing = status === "won";
     await db.transaction(async (tx) => {
       await tx.update(leads).set({
-        status, closedAt: closing ? new Date() : null, lostReason: null, ...LOST_CLEARED,
+        status, closedAt: closing ? new Date() : null, lostReason: null, lostCategory: null, ...LOST_CLEARED,
         ...(closing ? { nextFollowUpDate: null } : {}),
       }).where(eq(leads.id, id));
       await tx.insert(leadActivities).values({ leadId: id, date: todayIST(), mode: "status", userId: user.id, notes: `${leadStatusLabel(lead.status)} to ${leadStatusLabel(status)}` });
@@ -170,14 +171,17 @@ export async function markLeadLost(form: FormData) {
   const id = Number(form.get("id")) || 0;
   let target = `/leads/${id}`;
   try {
-    const reason = z.string().trim().min(3, "Write why the lead was lost").max(1000).parse(form.get("reason") ?? "");
+    const category = z.enum(LOST_CATEGORIES, { message: "Choose why the lead was lost" }).parse(form.get("category") || undefined);
+    const note = z.string().trim().max(1000).parse(form.get("reason") ?? "");
+    if (category === "other" && note.length < 3) throw new UserError("Please describe the reason (Other needs a note)");
+    const reason = note || LOST_CATEGORY_LABEL[category];
     const lead = await loadLead(db, id);
     if (lead.status === "lost") throw new UserError("The lead is already lost");
     await db.transaction(async (tx) => {
-      await tx.update(leads).set({ status: "lost", lostReason: reason, closedAt: new Date(), nextFollowUpDate: null, ...LOST_PENDING }).where(eq(leads.id, id));
+      await tx.update(leads).set({ status: "lost", lostCategory: category, lostReason: reason, closedAt: new Date(), nextFollowUpDate: null, ...LOST_PENDING }).where(eq(leads.id, id));
       await tx.insert(leadActivities).values({ leadId: id, date: todayIST(), mode: "status", userId: user.id, notes: `Lost: ${reason}` });
     });
-    await audit(db, user.id, "update", "lead", id, { status: [lead.status, "lost"], reason });
+    await audit(db, user.id, "update", "lead", id, { status: [lead.status, "lost"], category, reason });
     target = flashUrl(`/leads/${id}`, "ok", "Lead marked lost");
   } catch (e) {
     target = flashUrl(`/leads/${id}`, "err", errMsg(e));

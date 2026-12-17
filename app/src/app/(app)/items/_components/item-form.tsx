@@ -1,4 +1,5 @@
 import { Field, Input, Select, Textarea } from "@/components/ui";
+import { COMMON_UOMS } from "@/lib/units";
 import { FormFooter, FormSection } from "@/components/patterns";
 import { SubmitButton } from "@/components/submit-button";
 import { SYSTEMS } from "@/lib/constants";
@@ -42,9 +43,9 @@ export function ItemForm({ action, item, groups, makes, cancelHref, showMarkup =
             <Input name="make" data-help="item-make" maxLength={80} list="item-makes" defaultValue={item?.make ?? ""} />
             <datalist id="item-makes">{makes.map((m) => <option key={m} value={m} />)}</datalist>
           </Field>
-          <Field label="UOM" required>
+          <Field label="UOM" required hint="LS = lump sum (prints as Lump sum, quantity 1)">
             <Input name="uom" required maxLength={20} list="item-uoms" defaultValue={item?.uom ?? "Nos"} />
-            <datalist id="item-uoms">{["Nos", "Mtr", "Set", "Kg", "Ltr", "Lot", "Roll", "Pair"].map((u) => <option key={u} value={u} />)}</datalist>
+            <datalist id="item-uoms">{[...COMMON_UOMS, { value: "Roll", label: "Roll" }].map((u) => <option key={u.value} value={u.value}>{u.label}</option>)}</datalist>
           </Field>
           <Field label="HSN code">
             <Input name="hsn" maxLength={20} defaultValue={item?.hsn ?? ""} inputMode="numeric" />

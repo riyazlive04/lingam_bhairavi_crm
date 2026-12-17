@@ -7,7 +7,10 @@ import {
   CheckCircle2, Copy, FileSpreadsheet, GitBranch, Handshake, IndianRupee, Mail, MessageCircle, Pencil, Phone, Printer, RefreshCw, Send, Trash2, XCircle,
 } from "lucide-react";
 import { getDb } from "@/db";
-import { auditLog, boqTemplates, customers, followUps, items, projects, quotationLines, quotations, salesOrders, users, vendors } from "@/db/schema";
+import { auditLog, boqTemplates, customers, followUps, items, projects, quotationLines, quotationOptionLines, quotations, salesOrders, users, vendors } from "@/db/schema";
+import { lostCategoryLabel } from "@/lib/lost-reasons";
+import { unappliedDiscount } from "@/lib/quote-options";
+import { quoteNegotiations } from "@/lib/price-controls-server";
 import { requireUser } from "@/lib/auth";
 import { canRead, canSeeBuyingCost, canSeeVendorRates, canWrite } from "@/lib/rbac";
 import { SYSTEMS, type SystemKey } from "@/lib/constants";
@@ -23,7 +26,7 @@ import {
 } from "@/components/patterns";
 import { SubmitButton } from "@/components/submit-button";
 import {
-  deleteDraft, duplicateQuotation, emailQuotation, markNegotiation, markSent, markWon, refreshPrices, reviseQuotation,
+  deleteDraft, duplicateQuotation, emailQuotation, markNegotiation, markSent, markWon, refreshPrices, reviseQuotation, useQuoteOption,
 } from "../actions";
 import { ApprovalPanel, type ApprovalHistoryEntry } from "../_components/approval-panel";
 import { CostMeta } from "../_components/cost-meta";
@@ -61,7 +64,7 @@ export default async function QuotationDetailPage({ params, searchParams }: { pa
   if (!q || !canSeeQuote(user, q)) notFound(); // v5: sales sees only its own quotations
 
   const base = q.number.replace(/-R\d+$/, "");
-  const [[cust], lines, allFups, [preparer], tmplRows, orders, projs, family, pricing] = await Promise.all([
+  const [[cust], lines, allFups, [preparer], tmplRows, orders, projs, family, pricing, optionLines, negs] = await Promise.all([
     db.select().from(customers).where(eq(customers.id, q.customerId)),
     db.select().from(quotationLines).where(eq(quotationLines.quotationId, id)).orderBy(asc(quotationLines.sortOrder), asc(quotationLines.id)),
     db.select({ f: followUps, userName: users.name }).from(followUps).leftJoin(users, eq(users.id, followUps.userId))
@@ -73,6 +76,8 @@ export default async function QuotationDetailPage({ params, searchParams }: { pa
     db.select({ id: quotations.id, number: quotations.number, status: quotations.status, revision: quotations.revision }).from(quotations)
       .where(and(ne(quotations.id, id), or(eq(quotations.number, base), like(quotations.number, `${base}-R%`)))).orderBy(asc(quotations.revision)),
     getPricingSettings(db),
+    db.select().from(quotationOptionLines).where(eq(quotationOptionLines.quotationId, id)).orderBy(asc(quotationOptionLines.sortOrder), asc(quotationOptionLines.id)),
+    quoteNegotiations(db, id),
   ]);
   const fups = allFups.filter(({ f }) => !isPlannedFollowUp(f)); // v5: planned day 1/5/15 slots show in the cadence card
   const userIds = [q.approvalRequestedBy, q.approvedBy].filter((x): x is number => x != null);
@@ -131,6 +136,8 @@ export default async function QuotationDetailPage({ params, searchParams }: { pa
   const canEdit = editable && !locked;
   const negCard = await negotiationCardData(db, q, user, writable);
   const credit = sp.action === "won" ? await wonCredit(db, q, cust?.creditLimit ?? 0, totals.grand) : null;
+  // v6: a discount approved after the quote was sent is not on it yet: revise first so the order carries the agreed price
+  const waitingDiscount = editable ? unappliedDiscount(q, negs) : null;
 
   // ------------------------------------------------------------------ tabs and the inline action forms (?action=)
   const tab = activeTab(sp.tab, showCost ? (["lines", "estimate", "documents", "follow-ups", "details"] as const) : (["lines", "documents", "follow-ups", "details"] as const));
@@ -242,6 +249,11 @@ export default async function QuotationDetailPage({ params, searchParams }: { pa
             ? <p className="self-end pb-2 text-sm text-ink" data-help="quote-won-create-project">Additional quotation: the order and its value join the existing project.</p>
             : <label className="flex items-center gap-2 self-end pb-2 text-sm text-ink" data-help="quote-won-create-project"><input type="checkbox" name="createProject" defaultChecked /> Also create a project</label>}
         </div>
+        {waitingDiscount != null && (
+          <Callout tone="warning" title={`A ${waitingDiscount}% discount was approved after this quotation was sent`}>
+            This copy still shows the old price, so the order would be created at the wrong value. Use Revise first: the revision carries the approved discount. Then mark the revision won.
+          </Callout>
+        )}
         {credit?.over && (
           <Callout tone="danger" title="Over the customer's credit limit">
             Credit limit {money(credit.limit)}. Already due {money(credit.netDue)}, plus this order {money(credit.orderValue)}: over by {money(credit.overBy)}.
@@ -251,7 +263,7 @@ export default async function QuotationDetailPage({ params, searchParams }: { pa
           </Callout>
         )}
         <div className="flex justify-end">
-          <SubmitButton pendingText="Creating order…" className="max-sm:w-full" confirm="Mark as won and create the sales order?" data-help="quote-won-submit">Mark won and create order</SubmitButton>
+          <SubmitButton pendingText="Creating order…" className="max-sm:w-full" confirm="Mark as won and create the sales order?" data-help="quote-won-submit" disabled={waitingDiscount != null}>Mark won and create order</SubmitButton>
         </div>
       </form>
     </SectionCard></div>
@@ -400,6 +412,16 @@ export default async function QuotationDetailPage({ params, searchParams }: { pa
         ) : (
           <div data-help="quote-lines" className="space-y-4">
             <QuoteLinesTable lines={shownLines} totals={shownTotals} discountPct={q.discountPct} gstPct={q.gstPct}
+              lump={{ lumpSum: q.lumpSum, lumpSumSections: q.lumpSumSections }}
+              options={optionLines.map((o) => ({ id: o.id, optionGroup: o.optionGroup, replacesSection: o.replacesSection, boqRef: o.boqRef, description: o.description, qty: o.qty, uom: o.uom, supplyRate: o.supplyRate, erectionRate: o.erectionRate, remarks: o.remarks }))}
+              renderOptionActions={writable && editable ? (group) => canEdit ? (
+                <form action={useQuoteOption}>
+                  <input type="hidden" name="id" value={id} />
+                  <input type="hidden" name="group" value={group} />
+                  <SubmitButton variant="secondary" size="sm" pendingText="Swapping…" data-help="quote-use-option"
+                    confirm={`Use “${group}” in the main scope? Totals change and the replaced lines are kept as an option.`}>Use this option</SubmitButton>
+                </form>
+              ) : <span className="text-caption text-ink-soft">Revise to use this option</span> : undefined}
               renderMeta={(l) => (showCostMeta && (l.itemId != null || l.costSource) ? (
                 <CostMeta cost={showCost ? l.costRate : null} costDate={l.costDate} vendorName={l.costVendorId ? vendorName.get(l.costVendorId) ?? null : null}
                   source={parseCostSource(l.costSource) ?? (l.itemId == null ? "manual" : null)} volatile={l.itemId != null ? volatileItem.get(l.itemId) ?? false : false} today={today} />
@@ -459,7 +481,7 @@ export default async function QuotationDetailPage({ params, searchParams }: { pa
               { label: "Prepared by", value: preparer?.name },
               { label: "Sent", value: q.sentAt ? `${fmtDateTime(q.sentAt)} (${daysBetween(istDate(q.sentAt), today)} days ago)` : "Not yet" },
               ...(q.closedAt ? [{ label: "Closed", value: fmtDateTime(q.closedAt) }] : []),
-              ...(q.lostReason ? [{ label: "Lost reason", value: q.lostReason, wide: true }] : []),
+              ...(q.status === "lost" || q.lostReason ? [{ label: "Lost reason", value: <><span className="font-medium">{lostCategoryLabel(q.lostCategory)}</span>{q.lostReason ? <span className="font-normal">: {q.lostReason}</span> : null}</>, wide: true }] : []),
               ...(q.notes ? [{ label: "Internal notes", value: <span className="whitespace-pre-line font-normal">{q.notes}</span>, wide: true }] : []),
             ]} />
           </SectionCard>
@@ -482,7 +504,7 @@ export default async function QuotationDetailPage({ params, searchParams }: { pa
 
       {tab === "documents" && (
         <div className="space-y-4">
-          <QuoteFilesPanel quotationId={id} canEdit={canWrite(user, "quotations")} canOpenSurvey={canRead(user, "surveys")} />
+          <QuoteFilesPanel quotationId={id} canEdit={canWrite(user, "quotations")} canOpenSurvey={canRead(user, "surveys")} isAdmin={user.role === "admin"} />
           <OfferDocumentsTab q={q} lines={shownLines} role={user.role} who={user} />
         </div>
       )}

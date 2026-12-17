@@ -75,7 +75,7 @@ export default async function TechBoqPage({ params, searchParams }: { params: Pr
           <OfferTechBoqPanel quotationId={id} lines={lines} status={q.techBoqStatus} note={q.techBoqNote} decidedByName={decider?.name ?? null}
             decidedAt={q.techBoqApprovedAt} canFlag={canWrite(user, "quotations") || canApproveTechBoq(user.role)} canDecide={canApproveTechBoq(user.role)}
             editable={!isQuoteLocked(q)} from="tech" />
-          <QuoteFilesPanel quotationId={id} canEdit={canApproveTechBoq(user.role) || canWrite(user, "quotations")} canOpenSurvey={canRead(user, "surveys")} />
+          <QuoteFilesPanel quotationId={id} canEdit={canApproveTechBoq(user.role) || canWrite(user, "quotations")} canOpenSurvey={canRead(user, "surveys")} isAdmin={user.role === "admin"} />
           {canEditBoq && (
             <TechBoqEditor quotationId={id} lines={lines.map(({ id: lid, boqRef, description, qty, uom, remarks }) => ({ id: lid, boqRef, description, qty, uom, remarks }))}
               templates={templates.map((t) => ({ id: t.id, name: t.name, lines: Number(t.lines) }))} itemNames={itemRows.map((r) => r.name)} />

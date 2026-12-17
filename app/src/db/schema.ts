@@ -246,6 +246,13 @@ export const quotations = pgTable("quotations", {
   techBoqApprovedBy: integer("tech_boq_approved_by"),
   techBoqApprovedAt: timestamp("tech_boq_approved_at", { withTimezone: true }),
   techBoqNote: text("tech_boq_note"),
+  // ---- v6 quote options (REQ-076 / REQ-077)
+  /** print the whole quotation as one lump-sum amount (lines keep quantities, no line rates); totals stay line-based */
+  lumpSum: boolean("lump_sum").default(false).notNull(),
+  /** sections printed as one lump-sum amount each (section names as on the lines) */
+  lumpSumSections: jsonb("lump_sum_sections").$type<string[]>().default([]).notNull(),
+  /** price_cost | delivery_time | competitor | not_interested | project_dropped | other (null = legacy free text, shown as Other) */
+  lostCategory: varchar("lost_category", { length: 20 }),
   createdAt: ts(),
 }, (t) => [uniqueIndex("quotations_number_uq").on(t.number), index("quotations_status_idx").on(t.status),
   uniqueIndex("quotations_verify_token_uq").on(t.verifyToken)]);
@@ -277,6 +284,34 @@ export const quotationLines = pgTable("quotation_lines", {
   /** v5: price category used for this line (snapshot of items.category_id, or chosen on a manual line) */
   categoryId: integer("category_id"),
 });
+
+/**
+ * v6 (REQ-098): alternative options offered beside the main scope, e.g. "Option B: 80 mm main (budget)".
+ * Kept out of quotation_lines on purpose, so totals, approvals, orders, invoices and reports never count them.
+ * "Use this option" moves the group into quotation_lines (and the section it replaces out here, as an option).
+ */
+export const quotationOptionLines = pgTable("quotation_option_lines", {
+  id: serial("id").primaryKey(),
+  quotationId: integer("quotation_id").notNull(),
+  /** option group heading, printed as its own block with its own subtotal */
+  optionGroup: varchar("option_group", { length: 120 }).notNull(),
+  /** main-scope section this option would replace when used (null = it is added to the scope) */
+  replacesSection: varchar("replaces_section", { length: 120 }),
+  sortOrder: integer("sort_order").notNull(),
+  boqRef: varchar("boq_ref", { length: 20 }),
+  itemId: integer("item_id"),
+  description: text("description").notNull(),
+  qty: doublePrecision("qty").notNull(),
+  uom: varchar("uom", { length: 20 }).default("Nos").notNull(),
+  costRate: doublePrecision("cost_rate").default(0).notNull(),
+  costDate: date("cost_date"),
+  costVendorId: integer("cost_vendor_id"),
+  costSource: varchar("cost_source", { length: 10 }),
+  supplyRate: doublePrecision("supply_rate").default(0).notNull(),
+  erectionRate: doublePrecision("erection_rate").default(0).notNull(),
+  remarks: text("remarks"),
+  categoryId: integer("category_id"),
+}, (t) => [index("quotation_option_lines_quote_idx").on(t.quotationId)]);
 
 export const followUps = pgTable("follow_ups", {
   id: serial("id").primaryKey(),
@@ -900,6 +935,8 @@ export const leads = pgTable("leads", {
   projectId: integer("project_id"),
   siteSurveyId: integer("site_survey_id"),
   lostReason: text("lost_reason"),
+  /** v6: lost category, same list as quotations (null = legacy free text, shown as Other) */
+  lostCategory: varchar("lost_category", { length: 20 }),
   /** v5: lost verification by coordinator / operations: null (not lost) | pending | verified | exception */
   lostVerificationStatus: varchar("lost_verification_status", { length: 12 }),
   lostVerifiedBy: integer("lost_verified_by"),

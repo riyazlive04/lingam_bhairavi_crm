@@ -1,23 +1,33 @@
 /** v6: the engineer's sketch and other drawings or photos on the quotation, plus the site survey's files (read only). */
 import Link from "@/components/link";
 import { PencilRuler } from "lucide-react";
+import { eq } from "drizzle-orm";
 import { getDb } from "@/db";
+import { quotations } from "@/db/schema";
 import { AttachmentList } from "@/components/attachment-list";
 import { FileUpload } from "@/components/file-upload";
 import { SectionCard } from "@/components/patterns";
-import { listQuoteFiles, listSurveyFilesForQuote, QUOTE_FILES_PER_QUOTE } from "../_lib/files";
+import { listQuoteFiles, listSurveyFilesForQuote, QUOTE_FILES_PER_QUOTE, quoteFilesLocked } from "../_lib/files";
 import { removeQuoteFile, uploadQuoteFile } from "../file-actions";
 
-export async function QuoteFilesPanel({ quotationId, canEdit, canOpenSurvey }: { quotationId: number; canEdit: boolean; canOpenSurvey: boolean }) {
+export async function QuoteFilesPanel({ quotationId, canEdit, canOpenSurvey, isAdmin = false }: { quotationId: number; canEdit: boolean; canOpenSurvey: boolean; isAdmin?: boolean }) {
   const db = await getDb();
-  const [files, survey] = await Promise.all([listQuoteFiles(db, quotationId), listSurveyFilesForQuote(db, quotationId)]);
+  const [files, survey, [q]] = await Promise.all([
+    listQuoteFiles(db, quotationId), listSurveyFilesForQuote(db, quotationId),
+    db.select({ status: quotations.status }).from(quotations).where(eq(quotations.id, quotationId)),
+  ]);
+  // v6: closed (won / lost) quotations keep their sketches; only the owner may still remove one
+  const locked = quoteFilesLocked(q?.status ?? "");
+  const canAdd = canEdit && !locked;
+  const canRemove = canEdit && (!locked || isAdmin);
   return (
     <SectionCard title="Sketches and drawings" icon={PencilRuler}
       description={`The site engineer's sketch, drawings and photos for this BOQ. Photo or PDF, up to ${QUOTE_FILES_PER_QUOTE} files.`}>
-      {canEdit && files.length < QUOTE_FILES_PER_QUOTE && (
+      {locked && <p className="mb-3 text-caption text-ink-soft">This quotation is {q?.status}, so its sketches are locked.{isAdmin ? " As the owner you can still remove a file." : ""}</p>}
+      {canAdd && files.length < QUOTE_FILES_PER_QUOTE && (
         <div className="mb-4"><FileUpload id={quotationId} action={uploadQuoteFile} label="Attach sketch or drawing" dataHelp="quote-file-add" /></div>
       )}
-      <AttachmentList files={files} baseHref={`/tech-boq/${quotationId}/files`} ownerId={quotationId} remove={canEdit ? removeQuoteFile : undefined} empty="No sketch attached yet." />
+      <AttachmentList files={files} baseHref={`/tech-boq/${quotationId}/files`} ownerId={quotationId} remove={canRemove ? removeQuoteFile : undefined} empty="No sketch attached yet." />
       {survey && survey.files.length > 0 && (
         <div className="mt-4 space-y-2">
           <p className="text-caption text-ink-soft">

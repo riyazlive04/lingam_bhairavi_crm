@@ -5,6 +5,7 @@
  * quotations so the journey card shows quotation, project and payment.
  * Idempotent: skips when any lead exists.
  */
+import { guessLostCategory } from "@/lib/lost-reasons";
 import { and, count, desc, eq } from "drizzle-orm";
 import type { DB } from "../index";
 import { customers, leadActivities, leads, projects, quotations, users } from "../schema";
@@ -167,7 +168,7 @@ export async function seedLeadsDemo(db: DB): Promise<void> {
       number, name: d.name, company: d.company ?? null, phone: d.phone ?? null, email: d.email ?? null, city: d.city,
       source: d.source, branch: d.branch ?? null, interest: d.interest, requirement: d.requirement, estValue: d.estValue, status: d.status,
       ownerId: owner, nextFollowUpDate: closed || d.next == null ? null : addDays(today, d.next),
-      customerId: custId, quotationId, projectId, lostReason: d.lostReason ?? null, createdBy: owner ?? ids.sales,
+      customerId: custId, quotationId, projectId, lostReason: d.lostReason ?? null, lostCategory: guessLostCategory(d.lostReason), createdBy: owner ?? ids.sales,
       createdAt: created, closedAt: closed ? at(d.closedDaysAgo ?? 0) : null,
     }).returning({ id: leads.id });
 

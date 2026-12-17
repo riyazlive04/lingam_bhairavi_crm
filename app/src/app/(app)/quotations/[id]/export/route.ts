@@ -2,7 +2,7 @@
 import ExcelJS from "exceljs";
 import { asc, eq } from "drizzle-orm";
 import { getDb } from "@/db";
-import { customers, quotationLines, quotations } from "@/db/schema";
+import { customers, quotationLines, quotationOptionLines, quotations } from "@/db/schema";
 import { getSession } from "@/lib/auth";
 import { audit } from "@/lib/audit";
 import { canRead } from "@/lib/rbac";
@@ -11,6 +11,8 @@ import { SYSTEMS, type SystemKey } from "@/lib/constants";
 import { fmtDate } from "@/lib/format";
 import { computeQuoteTotals } from "@/lib/pricing";
 import { getCompanySettings, groupBySection, numberToIndianWords, splitSection } from "@/lib/quotations";
+import { groupOptions, lumpSumView } from "@/lib/quote-options";
+import { uomLabel } from "@/lib/units";
 
 export const dynamic = "force-dynamic";
 
@@ -20,6 +22,8 @@ const QTY = "#,##0.##";
 const thin = { style: "thin" as const, color: { argb: "FF808080" } };
 const border = { top: thin, left: thin, bottom: thin, right: thin };
 const RED = "FFB91C1C";
+/** Row height for a wrapped description (~70 characters a line at width 62, plus typed line breaks); long text is never cut. */
+const rowHeight = (desc: string) => Math.min(409, 15 * Math.max(1, desc.split(/\r?\n/).reduce((n, part) => n + Math.max(1, Math.ceil(part.length / 70)), 0)));
 
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   const user = await getSession();
@@ -32,12 +36,14 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   const db = await getDb();
   const [q] = await db.select().from(quotations).where(eq(quotations.id, id));
   if (!q || !canSeeQuote(user, q)) return new Response("Not found", { status: 404 }); // v5: sales exports only its own quotations
-  const [[cust], allLines, company] = await Promise.all([
+  const [[cust], allLines, company, optionRows] = await Promise.all([
     db.select().from(customers).where(eq(customers.id, q.customerId)),
     db.select().from(quotationLines).where(eq(quotationLines.quotationId, id)).orderBy(asc(quotationLines.sortOrder), asc(quotationLines.id)),
     getCompanySettings(db),
+    db.select().from(quotationOptionLines).where(eq(quotationOptionLines.quotationId, id)).orderBy(asc(quotationOptionLines.sortOrder), asc(quotationOptionLines.id)),
   ]);
   const lines = allLines.filter((l) => l.qty > 0); // rule 3: zero qty never exported
+  const view = lumpSumView(q); // v6: lump sum prints one amount; totals stay line-based
   const totals = computeQuoteTotals(lines, q.discountPct, q.gstPct);
 
   const wb = new ExcelJS.Workbook();
@@ -132,20 +138,36 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
       r++;
     }
     const first = r;
+    const lumpSec = view.whole || (!!g.section && view.isSection(g.section));
     for (const l of g.lines) {
       const row = ws.getRow(r);
-      row.values = [l.boqRef ?? "", l.description, l.qty, l.uom, l.supplyRate, null, l.erectionRate || null, null, l.remarks ?? ""];
-      ws.getCell(r, 6).value = { formula: `C${r}*E${r}`, result: Math.round(l.qty * l.supplyRate * 100) / 100 };
-      ws.getCell(r, 8).value = { formula: `C${r}*G${r}`, result: Math.round(l.qty * l.erectionRate * 100) / 100 };
-      styleRow(r);
+      if (lumpSec) {
+        row.values = [l.boqRef ?? "", l.description, l.qty, uomLabel(l.uom), null, null, null, null, l.remarks ?? ""];
+        styleRow(r);
+        ws.mergeCells(r, 5, r, 8);
+        ws.getCell(r, 5).value = "In lump sum";
+        ws.getCell(r, 5).alignment = { horizontal: "center", vertical: "top" };
+      } else {
+        row.values = [l.boqRef ?? "", l.description, l.qty, uomLabel(l.uom), l.supplyRate, null, l.erectionRate || null, null, l.remarks ?? ""];
+        ws.getCell(r, 6).value = { formula: `C${r}*E${r}`, result: Math.round(l.qty * l.supplyRate * 100) / 100 };
+        ws.getCell(r, 8).value = { formula: `C${r}*G${r}`, result: Math.round(l.qty * l.erectionRate * 100) / 100 };
+        styleRow(r);
+        for (const c of [5, 6, 7, 8]) ws.getCell(r, c).numFmt = INR;
+      }
       ws.getCell(r, 3).numFmt = QTY;
-      for (const c of [5, 6, 7, 8]) ws.getCell(r, c).numFmt = INR;
-      // approximate row height for wrapped description (~70 chars per line at width 62)
-      const linesNeeded = Math.max(1, Math.ceil(l.description.length / 70) + (l.description.match(/\n/g)?.length ?? 0));
-      row.height = Math.min(409, 15 * linesNeeded);
+      row.height = rowHeight(l.description);
       r++;
     }
-    if (g.section && groups.length > 1) {
+    if (lumpSec && !view.whole && g.section) {
+      ws.mergeCells(r, 1, r, 5);
+      ws.getCell(r, 1).value = `Lump sum: ${secTitle} (supply and erection)`;
+      ws.mergeCells(r, 6, r, 8);
+      ws.getCell(r, 6).value = Math.round(g.lines.reduce((s, l) => s + l.qty * (l.supplyRate + l.erectionRate), 0) * 100) / 100;
+      styleRow(r, { bold: true });
+      ws.getCell(r, 1).alignment = { horizontal: "right" };
+      ws.getCell(r, 6).numFmt = INR;
+      r++;
+    } else if (!lumpSec && g.section && groups.length > 1) {
       ws.mergeCells(r, 1, r, 5);
       ws.getCell(r, 1).value = `Total: ${secTitle}`;
       ws.getCell(r, 1).alignment = { horizontal: "right" };
@@ -177,8 +199,11 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
     ws.getCell(r, 8).numFmt = INR;
     r++;
   };
-  totalLine("TOTAL (Supply / Erection)", 0, { bold: true, both: [totals.supply, totals.erection] });
-  totalLine("Total basic value (Supply + Erection)", totals.gross);
+  if (view.whole) totalLine("LUMP SUM PRICE (Supply and Erection)", totals.gross, { bold: true });
+  else {
+    totalLine("TOTAL (Supply / Erection)", 0, { bold: true, both: [totals.supply, totals.erection] });
+    totalLine("Total basic value (Supply + Erection)", totals.gross);
+  }
   if (totals.discount > 0) {
     totalLine(`Less: Discount @ ${q.discountPct}%`, -totals.discount);
     totalLine("Net taxable value", totals.taxable);
@@ -190,6 +215,49 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   ws.getCell(r, 1).font = { italic: true };
   ws.getCell(r, 1).border = border;
   r += 2;
+
+  // ---- v6: alternative options (own subtotal, never in the grand total)
+  const optionGroups = groupOptions(optionRows);
+  if (optionGroups.length) {
+    ws.mergeCells(r, 1, r, 9);
+    ws.getCell(r, 1).value = "ALTERNATIVE OPTIONS (not included in the grand total above)";
+    ws.getCell(r, 1).font = { bold: true };
+    r++;
+    for (const g of optionGroups) {
+      const lumpOpt = view.isSection(g.group);
+      ws.mergeCells(r, 2, r, 9);
+      ws.getCell(r, 2).value = g.replacesSection ? `${g.group} (in place of ${g.replacesSection})` : g.group;
+      styleRow(r, { bold: true, fill: "FFF3F4F6" });
+      r++;
+      for (const l of g.lines) {
+        const row = ws.getRow(r);
+        if (lumpOpt) {
+          row.values = [l.boqRef ?? "", l.description, l.qty, uomLabel(l.uom), null, null, null, null, l.remarks ?? ""];
+          styleRow(r);
+          ws.mergeCells(r, 5, r, 8);
+          ws.getCell(r, 5).value = "In lump sum";
+          ws.getCell(r, 5).alignment = { horizontal: "center", vertical: "top" };
+        } else {
+          row.values = [l.boqRef ?? "", l.description, l.qty, uomLabel(l.uom), l.supplyRate, Math.round(l.qty * l.supplyRate * 100) / 100,
+            l.erectionRate || null, Math.round(l.qty * l.erectionRate * 100) / 100, l.remarks ?? ""];
+          styleRow(r);
+          for (const c of [5, 6, 7, 8]) ws.getCell(r, c).numFmt = INR;
+        }
+        ws.getCell(r, 3).numFmt = QTY;
+        row.height = rowHeight(l.description);
+        r++;
+      }
+      ws.mergeCells(r, 1, r, 5);
+      ws.getCell(r, 1).value = `${lumpOpt ? "Lump sum" : "Total"} for ${g.group} (before discount and GST)`;
+      ws.mergeCells(r, 6, r, 8);
+      ws.getCell(r, 6).value = g.total;
+      styleRow(r, { bold: true });
+      ws.getCell(r, 1).alignment = { horizontal: "right" };
+      ws.getCell(r, 6).numFmt = INR;
+      r++;
+    }
+    r++;
+  }
 
   // ---- terms
   const terms = (q.terms || company.quoteTerms).split(/\r?\n/).map((t) => t.trim()).filter(Boolean);

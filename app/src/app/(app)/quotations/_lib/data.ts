@@ -24,6 +24,8 @@ export type CatalogItem = PickerItem & {
   costSource: CostSource;
   /** fast-moving price (pipes): 7-day stale window instead of 90 */
   volatile: boolean;
+  /** the item's long description (items.description), added under the name on a new quote line, printed in full */
+  longDescription: string | null;
 };
 
 /** Active items for pickers. Cost fields are stripped unless `withCost`. */
@@ -45,6 +47,7 @@ export async function loadCatalog(db: DB, opts: { withCost: boolean; markupPct: 
       costVendorName: snap.costVendorId != null ? vendorName ?? null : null,
       costSource: snap.costSource,
       volatile: r.volatilePrice,
+      longDescription: r.description?.trim() || null,
     };
   });
 }

@@ -7,9 +7,10 @@
 import "server-only";
 import { asc, eq } from "drizzle-orm";
 import type { DB } from "@/db";
-import { customers, quotationAmcOptions, quotationLines, quotationRefillSchedule, quotations } from "@/db/schema";
+import { customers, quotationAmcOptions, quotationLines, quotationOptionLines, quotationRefillSchedule, quotations } from "@/db/schema";
 import { computeQuoteTotals } from "@/lib/pricing";
 import { getCompanySettings } from "@/lib/quotations";
+import { cleanSections } from "@/lib/quote-options";
 import {
   customerContactLine, getOfferTemplateOverrides, offerTemplate, parseOfferType, parseTechBoqStatus, refillTotals, resolveBrand,
   resolveOfferTerms, toCustomerLine, type CustomerLine, type OfferTemplate, type OfferType, type TechBoqStatus,
@@ -24,6 +25,9 @@ export type OfferDocument = {
     techBoqStatus: TechBoqStatus; techBoqNote: string | null; techBoqApprovedAt: Date | null; techBoqApprovedBy: number | null; issuedAt: Date | null;
     /** user id only (record scope check); the salesperson's contact details are never loaded */
     preparedBy: number | null;
+    /** v6: print the whole quotation / these sections as one lump-sum amount */
+    lumpSum: boolean;
+    lumpSumSections: string[];
   };
   customer: { name: string; contactPerson: string | null; phone: string | null; address: string | null; city: string | null; state: string | null; gstin: string | null } | null;
   offerType: OfferType;
@@ -32,6 +36,8 @@ export type OfferDocument = {
   terms: string[];
   lines: CustomerLine[];
   totals: CustomerTotals;
+  /** v6: alternative options (customer fields only), printed apart from the scope and never in the totals */
+  options: CustomerOptionLine[];
   amcOptions: { id: number; termYears: number; annualFee: number; total: number; visitsPerYear: number; reports: boolean; qrRegister: boolean; staffDemo: boolean; prioritySupport: boolean; selected: boolean }[];
   refillRows: { id: number; extinguisherType: string; capacity: string | null; qty: number; refillRate: number; hptRate: number; frequencyMonths: number; nextDue: string | null; remarks: string | null }[];
   refillTotals: ReturnType<typeof refillTotals>;
@@ -40,16 +46,22 @@ export type OfferDocument = {
   contact: string;
 };
 
+export type CustomerOptionLine = {
+  id: number; optionGroup: string; replacesSection: string | null; boqRef: string | null; description: string; qty: number; uom: string;
+  supplyRate: number; erectionRate: number; remarks: string | null;
+};
+
 export async function loadOfferDocument(db: DB, id: number): Promise<OfferDocument | null> {
   const [q] = await db.select().from(quotations).where(eq(quotations.id, id));
   if (!q) return null;
-  const [[cust], rawLines, amc, refill, company, overrides] = await Promise.all([
+  const [[cust], rawLines, amc, refill, company, overrides, rawOptions] = await Promise.all([
     db.select().from(customers).where(eq(customers.id, q.customerId)),
     db.select().from(quotationLines).where(eq(quotationLines.quotationId, id)).orderBy(asc(quotationLines.sortOrder), asc(quotationLines.id)),
     db.select().from(quotationAmcOptions).where(eq(quotationAmcOptions.quotationId, id)).orderBy(asc(quotationAmcOptions.sortOrder), asc(quotationAmcOptions.termYears), asc(quotationAmcOptions.id)),
     db.select().from(quotationRefillSchedule).where(eq(quotationRefillSchedule.quotationId, id)).orderBy(asc(quotationRefillSchedule.sortOrder), asc(quotationRefillSchedule.id)),
     getCompanySettings(db),
     getOfferTemplateOverrides(db),
+    db.select().from(quotationOptionLines).where(eq(quotationOptionLines.quotationId, id)).orderBy(asc(quotationOptionLines.sortOrder), asc(quotationOptionLines.id)),
   ]);
   const offerType = parseOfferType(q.offerType);
   const template = offerTemplate(offerType, overrides);
@@ -64,6 +76,7 @@ export async function loadOfferDocument(db: DB, id: number): Promise<OfferDocume
       id: q.id, number: q.number, revision: q.revision, status: q.status, quoteDate: q.quoteDate, validUntil: q.validUntil,
       projectName: q.projectName, siteLocation: q.siteLocation, system: q.system, discountPct: q.discountPct, gstPct: q.gstPct,
       techBoqStatus: parseTechBoqStatus(q.techBoqStatus), techBoqNote: q.techBoqNote, techBoqApprovedAt: q.techBoqApprovedAt, techBoqApprovedBy: q.techBoqApprovedBy, issuedAt: q.issuedAt, preparedBy: q.preparedBy,
+      lumpSum: q.lumpSum, lumpSumSections: cleanSections(q.lumpSumSections),
     },
     customer: cust ? {
       name: cust.name, contactPerson: cust.contactPerson, phone: cust.phone, address: cust.address, city: cust.city, state: cust.state, gstin: cust.gstin,
@@ -73,6 +86,10 @@ export async function loadOfferDocument(db: DB, id: number): Promise<OfferDocume
     template,
     terms: resolveOfferTerms({ offerType, quoteTerms: q.terms, companyTerms: company.quoteTerms, template }),
     lines,
+    options: rawOptions.filter((o) => o.qty > 0).map((o) => ({
+      id: o.id, optionGroup: o.optionGroup, replacesSection: o.replacesSection, boqRef: o.boqRef, description: o.description, qty: o.qty, uom: o.uom,
+      supplyRate: o.supplyRate, erectionRate: o.erectionRate, remarks: o.remarks,
+    })),
     totals: { supply: t.supply, erection: t.erection, gross: t.gross, discount: t.discount, taxable: t.taxable, tax: t.tax, grand: t.grand, lineCount: t.lineCount },
     amcOptions: amc.map((o) => ({
       id: o.id, termYears: o.termYears, annualFee: o.annualFee, total: o.total, visitsPerYear: o.visitsPerYear,

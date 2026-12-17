@@ -7,6 +7,7 @@
  *   - a row that cannot be matched without guessing (two saved records with the same name) is skipped with a reason.
  * Pure (no database), so it is unit-tested; applying the plan is in ./master-import-apply. Maintainer: Sirah Digital.
  */
+import { normalizeUom } from "./units";
 import { SYSTEMS, type SystemKey } from "./constants";
 import type { Grid, GridCell } from "./boq-import";
 
@@ -82,7 +83,7 @@ export const MASTER_SPECS: Record<MasterKind, MasterSpec> = {
       { key: "make", label: "Make", alias: ["brand", "manufacturer"], type: "text", max: 80, hint: "e.g. Tata, Ravel, Safex", example: "Tata" },
       { key: "system", label: "System", alias: ["category", "segment"], type: "system", hint: `${SYS_LIST} (or words like hydrant, fire alarm, PA). Default general`, example: "hydrant" },
       { key: "groupName", label: "Group", alias: ["item group", "group name", "sub category", "subcategory", "type"], type: "text", max: 120, hint: "Default General", example: "Pipe MS" },
-      { key: "uom", label: "Unit", alias: ["uom", "unit of measure", "units"], type: "text", max: 20, hint: "Default Nos", example: "Mtr" },
+      { key: "uom", label: "Unit", alias: ["uom", "unit of measure", "units"], type: "text", max: 20, hint: "Default Nos. LS = lump sum", example: "Mtr" },
       { key: "hsn", label: "HSN", alias: ["hsn code", "hsn/sac", "sac"], type: "text", max: 20, hint: "", example: "7306" },
       { key: "gstRate", label: "GST %", alias: ["gst", "gst rate", "tax", "tax %", "gst%"], type: "gst", hint: "0, 5, 12, 18 or 28. Default 18", example: 18 },
       { key: "listPrice", label: "List price", alias: ["price", "rate", "mrp", "list rate", "cost", "purchase rate"], type: "number", hint: "₹ per unit; used until a purchase bill sets the latest cost", example: 850 },
@@ -103,7 +104,7 @@ export const MASTER_SPECS: Record<MasterKind, MasterSpec> = {
       { key: "boqRef", label: "BOQ ref", alias: ["ref", "s no", "sl no", "s.no", "sl.no", "item no"], type: "text", max: 20, hint: "", example: "B.1" },
       { key: "description", label: "Description", alias: ["item", "item description", "particulars", "line"], type: "text", max: 2000, required: true, hint: "Required", example: "MS Pipe Heavy 100 NB" },
       { key: "itemCode", label: "Item code", alias: ["code"], type: "upper", max: 40, hint: "Links the line to the item master (its cost and stock)", example: "" },
-      { key: "uom", label: "Unit", alias: ["uom", "units"], type: "text", max: 20, hint: "Default Nos", example: "Mtr" },
+      { key: "uom", label: "Unit", alias: ["uom", "units"], type: "text", max: 20, hint: "Default Nos. LS = lump sum", example: "Mtr" },
       { key: "defaultQty", label: "Default qty", alias: ["qty", "quantity"], type: "number", hint: "Default 0", example: 0 },
     ],
   },
@@ -154,7 +155,8 @@ function parseCell(col: MasterCol, raw: GridCell | undefined): { value?: Cell; p
   switch (col.type) {
     case "text":
     case "upper": {
-      const v = col.type === "upper" ? t.toUpperCase() : t;
+      // units: any spelling of lump sum ("L.S.", "Lump sum") is stored as "LS" like everywhere else
+      const v = col.type === "upper" ? t.toUpperCase() : col.key === "uom" ? normalizeUom(t) : t;
       if (col.max && v.length > col.max) return { problem: `${col.label} is longer than ${col.max} characters` };
       return { value: v };
     }

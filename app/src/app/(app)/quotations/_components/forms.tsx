@@ -6,6 +6,7 @@ import { addDays, todayIST } from "@/lib/format";
 import { FOLLOWUP_MODE_LABEL, FOLLOWUP_OUTCOMES, FOLLOWUP_OUTCOME_LABEL } from "@/lib/quotations";
 import { logFollowUp } from "../../follow-ups/actions";
 import { markLost } from "../actions";
+import { LostCategoryField } from "@/components/lost-category-field";
 
 /** `help` adds the data-help ids used by the contextual help tour (set it on one form per page only). */
 export function FollowUpForm({ quotationId, back, idPrefix, compact, help }: { quotationId: number; back: string; idPrefix: string; compact?: boolean; help?: boolean }) {
@@ -47,8 +48,9 @@ export function LostForm({ quotationId, back, idPrefix, help }: { quotationId: n
     <form action={markLost} className="space-y-3">
       <input type="hidden" name="id" value={quotationId} />
       <input type="hidden" name="back" value={back} />
-      <Field label="Reason lost" required>
-        <Textarea id={`${idPrefix}-reason`} data-help={help ? "quote-lost-reason" : undefined} name="reason" rows={2} minLength={3} maxLength={1000} required placeholder="For example: price higher than a competitor, project deferred" />
+      <LostCategoryField id={`${idPrefix}-category`} help={help ? "quote-lost-category" : undefined} />
+      <Field label="Note" hint="Optional, but needed when the category is Other. For example: competitor quoted 8% lower.">
+        <Textarea id={`${idPrefix}-reason`} data-help={help ? "quote-lost-reason" : undefined} name="reason" rows={2} maxLength={1000} placeholder="For example: price higher than a competitor, project deferred" />
       </Field>
       <SubmitButton variant="danger" pendingText="Saving…" confirm="Mark this quotation as lost?" data-help={help ? "quote-lost-submit" : undefined}>Mark lost</SubmitButton>
     </form>
