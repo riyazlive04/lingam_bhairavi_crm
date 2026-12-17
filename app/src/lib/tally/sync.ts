@@ -25,6 +25,7 @@
  * Transport: demo mode calls the simulator in-process (same code as /api/integrations/tally-sim);
  * live mode POSTs to the configured URL with a timeout and retries.
  */
+import { companyPrefix, parseCompany, type CompanyKey } from "@/lib/companies";
 import "server-only";
 import { createHash } from "node:crypto";
 import { and, asc, desc, eq, gte, inArray, isNotNull, ne } from "drizzle-orm";
@@ -209,11 +210,14 @@ async function upsertLink(db: DB, v: { entityType: string; entityId: number; tal
 }
 
 /** Payment out number shown in Tally (payments out have no CRM sequence). */
-export const paymentOutNumber = (p: { id: number; date: string }) => `LBE/PAY/${financialYear(p.date)}/${String(p.id).padStart(4, "0")}`;
+export const paymentOutNumber = (p: { id: number; date: string; company?: string | null }) =>
+  `${companyPrefix("LBE/PAY", parseCompany(p.company))}/${financialYear(p.date)}/${String(p.id).padStart(4, "0")}`;
 
 // ================================================================ the run
 
 export type Ctx = {
+  /** v7: the CRM company this pass works for; cfg.company is that company's name in Tally */
+  crmCompany: CompanyKey;
   db: DB; cfg: TallyConfig; send: Transport; opts: BuildOptions; deadline: number;
   links: Map<string, Link>;
   counts: SyncCounts; errors: SyncRecordError[];
@@ -313,7 +317,7 @@ export async function runTallySync(db: DB, o: { trigger: SyncTrigger; userId?: n
     if (!cfg.enabled && !dryRun) throw new TallyConnectionError("Tally sync is turned off in the settings");
     const company = await getCompany(db);
     const ctx: Ctx = {
-      db, cfg, send: o.transport ?? transportFor(db, cfg),
+      crmCompany: "lbe", db, cfg, send: o.transport ?? transportFor(db, cfg),
       opts: { companyState: company.state || "Tamil Nadu", ledgers: cfg.ledgers, voucherTypes: cfg.voucherTypes, invoiceMode: cfg.invoiceMode },
       deadline: started + (o.budgetMs ?? 45_000),
       links: new Map((await db.select().from(tallyLinks)).map((l) => [linkKey(l.entityType, l.entityId), l])),
@@ -338,6 +342,18 @@ export async function runTallySync(db: DB, o: { trigger: SyncTrigger; userId?: n
     if (vouchersIn || P.customers || P.vendors || P.items || P.openingBalances) await runImport(ctx);
     // after a voucher window timed out, Tally may still be busy with it: skip the balances so the run ends inside Vercel's 60 s
     if (!dryRun && !counts.importRetry) await readBalances(ctx);
+    // v7 two companies: Chakraa Fire's own Tally company, read into the Chakraa Fire books (Tally to CRM only:
+    // nothing is ever sent to the Chakraa Fire company, whatever the direction setting says)
+    if (cfg.chakraaCompany && !counts.stoppedEarly && !counts.importRetry && (vouchersIn || P.openingBalances)) {
+      const chakraa = await getCompany(db, "chakraa");
+      const send = ctx.send;
+      const cctx: Ctx = {
+        ...ctx, crmCompany: "chakraa", cfg: { ...cfg, company: cfg.chakraaCompany },
+        opts: { ...ctx.opts, companyState: chakraa.state || ctx.opts.companyState },
+        send: (xml) => (isImportRequest(xml) ? Promise.reject(new TallyConnectionError("The CRM never writes to the Chakraa Fire company in Tally")) : send(xml)),
+      };
+      await runImport(cctx);
+    }
   } catch (e) {
     fatal = e instanceof TallyConnectionError ? e.message : "The sync stopped because of an unexpected error";
     if (!(e instanceof TallyConnectionError)) console.error("[tally] sync failed", e);
@@ -438,12 +454,14 @@ async function pushAll(ctx: Ctx) {
   const from = cfg.startDate;
 
   // ---------------------------------------------------------- load documents in scope
+  // v7: only this pass's company (Linga Bhairavi); Chakraa Fire documents are never sent to Tally
+  const co = ctx.crmCompany;
   const [sInv, pInv, sRet, pRet, pays] = await Promise.all([
-    P.sales ? db.select().from(salesInvoices).where(and(inArray(salesInvoices.status, ["issued", "partially_paid", "paid"]), gte(salesInvoices.invoiceDate, from))).orderBy(asc(salesInvoices.invoiceDate), asc(salesInvoices.id)) : [],
-    P.purchases ? db.select().from(purchaseInvoices).where(and(eq(purchaseInvoices.status, "posted"), gte(purchaseInvoices.invoiceDate, from))).orderBy(asc(purchaseInvoices.invoiceDate), asc(purchaseInvoices.id)) : [],
-    P.creditNotes ? db.select().from(salesReturns).where(and(eq(salesReturns.status, "posted"), gte(salesReturns.date, from))).orderBy(asc(salesReturns.date), asc(salesReturns.id)) : [],
-    P.debitNotes ? db.select().from(purchaseReturns).where(and(eq(purchaseReturns.status, "posted"), gte(purchaseReturns.date, from))).orderBy(asc(purchaseReturns.date), asc(purchaseReturns.id)) : [],
-    P.receipts || P.payments ? db.select().from(payments).where(gte(payments.date, from)).orderBy(asc(payments.date), asc(payments.id)) : [],
+    P.sales ? db.select().from(salesInvoices).where(and(eq(salesInvoices.company, co), inArray(salesInvoices.status, ["issued", "partially_paid", "paid"]), gte(salesInvoices.invoiceDate, from))).orderBy(asc(salesInvoices.invoiceDate), asc(salesInvoices.id)) : [],
+    P.purchases ? db.select().from(purchaseInvoices).where(and(eq(purchaseInvoices.company, co), eq(purchaseInvoices.status, "posted"), gte(purchaseInvoices.invoiceDate, from))).orderBy(asc(purchaseInvoices.invoiceDate), asc(purchaseInvoices.id)) : [],
+    P.creditNotes ? db.select().from(salesReturns).where(and(eq(salesReturns.company, co), eq(salesReturns.status, "posted"), gte(salesReturns.date, from))).orderBy(asc(salesReturns.date), asc(salesReturns.id)) : [],
+    P.debitNotes ? db.select().from(purchaseReturns).where(and(eq(purchaseReturns.company, co), eq(purchaseReturns.status, "posted"), gte(purchaseReturns.date, from))).orderBy(asc(purchaseReturns.date), asc(purchaseReturns.id)) : [],
+    P.receipts || P.payments ? db.select().from(payments).where(and(eq(payments.company, co), gte(payments.date, from))).orderBy(asc(payments.date), asc(payments.id)) : [],
   ]);
   // receipts that came FROM Tally are never pushed back
   const pulledIds = new Set([...ctx.links.values()].filter((l) => l.entityType === "payment" && isPulledLink(l)).map((l) => l.entityId));
@@ -635,7 +653,7 @@ export async function applyReceipts(ctx: Ctx, receipts: TallyReceipt[], o: { onA
   const ourReceiptNos = new Set(known.filter((k) => !isPulledLink(k)).map((k) => lc(k.no)));
 
   const open = await db.select({ id: salesInvoices.id, number: salesInvoices.number, customerId: salesInvoices.customerId, total: salesInvoices.total, paidAmount: salesInvoices.paidAmount, status: salesInvoices.status })
-    .from(salesInvoices).where(inArray(salesInvoices.status, ["issued", "partially_paid"])).orderBy(asc(salesInvoices.invoiceDate), asc(salesInvoices.id));
+    .from(salesInvoices).where(and(eq(salesInvoices.company, ctx.crmCompany), inArray(salesInvoices.status, ["issued", "partially_paid"]))).orderBy(asc(salesInvoices.invoiceDate), asc(salesInvoices.id));
   const custIds = [...new Set(open.map((i) => i.customerId))];
   const [cs, cl] = o.onAccount ? await Promise.all([
     db.select({ id: customers.id, name: customers.name }).from(customers),
@@ -711,7 +729,7 @@ export async function applyReceipts(ctx: Ctx, receipts: TallyReceipt[], o: { onA
         const amt = round2(Math.min(a.amount, Number(inv.total) - Number(inv.paidAmount)));
         if (amt <= 0) continue;
         const [p] = await tx.insert(payments).values({
-          direction: "in", customerId: inv.customerId, salesInvoiceId: inv.id, amount: amt, date: rc.date!, mode: "bank",
+          company: inv.company, direction: "in", customerId: inv.customerId, salesInvoiceId: inv.id, amount: amt, date: rc.date!, mode: "bank",
           reference: `Tally ${rc.number}`.slice(0, 80), notes: `Entered in Tally${rc.narration ? `: ${rc.narration}` : ""}`.slice(0, 1000),
         }).returning({ id: payments.id });
         before.push({ id: inv.id, number: inv.number, status: inv.status, paidAmount: Number(inv.paidAmount), paymentId: p.id });
@@ -745,7 +763,7 @@ async function recordAdvance(ctx: Ctx, rc: TallyReceipt, customerId: number, amo
     return;
   }
   const [p] = await ctx.db.insert(payments).values({
-    direction: "in", customerId, amount: round2(amount), date: rc.date!, mode: "bank", isAdvance: true,
+    company: ctx.crmCompany, direction: "in", customerId, amount: round2(amount), date: rc.date!, mode: "bank", isAdvance: true,
     reference: `Tally ${rc.number}`.slice(0, 80), notes: `Entered in Tally, no bill reference${rc.narration ? `: ${rc.narration}` : ""}`.slice(0, 1000),
   }).returning({ id: payments.id });
   await ctx.db.insert(tallyLinks).values({ entityType: "payment", entityId: p.id, tallyGuid: rc.guid.slice(0, 120), tallyVoucherNo: rc.number.slice(0, 60) || null, tallyName: rc.party.slice(0, 250) || null, hash: "pulled:advance" });

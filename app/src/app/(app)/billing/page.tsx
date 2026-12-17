@@ -1,4 +1,5 @@
 import { CalendarClock, Download, HandCoins, Plus, Truck } from "lucide-react";
+import { getActiveCompany } from "@/lib/active-company";
 import { getDb } from "@/db";
 import { requireUser } from "@/lib/auth";
 import { canWrite } from "@/lib/rbac";
@@ -13,16 +14,17 @@ export const metadata = { title: "Billing and outstanding" };
 
 export default async function BillingOverview({ searchParams }: { searchParams: Promise<{ ok?: string; err?: string }> }) {
   const user = await requireUser("billing");
+  const company = await getActiveCompany(user); // v7: active company
   const sp = await searchParams;
   const db = await getDb();
   const today = todayIST();
   const monthStart = today.slice(0, 8) + "01";
 
   const [recv, pay, openPI, month] = await Promise.all([
-    customerOutstanding(db, today),
-    vendorOutstanding(db, today),
-    openPurchaseInvoices(db, { today }),
-    paymentTotals(db, monthStart, today),
+    customerOutstanding(db, today, { company }),
+    vendorOutstanding(db, today, { company }),
+    openPurchaseInvoices(db, { today, company }),
+    paymentTotals(db, monthStart, today, company),
   ]);
   const rt = sumAgeing(recv), pt = sumAgeing(pay);
   const dueSoon = openPI.filter((p) => p.daysOverdue <= 0 && p.dueDate <= addDays(today, 7));

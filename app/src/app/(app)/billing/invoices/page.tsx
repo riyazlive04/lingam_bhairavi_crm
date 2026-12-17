@@ -1,4 +1,5 @@
 import Link from "@/components/link";
+import { getActiveCompany } from "@/lib/active-company";
 import { and, asc, desc, eq, sql } from "drizzle-orm";
 import { Download, Plus } from "lucide-react";
 import { getDb } from "@/db";
@@ -24,8 +25,8 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
   const f = parseInvoiceFilters(sp, today);
   const { q, status, customerId, overdue: overdueOnly, from, to } = f;
 
-  const where = invoiceWhere(f, today);
-  const cond = where.length ? and(...where) : undefined;
+  const where = [...invoiceWhere(f, today), eq(salesInvoices.company, await getActiveCompany(user))]; // v7: active company
+  const cond = and(...where);
   const rows = await db
     .select({
       id: salesInvoices.id, number: salesInvoices.number, docType: salesInvoices.docType, invoiceDate: salesInvoices.invoiceDate, dueDate: salesInvoices.dueDate,

@@ -117,13 +117,14 @@ export async function saveSalesReturn(form: FormData) {
       // a new return started from an invoice is limited to that invoice's lines; otherwise the order's delivered lines
       const fromInvoice = !h.returnId && !!invoiceId && !h.orderId;
       let customerId = 0, projectId: number | null = null;
+      let company = "lbe"; // v7: a credit note is in the company of its invoice or order
       let invLines: ReturnableLine[] = [];
       if (invoiceId) {
         const [inv] = await tx.select().from(salesInvoices).where(eq(salesInvoices.id, invoiceId));
         if (!inv) throw new UserError("Invoice not found");
         if (inv.status === "cancelled" || inv.status === "draft") throw new UserError(`Invoice ${inv.number} is ${inv.status}`);
         if (orderId && inv.orderId !== orderId) throw new UserError("That invoice is not for this order");
-        customerId = inv.customerId; projectId = inv.projectId; orderId = orderId ?? inv.orderId;
+        customerId = inv.customerId; projectId = inv.projectId; orderId = orderId ?? inv.orderId; company = inv.company;
         invLines = await returnableInvoiceLines(tx, invoiceId);
       }
       let avail: ReturnableLine[] = fromInvoice ? invLines : invLines.filter((l) => l.orderLineId == null);
@@ -131,7 +132,8 @@ export async function saveSalesReturn(form: FormData) {
         const [o] = await tx.select().from(salesOrders).where(eq(salesOrders.id, orderId));
         if (!o) throw new UserError("Order not found");
         if (o.status === "cancelled") throw new UserError("This order is cancelled");
-        customerId = o.customerId; projectId = o.projectId ?? projectId;
+        if (invoiceId && o.company !== company) throw new UserError("That invoice and order belong to different companies");
+        customerId = o.customerId; projectId = o.projectId ?? projectId; company = o.company;
         if (!fromInvoice) avail = [...(await returnableOrderLines(tx, orderId)), ...avail];
       }
       let rateFor: RateFor = null;
@@ -150,7 +152,7 @@ export async function saveSalesReturn(form: FormData) {
       const t = returnTotals(lines);
       if (!t.lines.length) throw new UserError("Enter the returned quantity for at least one line");
       const head = {
-        customerId, orderId, salesInvoiceId: invoiceId, projectId, date: h.date, reason: h.reason, notes: h.notes ?? null,
+        company, customerId, orderId, salesInvoiceId: invoiceId, projectId, date: h.date, reason: h.reason, notes: h.notes ?? null,
         subtotal: t.subtotal, taxAmount: t.taxAmount, total: t.total,
       };
       let id: number;
@@ -302,7 +304,7 @@ export async function saveVendorReturn(form: FormData) {
       });
       const t = returnTotals(lines);
       if (!t.lines.length) throw new UserError("Enter the quantity going back for at least one line");
-      const head = { vendorId: pi.vendorId, purchaseInvoiceId: piId, date: h.date, reason: h.reason ?? null, subtotal: t.subtotal, taxAmount: t.taxAmount, total: t.total };
+      const head = { company: pi.company, vendorId: pi.vendorId, purchaseInvoiceId: piId, date: h.date, reason: h.reason ?? null, subtotal: t.subtotal, taxAmount: t.taxAmount, total: t.total };
       let id: number;
       if (h.returnId) {
         id = h.returnId;

@@ -1,4 +1,6 @@
 "use server";
+import { parseCompany } from "@/lib/companies";
+import { getActiveCompany } from "@/lib/active-company";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { and, eq, inArray, ne, sql } from "drizzle-orm";
@@ -67,18 +69,23 @@ export async function createOrder(form: FormData) {
     const db = await getDb();
     const [cust] = await db.select({ id: customers.id, creditLimit: customers.creditLimit }).from(customers).where(eq(customers.id, h.customerId));
     if (!cust) throw new UserError("Customer not found");
+    // v7: a new order goes into the session's company, or the company of the quotation or project it belongs to
+    let company = await getActiveCompany(user);
     if (h.quotationId) {
       // Only a won quotation the user may see becomes an order (sales sees only its own quotations).
-      const [q] = await db.select({ status: quotations.status, preparedBy: quotations.preparedBy, customerId: quotations.customerId })
+      const [q] = await db.select({ status: quotations.status, preparedBy: quotations.preparedBy, customerId: quotations.customerId, company: quotations.company })
         .from(quotations).where(eq(quotations.id, h.quotationId));
       if (!q || !canSeeQuote(user, q)) throw new UserError("Quotation not found");
       if (q.status !== "won") throw new UserError("Only a won quotation can become an order. Mark it won first");
       if (q.customerId !== h.customerId) throw new UserError("The customer does not match the quotation");
+      company = parseCompany(q.company);
     }
     if (h.projectId) {
-      const [p] = await db.select({ customerId: projects.customerId }).from(projects).where(eq(projects.id, h.projectId));
+      const [p] = await db.select({ customerId: projects.customerId, company: projects.company }).from(projects).where(eq(projects.id, h.projectId));
       if (!p) throw new UserError("Project not found");
       if (p.customerId != null && p.customerId !== h.customerId) throw new UserError("That project belongs to another customer");
+      if (h.quotationId && parseCompany(p.company) !== company) throw new UserError("The quotation and the project belong to different companies");
+      company = parseCompany(p.company);
     }
     const total = round2(lines.reduce((s, l) => s + round2(l.qty * l.rate), 0));
     // Same credit rule as Mark won: over the limit only the owner may go ahead (order value here is before GST).
@@ -87,9 +94,9 @@ export async function createOrder(form: FormData) {
       if (user.role !== "admin") throw new UserError("This order takes the customer over their credit limit. Only the owner can confirm it");
     }
     const created = await db.transaction(async (tx) => {
-      const number = await nextNumber(tx as unknown as DB, "sales_order", h.orderDate);
+      const number = await nextNumber(tx as unknown as DB, "sales_order", h.orderDate, company);
       const [o] = await tx.insert(salesOrders).values({
-        number, customerId: h.customerId, customerPoNumber: h.customerPoNumber, customerPoDate: h.customerPoDate,
+        company, number, customerId: h.customerId, customerPoNumber: h.customerPoNumber, customerPoDate: h.customerPoDate,
         quotationId: h.quotationId, projectId: h.projectId, status: "open", orderDate: h.orderDate,
         expectedDelivery: h.expectedDelivery, total, notes: h.notes, createdBy: user.id,
       }).returning({ id: salesOrders.id, number: salesOrders.number });
@@ -177,7 +184,7 @@ export async function recordDelivery(form: FormData) {
     if (!qtys.length) throw new UserError("Enter the delivered quantity for at least one line");
     const db = await getDb();
     const res = await db.transaction(async (tx) => {
-      const [o] = await tx.select({ status: salesOrders.status, number: salesOrders.number, projectId: salesOrders.projectId }).from(salesOrders).where(eq(salesOrders.id, h.orderId));
+      const [o] = await tx.select({ status: salesOrders.status, number: salesOrders.number, projectId: salesOrders.projectId, company: salesOrders.company }).from(salesOrders).where(eq(salesOrders.id, h.orderId));
       if (!o) throw new UserError("Order not found");
       if (!(OPEN_ORDER_STATUSES as readonly string[]).includes(o.status)) throw new UserError(`Order is ${o.status}; deliveries cannot be recorded`);
       const lines = await tx.select().from(salesOrderLines)
@@ -212,9 +219,10 @@ export async function recordDelivery(form: FormData) {
           }
         }
       }
-      const number = await nextNumber(tx as unknown as DB, "delivery", h.date);
+      const company = parseCompany(o.company); // v7: a challan is in its order's company
+      const number = await nextNumber(tx as unknown as DB, "delivery", h.date, company);
       const [dl] = await tx.insert(deliveries).values({
-        number, orderId: h.orderId, date: h.date, vehicleNo: h.vehicleNo, receivedBy: h.receivedBy, notes: h.notes, createdBy: user.id,
+        company, number, orderId: h.orderId, date: h.date, vehicleNo: h.vehicleNo, receivedBy: h.receivedBy, notes: h.notes, createdBy: user.id,
       }).returning({ id: deliveries.id });
       // rule 12: snapshot the latest cost (rule 1) of each item at the moment of delivery, for order P&L
       const itemIds = [...new Set(lines.map((l) => l.itemId).filter((v): v is number => v != null))];

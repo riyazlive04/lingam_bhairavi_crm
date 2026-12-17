@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { parseCompany } from "@/lib/companies";
 import { notFound } from "next/navigation";
 import { asc, eq } from "drizzle-orm";
 import { getDb } from "@/db";
@@ -19,15 +20,16 @@ export default async function ContractPrintPage({ params }: { params: Promise<{ 
   const cid = Number(id);
   if (!Number.isInteger(cid) || cid <= 0) notFound();
   const db = await getDb();
-  const branding = await getDocPrintBranding(db); // v5: owner's logo, signatory, signature and stamp
   const [row] = await db.select({ c: amcContracts, cu: customers }).from(amcContracts)
     .innerJoin(customers, eq(customers.id, amcContracts.customerId)).where(eq(amcContracts.id, cid)).limit(1);
   if (!row) notFound();
   const { c, cu } = row;
+  // v7: the contract's own company letterhead
+  const branding = await getDocPrintBranding(db, parseCompany(c.company)); // v5: owner's logo, signatory, signature and stamp
   const [visits, company] = await Promise.all([
     db.select({ id: amcVisits.id, scheduledDate: amcVisits.scheduledDate, status: amcVisits.status }).from(amcVisits)
       .where(eq(amcVisits.contractId, cid)).orderBy(asc(amcVisits.scheduledDate), asc(amcVisits.id)),
-    getCompany(db),
+    getCompany(db, parseCompany(c.company)),
   ]);
   const showMoney = amcAccess(user).money;
   const periods = billingSchedule(c.startDate, c.endDate, Number(c.value), c.billingFrequency);

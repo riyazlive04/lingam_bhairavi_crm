@@ -9,6 +9,7 @@
  * vendor net due = bills outstanding − unadjusted debit notes. `outstanding` on PartyOutstanding stays the invoice
  * figure (it is what the ageing buckets add up to); the new fields carry the credits and the net.
  */
+import { COMPANIES, companyPrefix, companySettingKey, parseCompany, type CompanyKey } from "./companies";
 import { and, asc, eq, gt, gte, inArray, lte, ne, sql } from "drizzle-orm";
 import type { DB } from "@/db";
 import { customers, paymentAllocations, payments, purchaseInvoices, salesInvoices, salesOrders, salesReturns, settings, vendors } from "@/db/schema";
@@ -171,12 +172,12 @@ export function applyCredits(
 }
 
 /** Optional filters for the outstanding reports: bill / credit date range and party name. */
-export type OutstandingFilter = { from?: string; to?: string; q?: string };
+export type OutstandingFilter = { from?: string; to?: string; q?: string; company?: CompanyKey };
 const inDateRange = (d: string, f?: OutstandingFilter) => !f || ((!f.from || d >= f.from) && (!f.to || d <= f.to));
 const nameMatches = (name: string, f?: OutstandingFilter) => !f?.q || name.toLowerCase().includes(f.q.trim().toLowerCase());
 
 /** Open (unpaid / part-paid) sales invoices with outstanding, oldest due first. */
-export async function openSalesInvoices(db: DbLike, opts: { customerId?: number; today?: string; from?: string; to?: string } = {}): Promise<OpenDoc[]> {
+export async function openSalesInvoices(db: DbLike, opts: { customerId?: number; today?: string; from?: string; to?: string; company?: CompanyKey } = {}): Promise<OpenDoc[]> {
   const today = opts.today ?? todayIST();
   const rows = await db
     .select({
@@ -189,6 +190,7 @@ export async function openSalesInvoices(db: DbLike, opts: { customerId?: number;
     .leftJoin(customers, eq(customers.id, salesInvoices.customerId))
     .where(and(
       inArray(salesInvoices.status, [...OPEN_INVOICE_STATUSES]),
+      opts.company ? eq(salesInvoices.company, opts.company) : undefined,
       opts.customerId ? eq(salesInvoices.customerId, opts.customerId) : undefined,
       opts.from ? gte(salesInvoices.invoiceDate, opts.from) : undefined,
       opts.to ? lte(salesInvoices.invoiceDate, opts.to) : undefined,
@@ -206,7 +208,7 @@ export async function openSalesInvoices(db: DbLike, opts: { customerId?: number;
 }
 
 /** Posted purchase invoices with an unpaid balance. Due date falls back to invoice date + vendor payment terms. */
-export async function openPurchaseInvoices(db: DbLike, opts: { vendorId?: number; today?: string; from?: string; to?: string } = {}): Promise<OpenDoc[]> {
+export async function openPurchaseInvoices(db: DbLike, opts: { vendorId?: number; today?: string; from?: string; to?: string; company?: CompanyKey } = {}): Promise<OpenDoc[]> {
   const today = opts.today ?? todayIST();
   const rows = await db
     .select({
@@ -217,7 +219,7 @@ export async function openPurchaseInvoices(db: DbLike, opts: { vendorId?: number
     .from(purchaseInvoices)
     .leftJoin(vendors, eq(vendors.id, purchaseInvoices.vendorId))
     .where(and(
-      eq(purchaseInvoices.status, "posted"), opts.vendorId ? eq(purchaseInvoices.vendorId, opts.vendorId) : undefined,
+      eq(purchaseInvoices.status, "posted"), opts.company ? eq(purchaseInvoices.company, opts.company) : undefined, opts.vendorId ? eq(purchaseInvoices.vendorId, opts.vendorId) : undefined,
       opts.from ? gte(purchaseInvoices.invoiceDate, opts.from) : undefined,
       opts.to ? lte(purchaseInvoices.invoiceDate, opts.to) : undefined,
     ))
@@ -240,21 +242,23 @@ export async function openPurchaseInvoices(db: DbLike, opts: { vendorId?: number
 export type AdvanceRow = {
   id: number; customerId: number; customerName: string; date: string; amount: number; allocatedAmount: number; balance: number;
   mode: string; reference: string | null; orderId: number | null; orderNumber: string | null; projectId: number | null; notes: string | null;
+  company: string;
 };
 
 /** Customer advances (payments in, isAdvance). `openOnly` keeps those with an unallocated balance. */
-export async function customerAdvances(db: DbLike, opts: { customerId?: number; orderId?: number; projectId?: number; openOnly?: boolean } = {}): Promise<AdvanceRow[]> {
+export async function customerAdvances(db: DbLike, opts: { customerId?: number; orderId?: number; projectId?: number; openOnly?: boolean; company?: CompanyKey } = {}): Promise<AdvanceRow[]> {
   const rows = await db
     .select({
       id: payments.id, customerId: payments.customerId, customerName: customers.name, date: payments.date, amount: payments.amount,
       allocatedAmount: payments.allocatedAmount, mode: payments.mode, reference: payments.reference, orderId: payments.orderId,
-      orderNumber: salesOrders.number, projectId: payments.projectId, notes: payments.notes,
+      orderNumber: salesOrders.number, projectId: payments.projectId, notes: payments.notes, company: payments.company,
     })
     .from(payments)
     .leftJoin(customers, eq(customers.id, payments.customerId))
     .leftJoin(salesOrders, eq(salesOrders.id, payments.orderId))
     .where(and(
       eq(payments.direction, "in"), eq(payments.isAdvance, true),
+      opts.company ? eq(payments.company, opts.company) : undefined,
       opts.customerId ? eq(payments.customerId, opts.customerId) : undefined,
       opts.orderId ? eq(payments.orderId, opts.orderId) : undefined,
       opts.projectId ? eq(payments.projectId, opts.projectId) : undefined,
@@ -267,9 +271,9 @@ export async function customerAdvances(db: DbLike, opts: { customerId?: number; 
   });
 }
 
-/** Receipt number for a payment in, computed from its id and date (no stored sequence): LBE/RCPT/2026-27/0042. */
-export function receiptNumber(p: { id: number; date: string }): string {
-  return `LBE/RCPT/${financialYear(p.date)}/${String(p.id).padStart(4, "0")}`;
+/** Receipt number for a payment in, computed from its id and date (no stored sequence): LBE/RCPT/2026-27/0042 (v7: CF/RCPT/... for Chakraa Fire). */
+export function receiptNumber(p: { id: number; date: string; company?: string | null }): string {
+  return `${companyPrefix("LBE/RCPT", parseCompany(p.company))}/${financialYear(p.date)}/${String(p.id).padStart(4, "0")}`;
 }
 
 /**
@@ -278,7 +282,8 @@ export function receiptNumber(p: { id: number; date: string }): string {
  */
 export async function customerOutstanding(db: DbLike, today = todayIST(), filter?: OutstandingFilter): Promise<PartyOutstanding[]> {
   const [docs, allCns, allAdvs] = await Promise.all([
-    openSalesInvoices(db, { today, from: filter?.from, to: filter?.to }), openCreditNotes(db), customerAdvances(db, { openOnly: true }),
+    openSalesInvoices(db, { today, from: filter?.from, to: filter?.to, company: filter?.company }),
+    openCreditNotes(db, { company: filter?.company }), customerAdvances(db, { openOnly: true, company: filter?.company }),
   ]);
   const cns = allCns.filter((c) => inDateRange(c.date, filter));
   const advs = allAdvs.filter((a) => inDateRange(a.date, filter));
@@ -296,7 +301,9 @@ export async function customerOutstanding(db: DbLike, today = todayIST(), filter
 
 /** Per-vendor payables with ageing (by days past due), most overdue first. Includes unadjusted debit notes. */
 export async function vendorOutstanding(db: DbLike, today = todayIST(), filter?: OutstandingFilter): Promise<PartyOutstanding[]> {
-  const [docs, allDns] = await Promise.all([openPurchaseInvoices(db, { today, from: filter?.from, to: filter?.to }), openDebitNotes(db)]);
+  const [docs, allDns] = await Promise.all([
+    openPurchaseInvoices(db, { today, from: filter?.from, to: filter?.to, company: filter?.company }), openDebitNotes(db, { company: filter?.company }),
+  ]);
   const dns = allDns.filter((d) => inDateRange(d.date, filter));
   const ids = [...new Set([...docs.map((d) => d.partyId), ...dns.map((d) => d.vendorId)])];
   const info = ids.length
@@ -336,25 +343,26 @@ export type LedgerEntry = {
 };
 
 /** Customer statement: issued invoices (debit); receipts, advances and posted credit notes (credit) with running balance. */
-export async function customerLedger(db: DbLike, customerId: number, opts: { from?: string; to?: string } = {}) {
+export async function customerLedger(db: DbLike, customerId: number, opts: { from?: string; to?: string; company?: CompanyKey } = {}) {
   const inv = await db
     .select({ id: salesInvoices.id, number: salesInvoices.number, date: salesInvoices.invoiceDate, dueDate: salesInvoices.dueDate, total: salesInvoices.total, docType: salesInvoices.docType })
     .from(salesInvoices)
-    .where(and(eq(salesInvoices.customerId, customerId), ne(salesInvoices.status, "cancelled"), ne(salesInvoices.status, "draft")));
+    .where(and(eq(salesInvoices.customerId, customerId), ne(salesInvoices.status, "cancelled"), ne(salesInvoices.status, "draft"),
+      opts.company ? eq(salesInvoices.company, opts.company) : undefined));
   const pay = await db
     .select({
       id: payments.id, date: payments.date, amount: payments.amount, mode: payments.mode, reference: payments.reference, invNo: salesInvoices.number,
-      isAdvance: payments.isAdvance, orderNo: salesOrders.number,
+      isAdvance: payments.isAdvance, orderNo: salesOrders.number, company: payments.company,
     })
     .from(payments)
     .leftJoin(salesInvoices, eq(salesInvoices.id, payments.salesInvoiceId))
     .leftJoin(salesOrders, eq(salesOrders.id, payments.orderId))
-    .where(and(eq(payments.direction, "in"), eq(payments.customerId, customerId)));
+    .where(and(eq(payments.direction, "in"), eq(payments.customerId, customerId), opts.company ? eq(payments.company, opts.company) : undefined));
   const cns = await db
     .select({ id: salesReturns.id, number: salesReturns.number, date: salesReturns.date, total: salesReturns.total, invNo: salesInvoices.number })
     .from(salesReturns)
     .leftJoin(salesInvoices, eq(salesInvoices.id, salesReturns.salesInvoiceId))
-    .where(and(eq(salesReturns.customerId, customerId), eq(salesReturns.status, "posted")));
+    .where(and(eq(salesReturns.customerId, customerId), eq(salesReturns.status, "posted"), opts.company ? eq(salesReturns.company, opts.company) : undefined));
   const rank: Record<LedgerEntry["kind"], number> = { invoice: 0, payment: 1, advance: 1, credit_note: 2 };
 
   type Raw = Omit<LedgerEntry, "balance">;
@@ -410,9 +418,9 @@ function str(v: unknown): string {
   return typeof v === "string" ? v : typeof v === "number" ? String(v) : "";
 }
 
-/** Reads settings key "company" tolerantly (any missing field falls back to defaults). */
-export async function getCompany(db: DbLike): Promise<Company> {
-  const [row] = await db.select({ value: settings.value }).from(settings).where(eq(settings.key, "company"));
+/** Reads settings key "company" tolerantly (any missing field falls back to defaults). v7: per company ("chakraa:company"). */
+export async function getCompany(db: DbLike, company: CompanyKey = "lbe"): Promise<Company> {
+  const [row] = await db.select({ value: settings.value }).from(settings).where(eq(settings.key, companySettingKey("company", company)));
   const v = (row?.value && typeof row.value === "object" ? row.value : {}) as Record<string, unknown>;
   let bank = str(v.bank);
   if (!bank && v.bank && typeof v.bank === "object") {
@@ -425,7 +433,7 @@ export async function getCompany(db: DbLike): Promise<Company> {
       .filter(Boolean).join(", ");
   }
   return {
-    name: str(v.name) || DEFAULT_COMPANY.name,
+    name: str(v.name) || COMPANIES[company].name,
     address: str(v.address) || [str(v.addressLine1), str(v.addressLine2), str(v.city)].filter(Boolean).join(", ") || DEFAULT_COMPANY.address,
     gstin: str(v.gstin),
     state: str(v.state) || DEFAULT_COMPANY.state,
@@ -586,7 +594,7 @@ export function buildStatementEmail(opts: {
 }
 
 /** Collections (payments in) and vendor payments (out) between two dates inclusive. */
-export async function paymentTotals(db: DbLike, from: string, to: string) {
+export async function paymentTotals(db: DbLike, from: string, to: string, company?: CompanyKey) {
   const rows = await db
     .select({
       direction: payments.direction,
@@ -594,7 +602,7 @@ export async function paymentTotals(db: DbLike, from: string, to: string) {
       n: sql<number>`count(*)`.mapWith(Number),
     })
     .from(payments)
-    .where(and(sql`${payments.date} >= ${from}`, sql`${payments.date} <= ${to}`))
+    .where(and(sql`${payments.date} >= ${from}`, sql`${payments.date} <= ${to}`, company ? eq(payments.company, company) : undefined))
     .groupBy(payments.direction);
   const get = (d: string) => rows.find((r) => r.direction === d) ?? { total: 0, n: 0 };
   return { in: { total: round2(get("in").total), count: get("in").n }, out: { total: round2(get("out").total), count: get("out").n } };
@@ -620,6 +628,7 @@ export async function applyAdvanceToInvoice(
   const [inv] = await tx.select().from(salesInvoices).where(eq(salesInvoices.id, input.invoiceId)).for("update");
   if (!inv) throw new BillingError("Invoice not found");
   if (inv.customerId !== p.customerId) throw new BillingError("That advance was received from a different customer");
+  if (inv.company !== p.company) throw new BillingError("That advance was received by the other company, so it cannot settle this invoice");
   if (!(OPEN_INVOICE_STATUSES as readonly string[]).includes(inv.status)) throw new BillingError(`Invoice ${inv.number} is ${inv.status.replace("_", " ")}`);
   const advBal = Math.max(0, round2(Number(p.amount) - Number(p.allocatedAmount)));
   const due = outstandingOf(inv.total, inv.paidAmount);

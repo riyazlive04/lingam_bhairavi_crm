@@ -1,4 +1,5 @@
 import Link from "@/components/link";
+import { getActiveCompany } from "@/lib/active-company";
 import { and, desc, eq, gte, lte, type SQL } from "drizzle-orm";
 import { HandCoins, Send } from "lucide-react";
 import { getDb } from "@/db";
@@ -32,7 +33,8 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Pro
   const gst = sp.gst === "with" || sp.gst === "without" ? sp.gst : undefined;
   const gstDoc = gstFilterDocType(gst);
 
-  const where: SQL[] = [];
+  const company = await getActiveCompany(user); // v7: active company
+  const where: SQL[] = [eq(payments.company, company)];
   if (gstDoc) where.push(eq(salesInvoices.docType, gstDoc));
   if (direction) where.push(eq(payments.direction, direction));
   if (mode) where.push(eq(payments.mode, mode));
@@ -53,7 +55,7 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Pro
   const totIn = round2(rows.filter((r) => r.p.direction === "in").reduce((s, r) => s + Number(r.p.amount), 0));
   const totOut = round2(rows.filter((r) => r.p.direction === "out").reduce((s, r) => s + Number(r.p.amount), 0));
   const write = canWrite(user, "billing");
-  const openPI = write ? await openPurchaseInvoices(db, { today }) : [];
+  const openPI = write ? await openPurchaseInvoices(db, { today, company }) : [];
   const filtered = !!(direction || mode || from || to || gst);
   const qs = (patch: Record<string, string | undefined>) => {
     const p = new URLSearchParams();

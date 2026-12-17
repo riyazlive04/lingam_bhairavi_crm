@@ -1,4 +1,5 @@
 import "server-only";
+import type { CompanyKey } from "@/lib/companies";
 import { and, eq } from "drizzle-orm";
 import type { DB } from "@/db";
 import { amcContracts, amcVisits, customers, projects, users } from "@/db/schema";
@@ -10,6 +11,8 @@ type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 type Reader = Pick<DB, "select">;
 
 export type NewContract = {
+  /** v7: the company the contract belongs to (default Linga Bhairavi) */
+  company?: CompanyKey;
   customerId: number;
   projectId: number | null;
   siteAddress: string | null;
@@ -32,9 +35,10 @@ export type NewContract = {
  * Run inside a transaction.
  */
 export async function insertContract(tx: Tx, c: NewContract, userId: number): Promise<{ id: number; number: string; visits: number }> {
-  const number = await nextNumber(tx as unknown as DB, "amc");
+  const company = c.company ?? "lbe";
+  const number = await nextNumber(tx as unknown as DB, "amc", undefined, company);
   const [row] = await tx.insert(amcContracts).values({
-    ...c, number, status: "active", renewalOf: c.renewalOf ?? null, nextBillingDate: c.startDate, createdBy: userId,
+    ...c, company, number, status: "active", renewalOf: c.renewalOf ?? null, nextBillingDate: c.startDate, createdBy: userId,
   }).returning({ id: amcContracts.id });
   const dates = scheduleVisits(c.startDate, c.endDate, c.visitsPerYear);
   if (dates.length) {

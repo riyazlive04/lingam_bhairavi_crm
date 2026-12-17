@@ -1,4 +1,5 @@
 import ExcelJS from "exceljs";
+import { getActiveCompany } from "@/lib/active-company";
 import { and, asc, eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { customers, salesInvoices, salesOrders } from "@/db/schema";
@@ -19,8 +20,9 @@ export async function GET(req: Request) {
   const sp = Object.fromEntries(new URL(req.url).searchParams) as InvoiceSearch;
   const today = todayIST();
   const f = parseInvoiceFilters(sp, today);
-  const where = invoiceWhere(f, today);
   const db = await getDb();
+  const co = await getActiveCompany(user); // v7: active company
+  const where = [...invoiceWhere(f, today), eq(salesInvoices.company, co)];
   const [rows, company] = await Promise.all([
     db.select({
       number: salesInvoices.number, docType: salesInvoices.docType, invoiceDate: salesInvoices.invoiceDate, dueDate: salesInvoices.dueDate,
@@ -32,7 +34,7 @@ export async function GET(req: Request) {
       .leftJoin(salesOrders, eq(salesOrders.id, salesInvoices.orderId))
       .where(where.length ? and(...where) : undefined)
       .orderBy(asc(salesInvoices.invoiceDate), asc(salesInvoices.id)),
-    getCompany(db),
+    getCompany(db, co),
   ]);
 
   const wb = new ExcelJS.Workbook();

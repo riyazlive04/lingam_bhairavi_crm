@@ -1,4 +1,5 @@
 /** One-page "Fire protection recommendation" for the client, after the owner's approval. Maintainer: Sirah Digital. */
+import { getActiveCompany } from "@/lib/active-company";
 import type { ReactNode } from "react";
 import { notFound, redirect } from "next/navigation";
 import { eq } from "drizzle-orm";
@@ -16,12 +17,14 @@ import { effectiveStatus } from "../../_components/rec-view";
 export const metadata = { title: "Fire protection recommendation" };
 
 export default async function SurveyPrintPage({ params }: { params: Promise<{ id: string }> }) {
-  await requireUser("surveys");
+  const user = await requireUser("surveys");
   const { id } = await params;
   const sid = Number(id);
   if (!Number.isInteger(sid) || sid <= 0) notFound();
   const db = await getDb();
-  const branding = await getDocPrintBranding(db); // v5: owner's logo, signatory, signature and stamp
+  // v7: surveys are shared, so the letterhead is the company this session works in
+  const co = await getActiveCompany(user);
+  const branding = await getDocPrintBranding(db, co); // v5: owner's logo, signatory, signature and stamp
   const [s] = await db.select().from(siteSurveys).where(eq(siteSurveys.id, sid));
   if (!s) notFound();
   const status = parseSurveyStatus(s.status);
@@ -32,7 +35,7 @@ export default async function SurveyPrintPage({ params }: { params: Promise<{ id
   const [[c], [lead], company] = await Promise.all([
     s.customerId ? db.select().from(customers).where(eq(customers.id, s.customerId)) : Promise.resolve([]),
     s.leadId ? db.select({ name: leads.name, company: leads.company, city: leads.city }).from(leads).where(eq(leads.id, s.leadId)) : Promise.resolve([]),
-    getCompany(db),
+    getCompany(db, co),
   ]);
   const final = rec.final;
   const facts: [ReactNode, ReactNode][] = [

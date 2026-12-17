@@ -10,7 +10,9 @@ import { Badge, Field, Flash, Input, Select } from "@/components/ui";
 import { ConfirmButton, FormFooter, FormSection, ResponsiveTable, SectionCard, StatusPill, type Column } from "@/components/patterns";
 import { SubmitButton } from "@/components/submit-button";
 import { PasswordInput } from "../_components/password-input";
-import { changeUserRole, createUser, resetPassword, setUserActive, setUserSystems } from "../actions";
+import { changeUserRole, createUser, resetPassword, savePasswordExpiry, setUserActive, setUserCompanies, setUserSystems } from "../actions";
+import { COMPANIES, COMPANY_KEYS, allowedCompanies } from "@/lib/companies";
+import { PASSWORD_EXPIRY_CHOICES, getPasswordExpiryDays } from "@/lib/password-expiry";
 import { systemLabel, VISIT_SYSTEM_KEYS, VISIT_SYSTEMS } from "@/lib/site-visits";
 
 export const metadata = { title: "Users" };
@@ -22,11 +24,12 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
   const list = await db
     .select({
       id: users.id, name: users.name, email: users.email, role: users.role, phone: users.phone, active: users.active, lastLoginAt: users.lastLoginAt,
-      access: users.access, mustChangePassword: users.mustChangePassword, systems: users.systems,
+      access: users.access, mustChangePassword: users.mustChangePassword, systems: users.systems, companies: users.companies,
     })
     .from(users)
     .orderBy(asc(users.active), asc(users.name));
   list.sort((a, b) => Number(b.active) - Number(a.active) || a.name.localeCompare(b.name));
+  const expiryDays = await getPasswordExpiryDays(db);
   const activeN = list.filter((u) => u.active).length;
   // first other user, tagged for the help tour
   const firstOtherId = list.find((u) => u.id !== me.id)?.id;
@@ -45,6 +48,27 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
               {u.access && <Badge tone="amber">Custom access</Badge>}
               {u.mustChangePassword && <Badge tone="blue">Sets own password at next sign in</Badge>}
             </div>
+          )}
+          {/* v7 two companies: which companies this person may sign in to (the owner always has both) */}
+          {u.role === "admin" ? (
+            <p className="mt-1 text-caption text-ink-soft">Companies: both (owner)</p>
+          ) : (
+            <details className="mt-1">
+              <summary data-help={h(u, "users-row-companies")} className="cursor-pointer select-none text-caption font-medium text-brand-700 dark:text-brand-300">
+                Companies: {allowedCompanies(u.companies).length === COMPANY_KEYS.length ? "both" : allowedCompanies(u.companies).map((k) => COMPANIES[k].short).join(", ")}
+              </summary>
+              <form action={setUserCompanies} className="mt-2 space-y-2 rounded-xl border border-line bg-surface-2 p-3">
+                <input type="hidden" name="id" value={u.id} />
+                <div className="flex flex-wrap gap-x-3 gap-y-1.5">
+                  {COMPANY_KEYS.map((k) => (
+                    <label key={k} className="inline-flex items-center gap-1.5 text-sm font-normal">
+                      <input type="checkbox" name="companies" value={k} defaultChecked={allowedCompanies(u.companies).includes(k)} className="h-4 w-4 accent-brand-600" /> {COMPANIES[k].name}
+                    </label>
+                  ))}
+                </div>
+                <SubmitButton size="sm" variant="secondary" pendingText="Saving…">Save companies</SubmitButton>
+              </form>
+            </details>
           )}
           {u.role === "engineer" && (
             <details className="mt-1">
@@ -148,6 +172,19 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
           </FormSection>
           <FormFooter>
             <SubmitButton data-help="users-add-save" pendingText="Adding…"><UserPlus className="icon-sm" aria-hidden /> Add user</SubmitButton>
+          </FormFooter>
+        </form>
+
+        <form action={savePasswordExpiry} id="security" data-help="users-password-expiry" className="scroll-mt-24 space-y-4">
+          <FormSection title="Password expiry" description="When on, anyone whose password is older than this is asked to pick a new one after signing in. Demo logins are never asked.">
+            <Field label="Passwords expire after">
+              <Select name="passwordExpiryDays" defaultValue={String(expiryDays)}>
+                {PASSWORD_EXPIRY_CHOICES.map((d) => <option key={d} value={d}>{d ? `${d} days` : "Off (never expire)"}</option>)}
+              </Select>
+            </Field>
+          </FormSection>
+          <FormFooter>
+            <SubmitButton pendingText="Saving…">Save password expiry</SubmitButton>
           </FormFooter>
         </form>
 

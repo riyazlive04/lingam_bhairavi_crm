@@ -1,4 +1,5 @@
 "use server";
+import { getActiveCompany } from "@/lib/active-company";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { and, eq, inArray } from "drizzle-orm";
@@ -83,10 +84,11 @@ export async function saveExpense(form: FormData) {
       await audit(db, user.id, "update", "expense", d.id, { voucherNo: ex.voucherNo, amount, category: d.category, allocations: allocs });
       target = flashUrl(`/expenses/${d.id}`, "ok", `Voucher ${ex.voucherNo} updated`);
     } else {
+      const company = await getActiveCompany(user); // v7: the company this session works in
       const row = await db.transaction(async (tx) => {
-        const voucherNo = await nextNumber(tx as unknown as DB, "expense", d.date);
+        const voucherNo = await nextNumber(tx as unknown as DB, "expense", d.date, company);
         const [e] = await tx.insert(expenses).values({
-          voucherNo, date: d.date, category: d.category, amount, paidTo: d.paidTo ?? null, billRef: d.billRef ?? null,
+          company, voucherNo, date: d.date, category: d.category, amount, paidTo: d.paidTo ?? null, billRef: d.billRef ?? null,
           description: d.description ?? null, userId: user.id, status: "pending",
         }).returning({ id: expenses.id, voucherNo: expenses.voucherNo });
         if (allocs.length) await tx.insert(expenseAllocations).values(allocs.map((a) => ({ expenseId: e.id, ...a })));

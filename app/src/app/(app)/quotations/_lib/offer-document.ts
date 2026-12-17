@@ -4,6 +4,7 @@
  * (CUSTOMER_LINE_FIELDS), totals carry no cost or margin, and the contact is the central office,
  * never the salesperson. Maintainer: Sirah Digital.
  */
+import { parseCompany, type CompanyKey } from "@/lib/companies";
 import "server-only";
 import { asc, eq } from "drizzle-orm";
 import type { DB } from "@/db";
@@ -19,6 +20,8 @@ import {
 export type CustomerTotals = { supply: number; erection: number; gross: number; discount: number; taxable: number; tax: number; grand: number; lineCount: number };
 
 export type OfferDocument = {
+  /** v7: the company the quotation belongs to (its letterhead, logo and signatory) */
+  companyKey: CompanyKey;
   quote: {
     id: number; number: string; revision: number; status: string; quoteDate: string; validUntil: string | null;
     projectName: string | null; siteLocation: string | null; system: string | null; discountPct: number; gstPct: number;
@@ -59,7 +62,7 @@ export async function loadOfferDocument(db: DB, id: number): Promise<OfferDocume
     db.select().from(quotationLines).where(eq(quotationLines.quotationId, id)).orderBy(asc(quotationLines.sortOrder), asc(quotationLines.id)),
     db.select().from(quotationAmcOptions).where(eq(quotationAmcOptions.quotationId, id)).orderBy(asc(quotationAmcOptions.sortOrder), asc(quotationAmcOptions.termYears), asc(quotationAmcOptions.id)),
     db.select().from(quotationRefillSchedule).where(eq(quotationRefillSchedule.quotationId, id)).orderBy(asc(quotationRefillSchedule.sortOrder), asc(quotationRefillSchedule.id)),
-    getCompanySettings(db),
+    getCompanySettings(db, parseCompany(q.company)),
     getOfferTemplateOverrides(db),
     db.select().from(quotationOptionLines).where(eq(quotationOptionLines.quotationId, id)).orderBy(asc(quotationOptionLines.sortOrder), asc(quotationOptionLines.id)),
   ]);
@@ -72,6 +75,7 @@ export async function loadOfferDocument(db: DB, id: number): Promise<OfferDocume
     frequencyMonths: r.frequencyMonths, nextDue: r.nextDue, remarks: r.remarks,
   }));
   return {
+    companyKey: parseCompany(q.company),
     quote: {
       id: q.id, number: q.number, revision: q.revision, status: q.status, quoteDate: q.quoteDate, validUntil: q.validUntil,
       projectName: q.projectName, siteLocation: q.siteLocation, system: q.system, discountPct: q.discountPct, gstPct: q.gstPct,

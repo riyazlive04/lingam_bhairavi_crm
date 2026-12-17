@@ -30,7 +30,7 @@ export default async function PrintQuotationPage({ params }: { params: Promise<{
   const db = await getDb();
   const doc = await loadOfferDocument(db, id);
   if (!doc || !(await quoteIdInScope(db, id))) notFound(); // v5: sales prints only its own quotations
-  const branding = await getDocPrintBranding(db); // owner's logo, signatory and (when switched on) signature and stamp
+  const branding = await getDocPrintBranding(db, doc.companyKey); // owner's logo, signatory and (when switched on) signature and stamp
   const { quote: q, customer: cust, company, template, offerType } = doc;
   const isOffer = offerType !== "standard";
 

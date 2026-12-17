@@ -1,4 +1,5 @@
 import { and, asc, desc, eq, gt, ne } from "drizzle-orm";
+import { getActiveCompany } from "@/lib/active-company";
 import { getDb } from "@/db";
 import { customers, items, projects, quotationLines, quotations, salesOrders } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
@@ -17,6 +18,7 @@ export const metadata = { title: "New customer order" };
 
 export default async function NewOrderPage({ searchParams }: { searchParams: Promise<{ quotationId?: string; err?: string }> }) {
   const user = await requireUser("orders");
+  const company = await getActiveCompany(user); // v7: active company
   // Store can write orders (deliveries, line updates) but only Sales and the Owner create them (actions.ts assertCommercial).
   // Keep Store off this page too: it lists won quotation values and item selling rates.
   if (!canWrite(user, "orders") || !canCreateOrders(user.role)) redirect("/orders?err=" + encodeURIComponent("Only Sales or the Owner can create orders"));
@@ -27,10 +29,10 @@ export default async function NewOrderPage({ searchParams }: { searchParams: Pro
   const [won, custList, projList, itemRows] = await Promise.all([
     db.select({ id: quotations.id, number: quotations.number, projectName: quotations.projectName, grandTotal: quotations.grandTotal, customerName: customers.name, quoteDate: quotations.quoteDate })
       .from(quotations).leftJoin(customers, eq(customers.id, quotations.customerId))
-      .where(and(eq(quotations.status, "won"), quoteScope(user))).orderBy(desc(quotations.quoteDate)).limit(200),
+      .where(and(eq(quotations.status, "won"), eq(quotations.company, company), quoteScope(user))).orderBy(desc(quotations.quoteDate)).limit(200),
     db.select({ id: customers.id, name: customers.name, city: customers.city }).from(customers).where(eq(customers.active, true)).orderBy(asc(customers.name)),
     db.select({ id: projects.id, code: projects.code, name: projects.name, customerId: projects.customerId, quotationId: projects.quotationId })
-      .from(projects).where(ne(projects.status, "closed")).orderBy(desc(projects.id)).limit(300),
+      .from(projects).where(and(ne(projects.status, "closed"), eq(projects.company, company))).orderBy(desc(projects.id)).limit(300),
     db.select({ id: items.id, code: items.code, name: items.name, uom: items.uom, lastSaleRate: items.lastSaleRate, listPrice: items.listPrice })
       .from(items).where(eq(items.active, true)).orderBy(asc(items.code)),
   ]);

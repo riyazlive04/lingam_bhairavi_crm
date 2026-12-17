@@ -1,4 +1,7 @@
 "use server";
+import { PASSWORD_EXPIRY_CHOICES, SECURITY_SETTINGS_KEY, parsePasswordExpiryDays } from "@/lib/password-expiry";
+import { allowedCompanies, companiesToStore } from "@/lib/companies";
+import { companyName, companySettingKey, parseCompany } from "@/lib/companies";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import bcrypt from "bcryptjs";
@@ -55,7 +58,10 @@ export async function saveCompany(prev: SettingsFormState, form: FormData): Prom
   let target = "/settings";
   try {
     const d = CompanyInput.parse(Object.fromEntries(form));
-    const existing = await readSetting(db, "company");
+    // v7: each company keeps its own profile ("company" for Linga Bhairavi, "chakraa:company" for Chakraa Fire)
+    const co = parseCompany(form.get("company"));
+    const key = companySettingKey("company", co);
+    const existing = await readSetting(db, key);
     const bank = { accountName: d.bankAccountName, bankName: d.bankName, accountNo: d.bankAccountNo, ifsc: d.bankIfsc, branch: d.bankBranch };
     const value = {
       ...existing,
@@ -63,9 +69,9 @@ export async function saveCompany(prev: SettingsFormState, form: FormData): Prom
       bank, bankDetails: formatBankDetails(bank), quoteTerms: d.quoteTerms,
       brand: d.brand, centralContact: d.centralContact,
     };
-    await upsertSetting(db, "company", value);
-    await audit(db, user.id, "update", "settings", null, { key: "company" });
-    target = flashUrl("/settings", "ok", "Company profile saved");
+    await upsertSetting(db, key, value);
+    await audit(db, user.id, "update", "settings", null, { key, company: co });
+    target = flashUrl(co === "lbe" ? "/settings" : `/settings?company=${co}`, "ok", `Company profile saved for ${companyName(co)}`);
   } catch (e) {
     return settingsFormFailure(prev, e);
   }
@@ -179,7 +185,7 @@ export async function createUser(form: FormData) {
     let row: { id: number };
     try {
       [row] = await db.insert(users).values({
-        name: d.name, email: d.email, role: d.role, phone: d.phone ?? null, passwordHash, active: true,
+        name: d.name, email: d.email, role: d.role, phone: d.phone ?? null, passwordHash, active: true, passwordChangedAt: new Date(),
         // v6: they set their own password at first sign in (demo logins keep the shared one)
         mustChangePassword: !isDemoEmail(d.email),
       }).returning({ id: users.id });
@@ -261,6 +267,47 @@ export async function setUserActive(form: FormData) {
   redirect(target);
 }
 
+/** v7 two companies: which companies a person may work in (both by default; the owner always has both). */
+export async function setUserCompanies(form: FormData) {
+  const user = await requireWrite("settings");
+  const db = await getDb();
+  let target = "/settings/users";
+  try {
+    const id = zId.parse(form.get("id"));
+    const [u] = await db.select({ id: users.id, name: users.name, role: users.role, companies: users.companies }).from(users).where(eq(users.id, id)).limit(1);
+    if (!u) throw new UserError("User not found");
+    const picked = form.getAll("companies");
+    if (!picked.length) throw new UserError("Tick at least one company");
+    const companies = u.role === "admin" ? null : companiesToStore(picked);
+    await db.update(users).set({ companies }).where(eq(users.id, id));
+    await audit(db, user.id, "update", "user", id, null, { companies: [u.companies ?? null, companies] });
+    target = flashUrl("/settings/users", "ok", `${u.name} can now use ${allowedCompanies(companies, u.role).map(companyName).join(" and ")}`);
+  } catch (e) {
+    target = flashUrl("/settings/users", "err", errMsg(e));
+  }
+  revalidatePath("/settings/users");
+  redirect(target);
+}
+
+/** v7 optional password expiry: Off (default), 30, 60 or 90 days. Demo logins are never asked. */
+export async function savePasswordExpiry(form: FormData) {
+  const user = await requireWrite("settings");
+  const db = await getDb();
+  let target = "/settings/users#security";
+  try {
+    const days = z.coerce.number().refine((n) => (PASSWORD_EXPIRY_CHOICES as readonly number[]).includes(n), "Choose Off, 30, 60 or 90 days").parse(form.get("passwordExpiryDays"));
+    const existing = await readSetting(db, SECURITY_SETTINGS_KEY);
+    const before = parsePasswordExpiryDays(existing);
+    await upsertSetting(db, SECURITY_SETTINGS_KEY, { ...existing, passwordExpiryDays: days });
+    await audit(db, user.id, "update", "settings", null, { key: SECURITY_SETTINGS_KEY }, { passwordExpiryDays: [before, days] });
+    target = flashUrl("/settings/users#security", "ok", days ? `Passwords now expire after ${days} days` : "Password expiry is off");
+  } catch (e) {
+    target = flashUrl("/settings/users#security", "err", errMsg(e));
+  }
+  revalidatePath("/", "layout");
+  redirect(target);
+}
+
 export async function resetPassword(form: FormData) {
   const user = await requireWrite("settings");
   const db = await getDb();
@@ -273,7 +320,7 @@ export async function resetPassword(form: FormData) {
     // v6: after a reset they must pick their own password at next sign in (not for demo logins or your own account)
     const force = id !== user.id && !isDemoEmail(u.email);
     await db.update(users).set({
-      passwordHash: await bcrypt.hash(password, 10), sessionVersion: sql`${users.sessionVersion} + 1`, mustChangePassword: force,
+      passwordHash: await bcrypt.hash(password, 10), passwordChangedAt: new Date(), sessionVersion: sql`${users.sessionVersion} + 1`, mustChangePassword: force,
     }).where(eq(users.id, id));
     await audit(db, user.id, "update", "user", id, { passwordReset: true, mustChangePassword: force });
     target = flashUrl("/settings/users", "ok", force ? `Password reset for ${u.name}. They will set their own at next sign in` : `Password reset for ${u.name}`);

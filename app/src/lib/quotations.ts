@@ -2,6 +2,7 @@
  * Quotation helpers shared by quotation pages, export, print and follow-ups. Maintainer: Sirah Digital.
  * Pure functions + settings readers (relational query API → no runtime schema imports), safe to unit-test.
  */
+import { COMPANIES, companySettingKey, type CompanyKey } from "./companies";
 import type { DB } from "@/db";
 
 // ---------------------------------------------------------------- amount in words (Indian system)
@@ -167,10 +168,10 @@ function str(v: unknown, fallback: string): string {
   return typeof v === "string" && v.trim() ? v : fallback;
 }
 
-export function parseCompanySettings(raw: unknown): CompanySettings {
+export function parseCompanySettings(raw: unknown, company: CompanyKey = "lbe"): CompanySettings {
   const o = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
   return {
-    name: str(o.name, DEFAULT_COMPANY.name),
+    name: str(o.name, company === "lbe" ? DEFAULT_COMPANY.name : COMPANIES[company].name),
     tagline: str(o.tagline, DEFAULT_COMPANY.tagline),
     address: str(o.address, DEFAULT_COMPANY.address),
     phone: str(o.phone, ""),
@@ -184,13 +185,14 @@ export function parseCompanySettings(raw: unknown): CompanySettings {
   };
 }
 
-/** Reads settings key "company" (letterhead + quoteTerms) with safe defaults. */
-export async function getCompanySettings(db: DB): Promise<CompanySettings> {
+/** Reads settings key "company" (letterhead + quoteTerms) with safe defaults. v7: per company ("chakraa:company"). */
+export async function getCompanySettings(db: DB, company: CompanyKey = "lbe"): Promise<CompanySettings> {
   try {
-    const row = await db.query.settings.findFirst({ where: (s, { eq }) => eq(s.key, "company") });
-    return parseCompanySettings(row?.value);
+    const key = companySettingKey("company", company);
+    const row = await db.query.settings.findFirst({ where: (s, { eq }) => eq(s.key, key) });
+    return parseCompanySettings(row?.value, company);
   } catch {
-    return { ...DEFAULT_COMPANY };
+    return parseCompanySettings({}, company);
   }
 }
 

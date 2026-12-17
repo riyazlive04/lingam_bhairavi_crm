@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { parseCompany } from "@/lib/companies";
 import { and, asc, eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { amcContracts, amcVisits, customers, users } from "@/db/schema";
@@ -40,7 +41,7 @@ export default async function VisitReportPrintPage({ params }: { params: Promise
   const { v, c, cu } = row;
   const [siblings, company] = await Promise.all([
     db.select({ id: amcVisits.id }).from(amcVisits).where(eq(amcVisits.contractId, cid)).orderBy(asc(amcVisits.scheduledDate), asc(amcVisits.id)),
-    getCompany(db),
+    getCompany(db, parseCompany(c.company)), // v7: the contract's company
   ]);
   const n = siblings.findIndex((s) => s.id === v.id) + 1;
   const stats = checklistStats(v.checklist ?? []);

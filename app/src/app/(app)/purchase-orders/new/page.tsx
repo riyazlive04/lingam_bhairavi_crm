@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { getActiveCompany } from "@/lib/active-company";
 import { getDb } from "@/db";
 import { requireUser } from "@/lib/auth";
 import { canRead, canWrite } from "@/lib/rbac";
@@ -15,6 +16,7 @@ export const metadata = { title: "New purchase order" };
 
 export default async function NewPurchaseOrderPage({ searchParams }: { searchParams: Promise<{ salesOrderId?: string; so?: string; vendor?: string; project?: string; lines?: string; err?: string }> }) {
   const user = await requireUser("purchaseOrders");
+  const company = await getActiveCompany(user); // v7: active company
   if (!canWrite(user, "purchaseOrders")) redirect("/forbidden");
   const sp = await searchParams;
   const db = await getDb();
@@ -29,8 +31,8 @@ export default async function NewPurchaseOrderPage({ searchParams }: { searchPar
   const linked = Number.isInteger(linkSoId) && linkSoId > 0 ? await soPrefill(db, linkSoId) : null;
 
   const [data, terms] = await Promise.all([
-    poFormData(db, { includeItemIds: pre?.lines.map((l) => l.itemId) ?? [], includeSalesOrderId: pre?.so.id ?? linked?.so.id ?? null }),
-    getPoTerms(db),
+    poFormData(db, { includeItemIds: pre?.lines.map((l) => l.itemId) ?? [], includeSalesOrderId: pre?.so.id ?? linked?.so.id ?? null, company }),
+    getPoTerms(db, company),
   ]);
   const vendor = data.vendors.find((v) => v.active && String(v.id) === sp.vendor);
   // ?lines=itemId:qty,... from the purchase advisor (What to buy); rate 0 = the form fills this vendor's last rate

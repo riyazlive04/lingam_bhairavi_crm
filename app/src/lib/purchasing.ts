@@ -173,7 +173,7 @@ export async function recordPurchasePayment(
     if (input.amount <= 0) throw new PurchaseError("Amount must be greater than zero");
     if (input.amount > outstanding + 0.5) throw new PurchaseError(`Amount exceeds outstanding (₹${outstanding.toFixed(2)})`);
     const [p] = await tx.insert(payments).values({
-      direction: "out", vendorId: inv.vendorId, purchaseInvoiceId: inv.id, amount: round2(input.amount), date: input.date,
+      company: inv.company, direction: "out", vendorId: inv.vendorId, purchaseInvoiceId: inv.id, amount: round2(input.amount), date: input.date,
       mode: input.mode, reference: input.reference || null, notes: input.notes || null, createdBy: userId,
     }).returning({ id: payments.id });
     const paid = round2(Number(inv.paidAmount) + input.amount);

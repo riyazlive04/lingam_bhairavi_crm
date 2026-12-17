@@ -7,6 +7,7 @@
  * - actualsForQuotations: what a won quotation actually made, from its project (rule 5) or its orders (rule 17)
  * - quotedVsActual:    every won quotation, estimated margin vs actual margin, worst first
  */
+import type { CompanyKey } from "./companies";
 import "server-only";
 import { and, asc, desc, eq, inArray, ne } from "drizzle-orm";
 import type { DB } from "@/db";
@@ -189,12 +190,12 @@ export type QuotedVsActualRow = {
 };
 
 /** Every won quotation with its estimated margin and what it actually made, worst gap first. */
-export async function quotedVsActual(db: DB, opts: { q?: string } = {}): Promise<QuotedVsActualRow[]> {
+export async function quotedVsActual(db: DB, opts: { q?: string; company?: CompanyKey } = {}): Promise<QuotedVsActualRow[]> {
   const won = await db.select({
     id: quotations.id, number: quotations.number, discountPct: quotations.discountPct, projectName: quotations.projectName,
     closedAt: quotations.closedAt, customerName: customers.name,
   }).from(quotations).innerJoin(customers, eq(customers.id, quotations.customerId))
-    .where(eq(quotations.status, "won")).orderBy(desc(quotations.closedAt), desc(quotations.id));
+    .where(and(eq(quotations.status, "won"), opts.company ? eq(quotations.company, opts.company) : undefined)).orderBy(desc(quotations.closedAt), desc(quotations.id));
   const term = opts.q?.trim().toLowerCase();
   const rows = term
     ? won.filter((w) => [w.number, w.customerName, w.projectName ?? ""].some((s) => s.toLowerCase().includes(term)))

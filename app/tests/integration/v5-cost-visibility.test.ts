@@ -57,13 +57,13 @@ describe("migration 0008_v5_pricing_controls", () => {
     expect(m).toBeDefined();
     expect(m!.sql).not.toMatch(/\bDROP\b|\bRENAME\b|ALTER COLUMN/i);
   });
-  it("0010_v5_amc_visit_calls to 0015_v6_quotation_project, 0016_v6_user_access and 0017_v6_quotes_and_visits only add", () => {
-    for (const name of ["0010_v5_amc_visit_calls.sql", "0011_v6_bill_of_supply.sql", "0012_v6_tally_connector.sql", "0013_v6_session_version.sql", "0014_v6_quotation_files.sql", "0015_v6_quotation_project.sql", "0016_v6_user_access.sql", "0017_v6_quotes_and_visits.sql"]) {
+  it("0010_v5_amc_visit_calls to 0015_v6_quotation_project, 0016_v6_user_access, 0017_v6_quotes_and_visits and 0018_v7_companies_password_expiry only add", () => {
+    for (const name of ["0010_v5_amc_visit_calls.sql", "0011_v6_bill_of_supply.sql", "0012_v6_tally_connector.sql", "0013_v6_session_version.sql", "0014_v6_quotation_files.sql", "0015_v6_quotation_project.sql", "0016_v6_user_access.sql", "0017_v6_quotes_and_visits.sql", "0018_v7_companies_password_expiry.sql"]) {
       const m = MIGRATIONS.find((x) => x.name === name)!;
       expect(m).toBeTruthy();
       expect(m.sql).not.toMatch(/\bDROP\b|\bRENAME\b|ALTER COLUMN/i);
     }
-    expect(MIGRATIONS[MIGRATIONS.length - 1].name).toBe("0017_v6_quotes_and_visits.sql");
+    expect(MIGRATIONS[MIGRATIONS.length - 1].name).toBe("0018_v7_companies_password_expiry.sql");
   });
 });
 

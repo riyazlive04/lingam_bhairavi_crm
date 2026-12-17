@@ -3,6 +3,7 @@ import "server-only";
 import { sql } from "drizzle-orm";
 import type { DB } from "@/db";
 import { financialYear, todayIST } from "./format";
+import { DEFAULT_COMPANY, companyPrefix, type CompanyKey } from "./companies";
 
 const PREFIX: Record<string, string> = {
   quotation: "LBE/Q", sales_order: "LBE/SO", sales_invoice: "LBE/INV", bill_of_supply: "LBE/BOS", delivery: "LBE/DC",
@@ -16,14 +17,21 @@ export async function nextSeq(db: DB, key: string): Promise<number> {
   return Number(rows[0].value);
 }
 
-/** kinds: quotation | sales_order | sales_invoice | delivery | expense | project */
-export async function nextNumber(db: DB, kind: string, date = todayIST()): Promise<string> {
-  if (kind === "expense") return `EXP-${String(await nextSeq(db, "expense")).padStart(4, "0")}`;
+/** Sequence key: LBE keeps its pre-v7 keys ("quotation:2026-27"); Chakraa Fire counts on its own ("chakraa:quotation:2026-27"). */
+const seqKey = (company: CompanyKey, key: string) => (company === DEFAULT_COMPANY ? key : `${company}:${key}`);
+
+/**
+ * kinds: quotation | sales_order | sales_invoice | delivery | expense | project (and the v2/v3 kinds above).
+ * v7: each company has its own series. LBE numbers are unchanged (LBE/Q/2026-27/0019, EXP-0001, PRJ-2026-001);
+ * Chakraa Fire's are CF/Q/2026-27/0001, CF-EXP-0001 and CF-PRJ-2026-001.
+ */
+export async function nextNumber(db: DB, kind: string, date = todayIST(), company: CompanyKey = DEFAULT_COMPANY): Promise<string> {
+  if (kind === "expense") return `${companyPrefix("EXP", company)}-${String(await nextSeq(db, seqKey(company, "expense"))).padStart(4, "0")}`;
   if (kind === "project") {
     const y = date.slice(0, 4);
-    return `PRJ-${y}-${String(await nextSeq(db, `project:${y}`)).padStart(3, "0")}`;
+    return `${companyPrefix("PRJ", company)}-${y}-${String(await nextSeq(db, seqKey(company, `project:${y}`))).padStart(3, "0")}`;
   }
   const fy = financialYear(date);
-  const n = await nextSeq(db, `${kind}:${fy}`);
-  return `${PREFIX[kind] ?? kind.toUpperCase()}/${fy}/${String(n).padStart(4, "0")}`;
+  const n = await nextSeq(db, seqKey(company, `${kind}:${fy}`));
+  return `${companyPrefix(PREFIX[kind] ?? kind.toUpperCase(), company)}/${fy}/${String(n).padStart(4, "0")}`;
 }

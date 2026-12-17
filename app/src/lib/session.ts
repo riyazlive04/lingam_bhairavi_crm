@@ -3,15 +3,21 @@ import { SignJWT, jwtVerify } from "jose";
 import { isLiveDeployment } from "./deploy-env";
 import type { Role } from "./constants";
 import { parseOverrides, type AccessOverrides } from "./rbac";
+import type { CompanyKey } from "./companies";
 
 export const SESSION_COOKIE = "lbe_session";
 export const SESSION_TTL_SECONDS = 60 * 60 * 12; // 12h
 
 /**
  * access: v6 per-user ticks on top of the role defaults (null = role defaults only).
- * mustChangePassword: v6, new users and admin resets go to Set your password before anything else.
+ * mustChangePassword: v6, new users and admin resets go to Set your password before anything else
+ * (v7: also when the optional password expiry is on and the password is too old; passwordExpired says which).
+ * companies: v7, the companies this person may work in (filled from the database on the server, not in the token).
  */
-export type SessionUser = { id: number; name: string; email: string; role: Role; access?: AccessOverrides | null; mustChangePassword?: boolean };
+export type SessionUser = {
+  id: number; name: string; email: string; role: Role; access?: AccessOverrides | null; mustChangePassword?: boolean;
+  passwordExpired?: boolean; companies?: CompanyKey[];
+};
 
 /** Demo logins (@lbe.demo) share a known password on purpose and are never forced to change it. */
 export const isDemoEmail = (email: string) => email.trim().toLowerCase().endsWith("@lbe.demo");

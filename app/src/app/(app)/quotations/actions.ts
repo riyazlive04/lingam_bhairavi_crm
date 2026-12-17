@@ -1,4 +1,6 @@
 "use server";
+import { getActiveCompany } from "@/lib/active-company";
+import { parseCompany } from "@/lib/companies";
 import { suggestProjectName } from "@/lib/site-visits";
 import { closeBoqReady } from "../tech-boq/_lib/boq-ready";
 import { closeOwnerApproval, notifyRequester, openOwnerApproval, quoteApprovalKey } from "@/lib/owner-approvals";
@@ -351,9 +353,11 @@ export async function saveQuotation(form: FormData) {
       }
       if (needs && (nextStatus === "not_required" || nextStatus === "rejected")) approvalNote = ". This quotation needs approval before it can be sent";
     } else {
-      const number = await nextNumber(db, "quotation", h.quoteDate);
+      // v7: a new quotation goes into the company this session works in
+      const company = await getActiveCompany(user);
+      const number = await nextNumber(db, "quotation", h.quoteDate, company);
       qid = await db.transaction(async (tx) => {
-        const [q] = await tx.insert(quotations).values({ ...header, number, revision: 0, status: "draft", preparedBy: user.id, fixedOverheadAmount: pricing.defaultFixedOverhead }).returning({ id: quotations.id });
+        const [q] = await tx.insert(quotations).values({ ...header, company, number, revision: 0, status: "draft", preparedBy: user.id, fixedOverheadAmount: pricing.defaultFixedOverhead }).returning({ id: quotations.id });
         await tx.insert(quotationLines).values(rows.map((r) => ({ ...r, quotationId: q.id })));
         if (optionRows.length) await tx.insert(quotationOptionLines).values(optionRows.map((r) => ({ ...r, quotationId: q.id })));
         return q.id;
@@ -509,10 +513,11 @@ export async function markWon(form: FormData) {
       await auditChange(db, user.id, "update", "quotation", id, { creditOverride: true, limit: credit.limit, exposure: credit.exposure });
     }
     const factor = 1 - (q.discountPct || 0) / 100;
-    const soNumber = await nextNumber(db, "sales_order", today);
+    const company = parseCompany(q.company); // v7: the order and project stay in the quotation's company
+    const soNumber = await nextNumber(db, "sales_order", today, company);
     // v6: an additional quotation joins its project instead of creating a new one
     const [joinProject] = q.projectId ? await db.select({ id: projects.id, status: projects.status }).from(projects).where(eq(projects.id, q.projectId)) : [];
-    const projectCode = p.createProject && !joinProject ? await nextNumber(db, "project", today) : null;
+    const projectCode = p.createProject && !joinProject ? await nextNumber(db, "project", today, company) : null;
 
     const result = await db.transaction(async (tx) => {
       const upd = await tx.update(quotations)
@@ -534,7 +539,7 @@ export async function markWon(form: FormData) {
         // v5: a typed budget is a cost figure, accepted only from buying-cost roles
         const budget = typeof p.budget === "number" && canSeeBuyingCost(user.role) ? p.budget : round2(t.cost + t.erection * factor);
         const [pr] = await tx.insert(projects).values({
-          code: projectCode,
+          company, code: projectCode,
           name: (p.projectName || suggestProjectName(cust?.name ?? q.projectName ?? "Customer", q.system ? [q.system] : [])).slice(0, 200),
           customerId: q.customerId, quotationId: id, status: "planning", siteAddress: q.siteLocation,
           contractValue: t.taxable, budget, notes: `Created from quotation ${q.number}`,
@@ -549,7 +554,7 @@ export async function markWon(form: FormData) {
       }));
       const total = round2(soLines.reduce((s, l) => s + l.qty * l.rate, 0));
       const [so] = await tx.insert(salesOrders).values({
-        number: soNumber, customerId: q.customerId, customerPoNumber: p.customerPoNumber, customerPoDate: p.customerPoDate,
+        company, number: soNumber, customerId: q.customerId, customerPoNumber: p.customerPoNumber, customerPoDate: p.customerPoDate,
         quotationId: id, projectId, status: "open", orderDate: today, expectedDelivery: p.expectedDelivery, total,
         notes: `From quotation ${q.number}`, createdBy: user.id,
       }).returning({ id: salesOrders.id });
@@ -594,12 +599,12 @@ async function copyQuotation(userId: number, srcId: number, mode: "revise" | "du
     revision = Math.max(q.revision, ...fam.map((f) => f.revision)) + 1;
     number = revisionNumber(base, revision);
   } else {
-    number = await nextNumber(db, "quotation", today);
+    number = await nextNumber(db, "quotation", today, parseCompany(q.company));
     revision = 0;
   }
   const newId = await db.transaction(async (tx) => {
     const [n] = await tx.insert(quotations).values({
-      number, revision, customerId: q.customerId, projectName: q.projectName, siteLocation: q.siteLocation, system: q.system,
+      company: parseCompany(q.company), number, revision, customerId: q.customerId, projectName: q.projectName, siteLocation: q.siteLocation, system: q.system,
       templateId: q.templateId, status: "draft", quoteDate: today, validUntil: addDays(today, pricing.quoteValidityDays),
       // a copy for another customer or job does not inherit the discount approved on the original: ask again if needed
       preparedBy: userId, markupPct: q.markupPct, discountPct: mode === "duplicate" ? 0 : q.discountPct, gstPct: q.gstPct,
@@ -751,7 +756,7 @@ export async function emailQuotation(form: FormData) {
     await assertPriceControls(db, q, "email it"); // v5
     const [cust] = await db.select().from(customers).where(eq(customers.id, q.customerId));
     const lines = await db.select().from(quotationLines).where(eq(quotationLines.quotationId, id)).orderBy(asc(quotationLines.sortOrder));
-    const company = await getCompanySettings(db);
+    const company = await getCompanySettings(db, parseCompany(q.company));
     const options = await db.select().from(quotationOptionLines).where(eq(quotationOptionLines.quotationId, id)).orderBy(asc(quotationOptionLines.sortOrder), asc(quotationOptionLines.id));
     const html = quotationEmailHtml({ q, customer: cust, lines, company, message: p.message, senderName: user.name, options });
     await queueEmail(db, {

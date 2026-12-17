@@ -74,7 +74,7 @@ describe("verification token", () => {
     const v = (await getVerifyView(t.db, token, todayIST()))!;
     expect(v).not.toBeNull();
     expect(Object.keys(v).sort()).toEqual(
-      ["brand", "companyName", "contact", "customer", "grandTotal", "issueDate", "number", "revision", "status", "supersededBy", "validUntil"]);
+      ["brand", "companyKey", "companyName", "contact", "customer", "grandTotal", "issueDate", "number", "revision", "status", "supersededBy", "validUntil"]);
     expect(Object.keys(v.contact).sort()).toEqual(["centralContact", "email", "phone", "website"]);
     const json = JSON.stringify(v).toLowerCase();
     for (const banned of ["cost", "margin", "markup", "supplyrate", "preparedby", "lines", "floor"]) expect(json).not.toContain(banned);

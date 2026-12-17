@@ -1,4 +1,5 @@
 import Link from "@/components/link";
+import { getActiveCompany } from "@/lib/active-company";
 import { and, asc, desc, eq, gte, ilike, inArray, lte, or, sql, type SQL } from "drizzle-orm";
 import { CalendarClock, FileSignature, IndianRupee, Plus, RefreshCw, Wrench } from "lucide-react";
 import { getDb } from "@/db";
@@ -28,12 +29,13 @@ const STATUS_PILLS: { id: string; label: string }[] = [
 
 export default async function AmcPage({ searchParams }: { searchParams: Promise<SP> }) {
   const user = await requireUser("amc");
+  const company = await getActiveCompany(user); // v7: active company
   const sp = await searchParams;
   const db = await getDb();
   const today = todayIST();
   const acc = amcAccess(user);
 
-  const conds: SQL[] = [];
+  const conds: SQL[] = [eq(amcContracts.company, company)];
   const q = sp.q?.trim();
   if (q) {
     const like = `%${q}%`;
@@ -78,7 +80,7 @@ export default async function AmcPage({ searchParams }: { searchParams: Promise<
       .where(conds.length ? and(...conds) : undefined)
       .orderBy(asc(amcContracts.endDate), desc(amcContracts.id))
       .limit(500),
-    amcSummary(db, today),
+    amcSummary(db, today, undefined, company),
     db.selectDistinct({ id: customers.id, name: customers.name }).from(customers)
       .innerJoin(amcContracts, eq(amcContracts.customerId, customers.id)).orderBy(asc(customers.name)),
     db.select({ id: users.id, name: users.name }).from(users).where(eq(users.role, "engineer")).orderBy(asc(users.name)),

@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
-import { desc, eq } from "drizzle-orm";
+import { getActiveCompany } from "@/lib/active-company";
+import { and, desc, eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { purchaseInvoices, vendors } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
@@ -17,6 +18,7 @@ export const metadata = { title: "Return to vendor" };
 
 export default async function NewVendorReturnPage({ searchParams }: { searchParams: Promise<{ invoiceId?: string; err?: string }> }) {
   const user = await requireUser("returns");
+  const company = await getActiveCompany(user); // v7: active company
   if (!canWrite(user, "returns")) redirect("/returns?tab=vendor&err=" + encodeURIComponent("You do not have permission to record returns"));
   const sp = await searchParams;
   const db = await getDb();
@@ -55,7 +57,7 @@ export default async function NewVendorReturnPage({ searchParams }: { searchPara
 
   const bills = await db.select({ id: purchaseInvoices.id, invoiceNo: purchaseInvoices.invoiceNo, invoiceDate: purchaseInvoices.invoiceDate, vendorName: vendors.name, total: purchaseInvoices.total })
     .from(purchaseInvoices).innerJoin(vendors, eq(vendors.id, purchaseInvoices.vendorId))
-    .where(eq(purchaseInvoices.status, "posted"))
+    .where(and(eq(purchaseInvoices.status, "posted"), eq(purchaseInvoices.company, company)))
     .orderBy(desc(purchaseInvoices.invoiceDate), desc(purchaseInvoices.id)).limit(300);
   return (
     <FormPage eyebrow="Step 1 of 2" title="Return to vendor" subtitle="Start from the vendor bill the goods came on." back={{ href: "/returns?tab=vendor", label: "Returns" }}

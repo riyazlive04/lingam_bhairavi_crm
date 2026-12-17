@@ -21,6 +21,7 @@
  *
  * A credit note belongs to a project through its own projectId, else through its invoice, else its order.
  */
+import type { CompanyKey } from "./companies";
 import "server-only";
 import { and, eq, inArray, isNotNull, notInArray, sql } from "drizzle-orm";
 import type { DB } from "@/db";
@@ -78,7 +79,7 @@ type Acc = ProjectCost & { paid: number; open: number; cnAdjusted: number; cnOpe
  * Cost summary for many projects: one lookup plus six grouped aggregates run in parallel.
  * `projectIds` omitted → all projects. Result is ordered by project id.
  */
-export async function projectCostSummary(db: DB, projectIds?: number[]): Promise<ProjectCost[]> {
+export async function projectCostSummary(db: DB, projectIds?: number[], company?: CompanyKey): Promise<ProjectCost[]> {
   if (projectIds && projectIds.length === 0) return [];
   const ids = projectIds ? [...new Set(projectIds)] : undefined;
 
@@ -89,7 +90,7 @@ export async function projectCostSummary(db: DB, projectIds?: number[]): Promise
       contractValue: projects.contractValue, budget: projects.budget,
     })
     .from(projects)
-    .where(ids ? inArray(projects.id, ids) : undefined)
+    .where(and(ids ? inArray(projects.id, ids) : undefined, company ? eq(projects.company, company) : undefined))
     .orderBy(projects.id);
   if (!projectRows.length) return [];
   const pids = projectRows.map((p) => p.id);

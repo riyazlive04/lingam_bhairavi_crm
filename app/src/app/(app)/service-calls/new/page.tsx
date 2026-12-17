@@ -1,4 +1,5 @@
 import { and, asc, eq, gte, lte } from "drizzle-orm";
+import { getActiveCompany } from "@/lib/active-company";
 import { getDb } from "@/db";
 import { amcContracts, customers, users } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
@@ -15,6 +16,7 @@ export const metadata = { title: "New service call" };
 
 export default async function NewCallPage({ searchParams }: { searchParams: Promise<{ customerId?: string; contractId?: string; err?: string; ok?: string }> }) {
   const user = await requireUser("amc");
+  const company = await getActiveCompany(user); // v7: active company
   const sp = await searchParams;
   if (!canWrite(user, "amc")) {
     return <EmptyState title="You can view service calls but not log them" action={<LinkButton href="/service-calls">Back to service calls</LinkButton>} />;
@@ -26,7 +28,7 @@ export default async function NewCallPage({ searchParams }: { searchParams: Prom
     db.select({ id: customers.id, name: customers.name }).from(customers).where(eq(customers.active, true)).orderBy(asc(customers.name)),
     db.select({ id: amcContracts.id, customerId: amcContracts.customerId, number: amcContracts.number, responseHours: amcContracts.responseHours, systems: amcContracts.systems })
       .from(amcContracts)
-      .where(and(eq(amcContracts.status, "active"), lte(amcContracts.startDate, today), gte(amcContracts.endDate, today)))
+      .where(and(eq(amcContracts.status, "active"), eq(amcContracts.company, company), lte(amcContracts.startDate, today), gte(amcContracts.endDate, today)))
       .orderBy(asc(amcContracts.endDate)),
     acc.manage ? db.select({ id: users.id, name: users.name }).from(users).where(and(eq(users.role, "engineer"), eq(users.active, true))).orderBy(asc(users.name)) : Promise.resolve([]),
   ]);

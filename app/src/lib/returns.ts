@@ -5,6 +5,7 @@
  * Pure helpers (returnable qty, totals, GST split, balances) are at the top and are unit tested.
  * The posting / adjustment functions take a transaction handle so callers wrap them in db.transaction.
  */
+import { parseCompany, type CompanyKey } from "./companies";
 import "server-only";
 import { and, asc, eq, inArray, ne, sql } from "drizzle-orm";
 import type { DB } from "@/db";
@@ -230,7 +231,7 @@ export async function postSalesReturn(tx: Tx, returnId: number, userId: number |
   const its = itemIds.length ? await tx.select({ id: items.id, lastPurchaseRate: items.lastPurchaseRate, listPrice: items.listPrice }).from(items).where(inArray(items.id, itemIds)) : [];
   const itMap = new Map(its.map((i) => [i.id, i]));
 
-  const number = await nextNumber(tx as unknown as DB, "sales_return", r.date);
+  const number = await nextNumber(tx as unknown as DB, "sales_return", r.date, parseCompany(r.company));
   const done = await tx.update(salesReturns).set({ status: "posted", number })
     .where(and(eq(salesReturns.id, returnId), eq(salesReturns.status, "draft"))).returning({ id: salesReturns.id });
   if (!done.length) throw new ReturnError("This credit note was posted by someone else just now");
@@ -273,6 +274,7 @@ export async function adjustCreditNote(tx: Tx, returnId: number, invoiceId: numb
   const [inv] = await tx.select().from(salesInvoices).where(eq(salesInvoices.id, invoiceId)).for("update");
   if (!inv) throw new ReturnError("Invoice not found");
   if (inv.customerId !== r.customerId) throw new ReturnError("That invoice belongs to a different customer");
+  if (inv.company !== r.company) throw new ReturnError("That invoice belongs to the other company");
   if (inv.status !== "issued" && inv.status !== "partially_paid") throw new ReturnError(`Invoice ${inv.number} is ${inv.status.replace("_", " ")}`);
   const bal = noteBalance(r.total, r.adjustedAmount);
   const due = noteBalance(inv.total, inv.paidAmount);
@@ -376,7 +378,7 @@ export async function postPurchaseReturn(tx: Tx, returnId: number, userId: numbe
       throw new ReturnError(`Not enough stock of "${(it?.name ?? "item").slice(0, 60)}": ${have} ${it?.uom ?? ""} on hand, returning ${q}`);
     }
   }
-  const number = await nextNumber(tx as unknown as DB, "purchase_return", r.date);
+  const number = await nextNumber(tx as unknown as DB, "purchase_return", r.date, parseCompany(r.company));
   const done = await tx.update(purchaseReturns).set({ status: "posted", number })
     .where(and(eq(purchaseReturns.id, returnId), eq(purchaseReturns.status, "draft"))).returning({ id: purchaseReturns.id });
   if (!done.length) throw new ReturnError("This debit note was posted by someone else just now");
@@ -399,6 +401,7 @@ export async function adjustDebitNote(tx: Tx, returnId: number, purchaseInvoiceI
   const [pi] = await tx.select().from(purchaseInvoices).where(eq(purchaseInvoices.id, purchaseInvoiceId)).for("update");
   if (!pi) throw new ReturnError("Vendor bill not found");
   if (pi.vendorId !== r.vendorId) throw new ReturnError("That bill belongs to a different vendor");
+  if (pi.company !== r.company) throw new ReturnError("That bill belongs to the other company");
   if (pi.status !== "posted") throw new ReturnError(`Bill ${pi.invoiceNo} is ${pi.status}`);
   const bal = noteBalance(r.total, r.adjustedAmount);
   const due = noteBalance(pi.total, pi.paidAmount);
@@ -413,22 +416,22 @@ export async function adjustDebitNote(tx: Tx, returnId: number, purchaseInvoiceI
 // ---------------------------------------------------------------- balances used by billing
 
 /** Posted credit notes with an unadjusted balance. */
-export async function openCreditNotes(db: Pick<DB, "select">, opts: { customerId?: number } = {}) {
+export async function openCreditNotes(db: Pick<DB, "select">, opts: { customerId?: number; company?: CompanyKey } = {}) {
   const rows = await db
     .select({ id: salesReturns.id, number: salesReturns.number, customerId: salesReturns.customerId, date: salesReturns.date, total: salesReturns.total, adjustedAmount: salesReturns.adjustedAmount, projectId: salesReturns.projectId, orderId: salesReturns.orderId })
     .from(salesReturns)
-    .where(and(eq(salesReturns.status, "posted"), opts.customerId ? eq(salesReturns.customerId, opts.customerId) : undefined))
+    .where(and(eq(salesReturns.status, "posted"), opts.company ? eq(salesReturns.company, opts.company) : undefined, opts.customerId ? eq(salesReturns.customerId, opts.customerId) : undefined))
     .orderBy(asc(salesReturns.date), asc(salesReturns.id));
   return rows.map((r) => ({ ...r, total: Number(r.total), adjustedAmount: Number(r.adjustedAmount), balance: noteBalance(r.total, r.adjustedAmount) }))
     .filter((r) => r.balance > 0.005);
 }
 
 /** Posted debit notes with an unadjusted balance. */
-export async function openDebitNotes(db: Pick<DB, "select">, opts: { vendorId?: number } = {}) {
+export async function openDebitNotes(db: Pick<DB, "select">, opts: { vendorId?: number; company?: CompanyKey } = {}) {
   const rows = await db
     .select({ id: purchaseReturns.id, number: purchaseReturns.number, vendorId: purchaseReturns.vendorId, date: purchaseReturns.date, total: purchaseReturns.total, adjustedAmount: purchaseReturns.adjustedAmount })
     .from(purchaseReturns)
-    .where(and(eq(purchaseReturns.status, "posted"), opts.vendorId ? eq(purchaseReturns.vendorId, opts.vendorId) : undefined))
+    .where(and(eq(purchaseReturns.status, "posted"), opts.company ? eq(purchaseReturns.company, opts.company) : undefined, opts.vendorId ? eq(purchaseReturns.vendorId, opts.vendorId) : undefined))
     .orderBy(asc(purchaseReturns.date), asc(purchaseReturns.id));
   return rows.map((r) => ({ ...r, total: Number(r.total), adjustedAmount: Number(r.adjustedAmount), balance: noteBalance(r.total, r.adjustedAmount) }))
     .filter((r) => r.balance > 0.005);

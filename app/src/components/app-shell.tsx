@@ -21,6 +21,8 @@ import { MenuLink } from "./patterns/action-menu-items";
 import { HelpProvider } from "./help/help-provider";
 import { HelpButton } from "./help/help-button";
 import { WelcomeDialog } from "./onboarding/welcome-dialog";
+import { CompanySwitch } from "./company-switch";
+import type { CompanyKey } from "@/lib/companies";
 
 const COLLAPSE_KEY = "lbe-nav-collapsed";
 
@@ -74,7 +76,12 @@ function ThemeToggle() {
   );
 }
 
-export function AppShell({ user, alertCount, demo, children }: { user: { id?: number; name: string; role: Role; access?: AccessOverrides | null }; alertCount: number; demo: boolean; children: ReactNode }) {
+export function AppShell({ user, alertCount, demo, company, children }: {
+  user: { id?: number; name: string; role: Role; access?: AccessOverrides | null }; alertCount: number; demo: boolean;
+  /** v7 two companies: the active one and the ones this person may switch to */
+  company?: { active: CompanyKey; allowed: CompanyKey[] };
+  children: ReactNode;
+}) {
   const path = usePathname();
   const [open, setOpen] = useState(false);
   const [palette, setPalette] = useState(false);
@@ -233,6 +240,8 @@ export function AppShell({ user, alertCount, demo, children }: { user: { id?: nu
             </nav>
 
             <div className="flex-1" />
+
+            {company && <CompanySwitch active={company.active} allowed={company.allowed} />}
 
             {quick.length > 0 && (
               <div data-help="topbar-new" className="shrink-0">

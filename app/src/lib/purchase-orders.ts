@@ -9,6 +9,7 @@
  *
  * The pure helpers at the top have no DB access and are unit-tested.
  */
+import { companySettingKey, type CompanyKey } from "./companies";
 import "server-only";
 import { and, asc, eq, inArray, ne, notInArray, sql } from "drizzle-orm";
 import type { DB } from "@/db";
@@ -109,9 +110,9 @@ export const DEFAULT_PO_TERMS = [
 ].join("\n");
 
 /** PO terms: settings company.poTerms when set, else the defaults above. */
-export async function getPoTerms(db: Executor): Promise<string> {
+export async function getPoTerms(db: Executor, company: CompanyKey = "lbe"): Promise<string> {
   try {
-    const [row] = await db.select({ value: settings.value }).from(settings).where(eq(settings.key, "company"));
+    const [row] = await db.select({ value: settings.value }).from(settings).where(eq(settings.key, companySettingKey("company", company)));
     const v = row?.value && typeof row.value === "object" ? (row.value as Record<string, unknown>).poTerms : null;
     return typeof v === "string" && v.trim() ? v : DEFAULT_PO_TERMS;
   } catch {

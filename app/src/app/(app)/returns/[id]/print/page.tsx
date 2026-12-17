@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { parseCompany } from "@/lib/companies";
 import { notFound, redirect } from "next/navigation";
 import { asc, eq } from "drizzle-orm";
 import { getDb } from "@/db";
@@ -26,7 +27,6 @@ export default async function CreditNotePrintPage({ params }: { params: Promise<
   const returnId = Number(id);
   if (!Number.isInteger(returnId) || returnId <= 0) notFound();
   const db = await getDb();
-  const branding = await getDocPrintBranding(db); // v5: owner's logo, signatory, signature and stamp
   const [row] = await db.select({ r: salesReturns, c: customers, invNo: salesInvoices.number, invDate: salesInvoices.invoiceDate, orderNo: salesOrders.number, po: salesOrders.customerPoNumber })
     .from(salesReturns).innerJoin(customers, eq(customers.id, salesReturns.customerId))
     .leftJoin(salesInvoices, eq(salesInvoices.id, salesReturns.salesInvoiceId))
@@ -35,10 +35,11 @@ export default async function CreditNotePrintPage({ params }: { params: Promise<
   if (!row) notFound();
   if (row.r.status === "draft") redirect(`/returns/${returnId}?err=` + encodeURIComponent("Post the credit note before printing it"));
   const { r, c } = row;
+  const branding = await getDocPrintBranding(db, parseCompany(r.company)); // v5 logo and signatory; v7 per company
   const [lineRows, company] = await Promise.all([
     db.select({ l: salesReturnLines, hsn: items.hsn, uom: items.uom }).from(salesReturnLines).leftJoin(items, eq(items.id, salesReturnLines.itemId))
       .where(eq(salesReturnLines.returnId, returnId)).orderBy(asc(salesReturnLines.id)),
-    getCompany(db),
+    getCompany(db, parseCompany(r.company)),
   ]);
   const lines = lineRows.map(({ l, hsn, uom }) => ({ id: l.id, description: l.description, hsn, uom, qty: Number(l.qty), rate: Number(l.rate), gstRate: Number(l.gstRate), amount: Number(l.amount) }));
   const intra = isIntraState(company, c);

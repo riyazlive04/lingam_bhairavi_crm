@@ -1,4 +1,6 @@
 "use server";
+import { inheritCompany } from "@/lib/companies";
+import { getActiveCompany } from "@/lib/active-company";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { and, eq, inArray } from "drizzle-orm";
@@ -38,9 +40,9 @@ export async function createCall(form: FormData) {
   try {
     const d = CallInput.parse(Object.fromEntries(form));
     await assertCustomer(db, d.customerId);
-    let contract: { id: number; responseHours: number; projectId: number | null } | null = null;
+    let contract: { id: number; responseHours: number; projectId: number | null; company: string } | null = null;
     if (d.contractId) {
-      const [c] = await db.select({ id: amcContracts.id, customerId: amcContracts.customerId, status: amcContracts.status, responseHours: amcContracts.responseHours, projectId: amcContracts.projectId, endDate: amcContracts.endDate })
+      const [c] = await db.select({ id: amcContracts.id, customerId: amcContracts.customerId, status: amcContracts.status, responseHours: amcContracts.responseHours, projectId: amcContracts.projectId, endDate: amcContracts.endDate, company: amcContracts.company })
         .from(amcContracts).where(eq(amcContracts.id, d.contractId)).limit(1);
       if (!c || c.customerId !== d.customerId) throw new UserError("That contract belongs to a different customer");
       if (c.status !== "active" || c.endDate < todayIST()) throw new UserError("That contract is not active. Log the call without a contract (chargeable).");
@@ -51,10 +53,12 @@ export async function createCall(form: FormData) {
     if (engineerId) await assertEngineer(db, engineerId);
     const raisedAt = new Date();
     const dueBy = serviceDueBy(raisedAt, contract?.responseHours);
+    // v7: a call under a contract is in the contract's company, else in the company this session works in
+    const company = inheritCompany(contract, await getActiveCompany(user));
     const created = await db.transaction(async (tx) => {
-      const number = await nextNumber(tx as unknown as DB, "service_call");
+      const number = await nextNumber(tx as unknown as DB, "service_call", undefined, company);
       const [row] = await tx.insert(serviceCalls).values({
-        number, customerId: d.customerId, contractId: contract?.id ?? null, projectId: contract?.projectId ?? null, raisedAt, dueBy,
+        company, number, customerId: d.customerId, contractId: contract?.id ?? null, projectId: contract?.projectId ?? null, raisedAt, dueBy,
         reportedBy: d.reportedBy ?? null, priority: d.priority, system: d.system ?? null, description: d.description,
         status: engineerId ? "assigned" : "open", engineerId, chargeable: !contract, createdBy: user.id,
       }).returning({ id: serviceCalls.id });

@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { getActiveCompany } from "@/lib/active-company";
 import Link from "@/components/link";
 import { notFound } from "next/navigation";
 import { eq } from "drizzle-orm";
@@ -34,15 +35,16 @@ export default async function CustomerLedgerPage({ params, searchParams }: {
   const customerId = Number(cid);
   if (!Number.isInteger(customerId) || customerId <= 0) notFound();
   const db = await getDb();
-  const branding = await getDocPrintBranding(db); // v5: owner's logo, signatory, signature and stamp
+  const co = await getActiveCompany(user); // v7: the statement is for the active company
+  const branding = await getDocPrintBranding(db, co); // v5: owner's logo, signatory, signature and stamp
   const [c] = await db.select().from(customers).where(eq(customers.id, customerId));
   if (!c) notFound();
   const today = todayIST();
   const from = isDate(sp.from) ? sp.from : undefined;
   const to = isDate(sp.to) ? sp.to : undefined;
   const [ledger, open, company, cns, advs] = await Promise.all([
-    customerLedger(db, customerId, { from, to }), openSalesInvoices(db, { customerId, today }), getCompany(db),
-    openCreditNotes(db, { customerId }), customerAdvances(db, { customerId, openOnly: true }),
+    customerLedger(db, customerId, { from, to, company: co }), openSalesInvoices(db, { customerId, today, company: co }), getCompany(db, co),
+    openCreditNotes(db, { customerId, company: co }), customerAdvances(db, { customerId, openOnly: true, company: co }),
   ]);
   const returnsLink = canRead(user, "returns");
   const creditTotal = cns.reduce((s, c) => s + c.balance, 0) + advs.reduce((s, a) => s + a.balance, 0);

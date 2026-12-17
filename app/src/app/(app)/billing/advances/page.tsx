@@ -1,5 +1,6 @@
 import Link from "@/components/link";
-import { asc, desc, eq, inArray, ne } from "drizzle-orm";
+import { getActiveCompany } from "@/lib/active-company";
+import { and, asc, desc, eq, inArray, ne } from "drizzle-orm";
 import { HandCoins, Printer } from "lucide-react";
 import { getDb } from "@/db";
 import { customers, projects, salesOrders } from "@/db/schema";
@@ -30,6 +31,7 @@ export default async function AdvancesPage({ searchParams }: { searchParams: Pro
   const customerFilter = Number(sp.customerId) || undefined;
   const openOnly = sp.open === "1";
   const receiptId = Number(sp.receipt) || undefined;
+  const company = await getActiveCompany(user); // v7: active company
 
   const [order] = orderId
     ? await db.select({ o: salesOrders, customerName: customers.name, projectName: projects.name }).from(salesOrders)
@@ -37,12 +39,12 @@ export default async function AdvancesPage({ searchParams }: { searchParams: Pro
       .where(eq(salesOrders.id, orderId))
     : [];
   const [rows, custList, orderList, projList] = await Promise.all([
-    customerAdvances(db, { customerId: customerFilter, openOnly }),
+    customerAdvances(db, { customerId: customerFilter, openOnly, company }),
     write && !order ? db.select({ id: customers.id, name: customers.name }).from(customers).where(eq(customers.active, true)).orderBy(asc(customers.name)) : Promise.resolve([]),
     write && !order ? db.select({ id: salesOrders.id, number: salesOrders.number, customerName: customers.name, total: salesOrders.total }).from(salesOrders)
       .innerJoin(customers, eq(customers.id, salesOrders.customerId))
-      .where(inArray(salesOrders.status, ["open", "partial", "delivered"])).orderBy(desc(salesOrders.orderDate)).limit(300) : Promise.resolve([]),
-    write && !order ? db.select({ id: projects.id, code: projects.code, name: projects.name }).from(projects).where(ne(projects.status, "closed")).orderBy(desc(projects.id)).limit(300) : Promise.resolve([]),
+      .where(and(eq(salesOrders.company, company), inArray(salesOrders.status, ["open", "partial", "delivered"]))).orderBy(desc(salesOrders.orderDate)).limit(300) : Promise.resolve([]),
+    write && !order ? db.select({ id: projects.id, code: projects.code, name: projects.name }).from(projects).where(and(eq(projects.company, company), ne(projects.status, "closed"))).orderBy(desc(projects.id)).limit(300) : Promise.resolve([]),
   ]);
   const shown = [...rows].reverse();
   const totalAmt = round2(rows.reduce((s, r) => s + r.amount, 0));

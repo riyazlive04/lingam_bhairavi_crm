@@ -1,4 +1,5 @@
 import ExcelJS from "exceljs";
+import { getActiveCompany } from "@/lib/active-company";
 import { getDb } from "@/db";
 import { getSession } from "@/lib/auth";
 import { canRead, canSeeBuyingCost } from "@/lib/rbac";
@@ -32,6 +33,7 @@ export async function GET(req: Request) {
   const today = todayIST();
   const p = parseReportParams(sp, today);
   const db = await getDb();
+  const company = await getActiveCompany(user); // v7: reports are per company
 
   const wb = new ExcelJS.Workbook();
   wb.creator = "Linga Bhairavi Enterprise CRM";
@@ -59,7 +61,7 @@ export async function GET(req: Request) {
   };
 
   if (p.tab === "pnl") {
-    const r = await monthlyPnl(db, p.range!);
+    const r = await monthlyPnl(db, { ...p.range!, company });
     const cols: Col[] = [
       { header: "Month", width: 12 }, { header: "Invoiced", fmt: "inr", width: 16 }, { header: "Credit notes", fmt: "inr", width: 15 },
       { header: "Sales", fmt: "inr", width: 16 }, { header: "Supply delivery cost", fmt: "inr", width: 18 }, { header: "Project material issues", fmt: "inr", width: 20 },
@@ -71,7 +73,7 @@ export async function GET(req: Request) {
       m.cogs, m.grossProfit, m.grossMarginPct, m.expenses, m.netProfit, m.netMarginPct];
     sheet("Monthly P&L", `Monthly profit and loss, ${periodLabel(p.fy)}`, cols, r.months.map((m) => line(monthLabel(m.month), m)), line("Total", r.total));
   } else if (p.tab === "orders") {
-    const rows = await orderProfitability(db, { from: p.range?.from, to: p.range?.to, q: p.q, kind: p.kind, sort: p.sort });
+    const rows = await orderProfitability(db, { from: p.range?.from, to: p.range?.to, q: p.q, kind: p.kind, sort: p.sort, company });
     sheet("Order profit", `Order profitability, ${periodLabel(p.fy)}`, [
       { header: "Order", width: 22 }, { header: "Date", width: 12 }, { header: "Customer PO", width: 18 }, { header: "Customer", width: 34 },
       { header: "Type", width: 10 }, { header: "Project", width: 12 }, { header: "Status", width: 11 }, { header: "Order value", fmt: "inr", width: 15 },
@@ -81,7 +83,7 @@ export async function GET(req: Request) {
     ], rows.map((r) => [r.number, r.orderDate, r.customerPoNumber, r.customerName, r.supplyOnly ? "Supply" : "Project", r.projectCode, r.status, r.orderValue,
       r.invoiced, r.creditNotes, r.revenue, r.deliveryCost, r.returnedCost, r.cost, r.grossProfit, r.revenue ? r.marginPct : null, r.deliveredPct, r.linesWithoutCost]));
   } else if (p.tab === "projects") {
-    const rows = await projectProfitability(db, { status: p.status });
+    const rows = await projectProfitability(db, { status: p.status, company });
     sheet("Project profit", "Project profitability", [
       { header: "Code", width: 14 }, { header: "Project", width: 34 }, { header: "Customer", width: 30 }, { header: "Status", width: 11 },
       { header: "Contract value", fmt: "inr", width: 16 }, { header: "Budget", fmt: "inr", width: 15 }, { header: "Actual cost", fmt: "inr", width: 15 },
@@ -91,14 +93,14 @@ export async function GET(req: Request) {
     ], rows.map((r) => [r.code, r.name, r.customerName, r.status, r.contractValue, r.budget, r.actualCost, r.budget ? r.budgetUsedPct : null, r.invoiced,
       r.creditNotes, r.received, r.advances, r.netDue, r.margin, r.contractValue ? r.marginPct : null]));
   } else if (p.tab === "customers") {
-    const rows = await customerProfitability(db, { q: p.q });
+    const rows = await customerProfitability(db, { q: p.q, company });
     sheet("Customer profit", "Customer profitability", [
       { header: "Customer", width: 36 }, { header: "Invoiced", fmt: "inr", width: 16 }, { header: "Credit notes", fmt: "inr", width: 14 },
       { header: "Revenue", fmt: "inr", width: 16 }, { header: "Cost", fmt: "inr", width: 16 }, { header: "Gross profit", fmt: "inr", width: 16 },
       { header: "Margin %", fmt: "pct" }, { header: "Outstanding (incl. GST)", fmt: "inr", width: 20 }, { header: "Projects" },
     ], rows.map((r) => [r.name, r.invoiced, r.creditNotes, r.revenue, r.cost, r.grossProfit, r.revenue ? r.marginPct : null, r.outstanding, r.projectCount]));
   } else if (p.tab === "quoted") {
-    const rows = await quotedVsActual(db, { q: p.q });
+    const rows = await quotedVsActual(db, { q: p.q, company });
     sheet("Quoted vs actual", "Quoted margin vs actual margin, won jobs, worst first", [
       { header: "Quotation", width: 24 }, { header: "Customer", width: 32 }, { header: "Project", width: 34 }, { header: "Quoted value", fmt: "inr", width: 16 },
       { header: "Estimated cost", fmt: "inr", width: 16 }, { header: "Estimated margin %", fmt: "pct", width: 18 }, { header: "Actual from", width: 14 },

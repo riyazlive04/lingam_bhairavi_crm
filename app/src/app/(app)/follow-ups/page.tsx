@@ -1,4 +1,5 @@
 import Link from "@/components/link";
+import { getActiveCompany } from "@/lib/active-company";
 import { and, asc, count, desc, eq, gte, inArray, or, sql, type SQL } from "drizzle-orm";
 import { CalendarClock, CheckCircle2, MessageCircle, Phone, XCircle } from "lucide-react";
 import { getDb } from "@/db";
@@ -27,6 +28,7 @@ type LastFu = { date: string; mode: string; outcome: string | null; notes: strin
 
 export default async function FollowUpsPage({ searchParams }: { searchParams: Promise<{ sp?: string; bucket?: string; ok?: string; err?: string }> }) {
   const user = await requireUser("followups");
+  const company = await getActiveCompany(user); // v7: active company
   const db = await getDb();
   const sp = await searchParams;
   const today = todayIST();
@@ -37,12 +39,12 @@ export default async function FollowUpsPage({ searchParams }: { searchParams: Pr
   const quoteWritable = canWrite(user, "quotations");
   const spId = sp.sp === "me" ? user.id : sp.sp && /^\d+$/.test(sp.sp) ? Number(sp.sp) : null;
 
-  const conds: SQL[] = [inArray(quotations.status, ["sent", "negotiation"])];
+  const conds: SQL[] = [eq(quotations.company, company), inArray(quotations.status, ["sent", "negotiation"])];
   if (spId) conds.push(eq(quotations.preparedBy, spId));
   const own = quoteScope(user); // v5: sales sees only its own quotations
   if (own) conds.push(own);
 
-  const monthConds: SQL[] = spId ? [eq(quotations.preparedBy, spId)] : [];
+  const monthConds: SQL[] = [eq(quotations.company, company), ...(spId ? [eq(quotations.preparedBy, spId)] : [])];
   if (own) monthConds.push(own);
   const [rows, salespeople, closedMonth, [{ sentMonth }], [{ fuMonth }]] = await Promise.all([
     db.select({

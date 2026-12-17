@@ -1,4 +1,5 @@
 import Link from "@/components/link";
+import { getActiveCompany } from "@/lib/active-company";
 import { and, asc, desc, eq, gte, ilike, inArray, or, type SQL } from "drizzle-orm";
 import { AlertTriangle, CheckCircle2, CircleDot, Hammer, Play, Plus, UserCheck, Wrench } from "lucide-react";
 import { getDb } from "@/db";
@@ -27,13 +28,14 @@ const PRIORITY_RANK: Record<string, number> = { critical: 0, high: 1, normal: 2,
 
 export default async function ServiceCallsPage({ searchParams }: { searchParams: Promise<SP> }) {
   const user = await requireUser("amc");
+  const company = await getActiveCompany(user); // v7: active company
   const sp = await searchParams;
   const db = await getDb();
   const acc = amcAccess(user);
   const now = new Date();
   const since = new Date(now.getTime() - 30 * 86400_000);
 
-  const conds: SQL[] = [or(inArray(serviceCalls.status, ["open", "assigned", "in_progress"]), gte(serviceCalls.resolvedAt, since))!];
+  const conds: SQL[] = [eq(serviceCalls.company, company), or(inArray(serviceCalls.status, ["open", "assigned", "in_progress"]), gte(serviceCalls.resolvedAt, since))!];
   const q = sp.q?.trim();
   if (q) {
     const like = `%${q}%`;

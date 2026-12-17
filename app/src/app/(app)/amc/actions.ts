@@ -1,10 +1,12 @@
 "use server";
+import { inheritCompany, parseCompany } from "@/lib/companies";
+import { getActiveCompany } from "@/lib/active-company";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { and, eq, isNull, ne, or } from "drizzle-orm";
 import { z } from "zod";
 import { getDb, type DB } from "@/db";
-import { amcContracts, amcVisits, serviceCalls } from "@/db/schema";
+import { amcContracts, amcVisits, projects, serviceCalls } from "@/db/schema";
 import { requireWrite } from "@/lib/auth";
 import type { SessionUser } from "@/lib/session";
 import { audit } from "@/lib/audit";
@@ -53,8 +55,11 @@ export async function createContract(form: FormData) {
     await assertCustomer(db, d.customerId);
     if (d.projectId) await assertProjectOf(db, d.projectId, d.customerId);
     if (d.engineerId) await assertEngineer(db, d.engineerId);
+    // v7: the project's company when it is for a project, else the company this session works in
+    const [proj] = d.projectId ? await db.select({ company: projects.company }).from(projects).where(eq(projects.id, d.projectId)) : [];
+    const company = inheritCompany(proj, await getActiveCompany(user));
     const created = await db.transaction((tx) => insertContract(tx, {
-      customerId: d.customerId, projectId: d.projectId ?? null, siteAddress: d.siteAddress ?? null, systems: [...new Set(d.systems)],
+      company, customerId: d.customerId, projectId: d.projectId ?? null, siteAddress: d.siteAddress ?? null, systems: [...new Set(d.systems)],
       scope: d.scope ?? null, startDate: d.startDate, endDate: d.endDate, value: round2(d.value), billingFrequency: d.billingFrequency,
       visitsPerYear: d.visitsPerYear, coverage: d.coverage, responseHours: d.responseHours, engineerId: d.engineerId ?? null, notes: d.notes ?? null,
     }, user.id));
@@ -105,7 +110,7 @@ export async function renewContract(form: FormData) {
       if (dup) throw new UserError(`This contract is already renewed as ${dup.number}`);
       if (lapsed) await tx.update(amcContracts).set({ status: "renewed" }).where(eq(amcContracts.id, old.id));
       return insertContract(tx, {
-        customerId: old.customerId, projectId: old.projectId, siteAddress: old.siteAddress, systems: old.systems ?? [], scope: old.scope,
+        company: parseCompany(old.company), customerId: old.customerId, projectId: old.projectId, siteAddress: old.siteAddress, systems: old.systems ?? [], scope: old.scope,
         startDate, endDate, value, billingFrequency: old.billingFrequency, visitsPerYear: d.visitsPerYear ?? old.visitsPerYear,
         coverage: old.coverage, responseHours: old.responseHours, engineerId: old.engineerId, notes: old.notes, renewalOf: old.id,
       }, user.id);
@@ -253,9 +258,10 @@ export async function recordVisit(form: FormData) {
         return { ...existing, action: "updated" as const };
       }
       const raisedAt = new Date();
-      const number = await nextNumber(tx as unknown as DB, "service_call");
+      const company = parseCompany(k.company); // v7: the call is in the contract's company
+      const number = await nextNumber(tx as unknown as DB, "service_call", undefined, company);
       const [row] = await tx.insert(serviceCalls).values({
-        number, customerId: k.customerId, contractId: k.id, projectId: k.projectId, raisedAt, dueBy: serviceDueBy(raisedAt, k.responseHours),
+        company, number, customerId: k.customerId, contractId: k.id, projectId: k.projectId, raisedAt, dueBy: serviceDueBy(raisedAt, k.responseHours),
         reportedBy: "AMC visit", priority: "normal", description, status: engineerId ? "assigned" : "open", engineerId,
         chargeable: false, amcVisitId: visitId, createdBy: user.id,
       }).returning({ id: serviceCalls.id });

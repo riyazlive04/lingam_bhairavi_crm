@@ -1,4 +1,5 @@
 import { getDb } from "@/db";
+import { getActiveCompany } from "@/lib/active-company";
 import { requireUser } from "@/lib/auth";
 import { EXPENSE_CATEGORIES } from "@/lib/constants";
 import { addDays, todayIST } from "@/lib/format";
@@ -9,10 +10,10 @@ import { saveExpense } from "../actions";
 import { bookableProjects } from "../_lib/data";
 
 export default async function NewExpensePage({ searchParams }: { searchParams: Promise<{ projectId?: string; ok?: string; err?: string }> }) {
-  await requireUser("expenses");
+  const user = await requireUser("expenses");
   const sp = await searchParams;
   const db = await getDb();
-  const projectList = await bookableProjects(db);
+  const projectList = await bookableProjects(db, await getActiveCompany(user)); // v7: active company
   const pre = Number(sp.projectId);
   const preset = projectList.some((p) => p.id === pre) ? [{ projectId: pre, amount: 0 }] : [];
   return (

@@ -1,4 +1,5 @@
 import { notFound, redirect } from "next/navigation";
+import { parseCompany } from "@/lib/companies";
 import { asc, eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { items, projects, purchaseOrderLines, purchaseOrders, salesOrders, users, vendors } from "@/db/schema";
@@ -21,7 +22,6 @@ export default async function PrintPurchaseOrderPage({ params }: { params: Promi
   const id = Number(idStr);
   if (!Number.isInteger(id) || id <= 0) notFound();
   const db = await getDb();
-  const branding = await getDocPrintBranding(db); // v5: owner's logo, signatory, signature and stamp
   const [row] = await db.select({ po: purchaseOrders, vendor: vendors, soNumber: salesOrders.number, projectName: projects.name, siteAddress: projects.siteAddress, raisedBy: users.name, raisedPhone: users.phone })
     .from(purchaseOrders)
     .leftJoin(vendors, eq(vendors.id, purchaseOrders.vendorId))
@@ -31,11 +31,12 @@ export default async function PrintPurchaseOrderPage({ params }: { params: Promi
     .where(eq(purchaseOrders.id, id));
   if (!row) notFound();
   const { po, vendor } = row;
+  const branding = await getDocPrintBranding(db, parseCompany(po.company)); // v5 logo and signatory; v7 per company
   const [lines, company] = await Promise.all([
     db.select({ l: purchaseOrderLines, code: items.code, name: items.name, size: items.size, make: items.make, uom: items.uom, hsn: items.hsn })
       .from(purchaseOrderLines).innerJoin(items, eq(items.id, purchaseOrderLines.itemId))
       .where(eq(purchaseOrderLines.poId, id)).orderBy(asc(purchaseOrderLines.sortOrder), asc(purchaseOrderLines.id)),
-    getCompany(db),
+    getCompany(db, parseCompany(po.company)),
   ]);
   const terms = (po.terms || DEFAULT_PO_TERMS).split(/\r?\n/).map((t) => t.trim()).filter(Boolean);
   const deliverTo = row.siteAddress ? `${row.projectName ?? "Site"}: ${row.siteAddress}` : `${company.name}, ${company.address}`;

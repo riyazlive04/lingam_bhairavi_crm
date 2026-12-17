@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { getActiveCompany } from "@/lib/active-company";
 import { ChevronRight, FileSpreadsheet, UserPlus } from "lucide-react";
 import { asc, eq, inArray } from "drizzle-orm";
 import { getDb } from "@/db";
@@ -66,7 +67,7 @@ export default async function NewQuotationPage({ searchParams }: { searchParams:
       loadCatalog(db, { withCost: showCost, markupPct: markup }),
       Promise.all([...(tmpl ? [tmpl.id] : []), ...catIds.filter((c) => c !== tmpl?.id)].map((tid) => templateGridLines(db, tid, markup, showCost))).then((x) => x.flat()),
       refillGridLines(db, cust.id, refillAssetIds, markup, showCost),
-      getCompanySettings(db),
+      getCompanySettings(db, await getActiveCompany(user)), // v7: terms of the company the quote goes into
       customerLastPrices(db, cust.id),
     ]);
     const lines = [...refillLines, ...tmplLines];

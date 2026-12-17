@@ -1,4 +1,5 @@
 import Link from "@/components/link";
+import { getActiveCompany } from "@/lib/active-company";
 import { and, desc, eq, ilike, or, type SQL } from "drizzle-orm";
 import { Plus } from "lucide-react";
 import { getDb } from "@/db";
@@ -21,6 +22,7 @@ const MONEY_KEYS = new Set(["total", "adjusted", "balance"]);
 
 export default async function ReturnsPage({ searchParams }: { searchParams: Promise<SP> }) {
   const user = await requireUser("returns");
+  const company = await getActiveCompany(user); // v7: active company
   const sp = await searchParams;
   const tab = sp.tab === "vendor" ? "vendor" : "customer";
   const q = sp.q?.trim().slice(0, 80);
@@ -45,7 +47,7 @@ export default async function ReturnsPage({ searchParams }: { searchParams: Prom
   };
 
   if (tab === "vendor") {
-    const where: SQL[] = [];
+    const where: SQL[] = [eq(purchaseReturns.company, company)];
     if (status) where.push(eq(purchaseReturns.status, status));
     if (q) { const c = or(ilike(purchaseReturns.number, `%${q}%`), ilike(vendors.name, `%${q}%`), ilike(purchaseInvoices.invoiceNo, `%${q}%`)); if (c) where.push(c); }
     const rows = await db
@@ -101,7 +103,7 @@ export default async function ReturnsPage({ searchParams }: { searchParams: Prom
     );
   }
 
-  const where: SQL[] = [];
+  const where: SQL[] = [eq(salesReturns.company, company)];
   if (status) where.push(eq(salesReturns.status, status));
   if (q) { const c = or(ilike(salesReturns.number, `%${q}%`), ilike(customers.name, `%${q}%`), ilike(salesInvoices.number, `%${q}%`), ilike(salesOrders.number, `%${q}%`)); if (c) where.push(c); }
   const rows = await db

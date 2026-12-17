@@ -1,4 +1,6 @@
 import "server-only";
+import type { CompanyKey } from "@/lib/companies";
+import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import { and, desc, eq, gte, inArray, lt, lte, notInArray, sql } from "drizzle-orm";
 import type { DB } from "@/db";
 import {
@@ -21,9 +23,11 @@ const tsTo = (d: string) => new Date(`${addDays(d, 1)}T00:00:00+05:30`);
 
 export type OwnerReport = Awaited<ReturnType<typeof ownerReport>>;
 
-export async function ownerReport(db: DB, r: OwnerRange, today: string) {
+/** v7: `company` limits every document figure to that company (leads, visits and surveys are shared enquiries). */
+export async function ownerReport(db: DB, r: OwnerRange, today: string, company?: CompanyKey) {
   const f = tsFrom(r.from), t = tsTo(r.to);
   const live = notInArray(salesInvoices.status, ["draft", "cancelled"]);
+  const co = (col: AnyPgColumn) => (company ? eq(col, company) : undefined);
 
   const [
     leadRows, [leadStats], [visitStats], [surveyStats], [quoteStats], wonRows, orderRows, [invStats], [moneyIn], [moneyOut],
@@ -51,33 +55,33 @@ export async function ownerReport(db: DB, r: OwnerRange, today: string) {
       lost: sql<number>`count(*) filter (where ${quotations.status} = 'lost' and ${quotations.closedAt} >= ${f} and ${quotations.closedAt} < ${t})`.mapWith(Number),
       lostValue: sql<number>`coalesce(sum(${quotations.grandTotal}) filter (where ${quotations.status} = 'lost' and ${quotations.closedAt} >= ${f} and ${quotations.closedAt} < ${t}),0)`.mapWith(Number),
       awaitingApproval: sql<number>`count(*) filter (where ${quotations.approvalStatus} = 'pending')`.mapWith(Number),
-    }).from(quotations),
+    }).from(quotations).where(co(quotations.company)),
     db.select({ id: quotations.id, number: quotations.number, customer: customers.name, project: quotations.projectName, value: quotations.grandTotal })
       .from(quotations).leftJoin(customers, eq(customers.id, quotations.customerId))
-      .where(and(eq(quotations.status, "won"), gte(quotations.closedAt, f), lt(quotations.closedAt, t))).orderBy(desc(quotations.grandTotal)).limit(10),
+      .where(and(co(quotations.company), eq(quotations.status, "won"), gte(quotations.closedAt, f), lt(quotations.closedAt, t))).orderBy(desc(quotations.grandTotal)).limit(10),
     db.select({ id: salesOrders.id, number: salesOrders.number, customer: customers.name, value: salesOrders.total, po: salesOrders.customerPoNumber })
       .from(salesOrders).leftJoin(customers, eq(customers.id, salesOrders.customerId))
-      .where(and(gte(salesOrders.orderDate, r.from), lte(salesOrders.orderDate, r.to), sql`${salesOrders.status} <> 'cancelled'`))
+      .where(and(co(salesOrders.company), gte(salesOrders.orderDate, r.from), lte(salesOrders.orderDate, r.to), sql`${salesOrders.status} <> 'cancelled'`))
       .orderBy(desc(salesOrders.total)),
     db.select({ c: sql<number>`count(*)`.mapWith(Number), v: sql<number>`coalesce(sum(${salesInvoices.total}),0)`.mapWith(Number) })
-      .from(salesInvoices).where(and(live, gte(salesInvoices.invoiceDate, r.from), lte(salesInvoices.invoiceDate, r.to))),
+      .from(salesInvoices).where(and(live, co(salesInvoices.company), gte(salesInvoices.invoiceDate, r.from), lte(salesInvoices.invoiceDate, r.to))),
     db.select({ c: sql<number>`count(*)`.mapWith(Number), v: sql<number>`coalesce(sum(${payments.amount}),0)`.mapWith(Number) })
-      .from(payments).where(and(eq(payments.direction, "in"), gte(payments.date, r.from), lte(payments.date, r.to))),
+      .from(payments).where(and(co(payments.company), eq(payments.direction, "in"), gte(payments.date, r.from), lte(payments.date, r.to))),
     db.select({ c: sql<number>`count(*)`.mapWith(Number), v: sql<number>`coalesce(sum(${payments.amount}),0)`.mapWith(Number) })
-      .from(payments).where(and(eq(payments.direction, "out"), gte(payments.date, r.from), lte(payments.date, r.to))),
+      .from(payments).where(and(co(payments.company), eq(payments.direction, "out"), gte(payments.date, r.from), lte(payments.date, r.to))),
     db.select({
       c: sql<number>`count(*)`.mapWith(Number), v: sql<number>`coalesce(sum(${expenses.amount}),0)`.mapWith(Number),
       pending: sql<number>`count(*) filter (where ${expenses.status} = 'pending')`.mapWith(Number),
-    }).from(expenses).where(and(sql`${expenses.status} <> 'rejected'`, gte(expenses.date, r.from), lte(expenses.date, r.to))),
+    }).from(expenses).where(and(co(expenses.company), sql`${expenses.status} <> 'rejected'`, gte(expenses.date, r.from), lte(expenses.date, r.to))),
     db.select({ c: sql<number>`count(*)`.mapWith(Number), v: sql<number>`coalesce(sum(${purchaseInvoices.total}),0)`.mapWith(Number) })
       .from(purchaseInvoices).innerJoin(vendors, eq(vendors.id, purchaseInvoices.vendorId))
-      .where(and(eq(purchaseInvoices.status, "posted"), gte(purchaseInvoices.invoiceDate, r.from), lte(purchaseInvoices.invoiceDate, r.to))),
-    db.select({ c: sql<number>`count(*)`.mapWith(Number) }).from(deliveries).where(and(gte(deliveries.date, r.from), lte(deliveries.date, r.to))),
+      .where(and(co(purchaseInvoices.company), eq(purchaseInvoices.status, "posted"), gte(purchaseInvoices.invoiceDate, r.from), lte(purchaseInvoices.invoiceDate, r.to))),
+    db.select({ c: sql<number>`count(*)`.mapWith(Number) }).from(deliveries).where(and(co(deliveries.company), gte(deliveries.date, r.from), lte(deliveries.date, r.to))),
     db.select({
       v: sql<number>`coalesce(sum(${quotations.grandTotal}),0)`.mapWith(Number), c: sql<number>`count(*)`.mapWith(Number),
-    }).from(quotations).where(inArray(quotations.status, ["sent", "negotiation"])),
-    customerOutstanding(db, today),
-    vendorOutstanding(db, today),
+    }).from(quotations).where(and(co(quotations.company), inArray(quotations.status, ["sent", "negotiation"]))),
+    customerOutstanding(db, today, { company }),
+    vendorOutstanding(db, today, { company }),
   ]);
 
   const rt = sumAgeing(recv), pt = sumAgeing(pay);

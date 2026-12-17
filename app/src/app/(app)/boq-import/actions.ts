@@ -1,5 +1,6 @@
 "use server";
 /** Consultant BOQ import: analyse an uploaded file, then create a draft quotation (and optionally a BOQ template). */
+import { getActiveCompany } from "@/lib/active-company";
 import { normalizeUom } from "@/lib/units";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -183,9 +184,10 @@ export async function createFromBoq(_prev: CreateState, form: FormData): Promise
         };
       });
       const totals = computeQuoteTotals(rows, 0, p.gstPct);
-      const [pricing, company] = await Promise.all([getPricingSettings(db), getCompanySettings(db)]);
+      const co = await getActiveCompany(user); // v7: the company this session works in
+      const [pricing, company] = await Promise.all([getPricingSettings(db), getCompanySettings(db, co)]);
       const needs = approvalReasons(rows, { mode: pricing.approvalMode, noApprovalBelow: pricing.noApprovalBelow, minMarginPct: pricing.minMarginPct, discountPct: 0, gstPct: p.gstPct }).length > 0;
-      const number = await nextNumber(db, "quotation", today);
+      const number = await nextNumber(db, "quotation", today, co);
       const { qid, tid } = await db.transaction(async (tx) => {
         let templateId: number | null = null;
         if (p.saveTemplate) {
@@ -199,7 +201,7 @@ export async function createFromBoq(_prev: CreateState, form: FormData): Promise
           })));
         }
         const [q] = await tx.insert(quotations).values({
-          number, revision: 0, customerId: p.customerId, projectName: p.projectName || null, siteLocation: p.siteLocation || null,
+          company: co, number, revision: 0, customerId: p.customerId, projectName: p.projectName || null, siteLocation: p.siteLocation || null,
           system, templateId, status: "draft", quoteDate: today, validUntil: addDays(today, pricing.quoteValidityDays), preparedBy: user.id,
           markupPct: p.markupPct, discountPct: 0, gstPct: p.gstPct, terms: company.quoteTerms,
           notes: p.fileName ? `Imported from consultant BOQ: ${p.fileName}` : null,
