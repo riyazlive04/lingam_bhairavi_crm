@@ -1,9 +1,9 @@
 import Link from "@/components/link";
 import { notFound } from "next/navigation";
-import { and, asc, eq, ne } from "drizzle-orm";
+import { and, asc, eq, ne, sql } from "drizzle-orm";
 import { Ban, FileCheck2, FileText, Printer, Wallet } from "lucide-react";
 import { getDb } from "@/db";
-import { customers, proformaInvoiceLines, proformaInvoices, salesInvoices, salesOrders, users } from "@/db/schema";
+import { customers, payments, proformaInvoiceLines, proformaInvoices, salesInvoices, salesOrders, users } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
 import { canOpen, canWriteArea } from "@/lib/rbac";
 import { fmtDate, money, qty } from "@/lib/format";
@@ -64,6 +64,9 @@ export default async function ProformaPage({ params, searchParams }: { params: P
     { key: "a", header: "Amount", align: "right", card: "amount", nowrap: true, cell: (l) => money(l.amount) },
   ];
 
+  const [{ received }] = await db.select({ received: sql<number>`coalesce(sum(${payments.amount}), 0)`.mapWith(Number) })
+    .from(payments).where(and(eq(payments.orderId, p.orderId), eq(payments.direction, "in")));
+
   return (
     <DetailPage
       back={{ href: "/billing/proformas", label: "Proformas" }}
@@ -99,6 +102,12 @@ export default async function ProformaPage({ params, searchParams }: { params: P
                 <span>Advance asked for ({p.billPct}%{withGst ? " with GST" : " before GST"})</span><span className="tabular-nums">{money(asked)}</span>
               </p>
             )}
+            {/* money received against this order (advances and receipts), and what is still to collect on the proforma total */}
+            <div className="mt-3 space-y-1 border-t border-line pt-3 text-sm" data-help="pi-received">
+              <p className="flex justify-between gap-3"><span>Received against this order</span><span className="tabular-nums">{money(received)}</span></p>
+              <p className="flex justify-between gap-3 font-semibold"><span>Balance to collect</span><span className="tabular-nums">{money(Math.max(0, Number(p.total) - received))}</span></p>
+              {percent && !legacyShare && received + 0.005 < asked && <p className="text-caption text-warning">Advance still due: {money(asked - received)}</p>}
+            </div>
           </SectionCard>
           <SectionCard title="Details">
             <KeyValueGrid columns={1} items={[
