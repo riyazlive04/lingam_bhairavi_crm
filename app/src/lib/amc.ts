@@ -243,6 +243,15 @@ export function scheduleVisits(startDate: string, endDate: string, visitsPerYear
   return out;
 }
 
+/**
+ * Visits to add when an edited contract's upcoming visits are planned again: the even schedule for the new term,
+ * only dates from today on, leaving out dates already taken by visits that are kept (done, missed, or with checks).
+ */
+export function replanVisitDates(startDate: string, endDate: string, visitsPerYear: number, today: string, keptDates: readonly string[] = []): string[] {
+  const kept = new Set(keptDates);
+  return scheduleVisits(startDate, endDate, visitsPerYear).filter((d) => d >= today && !kept.has(d));
+}
+
 /** Default contract end: one year less a day after the start (2026-12-01 → 2027-11-30). */
 export function defaultEndDate(startDate: string, years = 1): string {
   return addDays(addMonths(startDate, 12 * years), -1);

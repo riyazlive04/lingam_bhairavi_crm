@@ -1,11 +1,12 @@
 import { notFound } from "next/navigation";
-import { and, asc, eq } from "drizzle-orm";
-import { CalendarClock, ClipboardList, MapPin, Pencil, Printer, UserCog, XCircle } from "lucide-react";
+import { and, asc, count, eq } from "drizzle-orm";
+import { CalendarClock, ClipboardList, FireExtinguisher, ListChecks, MapPin, Pencil, Printer, UserCog, XCircle } from "lucide-react";
 import { getDb } from "@/db";
-import { amcContracts, amcVisits, customers, serviceCalls, users } from "@/db/schema";
+import { amcContracts, amcExtinguisherChecks, amcVisits, customers, extinguisherAssets, serviceCalls, users } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
 import { addDays, fmtDate, todayIST } from "@/lib/format";
 import { checklistSectionsFor, checklistStats, effectiveAmcStatus } from "@/lib/amc";
+import { checkCounts } from "@/lib/amc-extinguishers";
 import { Field, Flash, Input, LinkButton, Select, Textarea } from "@/components/ui";
 import { Callout, ConfirmButton, DetailPage, KeyValueGrid, MetaChip, SectionCard, StatusPill } from "@/components/patterns";
 import { SubmitButton } from "@/components/submit-button";
@@ -35,11 +36,17 @@ export default async function VisitPage({ params, searchParams }: { params: Prom
   const { v, c } = row;
   const today = todayIST();
   const acc = amcAccess(user);
-  const [siblings, engineerList, [followUp]] = await Promise.all([
+  const [siblings, engineerList, [followUp], [extCount], extChecks] = await Promise.all([
     db.select({ id: amcVisits.id }).from(amcVisits).where(eq(amcVisits.contractId, cid)).orderBy(asc(amcVisits.scheduledDate), asc(amcVisits.id)),
     db.select({ id: users.id, name: users.name }).from(users).where(and(eq(users.role, "engineer"), eq(users.active, true))).orderBy(asc(users.name)),
     db.select({ id: serviceCalls.id, number: serviceCalls.number, status: serviceCalls.status }).from(serviceCalls).where(eq(serviceCalls.amcVisitId, vid)).limit(1),
+    db.select({ n: count() }).from(extinguisherAssets).where(and(eq(extinguisherAssets.contractId, cid), eq(extinguisherAssets.status, "active"))),
+    db.select({ assetId: amcExtinguisherChecks.assetId, result: amcExtinguisherChecks.result }).from(amcExtinguisherChecks)
+      .innerJoin(extinguisherAssets, eq(extinguisherAssets.id, amcExtinguisherChecks.assetId))
+      .where(and(eq(amcExtinguisherChecks.visitId, vid), eq(extinguisherAssets.status, "active"))),
   ]);
+  const extTotal = Number(extCount?.n ?? 0);
+  const ext = checkCounts(extChecks);
   const n = siblings.findIndex((s) => s.id === v.id) + 1;
   const contractStatus = effectiveAmcStatus(c.status, c.endDate, today);
   const contractOpen = contractStatus !== "cancelled";
@@ -146,6 +153,23 @@ export default async function VisitPage({ params, searchParams }: { params: Prom
       }
       aside={<>{site}{planning}</>}
     >
+      {(c.systems ?? []).includes("hydrant_sprinkler") && (
+        <SectionCard title="Hydrant" description="The monthly check sheet with weekly ticks, for the site's team to fill in.">
+          <LinkButton variant="secondary" href={`/amc/${c.id}/hydrant-sheet`} className="max-sm:w-full"><Printer className="icon-sm" aria-hidden /> Hydrant check sheet</LinkButton>
+        </SectionCard>
+      )}
+
+      {extTotal > 0 && (
+        <SectionCard title="Fire extinguishers" icon={FireExtinguisher} dataHelp="amc-visit-ext"
+          description={`${ext.total} of ${extTotal} checked${ext.total ? `, ${ext.ok} OK` : ""}${ext.issues ? `, ${ext.issues} need${ext.issues === 1 ? "s" : ""} attention` : ""}`}>
+          <div className="flex flex-wrap gap-2 max-sm:flex-col max-sm:[&>*]:w-full">
+            {canRecord && <LinkButton href={`${base}/extinguishers`} data-help="amc-visit-ext-open"><ListChecks className="icon-sm" aria-hidden /> Extinguisher checks</LinkButton>}
+            <LinkButton variant="secondary" href={`${base}/extinguishers/print`} data-help="amc-visit-ext-print"><Printer className="icon-sm" aria-hidden /> Monthly report</LinkButton>
+            <LinkButton variant="secondary" href={`${base}/extinguishers/print?blank=1`}><Printer className="icon-sm" aria-hidden /> Blank sheet to tick</LinkButton>
+          </div>
+        </SectionCard>
+      )}
+
       {showForm && (
         <VisitForm
           contractId={c.id} visitId={v.id} sections={sections} existing={v.checklist ?? []} today={today} doneDate={v.doneDate}

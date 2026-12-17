@@ -39,7 +39,8 @@ export const ACCESS: Record<Module, Access> = {
   purchaseOrders: { read: ["admin", "purchase", "accounts", "store", "sales", "operations"], write: ["admin", "purchase"] },
   // customer returns / credit notes and vendor returns / debit notes
   returns: { read: ["admin", "sales", "accounts", "store", "purchase", "operations"], write: ["admin", "sales", "accounts", "store", "purchase"] },
-  amc: { read: ["admin", "sales", "engineer", "accounts", "operations"], write: ["admin", "sales", "engineer"] },
+  // v7: coordinator reads AMC to keep the extinguisher registers (import and edit units, checked in amc/_lib/access)
+  amc: { read: ["admin", "sales", "engineer", "accounts", "operations", "coordinator"], write: ["admin", "sales", "engineer"] },
   reports: { read: ["admin", "accounts"], write: ["admin"] },
   // v3: enquiries from walk-in, phone, Google, referral, branch, cold call. v5: coordinator verifies lost leads (checked in code)
   leads: { read: ["admin", "sales", "accounts", "operations", "coordinator"], write: ["admin", "sales", "operations", "coordinator"] },

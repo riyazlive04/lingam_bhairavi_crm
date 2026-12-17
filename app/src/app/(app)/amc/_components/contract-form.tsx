@@ -5,11 +5,19 @@ import { FormRestore, useKeepOnError } from "@/components/form-restore";
 import { FormFooter, FormSection } from "@/components/patterns";
 import { SubmitButton } from "@/components/submit-button";
 import { money } from "@/lib/format";
-import { createContract } from "../actions";
+import { createContract, updateContract } from "../actions";
 
 type Opt = { id: number; name: string };
 export type ProjectOpt = { id: number; name: string; code: string; customerId: number; siteAddress: string | null; systems: string[] };
 export type ScopePartsProp = { systems: Record<string, string>; coverage: Record<string, string>; footer: string };
+/** Saved values when the form edits a contract. */
+export type ContractInitial = {
+  id: number; customerId: number; projectId: number | null; siteAddress: string | null; systems: string[]; scope: string | null;
+  startDate: string; endDate: string; value: number; billingFrequency: string; visitsPerYear: number; coverage: string;
+  responseHours: number; engineerId: number | null; notes: string | null;
+  /** scheduled visits from today on, which "plan again" would replace */
+  futureVisits: number;
+};
 
 /** Same composition as composeScope in @/lib/amc (kept here so the client bundle does not pull in the DB layer). */
 function compose(parts: ScopePartsProp, systems: string[], coverage: string) {
@@ -30,23 +38,28 @@ export function ContractForm(p: {
   defaultEnd: string;
   initialCustomerId?: number;
   initialProjectId?: number;
+  /** edit an existing contract instead of creating one */
+  initial?: ContractInitial;
 }) {
-  const initialProject = p.projects.find((x) => x.id === p.initialProjectId);
-  const [customerId, setCustomerId] = useState<number>(initialProject?.customerId ?? p.initialCustomerId ?? 0);
-  const [projectId, setProjectId] = useState<number>(initialProject?.id ?? 0);
-  const [systems, setSystems] = useState<string[]>(initialProject?.systems ?? []);
-  const [coverage, setCoverage] = useState("non_comprehensive");
-  const [scope, setScope] = useState(() => compose(p.scopeParts, initialProject?.systems ?? [], "non_comprehensive"));
-  const [scopeEdited, setScopeEdited] = useState(false);
-  const [site, setSite] = useState(initialProject?.siteAddress ?? p.customers.find((c) => c.id === p.initialCustomerId)?.address ?? "");
-  const [start, setStart] = useState(p.today);
-  const [end, setEnd] = useState(p.defaultEnd);
-  const [endEdited, setEndEdited] = useState(false);
-  const [value, setValue] = useState("");
-  const [freq, setFreq] = useState("quarterly");
-  const [visits, setVisits] = useState("4");
+  const ed = p.initial;
+  const initialProject = p.projects.find((x) => x.id === (ed ? ed.projectId : p.initialProjectId));
+  const [customerId, setCustomerId] = useState<number>(ed?.customerId ?? initialProject?.customerId ?? p.initialCustomerId ?? 0);
+  const [projectId, setProjectId] = useState<number>(ed ? ed.projectId ?? 0 : initialProject?.id ?? 0);
+  const [systems, setSystems] = useState<string[]>(ed?.systems ?? initialProject?.systems ?? []);
+  const [coverage, setCoverage] = useState(ed?.coverage ?? "non_comprehensive");
+  const [scope, setScope] = useState(() => (ed ? ed.scope ?? "" : compose(p.scopeParts, initialProject?.systems ?? [], "non_comprehensive")));
+  // an edited contract keeps its saved scope unless the user changes it
+  const [scopeEdited, setScopeEdited] = useState(!!ed);
+  const [site, setSite] = useState(ed ? ed.siteAddress ?? "" : initialProject?.siteAddress ?? p.customers.find((c) => c.id === p.initialCustomerId)?.address ?? "");
+  const [start, setStart] = useState(ed?.startDate ?? p.today);
+  const [end, setEnd] = useState(ed?.endDate ?? p.defaultEnd);
+  const [endEdited, setEndEdited] = useState(!!ed);
+  const [value, setValue] = useState(ed ? (ed.value ? String(ed.value) : "") : "");
+  const [freq, setFreq] = useState(ed?.billingFrequency ?? "quarterly");
+  const [visits, setVisits] = useState(ed ? String(ed.visitsPerYear) : "4");
+  const planChanged = !!ed && (start !== ed.startDate || end !== ed.endDate || Number(visits) !== ed.visitsPerYear);
   // A refused save (?err=) brings the whole form back instead of a blank one (form-restore.tsx).
-  useKeepOnError("amc-contract", { customerId, projectId, systems, coverage, scope, scopeEdited, site, start, end, endEdited, value, freq, visits }, (s) => {
+  useKeepOnError(ed ? `amc-contract-${ed.id}` : "amc-contract", { customerId, projectId, systems, coverage, scope, scopeEdited, site, start, end, endEdited, value, freq, visits }, (s) => {
     setCustomerId(s.customerId); setProjectId(s.projectId); setSystems(s.systems); setCoverage(s.coverage); setScope(s.scope); setScopeEdited(s.scopeEdited);
     setSite(s.site); setStart(s.start); setEnd(s.end); setEndEdited(s.endEdited); setValue(s.value); setFreq(s.freq); setVisits(s.visits);
   });
@@ -89,11 +102,13 @@ export function ContractForm(p: {
   const perPeriod = Number(value) > 0 ? Number(value) / (periods[freq] ?? 1) : 0;
 
   return (
-    <form action={createContract} className="space-y-4">
-      <FormRestore id="amc-contract" />
+    <form action={ed ? updateContract : createContract} className="space-y-4">
+      <FormRestore id={ed ? `amc-contract-${ed.id}` : "amc-contract"} />
+      {ed && <input type="hidden" name="id" value={ed.id} />}
+      {ed && <input type="hidden" name="customerId" value={ed.customerId} />}
       <FormSection title="Customer and site" description="Who the contract is with and where the systems are.">
-          <Field label="Customer" required>
-            <Select data-help="amc-form-customer" name="customerId" required value={customerId || ""} onChange={(e) => onCustomer(Number(e.target.value))}>
+          <Field label="Customer" required hint={ed ? "The customer of a saved contract stays the same. Cancel it and add a new one for another customer." : undefined}>
+            <Select data-help="amc-form-customer" name={ed ? undefined : "customerId"} required disabled={!!ed} value={customerId || ""} onChange={(e) => onCustomer(Number(e.target.value))}>
               <option value="" disabled>Select customer</option>
               {p.customers.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
             </Select>
@@ -152,19 +167,28 @@ export function ContractForm(p: {
             </Select>
           </Field>
           <Field label="Breakdown response time (hours)" required hint="Service calls on this contract are due within this time.">
-            <Input data-help="amc-form-response" type="number" name="responseHours" required min={1} max={720} step={1} inputMode="numeric" defaultValue={24} />
+            <Input data-help="amc-form-response" type="number" name="responseHours" required min={1} max={720} step={1} inputMode="numeric" defaultValue={ed?.responseHours ?? 24} />
           </Field>
-          <Field label="Engineer">
-            <Select data-help="amc-form-engineer" name="engineerId" defaultValue="">
+          <Field label="Site engineer" hint={ed ? "Upcoming visits move to the new engineer." : "Optional. You can add or change the engineer later."}>
+            <Select data-help="amc-form-engineer" id="engineer" name="engineerId" defaultValue={ed?.engineerId ?? ""}>
               <option value="">Unassigned</option>
               {p.engineers.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
             </Select>
           </Field>
-          <Field label="Notes" className="sm:col-span-2"><Textarea name="notes" rows={2} maxLength={5000} /></Field>
+          <Field label="Notes" className="sm:col-span-2"><Textarea name="notes" rows={2} maxLength={5000} defaultValue={ed?.notes ?? ""} /></Field>
+          {ed && planChanged && (
+            <label data-help="amc-form-replan" className="flex items-start gap-3 rounded-lg border border-line bg-muted px-3 py-2.5 text-sm text-ink sm:col-span-2">
+              <input type="checkbox" name="replan" value="1" defaultChecked className="icon-sm mt-0.5 accent-brand-600" />
+              <span>
+                Plan the upcoming visits again from the new dates and visits per year.
+                <span className="block text-caption text-ink-soft">Replaces the {ed.futureVisits} scheduled visit{ed.futureVisits === 1 ? "" : "s"} from today on. Done and missed visits, and visits with checks already saved, are never changed.</span>
+              </span>
+            </label>
+          )}
       </FormSection>
 
-      <FormFooter cancelHref="/amc" note="Visits are planned for you as soon as the contract is saved.">
-        <SubmitButton data-help="amc-form-save" pendingText="Creating…">Create contract</SubmitButton>
+      <FormFooter cancelHref={ed ? `/amc/${ed.id}` : "/amc"} note={ed ? "Every change is recorded in the contract history." : "Visits are planned for you as soon as the contract is saved."}>
+        <SubmitButton data-help="amc-form-save" pendingText={ed ? "Saving…" : "Creating…"}>{ed ? "Save contract" : "Create contract"}</SubmitButton>
       </FormFooter>
     </form>
   );

@@ -136,6 +136,13 @@
       "breakpoints": true
     },
     {
+      "idx": 19,
+      "version": "7",
+      "when": 1797496843915,
+      "tag": "0019_v7_amc_extinguisher_register",
+      "breakpoints": true
+    },
+    {
       "idx": 21,
       "version": "7",
       "when": 1797497462098,

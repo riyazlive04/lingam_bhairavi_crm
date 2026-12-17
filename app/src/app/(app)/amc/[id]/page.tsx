@@ -3,16 +3,17 @@ import { canWrite, hrefIfReadable } from "@/lib/rbac";
 import { newExpenseHref } from "@/lib/expense-targets";
 import { CostCard } from "../../expenses/_components/cost-card";
 import { notFound } from "next/navigation";
-import { and, asc, desc, eq, ne } from "drizzle-orm";
-import { Ban, CalendarClock, ClipboardCheck, FileText, Printer, Receipt, RefreshCw, UserCog, Wallet, Wrench } from "lucide-react";
+import { and, asc, count, desc, eq, ne } from "drizzle-orm";
+import { Ban, CalendarClock, ClipboardCheck, FileSpreadsheet, FileText, FireExtinguisher, Pencil, Plus, Printer, Receipt, RefreshCw, UserCog, Wallet, Wrench } from "lucide-react";
 import { getDb } from "@/db";
-import { amcContracts, amcVisits, customers, projects, serviceCalls, users } from "@/db/schema";
+import { amcContracts, amcVisits, customers, extinguisherAssets, projects, serviceCalls, users } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
 import { fmtDate, fmtDateTime, money, todayIST } from "@/lib/format";
 import {
   BILLING_FREQUENCIES, COVERAGE, billingSchedule, checklistStats, effectiveAmcStatus, expiryInfo, nextBillablePeriod, renewalDates, slaState,
   type BillingPeriod,
 } from "@/lib/amc";
+import { groupBySite, sheetDate, splitExtType } from "@/lib/amc-extinguishers";
 import { amcPeriodInvoices, unlinkedAmcInvoices, type AmcPeriodInvoice } from "@/lib/amc-billing";
 import { Field, Flash, Input, LinkButton, Select, Textarea } from "@/components/ui";
 import {
@@ -46,7 +47,7 @@ export default async function ContractPage({ params, searchParams }: { params: P
   const today = todayIST();
   const acc = amcAccess(user);
 
-  const [visits, calls, renewedAs, renewalOf, engineerList, periodInvoices, unlinked] = await Promise.all([
+  const [visits, calls, renewedAs, renewalOf, engineerList, periodInvoices, unlinked, [extCount]] = await Promise.all([
     db.select({ v: amcVisits, engineerName: users.name }).from(amcVisits).leftJoin(users, eq(users.id, amcVisits.engineerId))
       .where(eq(amcVisits.contractId, cid)).orderBy(asc(amcVisits.scheduledDate), asc(amcVisits.id)),
     db.select({ id: serviceCalls.id, number: serviceCalls.number, status: serviceCalls.status, priority: serviceCalls.priority, description: serviceCalls.description,
@@ -58,7 +59,9 @@ export default async function ContractPage({ params, searchParams }: { params: P
     acc.manage ? db.select({ id: users.id, name: users.name }).from(users).where(and(eq(users.role, "engineer"), eq(users.active, true))).orderBy(asc(users.name)) : Promise.resolve([]),
     acc.money ? amcPeriodInvoices(db, cid) : Promise.resolve([] as AmcPeriodInvoice[]),
     acc.money ? unlinkedAmcInvoices(db, cid, c.number) : Promise.resolve([] as { id: number; number: string }[]),
+    db.select({ n: count() }).from(extinguisherAssets).where(and(eq(extinguisherAssets.contractId, cid), eq(extinguisherAssets.status, "active"))),
   ]);
+  const extTotal = Number(extCount?.n ?? 0);
 
   const status = effectiveAmcStatus(c.status, c.endDate, today);
   const exp = expiryInfo(c.endDate, today);
@@ -78,18 +81,43 @@ export default async function ContractPage({ params, searchParams }: { params: P
   // The next visit an engineer can record: the earliest scheduled or missed one.
   const nextVisit = visits.find(({ v }) => v.status === "scheduled" || v.status === "missed");
   const canRecord = acc.write && live;
+  const canEdit = acc.edit && c.status !== "cancelled" && c.status !== "renewed";
   const freqLabel = BILLING_FREQUENCIES[c.billingFrequency as keyof typeof BILLING_FREQUENCIES] ?? c.billingFrequency;
 
   // ------------------------------------------------------------------ tabs
   const showManage = acc.manage && live;
-  const tabIds = ["visits", "calls", ...(acc.money ? ["billing" as const] : []), ...(showManage ? ["manage" as const] : [])] as const;
+  const tabIds = ["visits", "extinguishers", "calls", ...(acc.money ? ["billing" as const] : []), ...(showManage ? ["manage" as const] : [])] as const;
   const tab = activeTab(sp.tab, tabIds);
   const base = `/amc/${c.id}`;
   const tabItems: TabItem[] = [
     { id: "visits", label: <span data-help="amc-tab-visits">Visits</span>, count: planned, alert: lateVisits.length > 0 },
+    { id: "extinguishers", label: <span data-help="amc-tab-extinguishers">Extinguishers</span>, count: extTotal },
     { id: "calls", label: <span data-help="amc-tab-calls">Service calls</span>, count: calls.length },
     ...(acc.money ? [{ id: "billing", label: <span data-help="amc-tab-billing">Billing</span> }] : []),
     ...(showManage ? [{ id: "manage", label: <span data-help="amc-tab-manage">Renew and assign</span> }] : []),
+  ];
+
+  // extinguisher register, loaded only on its tab
+  const extRows = tab === "extinguishers"
+    ? await db.select().from(extinguisherAssets).where(and(eq(extinguisherAssets.contractId, cid), eq(extinguisherAssets.status, "active")))
+      .orderBy(asc(extinguisherAssets.sortOrder), asc(extinguisherAssets.id))
+    : [];
+  const extGroups = groupBySite(extRows);
+  type Ext = (typeof extRows)[number];
+  const extCols: Column<Ext>[] = [
+    { key: "sl", header: "Sl.", nowrap: true, card: "hidden", cell: (_a, i) => i + 1 },
+    {
+      key: "no", header: "Cylinder no.", card: "title", nowrap: true,
+      cell: (a) => acc.register
+        ? <Link href={`/amc/${c.id}/extinguishers/${a.id}`} className="rt-stretch font-medium text-brand-700 hover:underline dark:text-brand-300">{a.serialNo || "No number"}</Link>
+        : <span className="font-medium">{a.serialNo || "No number"}</span>,
+    },
+    { key: "loc", header: "Department location", card: "subtitle", cell: (a) => a.location ?? "" },
+    { key: "type", header: "Type", nowrap: true, cell: (a) => splitExtType(a.extType, a.capacity).type },
+    { key: "cap", header: "Capacity", nowrap: true, cell: (a) => splitExtType(a.extType, a.capacity).capacity },
+    { key: "refill", header: "Refilled", nowrap: true, priority: 3, cell: (a) => sheetDate(a.lastRefillDate) },
+    { key: "due", header: "Refill due", nowrap: true, cell: (a) => <span className={a.nextDueDate < today ? "font-medium text-danger" : undefined}>{sheetDate(a.nextDueDate)}</span> },
+    { key: "hpt", header: "HP test due", nowrap: true, priority: 3, cell: (a) => sheetDate(a.hptDueDate) },
   ];
 
   // ------------------------------------------------------------------ tables
@@ -183,7 +211,11 @@ export default async function ContractPage({ params, searchParams }: { params: P
       : null;
   const secondary = (
     <>
+      {canEdit && <LinkButton variant="secondary" href={`${base}/edit`} data-help="amc-edit-contract"><Pencil className="icon-sm" aria-hidden /> Edit contract</LinkButton>}
       <LinkButton variant="secondary" href={`/amc/${c.id}/print`} data-help="amc-print-contract"><Printer className="icon-sm" aria-hidden /> Print contract</LinkButton>
+      {(c.systems ?? []).includes("hydrant_sprinkler") && (
+        <LinkButton variant="secondary" href={`/amc/${c.id}/hydrant-sheet`} data-help="amc-hydrant-sheet"><Printer className="icon-sm" aria-hidden /> Hydrant check sheet</LinkButton>
+      )}
       {canRecord && nextVisit && <LinkButton variant="secondary" href={callHref} data-help="amc-log-call"><Wrench className="icon-sm" aria-hidden /> Log a call</LinkButton>}
       {canBill && nextPer && (
         <LinkButton variant="secondary" href={invoiceHrefFor(nextPer.index)} data-help="amc-create-invoice"><Receipt className="icon-sm" aria-hidden /> Create invoice</LinkButton>
@@ -221,7 +253,11 @@ export default async function ContractPage({ params, searchParams }: { params: P
         <>
           <MetaChip label="Customer">{row.customerName}</MetaChip>
           <MetaChip label="Period">{fmtDate(c.startDate)} to {fmtDate(c.endDate)}</MetaChip>
-          <MetaChip label="Engineer">{row.engineerName ?? "Unassigned"}</MetaChip>
+          {row.engineerName
+            ? <MetaChip label="Site engineer" href={canEdit ? `${base}/edit#engineer` : undefined}>{row.engineerName}</MetaChip>
+            : canEdit
+              ? <span data-help="amc-assign-engineer" className="inline-flex"><MetaChip label="Site engineer" href={`${base}/edit#engineer`}><span className="text-brand-700 dark:text-brand-300">Assign</span></MetaChip></span>
+              : <MetaChip label="Site engineer">Unassigned</MetaChip>}
           <MetaChip label="Visits">{done} of {planned} done</MetaChip>
           {acc.money && <MetaChip label="Value">{money(c.value)}</MetaChip>}
         </>
@@ -283,6 +319,30 @@ export default async function ContractPage({ params, searchParams }: { params: P
           <ResponsiveTable flush rows={visits} columns={visitCols} rowKey={({ v }) => v.id} caption="Visit schedule"
             rowClassName={({ v }) => v.status === "cancelled" && "opacity-60"} />
         </SectionCard></div>
+      )}
+
+      {tab === "extinguishers" && (
+        <>
+          <div data-help="amc-ext-register"><SectionCard title="Extinguisher list" icon={FireExtinguisher} count={extTotal}
+            description={extGroups.length ? extGroups.map((g) => `${g.site} ${g.items.length}`).join(" · ") : "The customer's fire extinguishers on this contract, by site."}
+            actions={
+              <div className="flex flex-wrap justify-end gap-2">
+                {acc.register && <LinkButton size="sm" href={`${base}/extinguishers/import`} data-help="amc-ext-import-open"><FileSpreadsheet className="icon-sm" aria-hidden /> Import extinguisher list</LinkButton>}
+                {acc.register && <LinkButton size="sm" variant="secondary" href={`${base}/extinguishers/new`} data-help="amc-ext-add"><Plus className="icon-sm" aria-hidden /> Add</LinkButton>}
+                {extTotal > 0 && <LinkButton size="sm" variant="secondary" href={`${base}/extinguishers/master`} data-help="amc-ext-master"><Printer className="icon-sm" aria-hidden /> Print master list</LinkButton>}
+                {extTotal > 0 && <LinkButton size="sm" variant="secondary" href={`${base}/extinguishers/print`} data-help="amc-ext-print-blank"><Printer className="icon-sm" aria-hidden /> Blank sheet</LinkButton>}
+              </div>
+            }
+            empty={extTotal === 0 && (acc.register ? "No extinguishers yet. Import the customer's list from Excel, or add them one by one." : "No extinguishers on this contract yet. The office imports the customer's list.")}>
+            <p className="text-sm text-ink-soft">On each visit, open the visit and tap Extinguisher checks to tick every unit. The monthly report prints one page per site.</p>
+          </SectionCard></div>
+          {extGroups.map((g) => (
+            <SectionCard key={g.site} title={g.site} count={g.items.length} flush
+              actions={acc.register && <LinkButton size="sm" variant="ghost" href={`${base}/extinguishers/new?site=${encodeURIComponent(g.site)}`}><Plus className="icon-sm" aria-hidden /> Add here</LinkButton>}>
+              <ResponsiveTable flush rows={g.items} columns={extCols} rowKey={(a) => a.id} caption={`Extinguishers at ${g.site}`} />
+            </SectionCard>
+          ))}
+        </>
       )}
 
       {tab === "calls" && (

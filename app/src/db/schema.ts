@@ -864,8 +864,30 @@ export const extinguisherAssets = pgTable("extinguisher_assets", {
   /** active | retired */
   status: varchar("status", { length: 20 }).default("active").notNull(),
   notes: text("notes"),
+  /** v7 AMC extinguisher register: the AMC contract this unit is serviced under (null = refill tracker only) */
+  contractId: integer("contract_id"),
+  /** v7: site or block within the contract, e.g. "Hanger 1", "Training", "Spares" (one printed sheet per site) */
+  site: varchar("site", { length: 120 }),
+  /** v7: capacity as written on the customer's list, e.g. "6 KG", "9 LTRS". extType keeps type and capacity together for refills */
+  capacity: varchar("capacity", { length: 40 }),
+  /** v7: order on the printed register within a site (the customer's Sl. No. order) */
+  sortOrder: integer("sort_order").default(0).notNull(),
   createdAt: ts(),
-}, (t) => [index("ext_due_idx").on(t.nextDueDate)]);
+}, (t) => [index("ext_due_idx").on(t.nextDueDate), index("ext_contract_idx").on(t.contractId, t.site)]);
+
+/**
+ * v7: monthly check of each extinguisher on an AMC visit (Fire Extinguishers Monthly Report).
+ * One row per visit per extinguisher. result: ok | missing | refill_due | damaged | other
+ */
+export const amcExtinguisherChecks = pgTable("amc_extinguisher_checks", {
+  id: serial("id").primaryKey(),
+  visitId: integer("visit_id").notNull(),
+  assetId: integer("asset_id").notNull(),
+  result: varchar("result", { length: 20 }).default("ok").notNull(),
+  remarks: varchar("remarks", { length: 300 }),
+  checkedBy: integer("checked_by"),
+  checkedAt: timestamp("checked_at", { withTimezone: true }).defaultNow().notNull(),
+}, (t) => [uniqueIndex("amc_ext_check_uq").on(t.visitId, t.assetId)]);
 
 export const refillServices = pgTable("refill_services", {
   id: serial("id").primaryKey(),

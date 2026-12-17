@@ -63,6 +63,30 @@ export const taProjectsServiceAdmin: HelpTranslations = {
       "title": "AMC visit report print",
       "intro": "Checklist results, findings, sign-off உடன் Print செய்யக்கூடிய visit report."
     },
+    "/amc/[id]/edit": {
+      "title": "Edit AMC contract",
+      "intro": "Save செய்த contract-இன் எந்த விவரத்தையும் மாற்றுங்கள். Customer மட்டும் அப்படியே இருக்கும்."
+    },
+    "/amc/[id]/extinguishers/import": {
+      "title": "Import extinguisher list",
+      "intro": "Customer-இன் fire extinguisher list-ஐ Excel அல்லது CSV-இல் இருந்து ஏற்றுங்கள். அவர்களின் சொந்த monthly report sheet-களும் அப்படியே வேலை செய்யும்."
+    },
+    "/amc/[id]/visits/[visitId]/extinguishers": {
+      "title": "Extinguisher checks",
+      "intro": "Monthly visit-இல் ஒவ்வொரு extinguisher-ஐயும் site வாரியாக உங்கள் Phone-இல் tick செய்யுங்கள்."
+    },
+    "/amc/[id]/visits/[visitId]/extinguishers/print": {
+      "title": "Fire extinguishers monthly report",
+      "intro": "Customer-இன் monthly report format: ஒவ்வொரு site-க்கும் ஒரு page, service தேதிகள், remarks உடன்."
+    },
+    "/amc/[id]/extinguishers/master": {
+      "title": "Fire extinguisher master list",
+      "intro": "நம்முடைய master list format: contract-இல் உள்ள ஒவ்வொரு extinguisher-உம் type, capacity, location, refill தேதிகளுடன்."
+    },
+    "/amc/[id]/hydrant-sheet": {
+      "title": "Check sheet for hydrant",
+      "intro": "ஒவ்வொரு வாரத்துக்கும் tick box, மூன்று signature box-களுடன் மாதாந்திர hydrant check sheet."
+    },
     "/service-calls": {
       "title": "Service calls",
       "intro": "Breakdown, complaint call-கள் எல்லாம் ஒரே board-இல். ஒவ்வொரு call-க்கும் Customer-இன் AMC-படி response deadline உண்டு, AMC இல்லையென்றால் 48 மணி நேரம்."
@@ -688,6 +712,94 @@ export const taProjectsServiceAdmin: HelpTranslations = {
         "“Print or save PDF” tap செய்யுங்கள்.",
         "“Save as PDF” தேர்ந்தெடுங்கள்.",
         "PDF-ஐ Customer-உடன் WhatsApp-இல் share செய்யுங்கள்."
+      ]
+    },
+    "amc-edit-contract": {
+      "title": "Contract-ஐ edit செய்யுங்கள் அல்லது Site Engineer-ஐ assign செய்யுங்கள்",
+      "summary": "Contract save ஆன பிறகும் site, scope, systems, தேதிகள், value, visits, Engineer-ஐ மாற்றலாம்.",
+      "steps": [
+        "Site Engineer மேலே தெரியும். யாரும் assign ஆகவில்லை என்றால் “Assign” tap செய்யுங்கள்.",
+        "எந்த விவரத்தையும் மாற்ற “Edit contract” tap செய்யுங்கள்.",
+        "Form-ஐ Save செய்யுங்கள். வரும் visit-கள் புதிய Engineer-க்கு மாறும்."
+      ]
+    },
+    "amc-ext-register": {
+      "title": "Contract-இல் உள்ள extinguisher-களைப் பாருங்கள்",
+      "summary": "Customer-இன் fire extinguisher-கள் site வாரியாக, refill, HP test தேதிகளுடன்.",
+      "steps": [
+        "“Extinguishers” tab-ஐ திறங்கள்.",
+        "ஒவ்வொரு site-உம் அதன் எண்ணிக்கையையும் கீழே முழு list-ஐயும் காட்டும்.",
+        "Customer-இன் Excel-ஐ ஏற்ற “Import extinguisher list” tap செய்யுங்கள்.",
+        "“Blank sheet” குழு கையால் tick செய்ய list-ஐ Print செய்யும்."
+      ]
+    },
+    "amc-edit-contract-form": {
+      "title": "தேதிகள், visits அல்லது Engineer-ஐ மாற்றுங்கள்",
+      "summary": "மாற்றங்களை Save செய்யுங்கள். தேதிகள் அல்லது ஆண்டுக்கான visits மாறினால் வரும் visit-களை மீண்டும் plan செய்யுங்கள்.",
+      "steps": [
+        "Site Engineer-ஐ தேர்ந்தெடுங்கள். வரும் visit-கள் அவருக்கு மாறும்.",
+        "தேவைப்பட்டால் ஆண்டுக்கான visits அல்லது தேதிகளை மாற்றுங்கள்.",
+        "வரும் visit-களை மீண்டும் plan செய்ய tick-ஐ வைத்திருங்கள். முடிந்த, தவறிய visit-கள் ஒருபோதும் மாறாது.",
+        "“Save contract” tap செய்யுங்கள்."
+      ]
+    },
+    "amc-ext-import": {
+      "title": "Customer-இன் extinguisher list-ஐ Import செய்யுங்கள்",
+      "summary": "Sheet-ஐ upload செய்து, columns, preview-ஐ சரிபார்த்து, Import செய்யுங்கள்.",
+      "steps": [
+        "Blank template-ஐ download செய்யுங்கள், அல்லது Customer-இன் சொந்த sheet-களைப் பயன்படுத்துங்கள்.",
+        "Excel அல்லது CSV file-ஐ தேர்ந்தெடுங்கள்.",
+        "கிடைத்த site-கள், rows-ஐ பார்க்க “Preview” tap செய்யுங்கள்.",
+        "தவறான column தேர்வானால் மாற்றி, மீண்டும் Preview செய்யுங்கள்.",
+        "“Import” tap செய்யுங்கள். அதே file-ஐ மீண்டும் ஏற்றினால் update ஆகும், இரண்டு முறை சேராது."
+      ],
+      "tips": [
+        "தேதிகள் 12-06-2026, 12.06.2026 அல்லது Excel தேதிகளாக இருக்கலாம். Sheet-இல் எதுவும் flag செய்யப்படாது, மறுக்கப்படாது."
+      ]
+    },
+    "amc-ext-checks": {
+      "title": "Visit-இல் ஒவ்வொரு extinguisher-ஐயும் check செய்யுங்கள்",
+      "summary": "சரியானவற்றை OK என mark செய்து, காணாமல் போன, refill தேவையான, சேதமான unit-களைக் குறித்து, Save செய்யுங்கள்.",
+      "steps": [
+        "Cylinder எண் அல்லது location மூலம் unit-ஐத் தேடுங்கள்.",
+        "இடத்தில் சரியாக உள்ள unit-க்கு “OK” tap செய்யுங்கள்.",
+        "பிரச்சனை இருந்தால் Missing, Refill due, Damaged அல்லது Other தேர்ந்தெடுங்கள்.",
+        "Report-க்கு ஒரு remark எழுதுங்கள்.",
+        "ஒரு site-இன் மீதியை முடிக்க “Mark all OK” tap செய்யுங்கள்.",
+        "முடிந்ததும் “Save and finish visit” tap செய்யுங்கள்."
+      ],
+      "tips": [
+        "“Save progress” visit-ஐ முடிக்காமல் உங்கள் tick-களை வைத்திருக்கும், பின்னர் தொடரலாம்."
+      ]
+    },
+    "amc-ext-print-report": {
+      "title": "Fire extinguishers monthly report-ஐ Print செய்யுங்கள்",
+      "summary": "நிரப்பிய report-ஐ, அல்லது கையால் tick செய்ய blank sheet-ஐ Print செய்யுங்கள்.",
+      "steps": [
+        "Remarks உள்ள report-க்கும் blank sheet-க்கும் இடையே மாறுங்கள்.",
+        "“Print or save PDF” tap செய்யுங்கள். ஒவ்வொரு site-உம் தனி page-இல் Print ஆகும்.",
+        "PDF-ஐ Customer-உடன் share செய்யுங்கள்."
+      ]
+    },
+    "amc-ext-master-list": {
+      "title": "Fire extinguisher master list-ஐ Print செய்யுங்கள்",
+      "summary": "ஒவ்வொரு site-க்கும் கடைசி, அடுத்த refill தேதிகளுடன் border உள்ள ஒரு page.",
+      "steps": [
+        "List-ஐ சரிபாருங்கள். ஒவ்வொரு site-உம் புதிய page-இல் தொடங்கும்.",
+        "“Print or save PDF” tap செய்யுங்கள்.",
+        "Customer-இடம் கொடுங்கள் அல்லது site file-இல் வைத்திருங்கள்."
+      ],
+      "tips": [
+        "இந்த layout-இல் உள்ள master list-ஐ Excel-இல் இருந்து மீண்டும் Import செய்யவும் முடியும்."
+      ]
+    },
+    "amc-hydrant-sheet": {
+      "title": "Hydrant check sheet-ஐ Print செய்யுங்கள்",
+      "summary": "ஒவ்வொரு வாரமும் tick செய்ய site-க்கு ஒரு blank மாதாந்திர sheet கொடுங்கள்.",
+      "steps": [
+        "“Print or save PDF” tap செய்யுங்கள்.",
+        "Site குழு ஒவ்வொரு வாரமும் ஒவ்வொரு check point-ஐயும் tick செய்யும்.",
+        "அடுத்த visit-இல் கையொப்பமிட்ட sheet-ஐ வாங்குங்கள்."
       ]
     },
     "sc-read-board": {

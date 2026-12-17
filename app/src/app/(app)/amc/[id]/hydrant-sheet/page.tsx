@@ -1,0 +1,26 @@
+import { notFound } from "next/navigation";
+import { eq } from "drizzle-orm";
+import { getDb } from "@/db";
+import { amcContracts, customers } from "@/db/schema";
+import { requireUser } from "@/lib/auth";
+import { SheetToolbar } from "../../_components/extinguisher-report";
+import { HydrantSheet } from "../../_components/hydrant-sheet";
+
+export const metadata = { title: "Check sheet for hydrant" };
+
+/** Blank monthly hydrant check sheet (weekly ticks) for a contract, printed for the site to fill in. */
+export default async function HydrantSheetPage({ params }: { params: Promise<{ id: string }> }) {
+  await requireUser("amc");
+  const cid = Number((await params).id);
+  if (!Number.isInteger(cid) || cid <= 0) notFound();
+  const db = await getDb();
+  const [row] = await db.select({ number: amcContracts.number, customerName: customers.name })
+    .from(amcContracts).innerJoin(customers, eq(customers.id, amcContracts.customerId)).where(eq(amcContracts.id, cid)).limit(1);
+  if (!row) notFound();
+  return (
+    <>
+      <SheetToolbar backHref={`/amc/${cid}`} backLabel={`Back to ${row.number}`} printHelp="amc-hydrant-print" />
+      <HydrantSheet customerName={row.customerName} />
+    </>
+  );
+}

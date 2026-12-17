@@ -22,6 +22,8 @@ const APPROVERS: Role[] = ["admin", "accounts"];
 const AMC_READERS: Role[] = ["admin", "sales", "engineer", "accounts", "operations"];
 const AMC_FIELD: Role[] = ["admin", "sales", "engineer"];
 const AMC_MANAGERS: Role[] = ["admin", "sales"];
+const AMC_OFFICE: Role[] = ["admin", "sales", "coordinator"];
+const AMC_ALL: Role[] = ["admin", "sales", "engineer", "accounts", "operations", "coordinator"];
 const REFILL_READERS: Role[] = ["admin", "sales", "engineer", "accounts", "operations"];
 const REFILL_WRITERS: Role[] = ["admin", "sales", "engineer"];
 const ADMIN: Role[] = ["admin"];
@@ -672,6 +674,33 @@ export const projectsServiceAdminScreens: HelpScreen[] = [
     intro: "One contract: its visit schedule, breakdown calls, billing and renewal.",
     topics: [
       {
+        id: "amc-edit-contract",
+        title: "Edit a contract or assign its site engineer",
+        summary: "Change the site, scope, systems, dates, value, visits or engineer after the contract is saved.",
+        roles: AMC_OFFICE,
+        captureAs: "sales",
+        capturePath: FIRST_CONTRACT,
+        steps: [
+          look("amc-assign-engineer", "The site engineer shows at the top. Tap Assign when nobody is assigned yet."),
+          click("amc-edit-contract", "Tap Edit contract to change any detail."),
+          look(null, "Save the form. Upcoming visits move to the new engineer."),
+        ],
+      },
+      {
+        id: "amc-ext-register",
+        title: "See the extinguishers on a contract",
+        summary: "The customer's fire extinguishers, by site, with refill and HP test dates.",
+        roles: AMC_ALL,
+        captureAs: "sales",
+        capturePath: `${FIRST_CONTRACT}?tab=extinguishers`,
+        steps: [
+          click("amc-tab-extinguishers", "Open the Extinguishers tab."),
+          look("amc-ext-register", "Each site shows its count and the full list below."),
+          click("amc-ext-import-open", "Tap Import extinguisher list to load the customer's Excel."),
+          look("amc-ext-print-blank", "Blank sheet prints the list for the team to tick by hand."),
+        ],
+      },
+      {
         id: "amc-record-next-visit",
         title: "Record the next visit",
         summary: "Open the next planned visit and fill in its checklist.",
@@ -816,6 +845,135 @@ export const projectsServiceAdminScreens: HelpScreen[] = [
           look("amc-visit-site", "Check the site address and customer phone."),
           click("amc-visit-take", "Tap Take this visit to put it under your name."),
           look(null, "Office staff pick the engineer from the list instead."),
+        ],
+      },
+    ],
+  },
+  {
+    route: "/amc/[id]/edit",
+    title: "Edit AMC contract",
+    intro: "Change any detail of a saved contract. The customer stays the same.",
+    topics: [
+      {
+        id: "amc-edit-contract-form",
+        title: "Change dates, visits or the engineer",
+        summary: "Save changes and plan the upcoming visits again if the dates or visits per year changed.",
+        roles: AMC_OFFICE,
+        captureAs: "sales",
+        capturePath: `${FIRST_CONTRACT}/edit`,
+        steps: [
+          click("amc-form-engineer", "Pick the site engineer. Upcoming visits move to them."),
+          type("amc-form-visits", "12", "Change visits per year or the dates if needed."),
+          look("amc-form-replan", "Keep the tick to plan the upcoming visits again. Done and missed visits never change."),
+          click("amc-form-save", "Tap Save contract."),
+        ],
+      },
+    ],
+  },
+  {
+    route: "/amc/[id]/extinguishers/import",
+    title: "Import extinguisher list",
+    intro: "Load the customer's list of fire extinguishers from Excel or CSV. Their own monthly report sheets work as they are.",
+    topics: [
+      {
+        id: "amc-ext-import",
+        title: "Import the customer's extinguisher list",
+        summary: "Upload the sheet, check the columns and the preview, then import.",
+        roles: AMC_OFFICE,
+        captureAs: "sales",
+        capturePath: `${FIRST_CONTRACT}/extinguishers/import`,
+        steps: [
+          click("amc-ext-template", "Download the blank template, or use the customer's own sheets."),
+          click("amc-ext-file", "Choose the Excel or CSV file."),
+          click("amc-ext-preview", "Tap Preview to see the sites and rows found."),
+          look("amc-ext-columns", "Change a column if the wrong one was picked, then preview again."),
+          click("amc-ext-import", "Tap Import. The same file again updates, it does not add twice."),
+        ],
+        tips: ["Dates can be 12-06-2026, 12.06.2026 or Excel dates. Nothing in the sheet is flagged or refused."],
+      },
+    ],
+  },
+  {
+    route: "/amc/[id]/visits/[visitId]/extinguishers",
+    title: "Extinguisher checks",
+    intro: "Tick every extinguisher on the monthly visit, site by site, on your phone.",
+    topics: [
+      {
+        id: "amc-ext-checks",
+        title: "Check every extinguisher on the visit",
+        summary: "Mark units OK, note missing, refill due or damaged ones, and save.",
+        roles: AMC_FIELD,
+        captureAs: "engineer",
+        capturePath: `${FIRST_DUE_VISIT}/extinguishers`,
+        steps: [
+          type("amc-ext-search", "H1/05", "Find a unit by its cylinder number or location."),
+          click("amc-ext-ok", "Tap OK for a unit that is in place and fine."),
+          click("amc-ext-issue", "Pick Missing, Refill due, Damaged or Other for a problem."),
+          type("amc-ext-remark", "Not at location", "Write a remark for the report."),
+          click("amc-ext-mark-all", "Tap Mark all OK to finish the rest of a site."),
+          click("amc-ext-finish", "Tap Save and finish visit when you are done."),
+        ],
+        tips: ["Save progress keeps your ticks without finishing the visit, so you can carry on later."],
+      },
+    ],
+  },
+  {
+    route: "/amc/[id]/visits/[visitId]/extinguishers/print",
+    title: "Fire extinguishers monthly report",
+    intro: "The customer's monthly report format: one page per site with service dates and remarks.",
+    topics: [
+      {
+        id: "amc-ext-print-report",
+        title: "Print the fire extinguishers monthly report",
+        summary: "Print the filled report, or a blank sheet to tick by hand.",
+        roles: AMC_ALL,
+        captureAs: "engineer",
+        capturePath: `${FIRST_DUE_VISIT}/extinguishers/print`,
+        steps: [
+          click("amc-ext-print-toggle", "Switch between the report with remarks and the blank sheet."),
+          click("amc-ext-print", "Tap Print or save PDF. Each site prints on its own page."),
+          look(null, "Share the PDF with the customer."),
+        ],
+      },
+    ],
+  },
+  {
+    route: "/amc/[id]/extinguishers/master",
+    title: "Fire extinguisher master list",
+    intro: "Our master list format: every extinguisher on the contract with type, capacity, location and refill dates.",
+    topics: [
+      {
+        id: "amc-ext-master-list",
+        title: "Print the fire extinguisher master list",
+        summary: "One bordered page per site with the last and next refill dates.",
+        roles: AMC_ALL,
+        captureAs: "sales",
+        capturePath: `${FIRST_CONTRACT}/extinguishers/master`,
+        steps: [
+          look(null, "Check the list. Each site starts on a new page."),
+          click("amc-ext-master-print", "Tap Print or save PDF."),
+          look(null, "Hand it to the customer or keep it in the site file."),
+        ],
+        tips: ["A master list in this layout can also be imported back from Excel."],
+      },
+    ],
+  },
+  {
+    route: "/amc/[id]/hydrant-sheet",
+    title: "Check sheet for hydrant",
+    intro: "The monthly hydrant check sheet with a tick box for each week and three signature boxes.",
+    topics: [
+      {
+        id: "amc-hydrant-sheet",
+        title: "Print the hydrant check sheet",
+        summary: "Give the site a blank monthly sheet to tick every week.",
+        roles: AMC_ALL,
+        captureAs: "engineer",
+        capturePath: `${FIRST_CONTRACT}/hydrant-sheet`,
+        steps: [
+          click("amc-hydrant-print", "Tap Print or save PDF."),
+          look(null, "The site's team ticks each check point every week."),
+          look(null, "Collect the signed sheet on your next visit."),
         ],
       },
     ],
