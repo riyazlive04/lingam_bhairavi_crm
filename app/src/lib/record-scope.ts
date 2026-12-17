@@ -4,7 +4,9 @@
  * coordinator, accounts and purchase keep the whole book (their module access is still checked by rbac).
  *
  * Ownership as stored today:
- * - quotation: quotations.prepared_by (set to the creator; revisions and duplicates go to whoever made them)
+ * - quotation: quotations.prepared_by (set to the creator; revisions and duplicates go to whoever made them), and
+ *   v9: quotations.salesperson_id (the salesperson picked on the quote). Either one makes it the salesperson's own;
+ *   a quote with neither (an engineer's BOQ) is open to every salesperson
  * - lead: leads.owner_id, or leads.created_by while the lead has no owner
  * - follow-up: through its quotation
  * Maintainer: Sirah Digital.
@@ -20,7 +22,9 @@ export const isOwnRecordsOnly = (role: Role | undefined) => role === "sales";
 
 /** Extra WHERE for quotation lists (undefined = no limit). Follow-up lists join quotations and use the same scope. */
 export function quoteScope(user: Who): SQL | undefined {
-  return isOwnRecordsOnly(user.role) ? or(eq(quotations.preparedBy, user.id), isNull(quotations.preparedBy)) : undefined; // v6: unassigned (engineer's BOQ) visible to all Sales
+  return isOwnRecordsOnly(user.role)
+    ? or(eq(quotations.preparedBy, user.id), eq(quotations.salespersonId, user.id), and(isNull(quotations.preparedBy), isNull(quotations.salespersonId))) // v6: unassigned (engineer's BOQ) visible to all Sales
+    : undefined;
 }
 
 /** Extra WHERE for lead lists (undefined = no limit). */
@@ -28,8 +32,13 @@ export function leadScope(user: Who): SQL | undefined {
   return isOwnRecordsOnly(user.role) ? or(eq(leads.ownerId, user.id), and(isNull(leads.ownerId), eq(leads.createdBy, user.id))) : undefined;
 }
 
-export function canSeeQuote(user: Who, q: { preparedBy: number | null }): boolean {
-  return !isOwnRecordsOnly(user.role) || q.preparedBy === user.id || q.preparedBy == null;
+/** The quotation fields that decide who owns it (select both whenever a quote is checked). */
+export type QuoteOwner = { preparedBy: number | null; salespersonId: number | null };
+
+export function canSeeQuote(user: Who, q: QuoteOwner): boolean {
+  if (!isOwnRecordsOnly(user.role)) return true;
+  if (q.preparedBy === user.id || q.salespersonId === user.id) return true;
+  return q.preparedBy == null && q.salespersonId == null;
 }
 
 export function canSeeLead(user: Who, l: { ownerId: number | null; createdBy: number | null }): boolean {

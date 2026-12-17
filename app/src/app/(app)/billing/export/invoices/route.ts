@@ -2,7 +2,8 @@ import ExcelJS from "exceljs";
 import { getActiveCompany } from "@/lib/active-company";
 import { and, asc, eq } from "drizzle-orm";
 import { getDb } from "@/db";
-import { customers, salesInvoices, salesOrders } from "@/db/schema";
+import { customers, salesInvoices, salesOrders, users } from "@/db/schema";
+import { canFilterBySalesperson } from "@/lib/salesperson";
 import { requireUser } from "@/lib/auth";
 import { audit } from "@/lib/audit";
 import { getCompany, outstandingOf } from "@/lib/billing";
@@ -20,6 +21,7 @@ export async function GET(req: Request) {
   const sp = Object.fromEntries(new URL(req.url).searchParams) as InvoiceSearch;
   const today = todayIST();
   const f = parseInvoiceFilters(sp, today);
+  if (!canFilterBySalesperson(user.role)) f.salesperson = user.id; // v9: Sales sees only their own
   const db = await getDb();
   const co = await getActiveCompany(user); // v7: active company
   const where = [...invoiceWhere(f, today), eq(salesInvoices.company, co)];
@@ -28,10 +30,12 @@ export async function GET(req: Request) {
       number: salesInvoices.number, docType: salesInvoices.docType, invoiceDate: salesInvoices.invoiceDate, dueDate: salesInvoices.dueDate,
       subtotal: salesInvoices.subtotal, taxAmount: salesInvoices.taxAmount, total: salesInvoices.total, paidAmount: salesInvoices.paidAmount,
       status: salesInvoices.status, customerName: customers.name, gstin: customers.gstin, orderNumber: salesOrders.number, poNumber: salesOrders.customerPoNumber,
+      salesperson: users.name,
     })
       .from(salesInvoices)
       .leftJoin(customers, eq(customers.id, salesInvoices.customerId))
       .leftJoin(salesOrders, eq(salesOrders.id, salesInvoices.orderId))
+      .leftJoin(users, eq(users.id, salesInvoices.salespersonId))
       .where(where.length ? and(...where) : undefined)
       .orderBy(asc(salesInvoices.invoiceDate), asc(salesInvoices.id)),
     getCompany(db, co),
@@ -49,6 +53,7 @@ export async function GET(req: Request) {
     { header: "GSTIN", key: "gstin", width: 18 },
     { header: "Order", key: "order", width: 18 },
     { header: "Customer PO", key: "po", width: 18 },
+    { header: "Salesperson", key: "sp", width: 20 },
     { header: "Taxable value", key: "subtotal", width: 16, style: { numFmt: INR } },
     { header: "GST", key: "tax", width: 14, style: { numFmt: INR } },
     { header: "Total", key: "total", width: 16, style: { numFmt: INR } },
@@ -67,7 +72,7 @@ export async function GET(req: Request) {
     const cancelled = r.status === "cancelled";
     const o = cancelled ? 0 : outstandingOf(r.total, r.paidAmount);
     ws.addRow({
-      number: r.number, date: fmtDate(r.invoiceDate), gstType: r.docType === "bill_of_supply" ? "Without GST" : "With GST", customer: r.customerName ?? "-", gstin: r.gstin ?? "", order: r.orderNumber ?? "", po: r.poNumber ?? "",
+      number: r.number, date: fmtDate(r.invoiceDate), gstType: r.docType === "bill_of_supply" ? "Without GST" : "With GST", customer: r.customerName ?? "-", gstin: r.gstin ?? "", order: r.orderNumber ?? "", po: r.poNumber ?? "", sp: r.salesperson ?? "",
       subtotal: cancelled ? 0 : r.subtotal, tax: cancelled ? 0 : r.taxAmount, total: cancelled ? 0 : r.total, paid: cancelled ? 0 : r.paidAmount, out: o,
       due: fmtDate(r.dueDate), status: STATUS_LABEL[r.status] ?? r.status,
     });
@@ -77,7 +82,7 @@ export async function GET(req: Request) {
   t.font = { bold: true };
 
   const period = f.from && f.to ? (f.from === f.to ? f.from : `${f.from}_to_${f.to}`) : f.from ? `from_${f.from}` : f.to ? `to_${f.to}` : today;
-  await audit(db, user.id, "export", "sales_invoices", null, { rows: rows.length, from: f.from ?? null, to: f.to ?? null });
+  await audit(db, user.id, "export", "sales_invoices", null, { rows: rows.length, from: f.from ?? null, to: f.to ?? null, salesperson: f.salesperson ?? null });
   const buf = await wb.xlsx.writeBuffer();
   return new Response(buf, {
     headers: {

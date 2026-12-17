@@ -6,6 +6,7 @@ import { FormFooter, FormSection } from "@/components/patterns";
 import { SubmitButton } from "@/components/submit-button";
 import { money } from "@/lib/format";
 import { createContract, updateContract } from "../actions";
+import { SalespersonSelect } from "@/components/salesperson-select";
 
 type Opt = { id: number; name: string };
 export type ProjectOpt = { id: number; name: string; code: string; customerId: number; siteAddress: string | null; systems: string[] };
@@ -15,6 +16,8 @@ export type ContractInitial = {
   id: number; customerId: number; projectId: number | null; siteAddress: string | null; systems: string[]; scope: string | null;
   startDate: string; endDate: string; value: number; billingFrequency: string; visitsPerYear: number; coverage: string;
   responseHours: number; engineerId: number | null; notes: string | null;
+  /** v9: salesperson (optional) */
+  salespersonId?: number | null;
   /** scheduled visits from today on, which "plan again" would replace */
   futureVisits: number;
 };
@@ -40,6 +43,9 @@ export function ContractForm(p: {
   initialProjectId?: number;
   /** edit an existing contract instead of creating one */
   initial?: ContractInitial;
+  /** v9: people for the optional Salesperson select, and the one picked for a new contract */
+  salespeople?: Opt[];
+  initialSalespersonId?: number | null;
 }) {
   const ed = p.initial;
   const initialProject = p.projects.find((x) => x.id === (ed ? ed.projectId : p.initialProjectId));
@@ -175,6 +181,7 @@ export function ContractForm(p: {
               {p.engineers.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
             </Select>
           </Field>
+          {p.salespeople && <SalespersonSelect options={p.salespeople} value={ed ? ed.salespersonId : p.initialSalespersonId} />}
           <Field label="Notes" className="sm:col-span-2"><Textarea name="notes" rows={2} maxLength={5000} defaultValue={ed?.notes ?? ""} /></Field>
           {ed && planChanged && (
             <label data-help="amc-form-replan" className="flex items-start gap-3 rounded-lg border border-line bg-muted px-3 py-2.5 text-sm text-ink sm:col-span-2">

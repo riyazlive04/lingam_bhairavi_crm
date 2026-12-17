@@ -172,12 +172,18 @@ export function applyCredits(
 }
 
 /** Optional filters for the outstanding reports: bill / credit date range and party name. */
-export type OutstandingFilter = { from?: string; to?: string; q?: string; company?: CompanyKey };
+export type OutstandingFilter = {
+  from?: string; to?: string; q?: string; company?: CompanyKey;
+  /** v9 receivables: only invoices (and their credit notes, and advances against orders) of this salesperson; "none" = not set */
+  salesperson?: number | "none";
+};
+/** v9: the salesperson filter as a WHERE on a salesperson id column. */
+const spCond = (col: typeof salesInvoices.salespersonId, v: number | "none" | undefined) => (v == null ? undefined : v === "none" ? sql`${col} is null` : eq(col, v));
 const inDateRange = (d: string, f?: OutstandingFilter) => !f || ((!f.from || d >= f.from) && (!f.to || d <= f.to));
 const nameMatches = (name: string, f?: OutstandingFilter) => !f?.q || name.toLowerCase().includes(f.q.trim().toLowerCase());
 
 /** Open (unpaid / part-paid) sales invoices with outstanding, oldest due first. */
-export async function openSalesInvoices(db: DbLike, opts: { customerId?: number; today?: string; from?: string; to?: string; company?: CompanyKey } = {}): Promise<OpenDoc[]> {
+export async function openSalesInvoices(db: DbLike, opts: { customerId?: number; today?: string; from?: string; to?: string; company?: CompanyKey; salesperson?: number | "none" } = {}): Promise<OpenDoc[]> {
   const today = opts.today ?? todayIST();
   const rows = await db
     .select({
@@ -194,6 +200,7 @@ export async function openSalesInvoices(db: DbLike, opts: { customerId?: number;
       opts.customerId ? eq(salesInvoices.customerId, opts.customerId) : undefined,
       opts.from ? gte(salesInvoices.invoiceDate, opts.from) : undefined,
       opts.to ? lte(salesInvoices.invoiceDate, opts.to) : undefined,
+      spCond(salesInvoices.salespersonId, opts.salesperson),
     ))
     .orderBy(asc(salesInvoices.dueDate), asc(salesInvoices.id));
   return rows
@@ -282,11 +289,12 @@ export function receiptNumber(p: { id: number; date: string; company?: string | 
  */
 export async function customerOutstanding(db: DbLike, today = todayIST(), filter?: OutstandingFilter): Promise<PartyOutstanding[]> {
   const [docs, allCns, allAdvs] = await Promise.all([
-    openSalesInvoices(db, { today, from: filter?.from, to: filter?.to, company: filter?.company }),
+    openSalesInvoices(db, { today, from: filter?.from, to: filter?.to, company: filter?.company, salesperson: filter?.salesperson }),
     openCreditNotes(db, { company: filter?.company }), customerAdvances(db, { openOnly: true, company: filter?.company }),
   ]);
-  const cns = allCns.filter((c) => inDateRange(c.date, filter));
-  const advs = allAdvs.filter((a) => inDateRange(a.date, filter));
+  const sp = await creditSalespeople(db, filter?.salesperson, allCns.map((c) => c.id), allAdvs.map((a) => a.orderId));
+  const cns = allCns.filter((c) => inDateRange(c.date, filter) && sp.creditNote(c.id));
+  const advs = allAdvs.filter((a) => inDateRange(a.date, filter) && sp.advance(a.orderId));
   const ids = [...new Set([...docs.map((d) => d.partyId), ...cns.map((c) => c.customerId), ...advs.map((a) => a.customerId)])];
   const info = ids.length
     ? await db.select({ id: customers.id, name: customers.name, email: customers.email, phone: customers.phone, autoReminders: customers.autoReminders })
@@ -297,6 +305,29 @@ export async function customerOutstanding(db: DbLike, today = todayIST(), filter
     ...cns.map((c) => ({ partyId: c.customerId, creditNotes: c.balance })),
     ...advs.map((a) => ({ partyId: a.customerId, advances: a.balance })),
   ], parties).filter((r) => nameMatches(r.name, filter));
+}
+
+/**
+ * v9: with a salesperson filter, which credit notes (by their invoice's salesperson, else their order's) and advances
+ * (by their order's salesperson; an advance with no order has none) belong to that salesperson.
+ */
+export async function creditSalespeople(db: DbLike, v: number | "none" | undefined, creditNoteIds: number[], advanceOrderIds: (number | null)[]) {
+  if (v == null) return { creditNote: () => true, advance: () => true };
+  const orderIds = [...new Set(advanceOrderIds.filter((x): x is number => x != null))];
+  const [cn, ord] = await Promise.all([
+    creditNoteIds.length
+      ? db.select({ id: salesReturns.id, sp: sql<number | null>`coalesce((select si.salesperson_id from sales_invoices si where si.id = ${salesReturns.salesInvoiceId}), (select so.salesperson_id from sales_orders so where so.id = ${salesReturns.orderId}))` })
+        .from(salesReturns).where(inArray(salesReturns.id, creditNoteIds))
+      : [],
+    orderIds.length ? db.select({ id: salesOrders.id, sp: salesOrders.salespersonId }).from(salesOrders).where(inArray(salesOrders.id, orderIds)) : [],
+  ]);
+  const cnSp = new Map(cn.map((r) => [r.id, r.sp == null ? null : Number(r.sp)]));
+  const ordSp = new Map(ord.map((r) => [r.id, r.sp]));
+  const is = (x: number | null | undefined) => (v === "none" ? x == null : x === v);
+  return {
+    creditNote: (id: number) => is(cnSp.get(id)),
+    advance: (orderId: number | null) => is(orderId != null ? ordSp.get(orderId) : null),
+  };
 }
 
 /** Per-vendor payables with ageing (by days past due), most overdue first. Includes unadjusted debit notes. */

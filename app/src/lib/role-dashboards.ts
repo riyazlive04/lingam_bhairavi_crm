@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, desc, eq, gte, inArray, like, lt, lte, notInArray, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNull, like, lt, lte, notInArray, sql, type SQL } from "drizzle-orm";
 import type { DB } from "@/db";
 import {
   alerts, customers, deliveries, expenses, leads, payments, projects, purchaseInvoices, quotations, salesInvoices, salesOrderLines, salesOrders, siteSurveys, siteVisits,
@@ -107,9 +107,13 @@ export async function accountsDashboard(db: DB, r: DashRange, today: string, sho
 export type SalesDashboard = Awaited<ReturnType<typeof salesDashboard>>;
 
 /** The salesperson's own leads and quotations (record scope); the whole book for the admin, operations and coordinator. */
-export async function salesDashboard(db: DB, user: Who, r: DashRange, today: string, show: { leads: boolean; quotes: boolean }) {
+export async function salesDashboard(db: DB, user: Who, r: DashRange, today: string, show: { leads: boolean; quotes: boolean }, salesperson?: number | "none" | null) {
   const f = tsFrom(r.from), t = tsTo(r.to);
-  const qs = quoteScope(user), ls = leadScope(user);
+  // v9: one salesperson (team view): quotations by their salesperson, leads by their owner
+  const sp = salesperson ?? null;
+  const qSp = sp == null ? undefined : sp === "none" ? isNull(quotations.salespersonId) : eq(quotations.salespersonId, sp);
+  const lSp = sp == null ? undefined : sp === "none" ? isNull(leads.ownerId) : eq(leads.ownerId, sp);
+  const qs = and(quoteScope(user), qSp), ls = and(leadScope(user), lSp);
   const openQ = inArray(quotations.status, ["sent", "negotiation"]);
   const none = Promise.resolve([] as never[]);
 

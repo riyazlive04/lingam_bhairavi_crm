@@ -924,6 +924,22 @@ export const sellDeliverScreens: HelpScreen[] = [
         ],
       },
       {
+        id: "orders-salesperson",
+        title: "Pick the salesperson",
+        summary: "Credit the order to a salesperson so reports can be filtered by salesperson. It is optional.",
+        roles: ["admin", "sales"],
+        captureAs: "sales",
+        capturePath: "/orders/new",
+        steps: [
+          { target: "salesperson-select", text: "Pick the salesperson. An order from a quotation starts with the quotation's salesperson.", action: { kind: "click" } },
+          { target: "order-create", text: "Click Create order. Proformas and invoices for this order take the same salesperson.", action: { kind: "look" } },
+        ],
+        tips: [
+          "Quotations, proformas, invoices, cash bills and AMC contracts have the same Salesperson field. Leave it as Not set if nobody sold it.",
+          "To change it later, open the order and click Change under Salesperson.",
+        ],
+      },
+      {
         id: "orders-new-manual",
         title: "Enter a customer PO by hand",
         summary: "For orders without a quotation, type the lines yourself.",

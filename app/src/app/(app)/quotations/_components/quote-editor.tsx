@@ -5,6 +5,7 @@
  * Desktop: a dense spreadsheet-style LineItemsTable with a sticky header. Phones: one card per line.
  * Both views edit the same state; the inputs have no `name`, only the hidden JSON payload is posted.
  */
+import { SalespersonSelect, type SalespersonChoice } from "@/components/salesperson-select";
 import { Fragment, useMemo, useState, useTransition } from "react";
 import { HardHat, Link2, Plus, RotateCcw, Search, Trash2 } from "lucide-react";
 import { Button, Field, Input, Select, Textarea, cx, inputClass } from "@/components/ui";
@@ -73,6 +74,8 @@ export type QuoteHeader = {
   lumpSumSections?: string[];
   /** v6: sections that are alternative options (not in the total), with the section each would replace */
   options?: { section: string; replacesSection: string }[];
+  /** v9: salesperson credited with the quotation (optional) */
+  salespersonId?: number | null;
 };
 
 let seq = 0;
@@ -86,7 +89,7 @@ const plural = (k: number, one: string, many: string) => (k === 1 ? one : many);
 
 export function QuoteEditor({
   action, header, initialLines, catalog, showCost, minMarginPct, back, canChangeMarkup, today, approvalMode = "below_margin", noApprovalBelow = 0, cancelHref, customerPrices = {},
-  templates = [],
+  templates = [], salespeople,
 }: {
   action: (f: FormData) => Promise<void>;
   header: QuoteHeader;
@@ -106,6 +109,8 @@ export function QuoteEditor({
   customerPrices?: Record<number, CustomerPrice>;
   /** templates that can be brought in while editing (sample templates and Master BOQ categories) */
   templates?: { id: number; name: string; group: string }[];
+  /** v9: people for the optional Salesperson select (not shown when left out) */
+  salespeople?: SalespersonChoice[];
 }) {
   const [lines, setLines] = useState<GridLine[]>(initialLines);
   const [tmplId, setTmplId] = useState<number | null>(header.templateId);
@@ -352,6 +357,7 @@ export function QuoteEditor({
               {Object.entries(SYSTEMS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
             </Select>
           </Field>
+          {salespeople && <SalespersonSelect options={salespeople} value={header.salespersonId} />}
           <Field label="BOQ template" hint={templates.length ? "Pick another template to bring its lines into this quotation" : undefined} className={templates.length ? "sm:col-span-2" : undefined}>
             {templates.length ? (
               <div className="space-y-2" data-help="quote-edit-template">

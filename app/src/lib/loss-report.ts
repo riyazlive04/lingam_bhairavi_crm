@@ -50,11 +50,11 @@ export function summariseLosses(rows: readonly Pick<LossRow, "category" | "date"
 }
 
 /** Lost quotations and leads closed in the range (all time when no range), newest first. */
-export async function lossReport(db: DB, range: { from: string; to: string } | null): Promise<{ rows: LossRow[]; summary: LossSummary }> {
+export async function lossReport(db: DB, range: { from: string; to: string } | null, opts: { salesperson?: number | "none" | null } = {}): Promise<{ rows: LossRow[]; summary: LossSummary }> {
   const [qs, ls, people] = await Promise.all([
     db.select({
       id: quotations.id, number: quotations.number, name: customers.name, closedAt: quotations.closedAt, createdAt: quotations.createdAt,
-      category: quotations.lostCategory, reason: quotations.lostReason, value: quotations.grandTotal, by: quotations.preparedBy,
+      category: quotations.lostCategory, reason: quotations.lostReason, value: quotations.grandTotal, by: quotations.preparedBy, sp: quotations.salespersonId,
     }).from(quotations).leftJoin(customers, eq(customers.id, quotations.customerId)).where(eq(quotations.status, "lost")),
     db.select({
       id: leads.id, number: leads.number, name: leads.name, company: leads.company, closedAt: leads.closedAt, createdAt: leads.createdAt,
@@ -68,14 +68,17 @@ export async function lossReport(db: DB, range: { from: string; to: string } | n
     ...qs.map((q) => ({
       kind: "quotation" as const, id: q.id, number: q.number, name: q.name ?? "", date: istDate(q.closedAt ?? q.createdAt),
       category: parseLostCategory(q.category) ?? "other", legacy: !parseLostCategory(q.category), reason: q.reason, value: Number(q.value) || 0,
-      salesperson: q.by != null ? who.get(q.by) ?? null : null,
+      // v9: the quotation's salesperson, else whoever prepared it
+      salesperson: (q.sp ?? q.by) != null ? who.get((q.sp ?? q.by)!) ?? null : null, spId: q.sp ?? q.by,
     })),
     ...ls.filter((l) => !(l.quotationId != null && lostQuoteIds.has(l.quotationId))).map((l) => ({
       kind: "lead" as const, id: l.id, number: l.number, name: l.company ? `${l.name}, ${l.company}` : l.name, date: istDate(l.closedAt ?? l.createdAt),
       category: parseLostCategory(l.category) ?? "other", legacy: !parseLostCategory(l.category), reason: l.reason, value: Number(l.value) || 0,
-      salesperson: l.by != null ? who.get(l.by) ?? null : null,
+      salesperson: l.by != null ? who.get(l.by) ?? null : null, spId: l.by,
     })),
   ].filter((r) => !range || (r.date >= range.from && r.date <= range.to))
+    .filter((r) => opts.salesperson == null || (opts.salesperson === "none" ? r.spId == null : r.spId === opts.salesperson))
+    .map(({ spId, ...r }) => { void spId; return r; })
     .sort((a, b) => b.date.localeCompare(a.date) || b.value - a.value);
   return { rows, summary: summariseLosses(rows) };
 }

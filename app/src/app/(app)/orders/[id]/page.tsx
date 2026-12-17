@@ -5,7 +5,7 @@ import { Ban, FileText, FileSpreadsheet, GraduationCap, Lock, Receipt, RotateCcw
 import { getDb } from "@/db";
 import { customers, deliveries, deliveryLines, items, projects, proformaInvoices, quotations, salesInvoices, salesOrderLines, salesOrders } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
-import { canRead, canReadArea, canSeeSellingValues, canSeeVendorRates, canWrite, canWriteArea } from "@/lib/rbac";
+import { canCreateOrders, canRead, canReadArea, canSeeSellingValues, canSeeVendorRates, canWrite, canWriteArea } from "@/lib/rbac";
 import { PROFORMA_STATUS_LABEL, type ProformaStatus } from "@/lib/proforma";
 import { fmtDate, money as fmtMoney, money0, qty, todayIST } from "@/lib/format";
 import { LINE_STATUS_LABEL, MANUAL_LINE_STATUSES, OPEN_ORDER_STATUSES, netDeliveredQty, pendingQtyOf } from "@/lib/orders";
@@ -17,7 +17,9 @@ import {
   type Column, type TabItem,
 } from "@/components/patterns";
 import { SubmitButton } from "@/components/submit-button";
-import { changeOrderStatus, recordDelivery, updateOrderLine } from "../actions";
+import { changeOrderStatus, recordDelivery, setOrderSalesperson, updateOrderLine } from "../actions";
+import { SalespersonInline } from "@/components/salesperson-select";
+import { salespersonNames, salespersonOptions } from "@/lib/salesperson-server";
 import { approveEarlyInvoice, rejectEarlyInvoice } from "../../billing/actions";
 import { invoiceReadiness } from "@/lib/invoice-readiness";
 import { pendingEarlyInvoiceRequest } from "@/lib/invoice-readiness-server";
@@ -87,6 +89,10 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
     .where(eq(salesOrders.id, orderId));
   if (!order) notFound();
   const o = order.o;
+  // v9: salesperson credited with the order (Sales or the Owner can change it)
+  const spWrite = canWrite(user, "orders") && canCreateOrders(user.role);
+  const [spNames, spOptions] = await Promise.all([salespersonNames(db, [o.salespersonId]), spWrite ? salespersonOptions(db, o.salespersonId) : Promise.resolve([])]);
+  const spName = o.salespersonId ? spNames.get(o.salespersonId) ?? null : null;
 
   const lineRows = await db.select({ l: salesOrderLines, itemCode: items.code }).from(salesOrderLines)
     .leftJoin(items, eq(items.id, salesOrderLines.itemId))
@@ -329,6 +335,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
           <MetaChip label="Customer">{order.customerName ?? "-"}</MetaChip>
           {o.customerPoNumber && <MetaChip label="PO">{o.customerPoNumber}</MetaChip>}
           {order.projectName && <MetaChip label="Project">{order.projectName}</MetaChip>}
+          {spName && <MetaChip label="Salesperson">{spName}</MetaChip>}
           <MetaChip label="Expected">{fmtDate(o.expectedDelivery)}</MetaChip>
           {money && <MetaChip label="Value">{money0(o.total)}</MetaChip>}
         </>
@@ -405,6 +412,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
               { label: "Customer", value: order.customerName },
               { label: "Customer PO", value: o.customerPoNumber ? `${o.customerPoNumber}${o.customerPoDate ? ` dated ${fmtDate(o.customerPoDate)}` : ""}` : null },
               { label: "Order date", value: fmtDate(o.orderDate) },
+              { label: "Salesperson", value: <SalespersonInline name={spName} options={spOptions} value={o.salespersonId} action={spWrite ? setOrderSalesperson : undefined} hidden={{ orderId: o.id }} /> },
               { label: "Expected delivery", value: fmtDate(o.expectedDelivery) },
               { label: "Project", value: order.projectName ? `${order.projectCode} · ${order.projectName}` : null },
               { label: "Quotation", value: order.quotationNumber && o.quotationId ? (canRead(user, "quotations") ? <Link className="text-brand-700 hover:underline dark:text-brand-300" href={`/quotations/${o.quotationId}`}>{order.quotationNumber}</Link> : order.quotationNumber) : null },

@@ -21,7 +21,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   const qid = Number(id), fid = Number(fileId);
   if (!Number.isInteger(qid) || qid <= 0 || !Number.isInteger(fid) || fid <= 0) return notFound();
   const db = await getDb();
-  const [q] = await db.select({ preparedBy: quotations.preparedBy }).from(quotations).where(eq(quotations.id, qid));
+  const [q] = await db.select({ preparedBy: quotations.preparedBy, salespersonId: quotations.salespersonId }).from(quotations).where(eq(quotations.id, qid));
   if (!q || !canSeeQuote(user, q)) return notFound();
   const f = await readQuoteFile(db, qid, fid);
   return f ? fileResponse(f) : notFound();

@@ -91,7 +91,12 @@ describe("migration 0008_v5_pricing_controls", () => {
     const m = MIGRATIONS.find((x) => x.name === "0025_v8_invoice_line_refill_date.sql")!;
     expect(m.sql).toMatch(/ADD COLUMN "next_refill_date"/);
     expect(m.sql).not.toMatch(/\bDROP\b|\bRENAME\b|ALTER COLUMN/i);
-    expect(MIGRATIONS[MIGRATIONS.length - 1].name).toBe("0025_v8_invoice_line_refill_date.sql");
+  });
+  it("0026_v9_salesperson only adds columns and indexes and is the last migration", () => {
+    const m = MIGRATIONS.find((x) => x.name === "0026_v9_salesperson.sql")!;
+    expect(m.sql).toMatch(/ADD COLUMN IF NOT EXISTS "salesperson_id"/);
+    expect(m.sql).not.toMatch(/\bDROP\b|\bRENAME\b|ALTER COLUMN|\bUPDATE\b|\bDELETE\b/i);
+    expect(MIGRATIONS[MIGRATIONS.length - 1].name).toBe("0026_v9_salesperson.sql");
   });
 });
 

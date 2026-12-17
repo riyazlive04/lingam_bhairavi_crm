@@ -10,6 +10,7 @@ import { Flash } from "@/components/ui";
 import { FormPage } from "@/components/patterns";
 import { ContractForm, type ProjectOpt } from "../_components/contract-form";
 import { amcAccess } from "../_lib/access";
+import { lastSalespersonOfCustomer, salespersonOptions } from "@/lib/salesperson-server";
 
 export const metadata = { title: "New AMC contract" };
 
@@ -29,6 +30,10 @@ export default async function NewContractPage({ searchParams }: { searchParams: 
       .orderBy(asc(projects.name)),
     db.select({ id: users.id, name: users.name }).from(users).where(and(eq(users.role, "engineer"), eq(users.active, true))).orderBy(asc(users.name)),
   ]);
+  // v9: a salesperson making it is the salesperson; else the customer's last one
+  const presetCustomer = Number(sp.customerId) || 0;
+  const defaultSalesperson = user.role === "sales" ? user.id : presetCustomer ? await lastSalespersonOfCustomer(db, presetCustomer) : null;
+  const salespeople = await salespersonOptions(db, defaultSalesperson);
   const projectOpts: ProjectOpt[] = projectRows.map((r) => {
     const s = toAmcSystem(r.system);
     return { id: r.id, name: r.name, code: r.code, customerId: r.customerId, siteAddress: r.siteAddress, systems: s ? [s] : [] };
@@ -53,6 +58,8 @@ export default async function NewContractPage({ searchParams }: { searchParams: 
         defaultEnd={defaultEndDate(today)}
         initialCustomerId={Number(sp.customerId) || undefined}
         initialProjectId={Number(sp.projectId) || undefined}
+        salespeople={salespeople}
+        initialSalespersonId={defaultSalesperson}
       />
     </FormPage>
   );

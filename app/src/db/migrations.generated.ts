@@ -99,5 +99,9 @@ export const MIGRATIONS: { name: string; sql: string }[] = [
   {
     "name": "0025_v8_invoice_line_refill_date.sql",
     "sql": "ALTER TABLE \"sales_invoice_lines\" ADD COLUMN \"next_refill_date\" date;"
+  },
+  {
+    "name": "0026_v9_salesperson.sql",
+    "sql": "ALTER TABLE \"quotations\" ADD COLUMN IF NOT EXISTS \"salesperson_id\" integer;--> statement-breakpoint\nALTER TABLE \"sales_orders\" ADD COLUMN IF NOT EXISTS \"salesperson_id\" integer;--> statement-breakpoint\nALTER TABLE \"sales_invoices\" ADD COLUMN IF NOT EXISTS \"salesperson_id\" integer;--> statement-breakpoint\nALTER TABLE \"proforma_invoices\" ADD COLUMN IF NOT EXISTS \"salesperson_id\" integer;--> statement-breakpoint\nALTER TABLE \"amc_contracts\" ADD COLUMN IF NOT EXISTS \"salesperson_id\" integer;--> statement-breakpoint\nCREATE INDEX IF NOT EXISTS \"quotations_salesperson_idx\" ON \"quotations\" USING btree (\"salesperson_id\");--> statement-breakpoint\nCREATE INDEX IF NOT EXISTS \"so_salesperson_idx\" ON \"sales_orders\" USING btree (\"salesperson_id\");--> statement-breakpoint\nCREATE INDEX IF NOT EXISTS \"si_salesperson_idx\" ON \"sales_invoices\" USING btree (\"salesperson_id\");--> statement-breakpoint\nCREATE INDEX IF NOT EXISTS \"pi_salesperson_idx\" ON \"proforma_invoices\" USING btree (\"salesperson_id\");--> statement-breakpoint\nCREATE INDEX IF NOT EXISTS \"amc_salesperson_idx\" ON \"amc_contracts\" USING btree (\"salesperson_id\");\n"
   }
 ];

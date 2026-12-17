@@ -49,7 +49,7 @@ export async function logFollowUp(form: FormData) {
     if (p.nextDate && p.nextDate < p.date) throw new Error("Next follow-up date must be after the follow-up date");
     if (!p.notes && !p.outcome) throw new Error("Add an outcome or a note about the follow-up");
     const db = await getDb();
-    const [q] = await db.select({ id: quotations.id, number: quotations.number, status: quotations.status, preparedBy: quotations.preparedBy }).from(quotations).where(eq(quotations.id, p.quotationId));
+    const [q] = await db.select({ id: quotations.id, number: quotations.number, status: quotations.status, preparedBy: quotations.preparedBy, salespersonId: quotations.salespersonId }).from(quotations).where(eq(quotations.id, p.quotationId));
     if (!q || !canSeeQuote(user, q)) throw new Error("Quotation not found"); // v5: sales follows up only its own quotations
     if (q.status === "draft") throw new Error("Mark the quotation as sent before logging follow-ups");
     const open = q.status === "sent" || q.status === "negotiation";

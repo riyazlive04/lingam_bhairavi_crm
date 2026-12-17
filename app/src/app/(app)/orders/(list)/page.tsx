@@ -3,7 +3,10 @@ import { getActiveCompany } from "@/lib/active-company";
 import { and, asc, desc, eq, ilike, inArray, or, type SQL } from "drizzle-orm";
 import { Plus } from "lucide-react";
 import { getDb } from "@/db";
-import { customers, projects, salesOrders } from "@/db/schema";
+import { customers, projects, salesOrders, users } from "@/db/schema";
+import { readSp, spConds, spParam } from "@/lib/salesperson";
+import { salespersonFilterOptions } from "@/lib/salesperson-server";
+import { SalespersonFilter } from "@/components/salesperson-select";
 import { requireUser } from "@/lib/auth";
 import { canCreateOrders, canReadArea, canSeeSellingValues, canWrite } from "@/lib/rbac";
 import { readyToInvoiceOrderIds } from "@/lib/invoice-readiness-server";
@@ -18,7 +21,7 @@ import {
 
 export const metadata = { title: "Orders & delivery" };
 
-type SP = { q?: string; status?: string; customer?: string; project?: string; pending?: string; ready?: string; tab?: string; ok?: string; err?: string };
+type SP = { q?: string; sp?: string; status?: string; customer?: string; project?: string; pending?: string; ready?: string; tab?: string; ok?: string; err?: string };
 
 function OverdueChip({ l, today }: { l: PendingLine; today: string }) {
   if (l.daysOverdue == null) return <span className="text-ink-faint">No date</span>;
@@ -36,11 +39,13 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
   const status = (ORDER_STATUSES as readonly string[]).includes(sp.status ?? "") ? sp.status : undefined;
   const q = sp.q?.trim();
   const company = await getActiveCompany(user); // v7: active company
+  const spF = readSp(user, sp.sp); // v9: salesperson filter
 
   // Filter dropdown data does not depend on anything else: start it now, await it later.
   const listsP = Promise.all([
     db.select({ id: customers.id, name: customers.name }).from(customers).orderBy(asc(customers.name)),
     db.select({ id: projects.id, name: projects.name, code: projects.code }).from(projects).where(eq(projects.company, company)).orderBy(desc(projects.id)).limit(300),
+    salespersonFilterOptions(db),
   ]);
   const pending = await pendingDeliveryLines(db, { customerId, projectId, today, company });
   const overdueCount = pending.filter((l) => (l.daysOverdue ?? 0) > 0).length;
@@ -54,6 +59,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
   if (status) where.push(eq(salesOrders.status, status));
   if (customerId) where.push(eq(salesOrders.customerId, customerId));
   if (projectId) where.push(eq(salesOrders.projectId, projectId));
+  where.push(...spConds(salesOrders.salespersonId, spF));
   if (q) {
     const like = `%${q}%`;
     const c = or(ilike(salesOrders.number, like), ilike(salesOrders.customerPoNumber, like), ilike(customers.name, like));
@@ -66,17 +72,18 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
     .select({
       id: salesOrders.id, number: salesOrders.number, customerPoNumber: salesOrders.customerPoNumber, customerPoDate: salesOrders.customerPoDate,
       status: salesOrders.status, orderDate: salesOrders.orderDate, expectedDelivery: salesOrders.expectedDelivery, total: salesOrders.total,
-      customerName: customers.name, projectName: projects.name,
+      customerName: customers.name, projectName: projects.name, salesperson: users.name,
     })
     .from(salesOrders)
     .leftJoin(customers, eq(customers.id, salesOrders.customerId))
+    .leftJoin(users, eq(users.id, salesOrders.salespersonId))
     .leftJoin(projects, eq(projects.id, salesOrders.projectId))
     .where(where.length ? and(...where) : undefined)
     .orderBy(desc(salesOrders.orderDate), desc(salesOrders.id))
     .limit(200);
   const progress = await orderProgress(db, orders.map((o) => o.id), today);
 
-  const [custList, projList] = await listsP;
+  const [custList, projList, spList] = await listsP;
   const write = canWrite(user, "orders") && canCreateOrders(user.role); // only used for "New order" here
   const money = canSeeSellingValues(user.role); // store and engineer see quantities, never order values
 
@@ -87,7 +94,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
     const s = p.toString();
     return s ? `/orders?${s}` : "/orders";
   };
-  const orderFilters = [q, status, customerId, projectId, sp.pending === "1" ? "1" : undefined, sp.ready === "1" ? "1" : undefined].filter(Boolean).length;
+  const orderFilters = [q, status, customerId, projectId, spParam(spF), sp.pending === "1" ? "1" : undefined, sp.ready === "1" ? "1" : undefined].filter(Boolean).length;
   const lineFilters = [customerId, projectId].filter(Boolean).length;
 
   type Order = (typeof orders)[number];
@@ -111,6 +118,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
     { key: "po", header: "Customer PO", nowrap: true,
       cell: (o) => <>{o.customerPoNumber || "-"}{o.customerPoDate && <div className="text-caption text-ink-soft">{fmtDate(o.customerPoDate)}</div>}</> },
     { key: "expected", header: "Expected", nowrap: true, priority: 3, cell: (o) => fmtDate(o.expectedDelivery) },
+    { key: "sp", header: "Salesperson", nowrap: true, priority: 3, className: "text-ink-soft", cell: (o) => o.salesperson ?? "-" },
     { key: "delivery", header: "Delivery",
       cell: (o) => {
         const p = progress.get(o.id) ?? { totalLines: 0, deliveredLines: 0, pendingLines: 0, overdueLines: 0 };
@@ -193,6 +201,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
               </Select>
               {custSelect}
               {projSelect}
+              <SalespersonFilter options={spList} value={spParam(spF)} />
               <Select name="pending" defaultValue={sp.pending === "1" ? "1" : ""} aria-label="Delivery">
                 <option value="">Any delivery state</option>
                 <option value="1">Has pending lines</option>

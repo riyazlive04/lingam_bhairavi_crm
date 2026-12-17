@@ -32,11 +32,13 @@ import { creditedQtyByOrderLine } from "@/lib/returns";
 import { findTallySalesDuplicates, tallyDuplicateConfirmed, tallyDuplicateMessage } from "@/lib/tally-duplicates";
 import type { Tx } from "@/lib/orders";
 import { applyInvoiceRefills, auditInvoiceRefills, refillSafely, undoInvoiceRefills } from "@/lib/refill-invoice";
+import { SalespersonError, formSalesperson, salespersonFromOrder } from "@/lib/salesperson-server";
+import { diffFields } from "@/lib/audit-diff";
 
 class UserError extends Error {}
 function errMsg(e: unknown): string {
   if (e instanceof z.ZodError) return e.issues[0]?.message ?? "Invalid input";
-  if (e instanceof UserError || e instanceof BillingError || e instanceof InvoiceEditError) return e.message;
+  if (e instanceof UserError || e instanceof BillingError || e instanceof InvoiceEditError || e instanceof SalespersonError) return e.message;
   console.error(e);
   return "Something went wrong. Please try again.";
 }
@@ -105,6 +107,11 @@ export async function createInvoice(form: FormData) {
     // v7: the invoice goes into the company of what it bills (order, project, AMC, service call), else the session's company
     const active = await getActiveCompany(user);
     const st: { early: { delivered: number; ordered: number; approvedBy: number | null } | null } = { early: null };
+    // v9: the salesperson picked on the form, else the order's (else the AMC contract's)
+    const salespersonId = await formSalesperson(db, form, {
+      fallback: async () => (await salespersonFromOrder(db, h.orderId))
+        ?? (h.amcId ? (await db.select({ sp: amcContracts.salespersonId }).from(amcContracts).where(eq(amcContracts.id, h.amcId)))[0]?.sp ?? null : null),
+    });
     const res = await db.transaction(async (tx) => {
       let projectId = h.projectId ?? null;
       let parent: { company: string } | null = null;
@@ -184,7 +191,7 @@ export async function createInvoice(form: FormData) {
       const [inv] = await tx.insert(salesInvoices).values({
         company, number, customerId: h.customerId, orderId: h.orderId ?? null, projectId, invoiceDate: h.invoiceDate, dueDate,
         subtotal, taxAmount, total, paidAmount: 0, status: "issued", notes: h.notes, createdBy: user.id, docType: h.docType,
-        amcContractId: h.amcId ?? null, amcPeriodIndex: h.amcId ? h.amcPeriod ?? null : null,
+        amcContractId: h.amcId ?? null, amcPeriodIndex: h.amcId ? h.amcPeriod ?? null : null, salespersonId,
       }).returning({ id: salesInvoices.id });
       await tx.insert(salesInvoiceLines).values(priced.map((l) => ({
         invoiceId: inv.id, orderLineId: l.orderLineId, itemId: l.itemId, description: l.description, qty: l.qty, rate: l.rate, gstRate: l.gstRate, amount: l.amount,
@@ -210,7 +217,7 @@ export async function createInvoice(form: FormData) {
       const refill = await refillSafely(tx, (sp) => applyInvoiceRefills(sp, inv.id, user.id));
       return { id: inv.id, number, total, refill, tallyDuplicateConfirmed: tallyDups.length ? tallyDups.map((d) => d.id) : undefined };
     });
-    await audit(db, user.id, "create", "sales_invoice", res.id, { number: res.number, docType: h.docType, total: res.total, orderId: h.orderId, lines: lines.length, amcId: h.amcId, amcPeriod: h.amcPeriod, serviceCallId: h.serviceCallId, tallyDuplicateConfirmed: res.tallyDuplicateConfirmed, ...(st.early ? { earlyInvoice: st.early } : {}) });
+    await audit(db, user.id, "create", "sales_invoice", res.id, { number: res.number, docType: h.docType, total: res.total, orderId: h.orderId, salespersonId, lines: lines.length, amcId: h.amcId, amcPeriod: h.amcPeriod, serviceCallId: h.serviceCallId, tallyDuplicateConfirmed: res.tallyDuplicateConfirmed, ...(st.early ? { earlyInvoice: st.early } : {}) });
     await auditInvoiceRefills(db, user.id, res.id, res.refill);
     if (res.refill?.changes.length) revalidatePath("/refills");
     if (h.serviceCallId) revalidatePath(`/service-calls/${h.serviceCallId}`);
@@ -497,8 +504,14 @@ export async function saveInvoiceEdit(form: FormData) {
     if (blocker) throw new UserError(blocker);
     const after = { ...proposal, total: priceInvoice(lines, before.docType === "bill_of_supply").total };
     const changes = summariseInvoiceEdit(before, after);
-    if (!changes.length) throw new UserError("Nothing was changed");
-    if (user.role === "admin") {
+    // v9: the salesperson is not a GST or money field, so it is saved straight away (audited), without the owner
+    const spSaved = await saveInvoiceSalesperson(db, user.id, h.invoiceId, form);
+    if (!changes.length && spSaved) {
+      revalidatePath(`/billing/invoices/${h.invoiceId}`);
+      revalidatePath("/billing/invoices");
+      target = withMsg(`/billing/invoices/${h.invoiceId}`, "ok", "Salesperson saved");
+    } else if (!changes.length) throw new UserError("Nothing was changed");
+    else if (user.role === "admin") {
       const res = await db.transaction((tx) => applyInvoiceEdit(tx as Tx, h.invoiceId, proposal, user.id));
       await audit(db, user.id, "update", "sales_invoice", h.invoiceId, { number: res.number, edited: true, reason: h.reason || null, changes, before, after: proposal });
       await auditInvoiceRefills(db, user.id, h.invoiceId, res.refill?.applied ?? null, res.refill?.undo);
@@ -824,6 +837,38 @@ export async function applyAdvance(form: FormData) {
     target = withMsg(`/billing/invoices/${d.invoiceId}`, "ok", `Advance applied${res.status === "paid" ? ". The invoice is now fully paid" : ""}`);
   } catch (e) {
     target = withMsg(invoiceId ? `/billing/invoices/${invoiceId}` : "/billing/advances", "err", errMsg(e));
+  }
+  redirect(target);
+}
+
+// ---------------------------------------------------------------- v9 salesperson
+/** Saves the salesperson from the form when it changed (audited). True when something was saved. */
+async function saveInvoiceSalesperson(db: DB, userId: number, invoiceId: number, form: FormData): Promise<boolean> {
+  if (!form.has("salespersonId")) return false;
+  const [inv] = await db.select({ salespersonId: salesInvoices.salespersonId }).from(salesInvoices).where(eq(salesInvoices.id, invoiceId));
+  if (!inv) throw new UserError("Invoice not found");
+  const salespersonId = await formSalesperson(db, form, { current: inv.salespersonId });
+  const changes = diffFields(inv, { salespersonId }, ["salespersonId"]);
+  if (!Object.keys(changes).length) return false;
+  await db.update(salesInvoices).set({ salespersonId }).where(eq(salesInvoices.id, invoiceId));
+  await audit(db, userId, "update", "sales_invoice", invoiceId, { salespersonId }, changes);
+  return true;
+}
+
+/** Changes the salesperson on any invoice or bill (also paid ones and bills pulled from Tally). */
+export async function setInvoiceSalesperson(form: FormData) {
+  const user = await requireWrite("billing", "invoices");
+  const invoiceId = Number(form.get("invoiceId"));
+  let target: string;
+  try {
+    if (!Number.isInteger(invoiceId) || invoiceId <= 0) throw new UserError("Invoice not found");
+    const db = await getDb();
+    await saveInvoiceSalesperson(db, user.id, invoiceId, form);
+    revalidatePath(`/billing/invoices/${invoiceId}`);
+    revalidatePath("/billing/invoices");
+    target = withMsg(`/billing/invoices/${invoiceId}`, "ok", "Salesperson saved");
+  } catch (e) {
+    target = withMsg(Number.isInteger(invoiceId) && invoiceId > 0 ? `/billing/invoices/${invoiceId}` : "/billing/invoices", "err", errMsg(e));
   }
   redirect(target);
 }

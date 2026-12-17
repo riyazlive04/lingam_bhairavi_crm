@@ -11,7 +11,7 @@ export const BOQ_READY_ROLES = ["sales", "operations"] as const;
 const key = (quotationId: number, role: string) => `boq-ready:${quotationId}:${role}`;
 
 export async function notifyBoqReady(db: DB, quotationId: number, engineer: string) {
-  const [q] = await db.select({ number: quotations.number, projectName: quotations.projectName, preparedBy: quotations.preparedBy, customer: customers.name })
+  const [q] = await db.select({ number: quotations.number, projectName: quotations.projectName, preparedBy: quotations.preparedBy, salespersonId: quotations.salespersonId, customer: customers.name })
     .from(quotations).leftJoin(customers, eq(customers.id, quotations.customerId)).where(eq(quotations.id, quotationId));
   if (!q) return;
   const where = [q.customer, q.projectName].filter(Boolean).join(" · ");
@@ -20,7 +20,7 @@ export async function notifyBoqReady(db: DB, quotationId: number, engineer: stri
       severity: "warning", title: `BOQ ${q.number} ready to price`.slice(0, 200),
       message: `${where ? `${where}. ` : ""}Saved by ${engineer} (site engineer). Price the lines and send the quotation.`,
       link: `/quotations/${quotationId}`, entityType: "quotation", entityId: quotationId,
-      assignedRole: role, assignedUserId: role === "sales" ? q.preparedBy : null,
+      assignedRole: role, assignedUserId: role === "sales" ? (q.salespersonId ?? q.preparedBy) : null,
     };
     await db.insert(alerts).values({ agent: BOQ_READY_AGENT, dedupeKey: key(quotationId, role), status: "open", ...content })
       .onConflictDoUpdate({ target: alerts.dedupeKey, set: { ...content, status: "open", snoozedUntil: null, resolvedAt: null } });

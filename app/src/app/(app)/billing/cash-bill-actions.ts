@@ -21,11 +21,12 @@ import { findTallySalesDuplicates, tallyDuplicateConfirmed, tallyDuplicateMessag
 import { normalizeUom } from "@/lib/units";
 import type { Tx } from "@/lib/orders";
 import { applyInvoiceRefills, auditInvoiceRefills, refillSafely } from "@/lib/refill-invoice";
+import { SalespersonError, formSalesperson } from "@/lib/salesperson-server";
 
 class UserError extends Error {}
 function errMsg(e: unknown): string {
   if (e instanceof z.ZodError) return e.issues[0]?.message ?? "Invalid input";
-  if (e instanceof UserError) return e.message;
+  if (e instanceof UserError || e instanceof SalespersonError) return e.message;
   console.error(e);
   return "Something went wrong. Please try again.";
 }
@@ -106,6 +107,7 @@ export async function createCashBill(form: FormData) {
     if (h.paidNow && priced.total <= 0) throw new UserError("The bill total is zero, so there is no payment to record");
     const db = await getDb();
     const company = await getActiveCompany(user);
+    const salespersonId = await formSalesperson(db, form); // v9: optional
 
     const res = await db.transaction(async (tx) => {
       let customerId: number;
@@ -124,7 +126,7 @@ export async function createCashBill(form: FormData) {
       const [inv] = await tx.insert(salesInvoices).values({
         company, number, customerId, invoiceDate: h.invoiceDate, dueDate: h.invoiceDate,
         subtotal: priced.total, taxAmount: 0, total: priced.total, paidAmount: paid, status: invoiceStatusFor(priced.total, paid, "issued"),
-        docType: "bill_of_supply", billFormat: CASH_BILL_FORMAT, createdBy: user.id,
+        docType: "bill_of_supply", billFormat: CASH_BILL_FORMAT, createdBy: user.id, salespersonId,
         walkInName: h.customerMode === "walk_in" ? h.walkInName ?? null : null,
         walkInPhone: h.customerMode === "walk_in" ? h.walkInPhone ?? null : null,
       }).returning({ id: salesInvoices.id });
@@ -153,7 +155,7 @@ export async function createCashBill(form: FormData) {
     });
     await audit(db, user.id, "create", "sales_invoice", res.id, {
       number: res.number, docType: "bill_of_supply", billFormat: CASH_BILL_FORMAT, total: priced.total, lines: lines.length,
-      walkIn: h.customerMode === "walk_in", tallyDuplicateConfirmed: res.tallyDuplicateConfirmed,
+      walkIn: h.customerMode === "walk_in", tallyDuplicateConfirmed: res.tallyDuplicateConfirmed, salespersonId,
     });
     await auditInvoiceRefills(db, user.id, res.id, res.refill);
     if (res.paymentId) await audit(db, user.id, "create", "payment", res.paymentId, { direction: "in", invoiceId: res.id, amount: priced.total, mode: h.mode, status: "paid", cashBill: true });

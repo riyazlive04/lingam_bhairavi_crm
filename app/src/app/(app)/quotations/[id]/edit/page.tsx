@@ -19,6 +19,7 @@ import { QuoteEditor } from "../../_components/quote-editor";
 import { customerLastPrices, loadCatalog } from "../../_lib/data";
 import { optionGridLines, quotationGridLines } from "../../_lib/grid";
 import { cleanSections } from "@/lib/quote-options";
+import { salespersonOptions } from "@/lib/salesperson-server";
 
 export const metadata = { title: "Edit quotation" };
 
@@ -44,7 +45,7 @@ export default async function EditQuotationPage({ params, searchParams }: { para
   const [company, overrides] = await Promise.all([getCompanySettings(db, parseCompany(q.company)), getOfferTemplateOverrides(db)]);
   const offerType = parseOfferType(q.offerType);
   const printedTerms = resolveOfferTerms({ offerType, quoteTerms: q.terms, companyTerms: company.quoteTerms, template: offerTemplate(offerType, overrides) }).join("\n");
-  const [[cust], tmplRows, pricing, catalog, lines, customerPrices, opt] = await Promise.all([
+  const [[cust], tmplRows, pricing, catalog, lines, customerPrices, opt, salespeople] = await Promise.all([
     db.select({ name: customers.name, city: customers.city }).from(customers).where(eq(customers.id, q.customerId)),
     q.templateId ? db.select({ name: boqTemplates.name }).from(boqTemplates).where(eq(boqTemplates.id, q.templateId)) : Promise.resolve([]),
     getPricingSettings(db),
@@ -52,6 +53,7 @@ export default async function EditQuotationPage({ params, searchParams }: { para
     quotationGridLines(db, q, showCost),
     customerLastPrices(db, q.customerId, q.id),
     optionGridLines(db, q.id, showCost),
+    salespersonOptions(db, q.salespersonId),
   ]);
 
   // owner meeting 17 Dec: the owner's change notes stay in front of the team until it goes back for approval
@@ -94,7 +96,9 @@ export default async function EditQuotationPage({ params, searchParams }: { para
           quoteDate: q.quoteDate, validUntil: q.validUntil ?? "", nextFollowUpDate: q.nextFollowUpDate ?? "", markupPct: showCost ? q.markupPct : 0, discountPct: q.discountPct, gstPct: q.gstPct,
           terms: printedTerms, notes: q.notes ?? "",
           lumpSum: q.lumpSum, lumpSumSections: cleanSections(q.lumpSumSections), options: opt.options,
+          salespersonId: q.salespersonId,
         }}
+        salespeople={salespeople}
         templates={await editorTemplates(db)}
         initialLines={[...lines, ...opt.lines]}
         catalog={catalog}

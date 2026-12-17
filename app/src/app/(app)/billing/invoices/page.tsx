@@ -3,7 +3,10 @@ import { getActiveCompany } from "@/lib/active-company";
 import { and, asc, desc, eq, sql } from "drizzle-orm";
 import { Banknote, Download, Plus } from "lucide-react";
 import { getDb } from "@/db";
-import { customers, salesInvoices, salesOrders } from "@/db/schema";
+import { customers, salesInvoices, salesOrders, users } from "@/db/schema";
+import { canFilterBySalesperson } from "@/lib/salesperson";
+import { salespersonFilterOptions } from "@/lib/salesperson-server";
+import { SalespersonFilter } from "@/components/salesperson-select";
 import { requireUser } from "@/lib/auth";
 import { canWriteArea } from "@/lib/rbac";
 import { daysBetween, fmtDate, money, round2, todayIST } from "@/lib/format";
@@ -24,6 +27,7 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
   const db = await getDb();
   const today = todayIST();
   const f = parseInvoiceFilters(sp, today);
+  if (!canFilterBySalesperson(user.role)) f.salesperson = user.id; // v9: Sales sees only their own
   const { q, status, customerId, overdue: overdueOnly, from, to } = f;
 
   const where = [...invoiceWhere(f, today), eq(salesInvoices.company, await getActiveCompany(user))]; // v7: active company
@@ -33,10 +37,12 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
       id: salesInvoices.id, number: salesInvoices.number, docType: salesInvoices.docType, billFormat: salesInvoices.billFormat, walkInName: salesInvoices.walkInName, invoiceDate: salesInvoices.invoiceDate, dueDate: salesInvoices.dueDate,
       total: salesInvoices.total, paidAmount: salesInvoices.paidAmount, status: salesInvoices.status, reminderCount: salesInvoices.reminderCount,
       customerId: salesInvoices.customerId, customerName: customers.name, orderNumber: salesOrders.number, orderId: salesInvoices.orderId,
+      salesperson: users.name,
     })
     .from(salesInvoices)
     .leftJoin(customers, eq(customers.id, salesInvoices.customerId))
     .leftJoin(salesOrders, eq(salesOrders.id, salesInvoices.orderId))
+    .leftJoin(users, eq(users.id, salesInvoices.salespersonId))
     .where(cond)
     .orderBy(desc(salesInvoices.invoiceDate), desc(salesInvoices.id))
     .limit(300);
@@ -55,9 +61,12 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
   const invoiced = round2(Number(tot?.invoiced ?? 0));
   const received = round2(Number(tot?.received ?? 0));
   const count = Number(tot?.n ?? 0);
-  const custList = await db.select({ id: customers.id, name: customers.name }).from(customers).orderBy(asc(customers.name));
+  const [custList, spList] = await Promise.all([
+    db.select({ id: customers.id, name: customers.name }).from(customers).orderBy(asc(customers.name)),
+    canFilterBySalesperson(user.role) ? salespersonFilterOptions(db) : Promise.resolve([]),
+  ]);
   const write = canWriteArea(user, "billing", "invoices");
-  const filtered = !!(q || status || customerId || overdueOnly || from || to || f.gst);
+  const filtered = !!(q || status || customerId || overdueOnly || from || to || f.gst || f.salesperson != null);
 
   const href = (patch: Record<string, string | undefined>) => {
     const s = invoiceQuery(f, patch);
@@ -104,6 +113,7 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
         return <>{fmtDate(r.dueDate)}{od > 0 && <div className="mt-0.5"><StatusPill status="overdue" label={`${od} days overdue`} /></div>}</>;
       } },
     { key: "status", header: "Status", card: "badge", cell: (r) => <StatusPill status={r.status} /> },
+    { key: "sp", header: "Salesperson", priority: 3, nowrap: true, className: "text-ink-soft", cell: (r) => r.salesperson ?? "-" },
     { key: "rem", header: "Reminders", align: "right", priority: 3, cell: (r) => r.reminderCount || "-" },
   ];
 
@@ -133,12 +143,13 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
           <div data-help="inv-period"><FilterPills label="Filter by invoice date" items={periodPills} /></div>
           <div data-help="inv-gst-filter"><FilterPills label="Filter by GST" items={gstPills} /></div>
           <div data-help="inv-status-filter"><FilterPills label="Filter by status" items={pills} /></div>
-          <div data-help="inv-search"><ListFilters q={q} placeholder="Search invoice no., customer, PO" clearHref={href({ q: undefined, customer: undefined, ...noDates })}
-            activeCount={[q, customerId, from || to].filter(Boolean).length} hidden={{ status, overdue: overdueOnly ? "1" : undefined }}>
+          <div data-help="inv-search"><ListFilters q={q} placeholder="Search invoice no., customer, PO" clearHref={href({ q: undefined, customer: undefined, sp: undefined, ...noDates })}
+            activeCount={[q, customerId, from || to, f.salesperson != null].filter(Boolean).length} hidden={{ status, overdue: overdueOnly ? "1" : undefined }}>
             <Select name="customer" defaultValue={customerId ? String(customerId) : ""} aria-label="Customer" data-help="inv-customer-filter">
               <option value="">All customers</option>
               {custList.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
             </Select>
+            {canFilterBySalesperson(user.role) && <SalespersonFilter options={spList} value={f.salesperson ?? ""} />}
             <Input type="date" name="from" defaultValue={from} max={today} aria-label="Invoice date from" title="Invoice date from" data-help="inv-date-from" />
             <Input type="date" name="to" defaultValue={to} max={today} aria-label="Invoice date to" title="Invoice date to" data-help="inv-date-to" />
           </ListFilters></div>

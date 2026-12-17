@@ -24,23 +24,30 @@ const tsTo = (d: string) => new Date(`${addDays(d, 1)}T00:00:00+05:30`);
 export type OwnerReport = Awaited<ReturnType<typeof ownerReport>>;
 
 /** v7: `company` limits every document figure to that company (leads, visits and surveys are shared enquiries). */
-export async function ownerReport(db: DB, r: OwnerRange, today: string, company?: CompanyKey) {
+export async function ownerReport(db: DB, r: OwnerRange, today: string, company?: CompanyKey, salesperson?: number | "none" | null) {
   const f = tsFrom(r.from), t = tsTo(r.to);
   const live = notInArray(salesInvoices.status, ["draft", "cancelled"]);
   const co = (col: AnyPgColumn) => (company ? eq(col, company) : undefined);
+  // v9: one salesperson's quotes, orders, invoices, money collected on their invoices, receivables and leads they own.
+  // Vendor bills, payments out, expenses, site visits, surveys and deliveries stay for the whole company.
+  const sp = salesperson ?? null;
+  const by = (col: AnyPgColumn) => (sp == null ? undefined : sp === "none" ? sql`${col} is null` : eq(col, sp));
+  const paidBy = sp == null ? undefined : sql`coalesce(
+    (select si.salesperson_id from sales_invoices si where si.id = ${payments.salesInvoiceId}),
+    (select so.salesperson_id from sales_orders so where so.id = ${payments.orderId})) ${sp === "none" ? sql`is null` : sql`= ${sp}`}`;
 
   const [
     leadRows, [leadStats], [visitStats], [surveyStats], [quoteStats], wonRows, orderRows, [invStats], [moneyIn], [moneyOut],
     [expStats], [billStats], [delStats], [pipeline], recv, pay,
   ] = await Promise.all([
     db.select({ id: leads.id, number: leads.number, name: leads.name, company: leads.company, source: leads.source, status: leads.status })
-      .from(leads).where(and(gte(leads.createdAt, f), lt(leads.createdAt, t))).orderBy(desc(leads.id)).limit(15),
+      .from(leads).where(and(gte(leads.createdAt, f), lt(leads.createdAt, t), by(leads.ownerId))).orderBy(desc(leads.id)).limit(15),
     db.select({
       created: sql<number>`count(*) filter (where ${leads.createdAt} >= ${f} and ${leads.createdAt} < ${t})`.mapWith(Number),
       lost: sql<number>`count(*) filter (where ${leads.status} = 'lost' and ${leads.closedAt} >= ${f} and ${leads.closedAt} < ${t})`.mapWith(Number),
       open: sql<number>`count(*) filter (where ${leads.status} in ('new','contacted','quoted','negotiation'))`.mapWith(Number),
       followOverdue: sql<number>`count(*) filter (where ${leads.status} in ('new','contacted','quoted','negotiation') and ${leads.nextFollowUpDate} < ${today}::date)`.mapWith(Number),
-    }).from(leads),
+    }).from(leads).where(by(leads.ownerId)),
     db.select({
       done: sql<number>`count(*) filter (where ${siteVisits.status} = 'visited' and ${siteVisits.visitedAt} >= ${f} and ${siteVisits.visitedAt} < ${t})`.mapWith(Number),
       planned: sql<number>`count(*) filter (where ${siteVisits.visitDate} between ${r.from}::date and ${r.to}::date and ${siteVisits.status} <> 'cancelled')`.mapWith(Number),
@@ -55,18 +62,18 @@ export async function ownerReport(db: DB, r: OwnerRange, today: string, company?
       lost: sql<number>`count(*) filter (where ${quotations.status} = 'lost' and ${quotations.closedAt} >= ${f} and ${quotations.closedAt} < ${t})`.mapWith(Number),
       lostValue: sql<number>`coalesce(sum(${quotations.grandTotal}) filter (where ${quotations.status} = 'lost' and ${quotations.closedAt} >= ${f} and ${quotations.closedAt} < ${t}),0)`.mapWith(Number),
       awaitingApproval: sql<number>`count(*) filter (where ${quotations.approvalStatus} = 'pending')`.mapWith(Number),
-    }).from(quotations).where(co(quotations.company)),
+    }).from(quotations).where(and(co(quotations.company), by(quotations.salespersonId))),
     db.select({ id: quotations.id, number: quotations.number, customer: customers.name, project: quotations.projectName, value: quotations.grandTotal })
       .from(quotations).leftJoin(customers, eq(customers.id, quotations.customerId))
-      .where(and(co(quotations.company), eq(quotations.status, "won"), gte(quotations.closedAt, f), lt(quotations.closedAt, t))).orderBy(desc(quotations.grandTotal)).limit(10),
+      .where(and(co(quotations.company), by(quotations.salespersonId), eq(quotations.status, "won"), gte(quotations.closedAt, f), lt(quotations.closedAt, t))).orderBy(desc(quotations.grandTotal)).limit(10),
     db.select({ id: salesOrders.id, number: salesOrders.number, customer: customers.name, value: salesOrders.total, po: salesOrders.customerPoNumber })
       .from(salesOrders).leftJoin(customers, eq(customers.id, salesOrders.customerId))
-      .where(and(co(salesOrders.company), gte(salesOrders.orderDate, r.from), lte(salesOrders.orderDate, r.to), sql`${salesOrders.status} <> 'cancelled'`))
+      .where(and(co(salesOrders.company), by(salesOrders.salespersonId), gte(salesOrders.orderDate, r.from), lte(salesOrders.orderDate, r.to), sql`${salesOrders.status} <> 'cancelled'`))
       .orderBy(desc(salesOrders.total)),
     db.select({ c: sql<number>`count(*)`.mapWith(Number), v: sql<number>`coalesce(sum(${salesInvoices.total}),0)`.mapWith(Number) })
-      .from(salesInvoices).where(and(live, co(salesInvoices.company), gte(salesInvoices.invoiceDate, r.from), lte(salesInvoices.invoiceDate, r.to))),
+      .from(salesInvoices).where(and(live, co(salesInvoices.company), by(salesInvoices.salespersonId), gte(salesInvoices.invoiceDate, r.from), lte(salesInvoices.invoiceDate, r.to))),
     db.select({ c: sql<number>`count(*)`.mapWith(Number), v: sql<number>`coalesce(sum(${payments.amount}),0)`.mapWith(Number) })
-      .from(payments).where(and(co(payments.company), eq(payments.direction, "in"), gte(payments.date, r.from), lte(payments.date, r.to))),
+      .from(payments).where(and(co(payments.company), eq(payments.direction, "in"), paidBy, gte(payments.date, r.from), lte(payments.date, r.to))),
     db.select({ c: sql<number>`count(*)`.mapWith(Number), v: sql<number>`coalesce(sum(${payments.amount}),0)`.mapWith(Number) })
       .from(payments).where(and(co(payments.company), eq(payments.direction, "out"), gte(payments.date, r.from), lte(payments.date, r.to))),
     db.select({
@@ -79,8 +86,8 @@ export async function ownerReport(db: DB, r: OwnerRange, today: string, company?
     db.select({ c: sql<number>`count(*)`.mapWith(Number) }).from(deliveries).where(and(co(deliveries.company), gte(deliveries.date, r.from), lte(deliveries.date, r.to))),
     db.select({
       v: sql<number>`coalesce(sum(${quotations.grandTotal}),0)`.mapWith(Number), c: sql<number>`count(*)`.mapWith(Number),
-    }).from(quotations).where(and(co(quotations.company), inArray(quotations.status, ["sent", "negotiation"]))),
-    customerOutstanding(db, today, { company }),
+    }).from(quotations).where(and(co(quotations.company), by(quotations.salespersonId), inArray(quotations.status, ["sent", "negotiation"]))),
+    customerOutstanding(db, today, { company, salesperson: sp ?? undefined }),
     vendorOutstanding(db, today, { company }),
   ]);
 

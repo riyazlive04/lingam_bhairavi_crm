@@ -14,6 +14,8 @@ import { SubmitButton } from "@/components/submit-button";
 import { TallyDuplicateGuard } from "@/components/tally-duplicate-guard";
 import { CashBillEditor, type CashPickItem } from "../../_components/cash-bill-editor";
 import { checkCashBillTallyDuplicates, createCashBill } from "../../cash-bill-actions";
+import { SalespersonSelect } from "@/components/salesperson-select";
+import { salespersonOptions } from "@/lib/salesperson-server";
 
 export const metadata = { title: "New cash bill" };
 
@@ -23,10 +25,11 @@ export default async function NewCashBillPage({ searchParams }: { searchParams: 
   if (!canWrite(user, "billing")) redirect("/billing/invoices?err=" + encodeURIComponent("You do not have permission to create bills"));
   const sp = await searchParams;
   const db = await getDb();
-  const [itemRows, custRows] = await Promise.all([
+  const [itemRows, custRows, salespeople] = await Promise.all([
     db.select({ id: items.id, code: items.code, name: items.name, uom: items.uom, system: items.system, groupName: items.groupName, size: items.size, make: items.make, lastSaleRate: items.lastSaleRate, listPrice: items.listPrice })
       .from(items).where(eq(items.active, true)).orderBy(asc(items.code)),
     db.select({ id: customers.id, name: customers.name, phone: customers.phone }).from(customers).where(eq(customers.active, true)).orderBy(asc(customers.name)),
+    salespersonOptions(db),
   ]);
   const pick: CashPickItem[] = itemRows.map((i) => ({ id: i.id, code: i.code, name: i.name, uom: i.uom, rate: Number(i.lastSaleRate ?? i.listPrice ?? 0), ext: isExtinguisherItem(i) }));
 
@@ -37,7 +40,10 @@ export default async function NewCashBillPage({ searchParams }: { searchParams: 
       <form action={createCashBill} className="space-y-4">
         <TallyDuplicateGuard check={checkCashBillTallyDuplicates} kind="sales" hrefBase="/billing/invoices/" />
         <FormSection title="Bill" columns={1}>
-          <Field label="Bill date" required className="sm:max-w-xs"><Input type="date" name="invoiceDate" required defaultValue={todayIST()} data-help="cb-date" /></Field>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Bill date" required><Input type="date" name="invoiceDate" required defaultValue={todayIST()} data-help="cb-date" /></Field>
+            <SalespersonSelect options={salespeople} value={null} />
+          </div>
           <CashBillEditor customers={custRows.filter((c) => c.name !== WALK_IN_CUSTOMER)} items={pick} paymentModes={PAYMENT_MODES} initialCustomerId={Number(sp.customerId) || undefined} />
         </FormSection>
         <FormFooter cancelHref="/billing/invoices" note="The bill counts in receivables, payments and reports like any bill without GST.">

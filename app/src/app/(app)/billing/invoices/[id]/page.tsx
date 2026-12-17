@@ -23,7 +23,9 @@ import {
   type Column, type TabItem,
 } from "@/components/patterns";
 import { SubmitButton } from "@/components/submit-button";
-import { applyAdvance, approveInvoiceCancel, approveInvoiceEdit, cancelInvoice, recordPayment, rejectInvoiceCancel, rejectInvoiceEdit, sendReminderNow } from "../../actions";
+import { applyAdvance, approveInvoiceCancel, approveInvoiceEdit, cancelInvoice, recordPayment, rejectInvoiceCancel, rejectInvoiceEdit, sendReminderNow, setInvoiceSalesperson } from "../../actions";
+import { SalespersonInline } from "@/components/salesperson-select";
+import { salespersonNames, salespersonOptions } from "@/lib/salesperson-server";
 import { invoiceEditBlockerFor, pendingEditRequest } from "../../_lib/invoice-edit-server";
 import { pendingCancelRequest } from "../../_lib/cancel-request";
 
@@ -73,6 +75,9 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
   const isOpen = (OPEN_INVOICE_STATUSES as readonly string[]).includes(inv.status);
   const od = isOpen ? daysBetween(inv.dueDate, today) : 0;
   const write = canWriteArea(user, "billing", "invoices");
+  // v9: salesperson credited with the invoice (changeable on any invoice, it is not a GST field)
+  const [spNames, spOptions] = await Promise.all([salespersonNames(db, [inv.salespersonId]), write ? salespersonOptions(db, inv.salespersonId) : Promise.resolve([])]);
+  const spName = inv.salespersonId ? spNames.get(inv.salespersonId) ?? null : null;
   const showEmails = canRead(user, "emails");
   const returnsRead = canRead(user, "returns");
   const returnsWrite = canWrite(user, "returns");
@@ -312,6 +317,7 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
             { label: "Customer e-mail", value: c.email },
             { label: "Order", value: inv.orderId && row.orderNumber ? <Link href={`/orders/${inv.orderId}`} className={lnk}>{row.orderNumber}{row.customerPo ? ` (PO ${row.customerPo})` : ""}</Link> : null },
             { label: "Project", value: row.projectName },
+            { label: "Salesperson", value: <SalespersonInline name={spName} options={spOptions} value={inv.salespersonId} action={write && inv.status !== "cancelled" ? setInvoiceSalesperson : undefined} hidden={{ invoiceId: inv.id }} /> },
             { label: "AMC billing period", value: inv.amcContractId && row.amcNumber ? <Link href={`/amc/${inv.amcContractId}?tab=billing`} className={lnk}>{row.amcNumber}, period {inv.amcPeriodIndex}</Link> : null },
             { label: "Notes", value: inv.notes },
           ]} />

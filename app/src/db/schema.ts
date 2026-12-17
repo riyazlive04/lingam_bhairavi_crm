@@ -261,9 +261,11 @@ export const quotations = pgTable("quotations", {
   lumpSumSections: jsonb("lump_sum_sections").$type<string[]>().default([]).notNull(),
   /** price_cost | delivery_time | competitor | not_interested | project_dropped | other (null = legacy free text, shown as Other) */
   lostCategory: varchar("lost_category", { length: 20 }),
+  /** v9 (0026): the salesperson this quotation is credited to (users.id, optional). preparedBy stays the creator */
+  salespersonId: integer("salesperson_id"),
   createdAt: ts(),
 }, (t) => [uniqueIndex("quotations_number_uq").on(t.number), index("quotations_status_idx").on(t.status),
-  uniqueIndex("quotations_verify_token_uq").on(t.verifyToken)]);
+  uniqueIndex("quotations_verify_token_uq").on(t.verifyToken), index("quotations_salesperson_idx").on(t.salespersonId)]);
 
 export const quotationLines = pgTable("quotation_lines", {
   id: serial("id").primaryKey(),
@@ -383,8 +385,10 @@ export const salesOrders = pgTable("sales_orders", {
   earlyInvoiceApprovedBy: integer("early_invoice_approved_by"),
   earlyInvoiceApprovedAt: timestamp("early_invoice_approved_at", { withTimezone: true }),
   createdBy: integer("created_by"),
+  /** v9 (0026): salesperson credited with this order (optional; defaults from the quotation) */
+  salespersonId: integer("salesperson_id"),
   createdAt: ts(),
-}, (t) => [uniqueIndex("so_number_uq").on(t.number)]);
+}, (t) => [uniqueIndex("so_number_uq").on(t.number), index("so_salesperson_idx").on(t.salespersonId)]);
 
 export const salesOrderLines = pgTable("sales_order_lines", {
   id: serial("id").primaryKey(),
@@ -670,9 +674,12 @@ export const salesInvoices = pgTable("sales_invoices", {
   walkInName: varchar("walk_in_name", { length: 160 }),
   walkInPhone: varchar("walk_in_phone", { length: 30 }),
   createdBy: integer("created_by"),
+  /** v9 (0026): salesperson credited with this invoice (optional; defaults from the order). Tally imports stay blank */
+  salespersonId: integer("salesperson_id"),
   createdAt: ts(),
 }, (t) => [
   uniqueIndex("si_number_uq").on(t.number),
+  index("si_salesperson_idx").on(t.salespersonId),
   uniqueIndex("si_amc_period_uq").on(t.amcContractId, t.amcPeriodIndex).where(sql`${t.amcContractId} is not null and ${t.status} <> 'cancelled'`),
 ]);
 
@@ -803,8 +810,10 @@ export const amcContracts = pgTable("amc_contracts", {
   nextBillingDate: date("next_billing_date"),
   notes: text("notes"),
   createdBy: integer("created_by"),
+  /** v9 (0026): salesperson who sold / looks after this contract (optional) */
+  salespersonId: integer("salesperson_id"),
   createdAt: ts(),
-}, (t) => [uniqueIndex("amc_number_uq").on(t.number), index("amc_end_idx").on(t.endDate)]);
+}, (t) => [uniqueIndex("amc_number_uq").on(t.number), index("amc_end_idx").on(t.endDate), index("amc_salesperson_idx").on(t.salespersonId)]);
 
 export const amcVisits = pgTable("amc_visits", {
   id: serial("id").primaryKey(),
@@ -1429,8 +1438,10 @@ export const proformaInvoices = pgTable("proforma_invoices", {
   /** the tax invoice this proforma was converted into (optional) */
   salesInvoiceId: integer("sales_invoice_id"),
   createdBy: integer("created_by"),
+  /** v9 (0026): salesperson credited (optional; defaults from the order) */
+  salespersonId: integer("salesperson_id"),
   createdAt: ts(),
-}, (t) => [uniqueIndex("pi_number_uq").on(t.number), index("pi_order_idx").on(t.orderId), index("pi_customer_idx").on(t.customerId)]);
+}, (t) => [uniqueIndex("pi_number_uq").on(t.number), index("pi_order_idx").on(t.orderId), index("pi_customer_idx").on(t.customerId), index("pi_salesperson_idx").on(t.salespersonId)]);
 
 export const proformaInvoiceLines = pgTable("proforma_invoice_lines", {
   id: serial("id").primaryKey(),

@@ -43,6 +43,8 @@ import { linkQuotationToLead } from "@/lib/leads"; // Leads (v3): link a new quo
 import { diffFields } from "@/lib/audit-diff"; // v5 follow-up and control
 import { scheduleQuoteFollowUps } from "@/lib/follow-up-cadence";
 import { assertQuoteInScope } from "@/lib/record-scope-server";
+import { SalespersonError, checkSalesperson, salespersonFromQuote } from "@/lib/salesperson-server";
+import { salespersonFromForm } from "@/lib/salesperson";
 import { itemPricing, recalcQuotation, refreshLinePrices } from "./_lib/data";
 import { quotationEmailHtml } from "./_lib/email-html";
 
@@ -60,7 +62,7 @@ function errMsg(e: unknown) {
     return i ? `${i.path.length ? i.path.join(".") + ": " : ""}${i.message}` : "Invalid input";
   }
   if (e instanceof SyntaxError) return "Invalid line data";
-  return publicError(e, "Something went wrong");
+  return publicError(e, "Something went wrong", [SalespersonError]);
 }
 /** Only same-app relative paths are allowed as redirect targets. */
 function safeBack(v: FormDataEntryValue | null, fallback: string) {
@@ -334,8 +336,12 @@ export async function saveQuotation(form: FormData) {
       discountPct: h.discountPct, gstPct: h.gstPct, fixedOverheadAmount: existing?.fixedOverheadAmount ?? pricing.defaultFixedOverhead, targetMarginPct: existing?.targetMarginPct ?? null,
       system,
     }).length > 0;
+    // v9: optional salesperson. A screen without the field keeps what the quote has (a new one: the salesperson saving it)
+    const salespersonId = form.has("salespersonId")
+      ? await checkSalesperson(db, salespersonFromForm(form.get("salespersonId")), existing?.salespersonId)
+      : existing ? existing.salespersonId : user.role === "sales" ? user.id : null;
     const header = {
-      customerId: h.customerId, projectName: h.projectName, siteLocation: h.siteLocation, system,
+      customerId: h.customerId, projectName: h.projectName, siteLocation: h.siteLocation, system, salespersonId,
       templateId: typeof h.templateId === "number" ? h.templateId : null, quoteDate: h.quoteDate, validUntil: h.validUntil, nextFollowUpDate: h.nextFollowUpDate,
       markupPct: h.markupPct, discountPct: h.discountPct, gstPct: h.gstPct, terms: h.terms, notes: h.notes, lumpSum, lumpSumSections,
       subtotalSupply: t.supply, subtotalErection: t.erection, costTotal: t.cost, taxAmount: t.tax, grandTotal: t.grand,
@@ -362,7 +368,7 @@ export async function saveQuotation(form: FormData) {
       });
       qid = id;
       await audit(db, user.id, "update", "quotation", qid, { lines: rows.length, grandTotal: t.grand },
-        diffFields(ex, header, ["customerId", "projectName", "siteLocation", "system", "quoteDate", "validUntil", "markupPct", "discountPct", "gstPct", "terms", "notes", "subtotalSupply", "subtotalErection", "costTotal", "taxAmount", "grandTotal"]));
+        diffFields(ex, header, ["customerId", "salespersonId", "projectName", "siteLocation", "system", "quoteDate", "validUntil", "markupPct", "discountPct", "gstPct", "terms", "notes", "subtotalSupply", "subtotalErection", "costTotal", "taxAmount", "grandTotal"]));
       if (nextStatus !== prevStatus) {
         await audit(db, user.id, "update", "quotation", qid, { approval: nextStatus, from: prevStatus, reason: "edited" });
         approvalNote = nextStatus === "pending" ? ". Prices changed after approval, so it is back with the admin for approval" : "";
@@ -532,6 +538,7 @@ export async function markWon(form: FormData) {
     const factor = 1 - (q.discountPct || 0) / 100;
     const company = parseCompany(q.company); // v7: the order and project stay in the quotation's company
     const soNumber = await nextNumber(db, "sales_order", today, company);
+    const wonSalesperson = await salespersonFromQuote(db, id); // v9: the order is credited to the quotation's salesperson
     // v6: an additional quotation joins its project instead of creating a new one
     const [joinProject] = q.projectId ? await db.select({ id: projects.id, status: projects.status }).from(projects).where(eq(projects.id, q.projectId)) : [];
     const projectCode = p.createProject && !joinProject ? await nextNumber(db, "project", today, company) : null;
@@ -573,7 +580,7 @@ export async function markWon(form: FormData) {
       const [so] = await tx.insert(salesOrders).values({
         company, number: soNumber, customerId: q.customerId, customerPoNumber: p.customerPoNumber, customerPoDate: p.customerPoDate,
         quotationId: id, projectId, status: "open", orderDate: today, expectedDelivery: p.expectedDelivery, total,
-        notes: `From quotation ${q.number}`, createdBy: user.id,
+        notes: `From quotation ${q.number}`, createdBy: user.id, salespersonId: wonSalesperson,
       }).returning({ id: salesOrders.id });
       await tx.insert(salesOrderLines).values(soLines.map((l) => ({ ...l, orderId: so.id })));
       const ph = lines.filter((l) => l.itemId != null).map((l) => ({
@@ -624,7 +631,8 @@ async function copyQuotation(userId: number, srcId: number, mode: "revise" | "du
       company: parseCompany(q.company), number, revision, customerId: q.customerId, projectName: q.projectName, siteLocation: q.siteLocation, system: q.system,
       templateId: q.templateId, status: "draft", quoteDate: today, validUntil: addDays(today, pricing.quoteValidityDays),
       // a copy for another customer or job does not inherit the discount approved on the original: ask again if needed
-      preparedBy: userId, markupPct: q.markupPct, discountPct: mode === "duplicate" ? 0 : q.discountPct, gstPct: q.gstPct,
+      preparedBy: userId, salespersonId: q.salespersonId, // v9: a revision or a copy stays with the same salesperson
+      markupPct: q.markupPct, discountPct: mode === "duplicate" ? 0 : q.discountPct, gstPct: q.gstPct,
       subtotalSupply: q.subtotalSupply, subtotalErection: q.subtotalErection, costTotal: q.costTotal, taxAmount: q.taxAmount,
       grandTotal: q.grandTotal, terms: q.terms, lumpSum: q.lumpSum, lumpSumSections: cleanSections(q.lumpSumSections),
       // v5 customer documents: same offer template; a revision keeps the engineer decision on the identical technical BOQ
@@ -1042,6 +1050,29 @@ export async function useQuoteOption(form: FormData) {
     target = withMsg(back, "ok", `${p.group} is now in the scope${replaces ? ` in place of ${replaces} (kept as an option)` : ""}. New total ${money(t.grand)}${nextStatus === "pending" ? ". It needs a fresh approval" : ""}`);
   } catch (e) {
     target = withMsg(back, "err", errMsg(e));
+  }
+  redirect(target);
+}
+
+// ---------------------------------------------------------------- v9 salesperson
+/** Changes the salesperson on any quotation (also sent, won or lost ones: it is not a price change). Audited. */
+export async function setQuoteSalesperson(form: FormData) {
+  const user = await requireWrite("quotations", "quotations");
+  const id = Number(form.get("id"));
+  let target: string;
+  try {
+    if (!Number.isInteger(id) || id <= 0) throw new Error("Quotation not found");
+    const { db, q } = await loadQuote(id);
+    const salespersonId = await checkSalesperson(db, salespersonFromForm(form.get("salespersonId")), q.salespersonId);
+    const changes = diffFields(q, { salespersonId }, ["salespersonId"]);
+    if (Object.keys(changes).length) {
+      await db.update(quotations).set({ salespersonId }).where(eq(quotations.id, id));
+      await audit(db, user.id, "update", "quotation", id, { salespersonId }, changes);
+    }
+    revalidateQuote(id);
+    target = withMsg(`/quotations/${id}?tab=details`, "ok", "Salesperson saved");
+  } catch (e) {
+    target = withMsg(`/quotations/${Number.isInteger(id) && id > 0 ? id : ""}`, "err", errMsg(e));
   }
   redirect(target);
 }

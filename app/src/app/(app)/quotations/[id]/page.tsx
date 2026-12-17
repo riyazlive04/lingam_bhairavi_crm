@@ -26,8 +26,10 @@ import {
 } from "@/components/patterns";
 import { SubmitButton } from "@/components/submit-button";
 import {
-  deleteDraft, duplicateQuotation, emailQuotation, markNegotiation, markSent, markWon, refreshPrices, reviseQuotation, useQuoteOption,
+  deleteDraft, duplicateQuotation, emailQuotation, markNegotiation, markSent, markWon, refreshPrices, reviseQuotation, setQuoteSalesperson, useQuoteOption,
 } from "../actions";
+import { SalespersonInline } from "@/components/salesperson-select";
+import { salespersonNames, salespersonOptions } from "@/lib/salesperson-server";
 import { ApprovalPanel, type ApprovalHistoryEntry } from "../_components/approval-panel";
 import { CostMeta } from "../_components/cost-meta";
 import { FollowUpForm, LostForm } from "../_components/forms";
@@ -107,6 +109,9 @@ export default async function QuotationDetailPage({ params, searchParams }: { pa
   });
 
   const writable = canWrite(user, "quotations");
+  // v9: the salesperson credited with the quotation (changeable on any status by whoever may write quotations)
+  const [spNames, spOptions] = await Promise.all([salespersonNames(db, [q.salespersonId]), writable ? salespersonOptions(db, q.salespersonId) : Promise.resolve([])]);
+  const spName = q.salespersonId ? spNames.get(q.salespersonId) ?? null : null;
   const fuWritable = canWrite(user, "followups");
   // v5: cost, margin, markup and the estimate are for admin and accounts only (not sales, not purchase)
   const showCost = canSeeBuyingCost(user.role);
@@ -353,6 +358,7 @@ export default async function QuotationDetailPage({ params, searchParams }: { pa
           <MetaChip label="Value" icon={IndianRupee}>{money0(totals.grand)}</MetaChip>
           <MetaChip label="Valid until">{fmtDate(q.validUntil)}</MetaChip>
           {preparer?.name && <MetaChip label="By">{preparer.name}</MetaChip>}
+          {spName && spName !== preparer?.name && <MetaChip label="Salesperson">{spName}</MetaChip>}
         </>
       }
       primaryAction={primary}
@@ -524,6 +530,7 @@ export default async function QuotationDetailPage({ params, searchParams }: { pa
               { label: "Quotation date", value: fmtDate(q.quoteDate) },
               { label: "Valid until", value: fmtDate(q.validUntil) },
               { label: "Prepared by", value: preparer?.name },
+              { label: "Salesperson", value: <SalespersonInline name={spName} options={spOptions} value={q.salespersonId} action={writable ? setQuoteSalesperson : undefined} hidden={{ id }} /> },
               { label: "Sent", value: q.sentAt ? `${fmtDateTime(q.sentAt)} (${daysBetween(istDate(q.sentAt), today)} days ago)` : "Not yet" },
               ...(q.closedAt ? [{ label: "Closed", value: fmtDateTime(q.closedAt) }] : []),
               ...(q.status === "lost" || q.lostReason ? [{ label: "Lost reason", value: <><span className="font-medium">{lostCategoryLabel(q.lostCategory)}</span>{q.lostReason ? <span className="font-normal">: {q.lostReason}</span> : null}</>, wide: true }] : []),

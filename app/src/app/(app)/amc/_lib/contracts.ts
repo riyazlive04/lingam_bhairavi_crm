@@ -28,6 +28,8 @@ export type NewContract = {
   engineerId: number | null;
   notes: string | null;
   renewalOf?: number | null;
+  /** v9: salesperson who sold / looks after the contract (optional) */
+  salespersonId?: number | null;
 };
 
 /**

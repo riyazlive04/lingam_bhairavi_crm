@@ -28,6 +28,7 @@ export type OfferDocument = {
     techBoqStatus: TechBoqStatus; techBoqNote: string | null; techBoqApprovedAt: Date | null; techBoqApprovedBy: number | null; issuedAt: Date | null;
     /** user id only (record scope check); the salesperson's contact details are never loaded */
     preparedBy: number | null;
+    salespersonId: number | null;
     /** v6: print the whole quotation / these sections as one lump-sum amount */
     lumpSum: boolean;
     lumpSumSections: string[];
@@ -82,7 +83,7 @@ export async function loadOfferDocument(db: DB, id: number): Promise<OfferDocume
     quote: {
       id: q.id, number: q.number, revision: q.revision, status: q.status, quoteDate: q.quoteDate, validUntil: q.validUntil,
       projectName: q.projectName, siteLocation: q.siteLocation, system: q.system, discountPct: q.discountPct, gstPct: q.gstPct,
-      techBoqStatus: parseTechBoqStatus(q.techBoqStatus), techBoqNote: q.techBoqNote, techBoqApprovedAt: q.techBoqApprovedAt, techBoqApprovedBy: q.techBoqApprovedBy, issuedAt: q.issuedAt, preparedBy: q.preparedBy,
+      techBoqStatus: parseTechBoqStatus(q.techBoqStatus), techBoqNote: q.techBoqNote, techBoqApprovedAt: q.techBoqApprovedAt, techBoqApprovedBy: q.techBoqApprovedBy, issuedAt: q.issuedAt, preparedBy: q.preparedBy, salespersonId: q.salespersonId,
       lumpSum: q.lumpSum, lumpSumSections: cleanSections(q.lumpSumSections),
     },
     customer: cust ? {

@@ -17,6 +17,19 @@ import { round2, todayIST } from "@/lib/format";
 import { nextNumber } from "@/lib/sequence";
 import { MANUAL_LINE_STATUSES, OPEN_ORDER_STATUSES, lineStatusFor, netDeliveredQty, pendingQtyOf, recomputeOrderStatus, recomputeOrderTotal } from "@/lib/orders";
 import { stockOnHand } from "@/lib/stock";
+import { checkSalesperson, salespersonFromQuote } from "@/lib/salesperson-server";
+import { salespersonFromForm } from "@/lib/salesperson";
+import { diffFields } from "@/lib/audit-diff";
+
+/** v9: the optional salesperson on an order form; a form without the field takes the quotation's. */
+async function orderSalesperson(db: DB, form: FormData, quotationId: number | undefined, current?: number | null): Promise<number | null> {
+  if (!form.has("salespersonId")) return current !== undefined ? current : salespersonFromQuote(db, quotationId);
+  try {
+    return await checkSalesperson(db, salespersonFromForm(form.get("salespersonId")), current);
+  } catch {
+    throw new UserError("Pick a salesperson from the list");
+  }
+}
 
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Invalid date");
 const optDate = z.preprocess((v) => (v === "" || v == null ? undefined : v), isoDate.optional());
@@ -73,7 +86,7 @@ export async function createOrder(form: FormData) {
     let company = await getActiveCompany(user);
     if (h.quotationId) {
       // Only a won quotation the user may see becomes an order (sales sees only its own quotations).
-      const [q] = await db.select({ status: quotations.status, preparedBy: quotations.preparedBy, customerId: quotations.customerId, company: quotations.company })
+      const [q] = await db.select({ status: quotations.status, preparedBy: quotations.preparedBy, salespersonId: quotations.salespersonId, customerId: quotations.customerId, company: quotations.company })
         .from(quotations).where(eq(quotations.id, h.quotationId));
       if (!q || !canSeeQuote(user, q)) throw new UserError("Quotation not found");
       if (q.status !== "won") throw new UserError("Only a won quotation can become an order. Mark it won first");
@@ -88,6 +101,7 @@ export async function createOrder(form: FormData) {
       company = parseCompany(p.company);
     }
     const total = round2(lines.reduce((s, l) => s + round2(l.qty * l.rate), 0));
+    const salespersonId = await orderSalesperson(db, form, h.quotationId);
     // Same credit rule as Mark won: over the limit only the owner may go ahead (order value here is before GST).
     const credit = await customerCredit(db, h.customerId, Number(cust.creditLimit ?? 0), total);
     if (credit.over) {
@@ -98,7 +112,7 @@ export async function createOrder(form: FormData) {
       const [o] = await tx.insert(salesOrders).values({
         company, number, customerId: h.customerId, customerPoNumber: h.customerPoNumber, customerPoDate: h.customerPoDate,
         quotationId: h.quotationId, projectId: h.projectId, status: "open", orderDate: h.orderDate,
-        expectedDelivery: h.expectedDelivery, total, notes: h.notes, createdBy: user.id,
+        expectedDelivery: h.expectedDelivery, total, notes: h.notes, createdBy: user.id, salespersonId,
       }).returning({ id: salesOrders.id, number: salesOrders.number });
       await tx.insert(salesOrderLines).values(lines.map((l, i) => ({
         orderId: o.id, sortOrder: i + 1, itemId: l.itemId, description: l.description, qty: l.qty, uom: l.uom,
@@ -106,7 +120,7 @@ export async function createOrder(form: FormData) {
       })));
       return o;
     });
-    await audit(db, user.id, "create", "sales_order", created.id, { number: created.number, lines: lines.length, total, quotationId: h.quotationId, ...(credit.over ? { creditOverride: true, limit: credit.limit, exposure: credit.exposure } : {}) });
+    await audit(db, user.id, "create", "sales_order", created.id, { number: created.number, lines: lines.length, total, quotationId: h.quotationId, salespersonId, ...(credit.over ? { creditOverride: true, limit: credit.limit, exposure: credit.exposure } : {}) });
     revalidatePath("/orders");
     target = withMsg(`/orders/${created.id}`, "ok", `Order ${created.number} created`);
   } catch (e) {
@@ -325,6 +339,33 @@ export async function changeOrderStatus(form: FormData) {
     target = withMsg(`/orders/${d.orderId}`, "ok", `Order ${res.to === "open" || res.to === "partial" || res.to === "delivered" ? "reopened" : res.to}`);
   } catch (e) {
     target = withMsg(orderId ? `/orders/${orderId}` : "/orders", "err", errMsg(e));
+  }
+  redirect(target);
+}
+
+// ---------------------------------------------------------------- v9 salesperson
+/** Changes the order's salesperson (optional; reports filter by it). Sales or the Owner, audited. */
+export async function setOrderSalesperson(form: FormData) {
+  const user = await requireWrite("orders");
+  const orderId = Number(form.get("orderId"));
+  let target: string;
+  try {
+    assertCommercial(user.role);
+    if (!Number.isInteger(orderId) || orderId <= 0) throw new UserError("Order not found");
+    const db = await getDb();
+    const [o] = await db.select({ salespersonId: salesOrders.salespersonId, quotationId: salesOrders.quotationId }).from(salesOrders).where(eq(salesOrders.id, orderId));
+    if (!o) throw new UserError("Order not found");
+    const salespersonId = await orderSalesperson(db, form, o.quotationId ?? undefined, o.salespersonId);
+    const changes = diffFields(o, { salespersonId }, ["salespersonId"]);
+    if (Object.keys(changes).length) {
+      await db.update(salesOrders).set({ salespersonId }).where(eq(salesOrders.id, orderId));
+      await audit(db, user.id, "update", "sales_order", orderId, { salespersonId }, changes);
+    }
+    revalidatePath(`/orders/${orderId}`);
+    revalidatePath("/orders");
+    target = withMsg(`/orders/${orderId}`, "ok", "Salesperson saved");
+  } catch (e) {
+    target = withMsg(`/orders/${Number.isInteger(orderId) && orderId > 0 ? orderId : ""}`, "err", errMsg(e));
   }
   redirect(target);
 }

@@ -2,7 +2,8 @@
  * Database side of expense cost targets (see ./expense-targets for the rules). Maintainer: Sirah Digital.
  */
 import "server-only";
-import { and, desc, eq, inArray, isNull, ne, notInArray, sql, type SQL } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, ne, notInArray, or, sql, type SQL } from "drizzle-orm";
+import { orderSp, projectSp, spMatch, type SpValue } from "./salesperson-reports";
 import type { DB } from "@/db";
 import { amcContracts, customers, expenseAllocations, expenses, projects, salesOrders, serviceCalls } from "@/db/schema";
 import type { CompanyKey } from "./companies";
@@ -180,9 +181,17 @@ export type ExpenseByTargetRow = {
 /** Report: voucher amounts by cost target and category between two dates (by voucher date). */
 export async function expensesByTarget(
   db: DB,
-  opts: { from?: string; to?: string; company?: CompanyKey; kind?: CostTargetKind; category?: string },
+  opts: { from?: string; to?: string; company?: CompanyKey; kind?: CostTargetKind; category?: string; salesperson?: SpValue | null },
 ): Promise<ExpenseByTargetRow[]> {
   const conds: SQL[] = [inArray(expenses.status, ["approved", "pending"])];
+  // v9: one salesperson: only vouchers charged to their orders, projects and AMC contracts (and those contracts' calls)
+  const v = opts.salesperson ?? null;
+  const spCond = v != null ? or(
+    and(sql`${expenseAllocations.orderId} is not null`, spMatch(orderSp(expenseAllocations.orderId), v)),
+    and(sql`${expenseAllocations.projectId} is not null`, spMatch(projectSp(expenseAllocations.projectId), v)),
+    and(sql`${expenseAllocations.amcContractId} is not null`, spMatch(sql`(select k.salesperson_id from amc_contracts k where k.id = ${expenseAllocations.amcContractId})`, v)),
+    and(sql`${expenseAllocations.serviceCallId} is not null`, spMatch(sql`(select k.salesperson_id from service_calls c join amc_contracts k on k.id = c.contract_id where c.id = ${expenseAllocations.serviceCallId})`, v)),
+  ) : undefined;
   if (opts.company) conds.push(eq(expenses.company, opts.company));
   if (opts.from) conds.push(sql`${expenses.date} >= ${opts.from}`);
   if (opts.to) conds.push(sql`${expenses.date} <= ${opts.to}`);
@@ -198,7 +207,7 @@ export async function expensesByTarget(
     })
       .from(expenseAllocations)
       .innerJoin(expenses, eq(expenses.id, expenseAllocations.expenseId))
-      .where(and(...conds))
+      .where(and(...conds, spCond))
       .groupBy(expenseAllocations.projectId, expenseAllocations.orderId, expenseAllocations.amcContractId, expenseAllocations.serviceCallId, expenses.category),
     db.select({
       category: expenses.category,
@@ -207,7 +216,7 @@ export async function expensesByTarget(
       vouchers: sql<number>`count(*)`.mapWith(Number),
     })
       .from(expenses)
-      .where(and(...conds, sql`not exists (select 1 from expense_allocations ea where ea.expense_id = ${expenses.id})`))
+      .where(and(...conds, sql`not exists (select 1 from expense_allocations ea where ea.expense_id = ${expenses.id})`, v != null ? sql`false` : undefined))
       .groupBy(expenses.category),
   ]);
   const targets = alloc.map((r) => targetOfRow(r));

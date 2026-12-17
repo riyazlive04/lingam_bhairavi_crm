@@ -230,6 +230,20 @@ async function upgradeExisting(db: DB) {
     console.error("[db] AMC invoice link step failed (boot continues):", e);
   }
   try {
+    const { eq } = await import("drizzle-orm");
+    const flag = async (key: string) => (await db.select().from(schema.settings).where(eq(schema.settings.key, key)).limit(1))[0]?.value === true;
+    // v9 (0026): salesperson on quotations, orders, proformas and invoices made before the field existed
+    if (!(await flag("migrations.v9_salesperson_backfill_done"))) {
+      const { backfillSalesperson } = await import("@/lib/salesperson-server");
+      const r = await backfillSalesperson(db);
+      console.log(`[db] salesperson backfill: ${r.quotations} quotations, ${r.orders} orders, ${r.invoices} invoices, ${r.proformas} proformas`);
+      await db.insert(schema.settings).values({ key: "migrations.v9_salesperson_backfill_done", value: true })
+        .onConflictDoUpdate({ target: schema.settings.key, set: { value: true } });
+    }
+  } catch (e) {
+    console.error("[db] salesperson backfill failed (boot continues):", e);
+  }
+  try {
     // v6: the owner is Jagan. Rename the demo owner login once, only while it still has the old demo name
     const { and, eq } = await import("drizzle-orm");
     await db.update(schema.users).set({ name: "Jagan (Owner)" })
