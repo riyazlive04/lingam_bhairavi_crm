@@ -1,0 +1,46 @@
+/**
+ * Bell notifications for things waiting on the owner (16 Dec meetings, REQ-101 and REQ-110): a quote waiting for
+ * price approval, a request to cancel an invoice. One open alert per request for the admins; closed when decided.
+ * The person who asked gets a bell note with the decision. Not a scheduled agent, so the daily run never closes these.
+ * Maintainer: Sirah Digital.
+ */
+import "server-only";
+import { and, eq, inArray } from "drizzle-orm";
+import type { DB } from "@/db";
+import { alerts } from "@/db/schema";
+
+export const OWNER_APPROVAL_AGENT = "owner_approval";
+
+export const quoteApprovalKey = (quotationId: number) => `approve:quote:${quotationId}`;
+export const invoiceCancelKey = (invoiceId: number) => `approve:invoice-cancel:${invoiceId}`;
+
+type Content = { title: string; message: string; link: string; entityType: string; entityId: number };
+
+/** Opens (or re-opens) the admin alert for a request. */
+export async function openOwnerApproval(db: DB, key: string, c: Content) {
+  const content = { severity: "warning", title: c.title.slice(0, 200), message: c.message, link: c.link, entityType: c.entityType, entityId: c.entityId, assignedRole: "admin" as const, assignedUserId: null };
+  await db.insert(alerts)
+    .values({ agent: OWNER_APPROVAL_AGENT, dedupeKey: key, status: "open", ...content })
+    .onConflictDoUpdate({ target: alerts.dedupeKey, set: { ...content, status: "open", snoozedUntil: null, resolvedAt: null } });
+}
+
+/** Closes the admin alert once the request is decided. */
+export async function closeOwnerApproval(db: DB, key: string) {
+  await db.update(alerts).set({ status: "done", resolvedAt: new Date(), snoozedUntil: null })
+    .where(and(eq(alerts.dedupeKey, key), inArray(alerts.status, ["open", "snoozed"])));
+}
+
+/** True while a request is waiting (its admin alert is open or snoozed). */
+export async function ownerApprovalOpen(db: DB, key: string): Promise<boolean> {
+  const [a] = await db.select({ id: alerts.id }).from(alerts).where(and(eq(alerts.dedupeKey, key), inArray(alerts.status, ["open", "snoozed"])));
+  return !!a;
+}
+
+/** Tells the person who asked what the owner decided (one note per decision). */
+export async function notifyRequester(db: DB, userId: number | null | undefined, key: string, c: Content & { severity?: "info" | "warning" }) {
+  if (!userId) return;
+  const content = { severity: c.severity ?? "info", title: c.title.slice(0, 200), message: c.message, link: c.link, entityType: c.entityType, entityId: c.entityId, assignedRole: null, assignedUserId: userId };
+  await db.insert(alerts)
+    .values({ agent: OWNER_APPROVAL_AGENT, dedupeKey: `${key}:decided:${Date.now()}`, status: "open", ...content })
+    .onConflictDoNothing({ target: alerts.dedupeKey });
+}

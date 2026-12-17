@@ -31,7 +31,7 @@ apt-get install -y -qq git curl jq ufw openssl ca-certificates dnsutils >/dev/nu
 if [ "$SHARED" = 1 ]; then
   echo "shared server: firewall left as it is"
 else
-  SSH_PORT="$(sshd -T 2>/dev/null | awk '/^port /{print $2; exit}')"; SSH_PORT="${SSH_PORT:-22}"
+  SSH_PORT="$(sshd -T 2>/dev/null | awk '/^port /{p=$2} END{print p}')"; SSH_PORT="${SSH_PORT:-22}"
   ufw allow "${SSH_PORT}/tcp" >/dev/null
   ufw allow 80/tcp >/dev/null; ufw allow 443/tcp >/dev/null; ufw allow 443/udp >/dev/null
   ufw --force enable >/dev/null
@@ -81,7 +81,7 @@ setv() { # setv KEY VALUE: set a key in .env (value written literally)
   else echo "${k}=${v}" >> .env; fi
   chmod 600 .env
 }
-getv() { grep "^$1=" .env | head -1 | cut -d= -f2-; }
+getv() { grep -m1 "^$1=" .env | cut -d= -f2-; }
 ENC_PASS="$(jq -rn --arg p "$PGPASS" '$p|@uri')"
 setv DATABASE_URL "postgresql://postgres:${ENC_PASS}@db:5432/postgres"
 [ -n "$DOMAIN" ] && { setv APP_DOMAIN "$DOMAIN"; setv APP_URL "https://${DOMAIN}"; }

@@ -1,6 +1,7 @@
 "use server";
 import { suggestProjectName } from "@/lib/site-visits";
 import { closeBoqReady } from "../tech-boq/_lib/boq-ready";
+import { closeOwnerApproval, notifyRequester, openOwnerApproval, quoteApprovalKey } from "@/lib/owner-approvals";
 import { publicError } from "@/lib/errors";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -797,6 +798,12 @@ export async function requestApproval(form: FormData) {
     }).where(and(eq(quotations.id, id), eq(quotations.approvalStatus, prev))).returning({ id: quotations.id });
     if (!upd.length) throw new Error("Someone else just changed this quotation's approval. Please reload and try again");
     await audit(db, user.id, "update", "quotation", id, { approval: "pending", from: prev, note: p.note, reasons });
+    // REQ-110: the owner gets a bell notification, not only the dashboard tile
+    await openOwnerApproval(db, quoteApprovalKey(id), {
+      title: `Quotation ${q.number} waiting for your approval`,
+      message: `${user.name} asked for price approval${q.projectName ? ` (${q.projectName})` : ""}. ${reasons.join(" ")}${p.note ? ` Note: ${p.note}` : ""}`.slice(0, 1000),
+      link: `/quotations/${id}`, entityType: "quotation", entityId: id,
+    });
     revalidateQuote(id);
     target = withMsg(`/quotations/${id}`, "ok", "Approval requested. An admin will review the prices");
   } catch (e) {
@@ -834,6 +841,11 @@ export async function approveQuotation(form: FormData) {
     }).where(and(eq(quotations.id, id), eq(quotations.approvalStatus, prev))).returning({ id: quotations.id });
     if (!upd.length) throw new Error("Someone else just changed this quotation's approval. Please reload and try again");
     await audit(db, user.id, "update", "quotation", id, { approval: "approved", from: prev, note: p.note });
+    await closeOwnerApproval(db, quoteApprovalKey(id));
+    if (q.approvalRequestedBy && q.approvalRequestedBy !== user.id) await notifyRequester(db, q.approvalRequestedBy, quoteApprovalKey(id), {
+      title: `Quotation ${q.number} approved`, message: `${user.name} approved the prices. You can send it now.${p.note ? ` Note: ${p.note}` : ""}`,
+      link: `/quotations/${id}`, entityType: "quotation", entityId: id,
+    });
     revalidateQuote(id);
     target = withMsg(`/quotations/${id}`, "ok", "Approved. The quotation can now be sent");
   } catch (e) {
@@ -857,6 +869,11 @@ export async function rejectQuotation(form: FormData) {
       .where(and(eq(quotations.id, id), eq(quotations.approvalStatus, "pending"))).returning({ id: quotations.id });
     if (!upd.length) throw new Error("Someone else just changed this quotation's approval. Please reload and try again");
     await audit(db, user.id, "update", "quotation", id, { approval: "rejected", from: prev, note: p.note });
+    await closeOwnerApproval(db, quoteApprovalKey(id));
+    await notifyRequester(db, q.approvalRequestedBy, quoteApprovalKey(id), {
+      title: `Quotation ${q.number} not approved`, message: `${user.name}: ${p.note}`, severity: "warning",
+      link: `/quotations/${id}`, entityType: "quotation", entityId: id,
+    });
     revalidateQuote(id);
     target = withMsg(`/quotations/${id}`, "ok", "Marked as not approved. Sales can see your note");
   } catch (e) {

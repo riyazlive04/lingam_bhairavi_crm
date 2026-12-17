@@ -17,11 +17,12 @@ import {
   type Column, type TabItem,
 } from "@/components/patterns";
 import { SubmitButton } from "@/components/submit-button";
-import { applyAdvance, cancelInvoice, recordPayment, sendReminderNow } from "../../actions";
+import { applyAdvance, approveInvoiceCancel, cancelInvoice, recordPayment, rejectInvoiceCancel, sendReminderNow } from "../../actions";
+import { pendingCancelRequest } from "../../_lib/cancel-request";
 
 export const metadata = { title: "Invoice" };
 
-export default async function InvoicePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ ok?: string; err?: string; tab?: string }> }) {
+export default async function InvoicePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ ok?: string; err?: string; tab?: string; cancel?: string }> }) {
   const user = await requireUser("billing");
   const { id } = await params;
   const sp = await searchParams;
@@ -93,6 +94,10 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
   const canPay = write && isOpen;
   const canReturn = returnsWrite && inv.status !== "cancelled" && inv.status !== "draft";
   const canCancel = write && inv.status !== "cancelled" && Number(inv.paidAmount) === 0;
+  // REQ-101: cancelling needs a reason; staff send a request that the owner approves
+  const cancelReq = inv.status !== "cancelled" ? await pendingCancelRequest(db, inv.id) : null;
+  const isAdmin = user.role === "admin";
+  const showCancelForm = canCancel && !cancelReq && sp.cancel === "1";
 
   type Line = (typeof lines)[number];
   const taxOf = (l: Line) => (Number(l.amount) * Number(l.gstRate)) / 100;
@@ -175,17 +180,47 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
           )}
         </>
       ) : undefined}
-      moreActions={canCancel ? (
-        <form action={cancelInvoice}>
-          <input type="hidden" name="invoiceId" value={inv.id} />
-          <ConfirmButton variant="ghost" className="text-danger" confirmVariant="danger" stacked pendingText="Cancelling…" confirmLabel="Yes, cancel invoice"
-            confirm={`Cancel invoice ${inv.number}? Order invoiced quantities and price history will be reversed.`}>
-            <Ban className="icon-sm" aria-hidden /> Cancel invoice
-          </ConfirmButton>
-        </form>
+      moreActions={canCancel && !cancelReq ? (
+        <Link href={`/billing/invoices/${inv.id}?cancel=1#cancel`} scroll={false} data-help="inv-cancel"
+          className="inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium text-danger hover:bg-muted">
+          <Ban className="icon-sm" aria-hidden /> {isAdmin ? "Cancel invoice" : "Ask to cancel"}
+        </Link>
       ) : undefined}
       notices={<>
         <Flash ok={sp.ok} err={sp.err} />
+        {cancelReq && (
+          <div data-help="inv-cancel-request"><Callout tone="warning" title={isAdmin ? "Cancellation waiting for your approval" : "Cancellation waiting for the owner"}>
+            <p>{cancelReq.userName ?? "Someone"} asked to cancel this invoice on {fmtDateTime(cancelReq.at)}. Reason: <span className="font-medium">{cancelReq.reason}</span></p>
+            {isAdmin && write && (
+              <div className="mt-3 flex flex-wrap items-end gap-2">
+                <form action={approveInvoiceCancel}>
+                  <input type="hidden" name="invoiceId" value={inv.id} />
+                  <ConfirmButton variant="danger" pendingText="Cancelling…" confirmLabel="Yes, cancel it"
+                    confirm={`Cancel invoice ${inv.number}? Order invoiced quantities and price history will be reversed.`}>Approve and cancel</ConfirmButton>
+                </form>
+                <form action={rejectInvoiceCancel} className="flex flex-wrap items-end gap-2">
+                  <input type="hidden" name="invoiceId" value={inv.id} />
+                  <Input name="note" maxLength={500} placeholder="Note for them (optional)" aria-label="Note" className="w-64" />
+                  <SubmitButton variant="secondary" pendingText="Saving…">Keep the invoice</SubmitButton>
+                </form>
+              </div>
+            )}
+          </Callout></div>
+        )}
+        {showCancelForm && (
+          <div id="cancel" data-help="inv-cancel-form"><Callout tone="danger" title={isAdmin ? `Cancel invoice ${inv.number}` : `Ask the owner to cancel invoice ${inv.number}`}>
+            <form action={cancelInvoice} className="mt-2 space-y-3">
+              <input type="hidden" name="invoiceId" value={inv.id} />
+              <Field label="Reason" required hint={isAdmin ? "Kept in the history with your name." : "The owner sees this with your name and decides."}>
+                <Input name="reason" minLength={5} maxLength={500} required placeholder="For example: wrong customer, raised twice, rate entered wrong" />
+              </Field>
+              <div className="flex flex-wrap gap-2">
+                <SubmitButton variant="danger" pendingText={isAdmin ? "Cancelling…" : "Sending…"}>{isAdmin ? "Cancel invoice" : "Send to the owner"}</SubmitButton>
+                <LinkButton href={`/billing/invoices/${inv.id}`} variant="ghost" scroll={false}>Keep it</LinkButton>
+              </div>
+            </form>
+          </Callout></div>
+        )}
         {od > 0 && (
           <Callout tone="danger" title={`Payment is ${od} days overdue`}>
             {money(outstanding)} was due on {fmtDate(inv.dueDate)}. Record the payment when it arrives{c.email ? ", or send a reminder" : ""}.

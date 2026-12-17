@@ -318,260 +318,518 @@ Source: `sta-temx-xkv (2026-12-16 11_34 GMT+5_30).mp4` · Transcribed with Sarva
 
 > Original (ta-IN): யூஸ் பண்றது. நீங்க தான் வந்து ட்ரெயின் போட்டுருக்கீங்க. அவசியம் இல்ல. லைக் யூ வெல் கம் ஹியர். லிட்ரலா நீங்க கிளிக் பண்ணி இத வந்து வாட்ச் பண்ணீங்கன்னா ஓகே இப்படிதான் நான் போயிட்டு அடுத்தடுத்து ஸ்டெப் செய்யணும். ஆட்டோமேட்டிக்கா நெக்ஸ்ட் ஸ்டெப் என்ன அப்படின்னா அது ஓகே இதுதான் இந்த ஸ்கிரீன்ல இருக்க காய்குளர் தான் நான் கிளிக் பண்ணேன். சரி இல்ல எனக்கு இப்படி வேணாம் நான் வந்து இது வேணாம்.
 
-**[33:20]** EN: 
+**[33:20]** EN: What to do? Should I watch the video? Click and then, click and watch the video, each one, okay? This, this will be given, we will create a video for you, you can watch it. If not, if you click like this, it will go to the next mix, where to put it. This will always be available to you, if not, if I want it fully guided, if I want to see it separately, for each Tamil
 
-**[33:45]** EN: 
+> Original (ta-IN): என்ன பண்ணனும்? நான் வாட்ச் பண்ணனும் வீடியோவா? கிளிக் பண்ணிட்டு கிளிக் பண்ணிட்டு வீடியோவா வாட்ச் பண்ணிக்கலாம் ஓபனிங்கும் சரியா? இது இது குடுத்திருக்கோம் வீடியோவா உங்களுக்கு கிரியேட் பண்ணிக்குவோம் நீங்க அதை வாட்ச் பண்ணிக்கலாம். இல்ல இப்படி கிளிக் பண்ணீங்கன்னா நெக்ஸ்ட் நெக்ஸ்ட் போகும் எங்க எங்க போகணும். இது எப்பவுமே உங்களுக்கு அவைலபிலா இருக்கும் இல்ல எனக்கு வந்து ஃபுல் கைடா வேணும் தனியா நான் பாக்கணும்னா ஒவ்வொரு தமிழில்
 
-**[34:10]** EN: 
+**[33:45]** EN: That guide will be there, you can download it and use it to see. For example, this line, you have to open it in this. Next, what to do, go to settings, create users, like for the owner, that is their job, correct assistant. Then filling, finding your way around. So what all to do, what all to do daily, like that. Now sir, in your sales, you go and see this, this row
 
-**[34:35]** EN: 
+> Original (ta-IN): அந்த கைடு இருக்கும் நீங்க டவுன்லோட் பண்ணி அதை யூஸ் பண்ணியும் பாத்துக்கலாம். ஃபார் எக்ஸாம்பிள் இந்த லைன் இதுல தான் ஓபன் பண்ணனும். அடுத்து என்ன பண்ணனும் செட்டிங்ஸ் போகணும் யூசர்ஸ் கிரியேட் பண்ணனும் லைக் ஓனருக்கு அதுதான் அவங்களோட வேலை கரெக்டா அசிஸ்டன்ட் அப்புறம் ஃபைண்டிங் யுவர் வேர் சோ என்னென்ன பண்ணனும் டெய்லி என்னென்ன பண்ணனும் இப்படிங்கறத இப்ப சார் உங்களோட சேல்ஸ்ல நீங்க இதை போயிட்டு பார்த்துட்டு இந்த லோ
 
-**[35:00]** EN: 
+**[34:10]** EN: Should what we gave you be covered by everything, or should we say something is missing? Sales. Apart from this, suppose there is something like customer support, AI-like customer support. Okay, how do you define customer support, ma'am? So, for example, there is something like AI there. If we suddenly need something that is not in this, we can
 
-**[35:25]** EN: 
+> Original (ta-IN): உள்ள நம்ம குடுத்தது உங்களுக்கு எல்லாமே கவர் ஆகுதா இல்ல ஏதாவது மிஸ் ஆகுதா அப்படின்னு சொல்லணும். இது தவிர சப்போஸ் ஒரு கஸ்டமர் சப்போர்ட் ஏ மாதிரி கஸ்டமர் சப்போர்ட் மாதிரி ஏதாவது இருக்கு. ஓகே கஸ்டமர் சப்போர்ட்னா எப்படி மேம் நீங்க அதை டிஃபைன் பண்ணிருக்கீங்க. இப்போ எக்ஸாம்பிள் அங்கே ஏ மாதிரி என்ன இருக்கும் நம்ம ஏதாவது திடீர்னு ஏதோ இதுல இல்லாத ஒன்னு நமக்கு
 
-**[35:50]** EN: 
+**[34:35]** EN: I have a doubt. I want to reply to this. I don't have time, I want to tell you that. I want to tell you that. I want to tell you that. Based on what our court has, India.
 
-**[36:15]** EN: 
+> Original (ta-IN): ஒரு டவுட் வருது. என்ன ஆசை ஏ இது பாப்பா என்ன ரிப்ளை பண்ற மாதிரி ஏதாவது இருக்கு. நான் ஏதே இல்ல அப்படி ஒன்னு இருக்கு. அப்படி ஒன்னு இருக்கு. உங்களுக்கு இது மட்டும் தான் இருக்கு. பேஸ்ட் ஆப் உங்களோட நம்மளோட கோர்ட் என்ன இருக்கு அத பேஸ் பண்ணி இந்தியா இருந்துச்சு.
 
-**[36:40]** EN: 
+**[35:00]** EN: Because for that, we have to spend on A.P. Now, the activities we do daily, we have to enter only in the new leagues, correct? That is our job.
 
-**[37:05]** EN: 
+> Original (ta-IN): பிகாஸ் அதுக்கு வந்து ஏபிஎல் ஸ்பெண்ட் ஆகும் காஸ்ட் ஆகும். சரி இப்போ டெய்லி நம்ம பண்ற ஆக்டிவிட்டிஸ் நியூ லீக்ஸ்ல தான் போய் என்ட்ரி போடணும் கரெக்ட். அதுதான் எங்களுடைய ஜாப்.
 
-**[37:30]** EN: 
+**[35:25]** EN: Log in, or look in this itself, it will come in this itself, okay? Now, this is your voice, we have done it.
 
-**[37:55]** EN: 
+> Original (ta-IN): உங்க லாகின் பண்ணுங்க இல்ல இதுலயே பாருங்க இதுலயே வரும் சரியா இப்போ இதுதான் உங்களோட ஓய்ஸ் பண்ணி பண்ணிருக்கோம்
 
-**[38:20]** EN: 
+**[35:50]** EN: Okay, morning ten days, we have told you that you are doing all this. No, I have something I haven't done in this. Or if I have missed doing it, you can tell me. You take your time, read it and tell me. You also go and do it here. No, this is sales sales.
 
-**[38:45]** EN: 
+> Original (ta-IN): ஓகே மார்னிங் டைம் இதெல்லாம் நீங்க பண்றதா நம்ம சொல்லிருக்கோம். இல்ல எனக்கு இதுல நான் செய்யாதது இருக்கு. இல்ல நான் செய்றது மிஸ் ஆயிருக்கேன் அப்படின்னா நீங்க சொல்லுங்க. நீங்க டைம் எடுத்துக்கோங்க படிச்சுட்டு சொல்லுங்க. நீங்க வந்து போயிட்டு இங்க தான் இல்ல இது வந்து சேல்ஸ் சேல்ஸ் சரி சரி சரி
 
-**[39:10]** EN: 
+**[36:15]** EN: Invoice. Okay, you can do invoice logging and then you can check. Okay, you can log out. Log out. Yeah, short short short short.
 
-**[39:35]** EN: 
+> Original (ta-IN): இனி ஓகே நீங்க இனி ட்ராக்கிங் பண்ணிட்டு நீங்க சொல்லுங்க. ஃபுல்லா அவுட் பண்ணுங்க. யா சார் சார் ஓகே. கொஞ்சம் மட்டும் சொல்லுங்க.
 
-**[40:00]** EN: 
+**[36:40]** EN: Okay, sorry.
 
-**[40:25]** EN: 
+> Original (en-IN): Same
 
-**[40:50]** EN: 
+**[37:05]** EN: What are you doing? What are you doing?
 
-**[41:15]** EN: 
+> Original (ta-IN): நீங்க ஓபன் பண்ணி நீங்க சேவ் நீங்க ஓபன் பண்ணி பண்ணி ஆ சேவ்ஸ் சேவ்ஸ் இது இன்ஜினியர் வைரட் அடிப்படை இருக்கு
 
-**[41:40]** EN: 
+**[37:30]** EN: If it is a pipeline, we will get leaks, that pipeline. How can it be open, I am sitting and watching. I am closing everything now. When sharing with you, it will come like this. If you want, you can watch the training videos like this for the first time. Just click and watch. How it is clear to you. So please come. So please come.
 
-**[42:05]** EN: 
+> Original (ta-IN): எப்படி ஓப்பனா இருக்கும் அந்த ஓப்பனா இருக்கும் இப்பதான் எல்லாரும் ஜோஸ் பண்ணிட்டு இருக்கேன் உங்களுக்கு ஷேர் பண்ணும்போது இப்படி வரும் நீங்க வேணும்னா ட்ரைனிங் வீடியோஸ இப்படி பார்க்கலாம் ஃபர்ஸ்ட் டைம் பார்க்கலாம் ஐயோ சும்மா கிளிக் பண்ணி வாட்ச் பண்ணுங்க உங்களுக்கு எப்படி கிளியரா இருக்கும் சோ முடிச்சுக்கோங்க வாங்க சோ முடிச்சுக்கோங்க
 
-**[42:30]** EN: 
+**[37:55]** EN: Okay. Sound is there, is the phone there, sir? Okay, sound is there. Now where to raise it?
 
-**[42:55]** EN: 
+> Original (ta-IN): சவுண்ட் எல்லாம் போடுறீங்களா சார் நீங்க? ஓகே சவுண்ட் எல்லாம் போடுறீங்களா? ஓகே சரி. இப்ப எங்க போய் ரீஸ் பண்ணனும்?
 
-**[43:20]** EN: 
+**[38:20]** EN: What is the meaning of outstanding? I have already selected it. You have put it in the master pre-work. That's why I am looking at it. Should I look at it? I will tell you to look at it. There is a DOT template below, sir. Customer template. Sir, open that DOT template. DOT templates. DOT template. DOT template.
 
-**[43:45]** EN: 
+> Original (ta-IN): என்ன இருக்கு
 
-**[44:10]** EN: 
+**[38:45]** EN: Akash, there is hydrant.
 
-**[44:35]** EN: 
+> Original (kn-IN): ಫುಲ್ ಎಕ್ಸ್ಚೇಂಜ್ ಇತ್ತು ಅದು. ಹೈಡ್ರೇಟ್ ಅಂತ ಇರುತ್ತೆ ನೋಡಿ. ಆಕಾಶ್ ಹೈಡ್ರೇಟ್. ಸ್ಯಾಂಪಲ್ ನೋಡಿ ನೋಡಿ.
 
-**[45:00]** EN: 
+**[39:10]** EN: Let's scroll a bit more. Can we download this in a larger size, sir? Sorry, we can edit it here. Okay, I will keep a download option. Okay, we can edit it.
 
-**[45:25]** EN: 
+> Original (ta-IN): இன்னும் கொஞ்சம் ஸ்ப்ளோ பண்ணுங்க. இது பெருசா ஏதாவது டவுன்லோட் பண்ண முடியுமா சார் இது? சாரி இங்கேயே எடிட் பண்ண முடியுமா சார்? ஓகே ஐ வில் கிவ் த டவுன்லோட் ஆப்ஷன். எடிட் பண்ண முடியுமா சார்?
 
-**[45:50]** EN: 
+**[39:35]** EN: R H photo PDF. Now, I am raising an image for the mistake. In that, there are some changes, changes are coming on our side or their side. Note it down. Note it down. In total, there are supports. Okay. Now, I am going to look at the history. What is it?
 
-**[46:15]** EN: 
+> Original (ta-IN): ஆர் எக்ஸ்போர்ட் டு பி டி எஸ் பாய் மிஸ்டேக் நான் ஒரு இன்வைஸ் ரைஸ் பண்றேன். அதுல வந்து சில சேஞ்சஸ் நம்ம சைடுலயோ அவங்க சைடுலயோ சேஞ்சஸ் வருது. நோட் பண்ணிக்கோங்க அதுல சொல்லுங்க. நோட் பண்ணிக்கோங்க மத்த மாச புதுசு இருக்கு. சரி இப்ப வந்து ஹிஸ்டரி பாக்க போற விஷயம் சொல்லுங்க. என்னன்னு சொல்லுங்க. இன்னும் அவங்க என்ன சொல்றாங்க பாருங்க.
 
-**[46:40]** EN: 
+**[40:00]** EN: They have done something in the analysis. That's why I am saying that. We should not delete it in the channel, we should not do cancellation, we cannot delete it like that. So, we can do this, if we do like this, we should not do anything else wrong, if we do something, how to do this is any
 
-**[47:05]** EN: 
+> Original (ta-IN): இது ஒரு என்னால பண்ணி இது பண்ணிட்டாங்க அதனால வந்து அந்த மேன் பண்ணிருக்க அந்த இது பண்ண முடியாது டாலின வந்து ரிலீவ் பண்ணக்கூடாது கேன்சலேஷன் பண்ண முடியாது அதெல்லாம் ரிலீவ் பண்ண முடியாது சோ இது வந்து பண்ணலாம் இல்ல அந்த மாதிரி பண்ணா நமக்கு வேற ஏதாவது பண்றது தப்பு தான் பண்ண முடியாது ஏதாவது ஒரு இது வந்து எப்படி பண்ணனும்னா எனி
 
-**[47:30]** EN: 
+**[40:25]** EN: The editing option is okay. But who edited, when edited, and what are the things edited, that is what purpose, that purpose. That is, they have that detail, that person's, we now, in some invoice, randomly, someone might have edited something, deleted something, the admin or owner can see. That kind of option, why they edited, deleted, this
 
-**[47:55]** EN: 
+> Original (ta-IN): பண்ற ஆப்ஷன் ஓகே. பட் ஹூ எடிட்டட் வென் எடிட்டட் வாட் அவர் திஸ் திங்ஸ் எடிட்டட்ங்கிறது பார்பஸ் வாட் பர்பஸ் சர்பஸ். அதுக்கு அது வந்து அவங்க வந்து அந்த டீடைல்ஸ் அந்த பெர்சனுடைய நம்ம இப்போ ஏதோ ஒரு இன்வாய்ஸ் ரேண்டமா வந்து யாராவது எடிட் பண்ணிருப்பாங்களா டெலிவரி பண்ணிருப்பாங்களான்னு அட்மினோ ஓனரோ பார்க்க முடியுமோ அந்த மாதிரி ஒரு ஆப்ஷன் எதுக்காக எடிட் பண்ணிருக்காங்க எடிட் பண்ணிருக்காங்கங்கிறதுக்கு.
 
-**[48:20]** EN: 
+**[40:50]** EN: So that we can do it without any other problems. If you bring such an option, it will be better. It is a different place in this. Now, what it is, is that you are editing. So, it will be like showing the owner and everything while editing. Is that correct? What will happen in this is, they will go and come after editing. So, after one, you don't even see it, you don't even notify it.
 
-**[48:45]** EN: 
+> Original (ta-IN): சோ தட் வி கேன் வேற ஏதாவது பிரச்சனை இல்லாம பண்ணிக்கலாம். அது மாதிரி ஆப்ஷன் கொண்டு வந்து வெட்ரா இருக்கு. வெட்ரா இருக்கு. இப்ப என்னன்னா நீங்க வந்து எடிட் பண்றீங்க. சோ எடிட் பண்றத ஓனர் பாத்துக்கலாம் அப்படின்னு காட்டுக்கலாம்ற மாதிரி இருக்கு. கரெக்ட்டாங்களா? இது வந்து என்ன ஆகும்னா அவங்க எடிட் பண்ணிட்டு போயிருவாங்க. சோ ஆஃப்டர் ஒன் நீங்க பாக்கவே இல்ல நோட்டிஃபை நீங்க பண்ணலாம்.
 
-**[49:10]** EN: 
+**[41:15]** EN: When they didn't even notice it, it will went, we can't even see what it is. That is why as I said, it will go to the admin and owners. That's it, it's not about seeing, it's about permission. Like if they want to release something, it should be critical. If it's critical, then we should claim it. So when it's critical, it needs some approval.
 
-**[49:35]** EN: 
+> Original (ta-IN): பாக்கவே இல்ல அப்படி நோட்டீஸே பண்ணல அப்படிங்கும்போது இட் வில் வென்ட் நம்ம அது என்னன்னே பார்க்க முடியாது அப்படின்னு பாக்க முடியும். தட் இஸ் ஹை அஸ் எடிட்டடோ அதான் அட்மினுக்கும் ஓனர்க்கும் போகும். பாக்க போகும் இல்ல பர்மிஷன். லைக் யூ தே வான்ட் டு ரெடிட் சம்திங் ஷுட் பி கிரிட்டிக்கல். கரெக்டா கிரிட்டிக்கலா இருந்தா கிளீம் பண்ண போறீங்க. அப்ப கிரிட்டிக்கல் அப்படிங்கும்போது இட்ஸ் மீட் சம் அப்ரூவல்.
 
-**[50:00]** EN: 
+**[41:40]** EN: Yes. So, approval, he should go. Only if he accepts, this work will happen. Is that one thing or this? Because if you consider it like viewing, our ultimate goal is to save the time of the owner. If you say the process, I have to sit again and review everything, whatever I have done, I have to sit and do it again, watch it.
 
-**[50:25]** EN: 
+> Original (ta-IN): யா. சோ அப்ரூவல் அவரு போனும் அவன அக்செப்ட் பண்ணாதான் இந்த இம்பார்ட்டன்ஸ். அது ஒன்னாவது இல்லைன்னா இது. ஏன்னா வியூ பண்ற மாதிரின்னு வச்சீங்கன்னா நம்மளோட அல்டிமேட் கோல் இஸ் டு சேவ் த டைம் ஆஃப் தி ஓனர் அகாடமிட். நீங்க சொல்ற ப்ராசஸர் திருப்பி நான் மறுபடியும் ஒரு தடவ உக்காந்து எல்லாத்தையும் ரெவியூ பண்ணனும் எதா பண்ணிருக்கோம்னா நான் உக்காந்து திருப்பி இது பண்ணிட்டு இருப்பாரு வாட்ச் பண்ணிட்டு.
 
-**[50:50]** EN: 
+**[42:05]** EN: Why I am saying this is, another company, what I am saying is, no no, you tell me the situation. What happened is, for example, they have full authorization, that is, not only admin, all viewable staffs can create IDs. So, we have given them ID creation authorization like that. What they have done is, they have joined with two or three staffs and opened fake IDs.
 
-**[51:15]** EN: 
+> Original (ta-IN): எதுக்காக இப்ப நான் சொல்றேன்னா, இன்னொரு ஒரு கம்பெனி என்ன வந்து இல்ல இல்ல நீங்க சொல்லுங்க சிச்சுவேஷன் என்ன சொன்னா ஃபார் எக்ஸாம்பிள் இவங்களுக்கு வந்து ஃபுல் ஆத்தரைசேஷன் எல்லா அதாவது நாட் ஒன்லி எப் மின் எல்லா வியூ ஆஃப் ஸ்டாப்ஸ் கூட இவங்க வந்து ஐடி கிரியேட் பண்ணலாம். சோ அந்த மாதிரி ஐடி கிரியேஷன் ஆத்தரைசேஷன் இவங்களுக்கு கொடுத்துருக்கோம். இவங்க என்ன பண்ணிருக்காங்க ரெண்டு மூணு ஸ்டாப் கூட சேர்ந்துட்டு ஃபேக் ஐடிஸ் ஓபன் பண்ணி
 
-**[51:40]** EN: 
+**[42:30]** EN: So, they have done a lot of malpractices inside it. This, all of this, actually, it was like a system that was not popping up for the owner. So then, suddenly, we wanted to do a checkup, and in between, all these payments were not coming. Then, how we provided it to the companies, and all of their prices.
 
-**[52:05]** EN: 
+> Original (ta-IN): சோ கேட் இஸ் ஓபன் பண்ணி நிறைய ஒரு மால் பேக்கேஜஸ் அதுக்குள்ள பண்ணிருக்காங்க. இது இதெல்லாம் வந்து ஆக்சுவலி ஓனருக்கு பாப் அப் ஆகுற மாதிரி ஒரு சிஸ்டம் இல்லாம இருந்தது. சோ அப்ப வந்து நாங்க திடீர்னு ஒரு செக்கப் பண்ணனும்னு நான் இடையில இதெல்லாம் பேமெண்ட் வராம இருக்கு. பிரெக்னல் அவங்க எப்படின்னா கம்பெனிஸ்க்கு வந்து நம்ம பண்ணி கொடுத்தது மாதிரியும் அவங்களுடைய பிரைஸ் எல்லாமே
 
-**[52:30]** EN: 
+**[42:55]** EN: They have changed it. So, for companies, now, from a lab, we are doing this for our companies. The rate of our normal client will be different. The rate we give to companies will be different. Now, in Kaveri Hospital, Ashok Land Link. So, like that, they have changed the rate of this company and have a deal with the company. So, when I reconcile the invoice
 
-**[52:55]** EN: 
+> Original (ta-IN): சேஞ்ச் பண்ணிருக்காங்க. சோ கம்பெனிஸ்க்கு இப்போ ஒரு லேப்ல இருந்து இப்போ நம்ம கம்பெனிஸ்க்கு இது பண்றோம். நம்மளுடைய நார்மல் கிளைன்ட் உடைய ரேட் வேற மாதிரி இருக்கும். கம்பெனிஸ்க்கு நம்ம குடுக்குற ரேட் வேற மாதிரி இருக்கும். இப்ப கவரி ஹாஸ்பிட்டலோட அசோக்ல லேப்ல இருக்கு. சோ அந்த மாதிரி இந்த கம்பெனியுடைய ரேட்ட சேஞ்ச் பண்ணிட்டு கம்பெனியோட இவங்க டிஎம் வச்சிருக்காங்க. சோ நான் இன்வாய்ஸ் வந்து ரெகன்சைட் பண்ணும்போது
 
-**[53:20]** EN: 
+**[43:20]** EN: I am saying Big Man. The actors are Big Man, right? We will give a quotation in our company, but it will be with them. It's different. Like that, even with doctors, they created fake doctors' names, sent them to the bank, and asked them for the referral amount that goes in the doctor's name. So, for all this, IDs have been created separately by this person. All these problems are there.
 
-**[53:45]** EN: 
+> Original (ta-IN): மிக்மேன்னு சொல்றது. இந்த ஆக்டர்ஸ் மிக்மேன்னு ரைட் நம்ம கம்பெனில ஒரு கொட்டேஷன் இருக்கும் ஆனா அவங்ககிட்ட போனது வேற அது மாதிரி ஈவன் ஒரு டாக்டர்ஸ் கூட வந்துட்டு டாக்டர்ஸ் நேம் சேத்தா கிரியேட் பண்ணி இவங்க பேங்க் அனுப்பிச்சிட்டு டாக்டர்ஸ் நேம்ல போற அந்த ரெஃபரல் அமௌன்ட் இவங்க கேட்டாங்க. சோ இதுக்கெல்லாம் ஐடிஸ் தற்பதனியா இந்த பர்சன் மூலமா அவங்க கிரியேட் பண்ணிட்டாங்க இதுல இந்த ப்ராடிக்ட் எல்லாம் இருக்கு.
 
-**[54:10]** EN: 
+**[43:45]** EN: I found it. So, without any such malpractice happening, there should be some alert. That's the owner. You said that the situation is not clear yet, like clarity is not there. Now, not everyone is going to a sales person, he is going to a company. After going, he has told, sir, you
 
-**[54:35]** EN: 
+> Original (ta-IN): சரி நான் கண்டுபிடிச்சேன். சோ அந்த மாதிரி எதுவுமே ஒரு மால் பிராக்டிஸ் நடக்காம வெர் சுட் பி சம் அலர்ட். இதுதான் ஓனர். நீங்க சொன்ன சிச்சுவேஷன் வந்து இன்னும் கிளாரிட்டியா இல்ல லைக் கிளாரிட்டி ஒன்னும் இல்ல. இப்போ ஒன்னும் இல்ல அவர் தேன்ஸ் ஃபர்ஸ்ட் அவர் கம்பெனிக்கு போறாரு போயிட்டு பேசி சார் நீங்க உங்களுக்கு
 
-**[55:00]** EN: 
+**[44:10]** EN: They will give the invoice. I will submit it to you. You are the person handling the items. You are the one who will approve all my quotations. So, I will give you the invoice that you need to give to the company and the invoice that you need to give to the advance. You can raise your commissioner and you
 
-**[55:25]** EN: 
+> Original (ta-IN): இன்வாய்ஸ் இன் கோர்ஸ் குடுத்துருவாங்க நான் உங்ககிட்ட நீங்க வந்து உங்களுக்கு சப்மிட் பண்றது உங்களுக்கு நான் நீங்கதான் அந்த பர்சனரி டிபார்ட்மெண்ட் வந்து யூ ஆர் ஹேண்டிலிங் த ஐட்டம்ஸ் நீங்கதான் என்னுடைய கொட்டேஷன்ஸ் எல்லாமே நீங்கதான் வந்து அப்ரூவ் பண்ண போறீங்க சோ உங்களுக்கு வந்து நான் கரெக்டா நீங்க எந்த கம்பெனிக்கு கொடுக்க வேண்டிய இன்வாய்ஸோ இதுக்கு அக்கவுண்ட்ஸ் கொடுக்க வேண்டிய இன்வாய்ஸையும் நான் குடுத்துடுறேன் உங்களுடைய கமிஷனரைஸ் வந்து நீங்க
 
-**[55:50]** EN: 
+**[44:35]** EN: You are saying to give it to them. I will give that too. But how to receive that payment? How will the payment go to them? He will give the commission that was added to the company. The account given to him, that separate amount will be with him. He will take that amount and get the commission. I am saying this quickly. No, there is no cash handling. There is no cash handling.
 
-**[56:15]** EN: 
+> Original (ta-IN): எய் மாஸ் குடுத்து சொல்றீங்க. அதையும் நான் குடுத்துடுறேன். பட் அந்த பேமெண்ட் எப்படி ரீஜியன் பண்ணனும்? பேமெண்ட்ட பேமெண்ட் எப்படி வந்து இவங்களுக்கு போகும்? அந்த கமிஷன் ஆட் பண்ணி குடுத்தத இவர் வந்து கம்பெனிக்கு குடுத்துருவாரு. இவருக்கு குடுத்த அக்கவுண்ட்ஸ் அந்த தனியா அமௌன்ட் இவருக்கு இருக்கும். அந்த அமௌன்ட்ட வாங்கி இவர் வாங்கிக்கிட்டு கமிஷன் வாங்கிப்பாரு. குறிப்பா நான் சொல்றது இது. இல்லப்பா கேஷ் கேஷ் ஹேண்டிலிங் இல்ல.
 
-**[56:40]** EN: 
+**[45:00]** EN: How did it happen? That is, actually, what is it? Like, he just wants to understand. How, for example, this person, I understand the situation you are saying. That is, now they are dealing with you in Power Hospital. But what they are doing is creating a doctor's name and raising the quotation that the company has to give in the doctor's name. So, they are raising it by saying this is it.
 
-**[57:05]** EN: 
+> Original (ta-IN): எப்படி என்ன பண்ணாச்சு அதாவது ஆக்சுவலா என்ன லைக் யூ ஜஸ்ட் வான்ட் அண்டர்ஸ்டாண்ட் நீங்க எப்படி ஃபார் எக்ஸாம்பிள் இந்த பர்சன் வந்து நீங்க சொல்ற சிச்சுவேஷன் எனக்கு புரிஞ்சுச்சு அதாவது இப்ப வந்து காவரி ஹாஸ்பிட்டல்ல அவங்க டீல் பண்றாங்க பட் ஆனா இவங்க என்ன பண்றாங்க ஒரு டாக்டர் நேம் கிரியேட் பண்ணி அந்த கொட்டேஷன் வந்து கம்பெனி கொடுக்க வேண்டிய கொட்டேஷன வந்து அந்த டாக்டர் பேர்ல ரைஸ் பண்ணிடுவோம் சோ அந்த அவங்களுக்கு வந்து இதுதான் சொல்லிட்டு ரைஸ் பண்ணிடுவோம்
 
-**[57:30]** EN: 
+**[45:25]** EN: We will get the supplies from them. But where will the supply go? To Kaveri Hospital. But where will the bill go to Kaveri Hospital? It will go from them. Like a company from them. That's why two bills have been raised by that particular person. One is ₹100 which is the exact payment. One is ₹120. ₹120 at Kaveri Hospital, this person has done it. Yes, yes, that's what I'm saying. Now, in this situation
 
-**[57:55]** EN: 
+> Original (ta-IN): இவங்ககிட்ட இருந்து ஏதோ சப்ளையும் வாங்கிடுவோம். பட் ஆனா சப்ளை எங்க ஆகும்னா காவேரி ஹாஸ்பிடல்ல. ஆனா காவேரி ஹாஸ்பிடலுக்கு மில் எங்க போகும்னா இவங்ககிட்ட இருந்து போகும். இவங்ககிட்ட இருந்து ஒரு கம்பெனி ரெண்டு மில்ல பர்டிகுலர் பர்சன் ரைஸ் பண்ணிருக்காரு. ஒன் இஸ் ₹100 விச் இஸ் எக்ஸாக்ட் பேமெண்ட். ஒன் இஸ் ₹120. இந்த ₹120 ச கவரி ஹாஸ்பிடல்ல இந்த பர்சன் பண்ணி எஸ் எஸ் அதுதான் சொல்றேன். இப்போ இந்த ஒரு சிச்சுவேஷன்ல
 
-**[58:20]** EN: 
+**[45:50]** EN: Now, will Kaveri Hospital settle their amount? Who will settle the account? Will they settle the account of the person in the middle? In that, the accounts department is involved. No, the accounts department is involved. In Kaveri Hospitals, they will buy GST, right? They will do it as a part. They will do it here. Okay. Until then, it will go on for so many days.
 
-**[58:45]** EN: 
+> Original (ta-IN): இப்ப காவேரி ஹாஸ்பிடல் வந்து ஒரு அவங்களோட அமௌன்ட் வந்து செட்டில் பண்றதுக்கு பண்ணுவாங்களா? யாரு அமௌன்ட் செட்டில் பண்ணுவாங்க? இந்த நடுவுல இருக்க பர்சனோட அகௌண்ட்ட செட்டில் பண்ணுவாங்களா? அதுல வந்து அகௌண்ட்ஸ் டிபார்ட்மெண்ட் இன்வால்வ் இல்ல அகௌண்ட்ஸ் டிபார்ட்மெண்ட் இன்வால்வ் காவேரி ஹாஸ்பிடல்ல வந்து ஜிஎஸ்டி தான் பை பண்ணுவாங்க பாத்தீங்கன்னா மாட்ட தான் செய்யணும். இங்க தான் மாட்ட அதுவரைக்கும் அதுல சார் பண்ணி இவ்வளவு நாள் போகல.
 
-**[59:10]** EN: 
+**[46:15]** EN: Something, something, there is some loss happening to the company, I don't know what, I don't know what. When I try to do it, two two bills are different, that is, for example, Mahalakshmi One, Mahalakshmi, Mahalakshmi Two, Arun One, Arun Two, like that, creating IDs, so this, who all have IDs, what all fake IDs are there, what all repeated IDs are there.
 
-**[59:35]** EN: 
+> Original (ta-IN): ஏதோ சம்திங் என்னமோ ஒரு லாஸ் இருந்துட்டே இருக்கு கம்பெனிக்கு என்னன்னு தெரியல என்னன்னு தெரியலன்னு. அப்போ நான் ரெக்சைல் பண்ணும்போது ரெண்டு ரெண்டு பில் வேற அதாவது ஃபார் எக்ஸாம்பிள் மகாலட்சுமி ஒன் மகாலட்சுமி மகாலட்சுமி டூ அரண் ஒன் அரண் டூ அந்த மாதிரி எல்லாம் ஐடிஸ் கிரியேட் பண்ணி சோ இத வந்து நான் யாரு யாரு ஐடிஸ் இருக்கு ஃபேக் ஐடிஸ் எல்லாம் இருக்கு ரிப்பேட்டேஷன் ஐடிஸ் என்னென்ன இருக்கு.
 
-**[60:00]** EN: 
+**[46:40]** EN: After finding out all these things, and seeing why they changed it, then nearly within one month, 10 lakhs nearby. It was like that. Usually, what you said is cheap, but we usually keep it as approval. That system is not there. That's why this
 
-**[60:25]** EN: 
+> Original (ta-IN): இந்த மாதிரி எல்லாம் கண்டுபிடிச்சு இவங்க ஏன் இத மாத்துனாங்கன்றதையும் பார்த்து அதுக்கப்புறம் நியர்லி ஒரு ஒன் மன்த்துக்குள்ளேயே 10 லாக்ஸ் நியர் பை அந்த மாதிரி இருக்குது. ஆனா யூஸ்வலா நீங்க சொன்ன இது பட் ஆனா அதுல நம்ம வந்து யூஸ்வலா வந்து அப்ரூவல்ன்னு வச்சிருவோம். அதுல அந்த சிஸ்டம் இல்ல அதனாலதான் இந்த
 
-**[60:50]** EN: 
+**[47:05]** EN: Now, after I found it, I told the kids to add rainwater, like this software. That's why, like, the pop-up, the owner, like, what would happen if it's a pop-up is, they are changing this, are you approving this? There should be an approval like that. Definitely. Could you understand? No, no, I couldn't change it. Again, like I said first, approval.
 
-**[61:15]** EN: 
+> Original (ta-IN): இப்ப வந்து அதுக்கப்புறம் நான் கண்டுபிடிச்சதுக்கு அப்புறமா பாசங்க வர மலை நீ சீக்கிரம் இந்த மாதிரி சாப்டர் அதான் லைக் பாம்பப் வந்து ஓனர்ஸ் இதுக்கு வந்து லைக் பாம்பப் வந்து என்ன போயிரும்னா இத வந்து சேஞ்ச் பண்றாங்க இத அப்ரூவ் பண்றீங்களா அப்படின்னு ஒரு அப்ரூவ் அப்படின்னு ஒன்னு வேணும் கண்டிப்பா. குட் யூ அண்டர்ஸ்டாண்ட்? இல்ல இல்ல சிச்சுவேஷன் இருக்கு அகைன் ஃபர்ஸ்ட் சொன்னாங்க அப்ரூவல்
 
-**[61:40]** EN: 
+**[47:30]** EN: It was going to each one. Not to each one. By editing or deleting the invoice. That is, once the invoice is created, you have to delete only that. So, from accounts, any invoice edited or deleted, that is, to the owner, to the owner account, to the admin account, an approval will go. Only then system
 
-**[62:05]** EN: 
+> Original (ta-IN): ஒன்னு ஒன்னுக்கும் போயிட்டு இருந்துச்சு. ஒன்னு ஒன்னுக்கும் இல்ல. பை எடிட்டிங் ஆர் டெலிட்டிங் தி இன்வாய்ஸ். அதாவது ஒன்ஸ் இன்வாய்ஸ் இஸ் கிரியேட்டட்னா அத மட்டும் நீங்க எடிட் பண்ணனும். சோ நம்ம அக்கவுண்ட் ஸ்கீம் எனி இன்வாய்ஸ் எடிட்டட் ஆர் டெலிட்டட் அத வந்து ஓனருக்கு வந்து ஓனர் அக்கவுண்ட் கன்வின் அக்கவுண்ட் வந்து ஒரு அப்ரூவல் வரும். ஒன்லி தென் சிஸ்டம்
 
-**[62:30]** EN: 
+**[47:55]** EN: What is the reason, who did it, they have taken this ID. So when I was searching, Arun, your ID, Arun, Arun at Sonsu company, right? What is this Arun one, I asked. I said, no madam, clearly. Then I saw that the Accounts Department also had fake IDs like that. After that, I saw who is creating this approval.
 
-**[62:55]** EN: 
+> Original (ta-IN): என்ன ரீசன் இதுக்காக யாரு பண்ணிருக்கா இந்த ஐடி டேப் பண்ணிருக்காங்க சோ நான் கண்டுபிடிக்கும்போது அருண் உன்னுடைய ஐடி அருண் அருண் அண்ட் சோன்சோ கம்பெனி தானே இருக்கு இது என்ன அருண் ஒன்னுன்னு ஒன்னு இருக்கு அப்படின்னு நான் கேட்டேன் நான் இல்லையே மேடம் இஸ் எ கிளியர்லி அப்புறம் பார்த்தா அக்ரோஸ் டிபார்ட்மெண்ட்லயே அது மாதிரி ஃபேக் ஐடி இருந்தது அதுக்கப்புறம் பார்த்தா இந்த அப்ரூவல் யார் கிரியேட் பண்றாங்களோ
 
-**[63:20]** EN: 
+**[48:20]** EN: Those who create IDs, they have created their ID as a share. So everyone said we didn't do this, we don't know, something unknown, then we brought a system, monthly months password change. So we brought such a system. Now invoice, today I will do a four invoice, with that
 
-**[63:45]** EN: 
+> Original (ta-IN): ஐடிஸ் கிரியேட் பண்றாங்களோ அவங்களுடைய ஐடியே அவங்க ஒன்னு சேக்கா கிரியேட் பண்ணி வச்சிருக்காங்க. சோ எவ்ரிஒன் சே இது நாங்க பண்ணவே இல்ல இது என்ன தெரியாது அப்படின்னு அது எப்படி தெரியாது அது அப்போ வந்து நாங்க ஒரு சிஸ்டம் கொண்டு வந்தோம் மன்த்லி மத்ஸ் பாஸ்வேர்ட் சேஞ்ச் பண்ணனும். சோ அந்த மாதிரி ஒரு சிஸ்டம் கொண்டு வந்தோம். சரி இப்போ இன்வைஸ் இன்னைக்கு வந்து ஒரு ஃபோர் இன்வைஸ் கொண்டு வந்தோம் அதோட
 
-**[64:10]** EN: 
+**[48:45]** EN: If I know all the details, I can give the daily report. If you put the release date, what all have you done? All only above project. For the next payment, they have done this. Please put it, sir, in the release. No, that's release, your release.
 
-**[64:35]** EN: 
+> Original (ta-IN): டீடைல்ஸ் எல்லாமே எனக்கு ஒரு டாப் அப்ல எல்லா டெய்லியும் நல்லா தெரிஞ்சுச்சுன்னா நான் டெய்லி ரிப்போர்ட் போட்டுருப்பேன். ப்ளீஸ் டேட் போட்டா உங்களுக்கு என்னென்ன ஆர்சஸ் பண்ணிட்டீங்கன்னு சொல்லுங்க. ஆல் ஒன்லி மேல ப்ரொஜெக்ட் பண்ணா அடுத்த டே மட்டும் இது இவ்வளவு பண்ணிருக்காங்க இந்த மாதிரி. ப்ளீஸ் போடுற மாதிரி இல்ல சார் ப்ளீஸ் இல்ல அது ப்ளீஸ் உங்களுக்கு டெய்லி சொல்லுங்க.
 
-**[65:00]** EN: 
+**[49:10]** EN: Like this, today I have made this much payment, I have invested this much. Okay. If it comes like that, then like that
 
-**[65:25]** EN: 
+> Original (ta-IN): இந்த மாதிரி இன்னைக்கு நான் இவ்வளவு பேமெண்ட் பண்ணிருக்கேன். இவ்வளவு யூஎஸ் பண்ணிருக்கேன். சரி. சரி யாரோ கேட் மட்டும் இல்ல அப்படின்னு சொல்லி எனக்கு வரலாம் அப்படின்னு சொல்லி அப்படியே வந்துச்சுன்னா அப்படியே
 
-**[65:50]** EN: 
+**[49:35]** EN: I have made this much payment, I have invested in some new things, so I will send the details daily, but when they ask how much you have done in total, what is the area, I will put it daily.
 
-**[66:15]** EN: 
+> Original (ta-IN): இவ்வளவு பேமெண்ட் பண்ணிருக்கேன் சில பெருசா இன்வெஸ்ட் பண்ணிருக்கேன் சோ அந்த டீடைல்ஸ் இருக்கு இப்போ எட்டு லாக்ஸ் நைன் அண்ட் சம்திங் தான் ஃப்ரீயா இருக்கு சார் ரிப்போர்ட் டெய்லி வந்து நான் அனுப்புறேன் பட் அவங்க டோட்டலா எவ்ளோ பண்ணிங்க என்ன ஏறி இருக்குன்னு பேசுறதுக்கு இருக்கும்போது நான் டெய்லி ரிப்போர்ட் போட்டு போடுறேன்
 
-**[66:40]** EN: 
+**[50:00]** EN: I am buying and eating. I am buying and
 
-**[67:05]** EN: 
+> Original (ta-IN): ஆ வாங்க
 
-**[67:30]** EN: 
+**[50:25]** EN: They won't ask you to tell them. They won't ask you to tell them. Even if they ask, they won't ask me. I would have forgotten. I had to open my system and go to the emergency. They are asking to see another person. I don't know what to do. A question came up.
 
-**[67:55]** EN: 
+> Original (ta-IN): அவங்க அவங்க கேட்டாலும் கேட்டாலும் என்னோட சிக்ஸ் நான் மறந்து இருக்கேன் என்னோட சிஸ்டம் ஓபன் பண்ணிட்டு நான் அப்படியே என்ன என்ன போக வேண்டியதா இருந்துச்சு வேற ஒருத்தர் பாக்க சொல்றாங்க பண்ண எனக்கு தெரியல கொஸ்டின் அவங்க எடுத்தா எல்லாம் ஓகே
 
-**[68:20]** EN: 
+**[50:50]** EN: If you do, you can do it. If you do, you can do it. If we miss training for the staff, there are many such things. So even that training average, we get many products in this particular screen, in hydranks. So in this, we
 
-**[68:45]** EN: 
+> Original (ta-IN): பண்ணா பண்ணிட்டா ₹30 பண்ணிட்டா ₹30 பண்ணிட்டா சரி
 
-**[69:10]** EN: 
+**[51:15]** EN: If there are any doubts, if they edit it again and again, we can give them training on how to do it. Based on your time you have edited, why okay training is there. Yes yes. That will be useful but again if you use data, I said I cannot edit at all. So you will be more cautious. That
 
-**[69:35]** EN: 
+> Original (ta-IN): ஏதாவது டவுட் இருந்தா மறுபடியும் மறுபடியும் அதை எடிட் பண்ணாங்கன்னா, வி கேன் கிவ் தெம் ட்ரைனிங் ஆன் ஹைட்ரல் ப்ரோ. பேஸ்ட் ஆன் யூவர் டைம் எடிட் பண்ணிருக்கீங்க ஒய் ஓகே ட்ரைனிங் தான் இருக்கு ஒய் அப்படி. எஸ் எஸ். அது யூஸ் ஆகும் பட் அகைன் நீங்க டாலி யூஸ் பண்ணுவீங்க என்னால எடிட் பண்ணவே முடியாதுன்னு சொல்லிட்டேன். சோ யூ வில் பி மோர் காஷஸ். அந்த
 
-**[70:00]** EN: 
+**[51:40]** EN: We need to bring discipline. It's not a big deal to make the system flexible. No sir, the element I mentioned, suppose, because of that, no, find, take, and that element option, all that, it will be automatically. But we need to come within that discipline. Now force
 
-**[70:25]** EN: 
+> Original (ta-IN): டிசிப்ளின் தான் நம்ம கொண்டு வரணும். சிஸ்டமை ஃப்லெக்சிபிலா மாத்துறதுக்கு பெரிய விஷயம் இல்ல. இல்ல சார் எலிப் நான் சொன்னது சப்போஸ் அதனால இல்ல பைன் டேக்கன் அந்த எலிப் அந்த ஆப்ஷன் அதெல்லாம் அது அப்ரூவ் குடுக்க மாட்டோம் தான் ஆட்டோமேட்டிக்கா வரும். ஆனா வந்து அந்த டிசிப்ளின் குள்ள நம்ம வரணும்ங்கிறதையும் நான் சொல்லுவேன். சம் கூட இஸ்யூ ஃபாலோ மேம் இந்த ரூம். இப்போ ஃபோர்ஸ் இருக்கு.
 
-**[70:50]** EN: 
+**[52:05]** EN: It will be like going to the next stage, we would have invested suddenly. After that, they say it's enough, it's enough, something like that, there will be some case like that. Okay, we can do that for sure, but salary is different. When doing that, we should do it in that material, in the same way, so we should reduce that material.
 
-**[71:15]** EN: 
+> Original (ta-IN): என்ன சேஞ்ச் பண்ண மாதிரி இருக்கும் திடீர்னு நம்ம இன்வெஸ்ட் பண்ணி இருப்போம். அவங்க அதுக்கப்புறம் இல்ல மாதிரி போதும் ஒன்னு போதும் அப்படின்னு சொல்ற அந்த மாதிரி கேஸ் ஏதாவது இருக்கும். ரிட்டர்ன்ஸ் எல்லாம் போட்டுருக்காங்க. ஓகே அது பண்ணலாம் கண்டிப்பா பட் அதனால சேலரி கேஸ் பண்ணனும். ரிட்டர்ன்ஸ் பண்ணும் போது அந்த மெட்டிக்ல சமையோட நீங்க தான் பண்ணனும் சோ அது அப்படி பண்ணி நம்ம இதுல ரெடியூஸ் பண்ணி கொடுக்கணும் மைல்டா வந்து.
 
-**[71:40]** EN: 
+**[52:30]** EN: This is a problem. This is what we need. Okay, tell me. I told you about the accounts. How is this book? Okay, okay. So, should we take the client's details or not? Okay. How to take the client's details. That's it, now you sit and explore a bit. After doing that, if you are conscious of this, it will be easy for us. Once choose
 
-**[72:05]** EN: 
+> Original (ta-IN): இது நான் வந்து ஓகே ப்ரோ. நான் நான் கூல் வந்து எப்படி இப்போ கிளைன்ட்டோட டீடைல்ஸ் நம்ம எடுக்கணும் இல்ல சரி. கிளைன்ட்ஸ் எப்படி எடுக்கலாம் அது தான் இப்போ நீங்க உக்காந்து கொஞ்சம் எக்ஸ்ப்ளோர் பண்ணுங்க பண்ணிட்டு மொத்தம் இது இது தான் ப்ராசஸஸ் அப்படின்னா ரொம்ப ஈஸியா இருக்கும். ஒன்ஸ் யூஸ் பண்ணி
 
-**[72:30]** EN: 
+**[52:55]** EN: Some doubts will come to the beginning. They will come and tell us. Nothing, we are going to be here for two days. We are going to be here. Whatever you have, finish it in two days. That, without using it, use it. That is two days. That's what we know. There is no problem with the operation. If there is a problem, you are planning how to handle it. Because the system is using
 
-**[72:55]** EN: 
+> Original (ta-IN): ஆரடிக்கா சில டவுட்ஸ் வரும் அவங்க வந்து நமக்கு ஒன்னும் இல்ல கூடிய நாங்க இங்கே தான் இருக்க போறோம் இன்னைக்கும் நாளைக்கும் நீங்க என்னலாம் இருக்கோ அது யூஸ் பண்ணாம யூஸ் பண்ணுங்க அந்த இது கூடிய ஸ்பெட்சா இருக்கு அதெல்லாம் எங்களுக்கு பிரச்சனை இல்ல பிரச்சனை இல்ல பிரச்சனை ஆகும் எப்படி ஆண்டர் பண்றதுன்னு பத்தி நீங்க கேளுங்க ஏன்னா சிஸ்டம் யூஸ் பண்ண
 
-**[73:20]** EN: 
+**[53:20]** EN: That's very important because if you don't look at this system, how will it be if it comes or not? Instead of that, when using it, I want this exactly. This is there, this is not there. This is better, I will follow this. Okay? Usually, I have a lot of thoughts about this.
 
-**[73:45]** EN: 
+> Original (ta-IN): இதுதான் ரொம்ப முக்கியம் ஏன்னா உங்களுக்கு இந்த சிஸ்டம் பார்க்காம இருந்துட்டு இது வருமா வராதா எப்படி இருக்கும் அதுக்கு பதிலா யூஸ் பண்ணும் போது எனக்கு இதுதான் எக்ஸாக்ட்டா வேணும் இது இருக்கு இது இல்ல. இது பெட்டராவே இருக்கு நான் இதையும் ஃபாலோ பண்ணிக்கிறேன். சரி இப்போ நான் இது போடுறேன் யூஸ்வலா நான் இது வந்து ஒரு கிளாஸ் ஒரு லாட் இருக்கும் சரி இருக்கு.
 
-**[74:10]** EN: 
+**[53:45]** EN: Okay, after this, what I need to do is, they told me it's okay, okay, I need a subscriber. Now, I need to create that lead.
 
-**[74:35]** EN: 
+> Original (ta-IN): சரிங்களா? இதுக்கு அப்புறம் நான் என்ன பண்ணனும்னா எனக்கு ஓகே அவங்க சொல்லிட்டாங்க ஓகே எனக்கு சப் சீல் வேணும்னு சொல்லிட்டாங்க. இப்ப வந்து அந்த லீட் எப்படி பண்ணனும்? எப்படி பண்ணனும் லீட்?
 
-**[75:00]** EN: 
+**[54:10]** EN: If you want to go to New Bridge, you have to write it down.
 
-**[75:25]** EN: 
+> Original (ta-IN): கொஞ்சம் நியூ பிரிட்ஸ் போகணும்னு எழுதிக்கலாம். எப்படி பண்ணுவீங்க சார்?
 
-**[75:50]** EN: 
+**[54:35]** EN: Here, if it is okay, give options in this. Okay, so for them, okay, what to do, search website, refer, exit. If you go to the branch, here, is it correct? Gold, okay, gold is correct. Now, you have put the date here, today's date, okay? So, there are products. We have to type the products, okay?
 
-**[76:15]** EN: 
+> Original (ta-IN): இங்க வந்து இது ஓகே தான் இதுல ஆப்ஷன்ஸ் பாருங்க ஓகே சோ அவங்க ஓகேன்னு சொன்ன யூனிவர்ஸ் வெப்சைட் ரெஃபரல் எக்ஸ்ட்ரீம் பிரான்சி போயிடுதுன்னா இங்க கரெக்ட்டா கோல்ட் ஓகே கோல்ட் ஓகேன்னு வச்சுக்கோங்க இப்போ இதுல வந்து டேட் நீங்க போட்டுருக்கீங்க இன்னைக்கு டேட் ஓகேங்களா சோ ப்ராடக்ட்ஸ் இங்க இருக்கு ப்ராடக்ட்ஸ் நம்ம டைப் பண்ணனும் கரெக்ட்டா
 
-**[76:40]** EN: 
+**[55:00]** EN: Now, if it's hydrant, I can put hydrant. Yes, that's all. This is my reference. That's all, correct? So, these are all their customer details. In this place, name is their number, company is the company name, email is email, they are all city, their number is their city. I'll save all this. Okay, I'll go and come back.
 
-**[77:05]** EN: 
+> Original (ta-IN): இப்ப ஹைட்ரன்ட்னா நான் ஹைட்ரன்ட்ன்னு போட்டுக்கலாம். ஆமா அவ்ளோதான். இது என்னுடைய ரெஃபரன்ஸ் அவ்ளோதான். அவ்ளோதான் கரெக்ட்டுங்களா? இப்ப இதெல்லாம் வந்து அவங்களுடைய கஸ்டமருடைய டீடைல்ஸ். இந்த இடத்துல பேரா ஒரு நம்பர், கம்பெனினா கம்பெனி பேரு, ஈமெயில்னா ஈமெயில், அவங்க என்ன சிட்டி பேட் இருக்கு அவங்க சொன்னா எடுத்துக்கலாம். இதெல்லாம் சேவ் பண்ணிடலாம். ஓகே இது நான் போயிட்டு வரேன்.
 
-**[77:30]** EN: 
+**[55:25]** EN: Because now, you are saying why I asked you to do it. I suddenly miss you. Aha, you are saying that I saved it, sir. Sir, no sir, if you say that, I don't know why. You also don't know, do it later. Okay, now save, now save, it's saved, okay? Okay. I don't know that. I don't know that. Okay, now you see.
 
-**[77:55]** EN: 
+> Original (ta-IN): ஏன்னா இப்ப எதுக்கு நான் செய்ய சொன்னேன்னு இப்ப புரியுது. நான் கொஞ்சம் திடீர்னு மிஸ் பண்றீங்க. ஆஹா இத நான் சேவ் பண்ணா சார்ன்னு சொல்லிங்க. சார் இல்லையே சார் அப்படின்னா ஏன்ன்றது தெரியாது. உங்களுக்கும் தெரியாது பின்னாடி. ஓகே இப்ப சேவ் இப்ப சேவ் ஆயிடுச்சு. சேவ் ஆயிடுச்சு ஓகேவா. ஓகே. அது மேண்டேஜ் தெரியாது. அது மேண்டேஜ் ஓகே இப்ப நீங்க பாக்குறீங்க.
 
-**[78:20]** EN: 
+**[55:50]** EN: Now, this customer has to be paid. For the goal, the customer has to pay as a customer. This is leader. Now, if they have paid me and it is converting, if you pay as a customer, automatically you will be paid as a customer. You will have to go back and do it.
 
-**[78:45]** EN: 
+> Original (ta-IN): இப்ப இந்த கஸ்டமர ப்ரீட் பண்ணனும். ஹோல் காரஸ் ஒரு கஸ்டமர் வந்து கஸ்டமரா ப்ரீட் பண்ணனும். இது வந்து லீடா இருக்கு. இப்ப எனக்கு வந்து அவங்க பேசிட்டாங்க கன்வெர்ட் ஆகுதுன்னா கஸ்டமரா ப்ரீட் பண்ணீங்கன்னா ஆட முடியல கஸ்டமரா ப்ரீட் ஆகாது. திரும்ப போயிட்டு அத பண்ணனும்னு அவசைப்படுறோம்.
 
-**[79:10]** EN: 
+**[56:15]** EN: Now you go and see, this is what I am saying.
 
-**[79:35]** EN: 
+> Original (ta-IN): ஏற்போக்கு உள்ள அஷ்டம கிரியேட் பண்ணி இப்ப நீங்க போய் பாக்க இதெல்லாம் பேசி சும்மா ரிப்போர்ட்ஸ் கொஞ்சம் எக்ஸ்பீரியன்ஸ் தான் நீங்க வந்து இப்போ எல்லாம் உங்களுக்கு உங்களுக்கு வந்து அது காரணம் இல்ல
 
-**[80:00]** EN: 
+**[56:40]** EN: That's why I'm saying, that's why I'm saying,
 
-**[80:25]** EN: 
+> Original (ta-IN): ஒரு ஒரு நியூ ஐஸ் த ஜிஎஸ்டி நம்ம சேஞ்ச் சர்வீஸ் ஸ்டார் ஃபார் இந்தியன் காஸ்ட் அனஹராசனம் ஜிஎஸ்டி நம்ம சேஞ்ச் சர்வீஸ் ஸ்டார் ஃபார் இந்தியன் காஸ்ட் அனஹராசனம் ஜிஎஸ்டி நம்ம சேஞ்ச் சர்வீஸ் ஸ்டார் ஃபார் இந்தியன் காஸ்ட் அனஹராசனம் ஜிஎஸ்டி நம்ம சேஞ்ச் சர்வீஸ் ஸ்டார் ஃபார் இந்தியன் காஸ்ட் அனஹராசனம் ஜிஎஸ்டி நம்ம சேஞ்ச் சர்வீஸ் ஸ்டார் ஃபார் இந்தியன் காஸ்ட் அனஹராசனம் ஜிஎஸ்டி நம்ம சேஞ்ச் சர்வீஸ் ஸ்டார் ஃபார் இந்தியன் காஸ்ட் அனஹராசனம் ஜிஎஸ்டி நம்ம சேஞ்ச் சர்வீஸ் ஸ்டார் ஃபார் இந்தியன் காஸ்ட் அனஹராசனம் ஜிஎஸ்டி நம்ம சேஞ்ச் சர்வீஸ் ஸ்டார் ஃபார் இந்தியன் காஸ்ட் அனஹராசனம் ஜிஎஸ்டி நம்ம சேஞ்ச் சர்வீஸ் ஸ்டார்
 
-**[80:50]** EN: 
+**[57:05]** EN: How many days have you been doing this for?
 
-**[81:15]** EN: 
+> Original (ta-IN): எவ்வளவு நாளைக்கு இந்த ஆர்டி எண்ட் பண்ணி இருக்கறதா வந்து செவன் டேஸ் தான் சால்வ் பண்ணனும்.
 
-**[81:40]** EN: 
+**[57:30]** EN: Okay, another question.
 
-**[82:05]** EN: 
+> Original (en-IN): Okay, I don't know how to say it.
 
-**[82:30]** EN: 
+**[57:55]** EN: We ourselves have given all this. The system itself is showing you. If you want all this, you can apply. If you don't have what was given to you, then you can additionally apply.
 
-**[82:55]** EN: 
+> Original (ta-IN): நம்ம
 
-**[83:20]** EN: 
+**[58:20]** EN: Now I am going to create a big movie. This is a good feeling, it has become a matter of hands. It has become a matter of hands. That is one thing. No, I want to tell you that feeling.
 
-**[83:45]** EN: 
+> Original (ta-IN): இப்ப நான் பிரி பண்ண போற மாதிரி இருக்கு இது ஒரு ப்ராடக்ட் திங் இது வந்து கிரியேட் பண்ண மாதிரி இருக்கு இது குட் ஃபீல் தான் கை ஆயிடுச்சு விஷயம் சோ அது நல்லா வேட் ஆயிடுச்சு அது ஒன்னும் இல்ல எனக்கு வந்து அன் கிரியேட் பண்ண மாதிரி இருக்கு
 
-**[84:10]** EN: 
+**[58:45]** EN: This is a question. This question is a question.
 
-**[84:35]** EN: 
+> Original (ta-IN): சரி இந்த
 
-**[85:00]** EN: 
+**[59:10]** EN: It is safe in the front. This is in the front. Then save it. When saving, I am currently giving you the best of. Okay, best of. When saving, this is actually what you need to save.
 
-**[85:25]** EN: 
+> Original (ta-IN): சேவ் பண்ணி சேவ் பண்ணி சேவ் பண்ணி சேவ் பண்ணுவோம் இதுல நான் வந்து இப்போதைக்கு ஓகே சேவ் பண்ணுவோம்
 
-**[85:50]** EN: 
+**[59:35]** EN: This is a little bit of a problem, sir. Sprinklers. That's all. I'll take the mail I gave. Okay, come. Yes, I'll tell you. I'll tell you. I'll tell you.
 
-**[86:15]** EN: 
+> Original (ta-IN): இது வந்து ஒரு ப்ராஜெக்ட் பண்ணி சொன்னா முடிச்சாச்சு. ஸ்ரிங்கிளர்ஸ் அது எல்லாமே எப்படி எடுத்து கொடுப்பா நான் கொடுத்த மேல எடுத்து சரி ஆமா ஆமா நான் வந்து ரீஃபிலிங் பண்ணி கிரியேட் பண்ணிருக்கா ஸ்கிரீன் பண்ணி கொஞ்சம் ஸ்லோவா இருக்கு நான் சமைச்சு
 
-**[86:40]** EN: 
+**[60:00]** EN: It's very easy, we can do it. I saw a customer, that customer is doing e-purchase. Everything is below in that e-form. We can do everything. Right sir, okay sir.
+
+> Original (ta-IN): ரொம்ப ஈஸியா இருக்கு நாங்க என்ன பண்ண முடியும் நான் ஒன்னும் இல்ல ஒரு கஸ்டமர நான் பாத்துட்டேன் அந்த கஸ்டமர் சரி வந்து ரீபர்ச்சேஸிங் இருக்கு அந்த ரீ பாலம்லயே எல்லாம் கீழ இருக்கு அதெல்லாம் பண்ணிக்கலாம் ரைட் ஓகே சார் அது மெட்டீரியல் எல்லாம் இல்ல அதுல
+
+**[60:25]** EN: Expenses, that is, expenses, you are saying that, that is a profit booking. Now, now, if they have asked for only one, then we have newly come to them. Where to go and stand? It's difficult, it's difficult. Now, theirs is actually not difficult because
+
+> Original (ta-IN): அது எக்ஸ்பென்சஸ் அது எக்ஸ்பென்சஸ் சரி இல்ல அது ஒரு ப்ராடக்ட் ஓகே இப்ப வந்து ஒரு கேம் வந்து மட்டும் வேணும் மட்டும் வேணும்னு கேட்டுட்டாங்கன்னா அவங்ககிட்ட வந்து கேம் நம்ம புதுசா வந்துருக்காங்கன்னு கேம் பண்ணி இங்க போய் கஸ்டமர் கஸ்டமர் இப்ப இவங்களோடது வந்து ஆக்சுவலா கஸ்டமர் இல்ல ஏன்னா
+
+**[60:50]** EN: This login is a little bit of a story. This is actually created by the leader. Who is the sales team? The leader is the one who goes to the sales team. Now direct walk-in. Why, that is also a lead. The sales team is all lead. One minute. See, everything they give is lead. For example, you already said this customer created a lead.
+
+> Original (ta-IN): இந்த லாகின் வந்து அக்கவுண்ட் ஸ்டோரி இருந்துச்சும். இது வந்து ஆக்சுவலா லீடா அவங்க கிரியேட் பண்ணிருப்பாங்க. யாரு சேல்ஸ் டீம். லீட் வந்து சேல்ஸ் டீம் போறது லீடா. ஆமா. இப்போ டைரக்ட் வாக்கிங். யா யா அதுவும் லீட் தான். சேல்ஸ் டீம் எல்லாமே லீட். ஒரு நிமிஷம். ஒரு நிமிஷம். சீ அவங்க குடுக்குறது எல்லாமே லீட். ஃபார் எக்ஸாம்பிள் இந்த கஸ்டமர் நீங்க சொன்னீங்க ஆல்ரெடி லீட் கிரியேட் பண்ணிட்டாங்க.
+
+**[61:15]** EN: Okay, what do you need? No, already how to create, how to create, screen, call, how to create? It's just like that. You, that product, this GST number, this is it. No, first, this is it, customer, how to create, customer.
+
+> Original (ta-IN): சரியா உங்களுக்கு என்ன வேணும்? இல்ல ஆல்ரெடி இப்ப எப்படி கிரியேட் கிரியேட் பண்ற ஸ்க்ரீன் டாஸ் தி கால் எப்படி கிரியேட் பண்ணனும்? அப்படியே இருக்கு நீங்க அந்த இதுல ப்ராடக்ட் ஜிஎஸ்டி நம்பர் இல்ல ஃபர்ஸ்ட் கிரியேட் பண்ணனும் கஸ்டமர் கிரியேட் பண்ணனும் கஸ்டமர்
+
+**[61:40]** EN: That's it, this is the demo data. We will do it later for yours.
+
+> Original (ta-IN): சேவ் பண்ணி அந்த கஸ்டமர் ப்ராடக்ட் இப்ப கண்டிப்பா வெயிட் பண்ணி அவங்களுக்கு ஆர்டர் ஒன்னு கிளைம் பண்ணனும் ஆமா அதுக்கு ஆர்டர் இது இது சாம்பிள் பண்ணி வாங்கலாமா இது சேவ் பண்றதுக்கு தான் வைக்கிறது டெலிப் பண்ணிக்கலாம் இல்லையா இதுதான் டெமோ டேட்டா தான் உங்களோட இதுக்கு நம்ம அப்புறம் பண்ணி ரிவ்யூ அப்கிரீப் பண்ணி சாம்பிள் பண்ணி போட்டுக்கலாம்
+
+**[62:05]** EN: Hmm. Should we wait in the temple? Yes, yes. They are teaching question history. Should we accept GST, GST? No, we will see. Yes, we will see. We will see if we want to create an announcement. Put it. No, finish that. Finish that love. Create a new customer. That's it, your role is to create a customer.
+
+> Original (ta-IN): இல்ல டெமோனி வெயிட் பண்ணனும் ஆமா அவங்க பிரச்சனை இருக்கு இல்ல ஜிஎஸ்டி ஜிஎஸ்டி எல்லாம் அக்செப்ட் பண்ணனுமா இல்ல நானும் பண்ணனும் ஆமா சாண்டேஜ் வேணும் போடுங்கப்பா இல்ல அத முடிச்சிருங்க அந்த லவ் முடிச்சிருங்க கஸ்டமர் கிரீட் பண்ணுங்க நியூ கஸ்டமர் கிரீட் பண்ணுங்க அதுதான் உங்க ரூம்ல வந்து கஸ்டமர்
+
+**[62:30]** EN: It is not created, sir. No sir, sir, in case now a walking customer came, he asked if only walking is needed. They are all in the field. So, when they came walking, I built it now. So, I had to create it for them, I did it. Now I have a doubt, you create a customer. Create, create a customer. Okay.
+
+> Original (ta-IN): கிரியேட் பண்ணது கிடையாது சார். யா இல்ல சார் சார் இன்கேஸ் இப்போ வாக்கிங் கஸ்டமர் வந்தாரு அவர் கேட்டாரு வாக்கிங்ஸ் மட்டும் வேணும்னு கேட்டாரு அதே எல்லாம் ஃபீல்டுல இருக்காங்க சோ இங்க வாக்கிங்ல வந்தவுடனே நான் இப்ப வந்து பில்ட் பண்ணேன். சோ நான் இப்ப வந்து அவங்களுக்கு கிரியேட் அப்படி வந்து பண்ண வேண்டி இருந்தது பண்ணிட்டேன் இப்போ எனக்கு வந்து டவுட் வந்து நீங்க கஸ்டமர் கிரியேட் பண்ணனும். கிரியேட் பண்ணனும் கஸ்டமர் கிரியேட் பண்ணனும். சரி.
+
+**[62:55]** EN: No, no, we don't need that. We can do everything else. Now, if we do everything, we will get it fresh. Now, this is the demo, right?
+
+> Original (ta-IN): இது வந்து வேணுமா நம்ம வேரியன்ட்ஸ் பண்ணி இப்ப இது எல்லாமே வேரியன்ட் பண்ணி நம்ம ஃப்ரெஷ்ஷா தான் வரப்போகுது. டெமோஸ் இதுதான் இது. மகாலட்சுமி டெமோன்னு போட்டுக்கோ.
+
+**[63:20]** EN: Customer is the company name. Without the company name, you can come with everything, right? Okay, here company name, here name, this customer is the company name.
+
+> Original (ta-IN): கஸ்டமர்ங்கிறது அந்த கம்பெனி நேம். கம்பெனி நேம் இல்லாம இமிஜினெட் கூட வரலாம் இல்லையா? சரி இங்க கம்பெனி நேம் இங்க நேம் வந்து கஸ்டமர் கம்பெனி நேம்.
+
+**[63:45]** EN: Email is also needed. Okay, sorry. Email is also needed. Because of this, it is not like that. No, if there is no email, what will our staff do is, they will come, for example, an auto driver will come and give the cylinder.
+
+> Original (ta-IN): ஈமெயில் சாப்ஸ் என்ன பண்ணுவாங்கன்னா வருவாங்க எக்ஸாம்பிள் ஒரு ஆட்டோ கார் இருக்கு சிலிண்டர் பின்
+
+**[64:10]** EN: That's what I'm saying. Because he needs a goat, a cylinder, or a number star, what can we do? They will write a small card and come. We can give it. That's why I'm saying, when we give it, when it goes into the system, then it should be in the front, it should be in the front, sir. That's why I said the matter. Okay, ma'am.
+
+> Original (ta-IN): ஆ அது மாதிரி இருக்கு இல்ல ஒரு ஆர்டர் பண்றாரு சிலிண்டர் வேணும் இல்ல நம்பர் ஸ்டாப்ஸ் என்ன பண்ணனும் சின்ன கார்டு எழுதிட்டு வந்துருவாங்க கம்மி குடுக்கலாம் அது மாதிரி இருக்கு கம்மி குடுக்கலாம் சிஸ்டம் குள்ள போகும்போது அப்ப ஓகே இல்ல அது மாதிரி இருக்கு இருக்கணும் சார் இல்ல அதான் நான் மெயின் ட்ரை பண்ணது அப்படி ஓகே அம்மா
+
+**[64:35]** EN: Suppose we go to another taxi, if not, they will ask for an option. Who said this is compulsory? If not, they are asking what the option is. That's why he is saying it without understanding. Okay. GST, that is GST GST number, tell me sir. GST, no no GST
+
+> Original (ta-IN): சப்போஸ் நம்ம இன்னொரு டாக்ஸி இல்லனா ஒரு ஆப்ஷன் கேட்டேன். இது கம்பல்சரி யார் சொன்னாரு இல்ல. அப்படி இல்லைன்னா ஆப்ஷன் என்னன்னு கேட்டாக்கா அதான் அவரு அப்படியே ஃப்ரீ இல்லாம எடுத்து விடுறீங்களா ஓகே. ஜிஎஸ்டி ஜிஎஸ்டி நம்பர் சொல்லுங்க சார். ஜிஎஸ்டி இல்ல ஜிஎஸ்டி இல்ல.
+
+**[65:00]** EN: That's it, that's it. Everyone has GST. Industrial GST, tell me the rest. Why are you saying industrial rest? Industrial rest is okay. What is that? C2A1. That's it, that's it. One more, you now system industry. What is this?
+
+> Original (ta-IN): எல்லாருக்கும் ஜி
+
+**[65:25]** EN: This is the data. This is our data, we need to load it. This product, this needs to be given, below, below. Below, that survey is there, right? That, that, it's on the side, above, above, that's what I'm saying. Now, for them, no, for them, directly, this, that, whatever product you put, how much ever you need.
+
+> Original (ta-IN): இது நம்ம போட்டோ
+
+**[65:50]** EN: What is needed for them? In this voice, just put diagrams. If you put a diagram, it will be actually available to you. Honestly, even if I do orders, this order means nobody
+
+> Original (ta-IN): ஐ வைஸ் டிகிரீம் சைடு சைடு ரிலீவ் பண்ணும்போது இவங்களுக்கு இப்ப என்ன ஆயிருக்கு ஐ வைஸ்ல சும்மா டயக்ராம்லாம் போடணும் டயக்ராம்லாம் ஆர்டர் பண்ணனும் அதுக்கு ஆர்டர்ஸ் உங்களுக்கு ஆக்சுவலி உங்களுக்கு ஆர்டர்ஸ் ஆர்டர்ஸ் அது ஆர்டர்ஸ் ஒரு வேலை நான் ஆர்டர்ஸ் பண்ணாலும் உங்களுக்கு ஆர்டர்ஸ் மிஸ் யாரும் இல்ல
+
+**[66:15]** EN: No, if you don't understand the suppose, for now, just give an order to the walking class. Okay, okay, for now, if you are going to orders, you can create a new order from here. Just put it in the walking class. Actually, for you, that system is not there, it is not there.
+
+> Original (ta-IN): இல்ல அது சப்போஸ் புரியலன்னா இப்போதைக்கு ஒரு ஆர்டர்ஸ் வந்து வாக்கிங் பிளஸ் மட்டும் போட்டு கொடுக்கணும். ஓகே சரி இப்போதைக்கு உங்களுக்கு ஆர்டர்ஸ் போயிட்டு இருக்குமா இங்க இருந்து நீங்க ஆர்டர் கிரியேட் பண்ணுங்க. ஜஸ்ட் வாக்கிங் பிளஸ் மட்டும் போட்டு கொடுக்கணும் சார். ஆக்சுவலா உங்களுக்கு வந்து அந்த அக்சஸ் இல்லாம இருக்கு அந்த மாதிரி இருக்கு. அது குறிப்பிட்ட ஸ்டால் தான் இருக்கு.
+
+**[66:40]** EN: You can go out and ask. If you ask, they will tell you. Wait.
+
+> Original (ta-IN): நீங்க வேணா இல்ல கொஞ்சம் கொஞ்சம் சாலி வேணா சரி
+
+**[67:05]** EN: Madam, I told them that they can restrict it to whatever they want. They will give you an agreement. That's why I told them. We can do whatever you want. Okay? In that, we can treat whatever products are there. But we are already in the hostel. Sir, how did you do the sales that your system sent?
+
+> Original (ta-IN): உங்களுக்கு ஒரு அவங்க வந்து இது பண்ணிக்கணும் சரியா? அதுலயே உங்களுக்கு ப்ராடக்ட் மட்டும் என்னென்ன ப்ராடக்ட்ஸ் இருக்கோ அதெல்லாம் நம்மளே கிளியர் பண்ணிக்கலாம். சார் உங்க சிஸ்டம் சேல்ஸ் எப்படி பண்ணீங்க?
+
+**[67:30]** EN: Now I am doing Mahalakshmi designing, I am coming to buy a puppy, that's one thing. Now, should I create here or is it already there, that's what I'm asking. Already, if the project is there, it will be there. Now, sir, we will give the list, you can put each project directly. Like that, if you create one and create it for the customer, then that project, sir, now I
+
+> Original (ta-IN): இப்ப நான் வந்து மகாலட்சுமி டிப்ரிட் பண்றேன் இல்ல பங்கிக்கு வாங்க வரேன் அது ஒன்னு வாங்க போகணும். இப்ப நான் இங்க வந்து கிரியேட் பண்ணனுமா ஆல்ரெடி இருக்குமா இதுதான் நான் கொஸ்டின் பண்ணி கேட்டேன். ஆல்ரெடி ப்ராஜெக்ட் இருக்குனா இருக்கும். இருக்கும். இப்ப சார் நாங்க லிஸ்ட் குடுத்துருவோம் கொஞ்சம் இல்ல அதான் நீங்க ஒரு ஒரு ப்ராஜெக்ட் நேருக்கு போட்டுருவோம் அந்த மாதிரி நீங்க ஒன்னு கிரியேட் பண்ணி பாட்டி கஸ்டமர் கிரியேட் பண்ணி வச்சுட்டீங்க அப்படின்னா அந்த ப்ராஜெக்ட் சார் பண்ணி சார் இப்போ நான்
+
+**[67:55]** EN: If we give all those types like that in the list, will it come in this or not? Yes, that's it, it's there. Okay, one minute. Sir, you can show it and tell them yourself. It will be easy. No, no, I'll put an invoice for them now. Sir, show a glow.
+
+> Original (ta-IN): பேசணும்னு சொன்னீங்கன்னா இப்போ அந்த மாதிரி டைப்ஸ் அது எல்லாமே நாங்க லிஸ்ட்ல குடுத்துட்டா அது இதுல வருமா வராதா? ஆமா அது இருக்கு. ஓகே ஒரு நிமிஷம். சரி நீங்களே காமிச்சு நீங்களே சொல்லிடலாம் அவங்களுக்கு இது ஈஸியா இருக்கும். இல்ல இல்ல ப்ரோ நான் இப்போ இவங்களுக்கு இன்வைஸ் போடுறேன். சார் வந்து ஒரு ப்ரோ வந்து காட்டுங்க.
+
+**[68:20]** EN: After that, you can ask. It will be easy. Now, is it easy? Then we can create a new lead. Okay? Now, is it right? Okay. Just a minute.
+
+> Original (ta-IN): அது அப்புறம் நீங்க பேசிக்கலாம். சரி ஈஸி. இப்ப வந்து லீட் இருக்கா? அப்ப சிம்பிள் ஓபர் லீட் வெயிட் பண்ணலாம். சரிங்களா? இப்போ ரைட்டா? சரி பாத்துக்கலாம். சரி பாத்துக்கலாம் சார் ஓகே. சும்மா ஒரு நிமிஷம் நிமிஷம்.
+
+**[68:45]** EN: Now, in the walking list, the product, the product, how it is,
+
+> Original (ta-IN): ப்ராடக்ட்
+
+**[69:10]** EN: Okay, okay,
+
+> Original (ta-IN): ஓகே ஓகேங்களா ஒரே ஸ்கூல் சார் ஓகே லேக் பண்ணுங்க உங்க டோட்டாலி மோட்டார் என்னன்னா சேவ் பண்ணிட்டீங்கன்னா சேவ் ஆயிடுச்சுங்களா இப்போ இந்த இங்க இங்க இந்த இதுல போகாம கிரியேட் கஸ்டமர் ஆப்ஸ் இல்ல கிரியேட் கொட்டேஷன் போடணும் கிரியேட் கஸ்டமர் கேன்ஸ்ன்னு போட்டுக்கலாம்
+
+**[69:35]** EN: Ah, tell me, it's the same area. It's the same area, model create. There is a customer create. There is a create. You can see the quotation in this group. We can do direct invoice without quotation. That's it, it will be in advance. This is for me. Yes, the same invoice is different.
+
+> Original (ta-IN): ஆ அதே ஏரியால மாடல் கிரேட் இருக்கு. அதே ஏரியால மாடல் கிரேட் இருக்கு. இதுல கூட ஒரு கஸ்டமர் கிரேட் இருக்கு. ஓகே நல்லா இருக்கு கிரியேட்டர். போட்டோ இந்த ரூம்ல நீங்க போட்டோ பாக்குறீங்க. இது போட்டோ இல்லாம டைரக்ட் இன்வெர்ஸ் நம்ம பண்ணிருக்கோம். அதெல்லாம் அட்வான்ஸ்ல இருக்கும் எனக்கு. இது வந்து எனக்கு இருக்கு எனக்கு. ஆமா அதே இன்வைட்ஸ் வேற.
+
+**[70:00]** EN: I didn't confirm with the sir. That is, I told him that I would confirm with the payment. I told him the same thing. Okay. Now I will go to Makarachur. As far as I am concerned, I will confirm with the sir.
+
+> Original (ta-IN): சார் கிட்ட கன்ஃபார்ம் பண்ண ஒன்னு இல்ல. சார் வந்து பே பட்டன் வந்து கடைசில சார் சாட்டிட்டு போறேன் அப்படின்னு சொல்லிட்டு அதே மாதிரி தான் வச்சு பாக்கணும். சரியா? இப்ப நான் வந்து மக்க வச்சு வாங்கணும். என்ன பொறுத்தவரைக்கும் சார் வந்து அதுக்கு ஹைட் பண்ணி பார்க்கலாம் அப்படின்னு சொன்னா ஓகே வச்சுக்கலாம்.
+
+**[70:25]** EN: Is there a lead? Sir, give it to them too. That's why he says to give that option and give it right. He says to give it right. It's the same lead. Same lead record. If you give it, that's it. That's it.
+
+> Original (ta-IN): லீட் இருக்கா? சார் இவங்களுக்கும் அதுதான் அவனுக்கு வந்து அந்த ஆப்ஷன் கொடுத்து ரைட் சொல்றாரு. அதுல ஆன்டிரஷன் கொடுத்து சொல்றாரு. அதை கொடுத்து ரைட் சொல்றாரு. அதே லீட் தான். அதே லீட் ரெக்கார்டு கொடுத்துட்டா அதுல பண்ணி பண்ண அவ்வளவுதான். உங்களுக்கு ஆக்சுவலி இல்ல இல்ல.
+
+**[70:50]** EN: Change part. Madam, you have all the materials. So, if there is any material that is not in the post, create that too. Create it. Once you create it, you can also do it. Next time, you can do it. In this, what is it, someone is creating sand without a bucket, someone is creating it without a bucket. They create it.
+
+> Original (ta-IN): மேடம் நீங்க உங்களுக்கு எல்லாமே இருக்கும். சப்போஸ் இதுல இல்லாத மெட்டீரியல் இருந்தா அதுவும் கிரியேட் பண்ணிக்கலாம். கிரியேட் பண்ணிக்கலாம். கிரியேட் பண்ணிட்டீங்கன்னா சேவும் ஆயிடும். நீங்க நெக்ஸ்ட் டைம் வந்து நீங்க இதுல வந்து என்னன்னா இது ஸ்டாண்ட் வித்தவுட் பக்கெட்ன்னு ஒருத்தர் கிரியேட் பண்றது வெறும் பக்கெட்ன்னு ஒருத்தர் அவங்க கிரியேட் பண்ண வேண்டாமா ஏதோ ஒரு மெயின்
+
+**[71:15]** EN: They have done everything. Mainly, if something new comes, it should be the same for everyone. For example, this is a stand without a bucket. Like that, just a stand, like that, a stand without a bucket is just a stand. I'm saying that you shouldn't do two of these. That's when the confusion arises. At last, we only have a stand.
+
+> Original (ta-IN): எல்லாமே பண்ணி குடுத்திருக்காங்க. மெயினா வேற ஏதாவது புதுசா வந்தா அத வந்து எல்லாருக்கும் ஒரே மாதிரி எக்ஸாம்பிள் இதுதான் ஸ்டாண்ட் வித்தவுட் பக்கெட். அது மாதிரி வெறும் ஸ்டாண்ட் அப்படின்னு வந்து ஸ்டாண்ட் வித்தவுட் பக்கெட்டும் வெறும் ஸ்டாண்டும் ஒன்னுதான். அப்படி ரெண்டு ரெண்டு இது பண்ணக்கூடாதுன்னு சொல்றீங்க. அப்பதான் கன்பியூஷன். அங்க புலி போடுற மாதிரி இங்க பிஓன்னு அட்லாஸ்ட் நம்ம வெறும் ஸ்டாண்ட் மட்டும் இல்ல அது மாதிரி இப்போ எல்லாம் பிஓ எல்லாம் இருக்கு.
+
+**[71:40]** EN: What to do, everything will come the same way. You have to send the invoice, that's what will come. It will be in the system next. Apart from that, I can't edit or change it here. Okay, tell me now. Tell me. No, I mean, is it clear now or is that doubt clear? This is mandatory, compulsory.
+
+> Original (ta-IN): பண்ணனும் அதேதான் எல்லாமே வந்துரும் நீங்க இன்வாய்ஸ் வந்து அதுதான் வரும் அடுத்தடுத்து சிஸ்டம்ல அதுதான் அதுதான் இருக்கும் அது தவிர நம்ம நான் இங்க எடிட்டும் பண்ண முடியாது மாத்தவும் முடியாது ஓகே இப்ப கொஞ்சம் சொல்லுங்க சொல்லி இல்ல ஐ மீன் இப்ப கிளியர் ஆச்சா இல்ல அந்த டவுட் ஆச்சா கிளியர் ஆச்சு மேனிட்டரி கம்பல்சரி
+
+**[72:05]** EN: The main thing is, the main thing is, if it is not there, we can put it without that option. I am not in a hurry, give an email and then go and update. Because email, they are not asking for email automation. I can do that too. If the email goes automatically, what will happen? The email will keep failing. It will fail.
+
+> Original (ta-IN): மெயில் வந்து மெயில் இருக்கணும் தான். இன் கேஸ் இல்லன்னா அந்த ஆப்ஷன் இல்லாம நம்ம போட்டுக்கலாம். நான் அவசரத்துல தான் பாத்துட்டு இருக்கேன். ஒரு ஈமெயில் குடுத்துக்கோங்க. அப்புறமா போய் அப்ளை பண்ணுங்க. ஏன்னா ஈமெயில் வந்து ஈமெயில் ஆட்டோமேஷன் இவங்க கேக்கல. அதுவும் என்னால பண்ணி கொடுக்க முடியும். அப்ப ஈமெயில் ஆட்டோமேட்டிக்கா போகும்னா என்ன ஆகும்? ஈமெயில் வந்து ஃபெயில் ஆகிட்டே இருக்கும். ஃபெயில் ஆகிட்டே
+
+**[72:30]** EN: If it is there, you won't know. I should have a report section for that. You will leave it without seeing it. Sir, we asked for the mail automatically. You will say that the mail was not sent, sir. That is not a problem in the system. At the time of giving input, you cannot blame it on you either. Because when you get input, they did not give the mail ID now. Or we are not asking in some emergency. Secondly, sir.
+
+> Original (ta-IN): ஐடியா இருந்துச்சுன்னா உங்களுக்கு தெரியாது. நான் அதுக்கு ஒரு ரிப்போர்ட் செக்ஷன் வச்சிருக்கணும். அதை போயிட்டு பார்க்காம விட்டுருவீங்க. சார் மெயிலி நாங்க ஆட்டோமேஷன் தானே பண்ணி கேட்டோம். மெயிலி போல சார்ன்னு சொல்லிருவோம். அது சிஸ்டம்ல பிரச்சனை இல்ல. இன்புட் கொடுத்த டைம்ல அது உங்க மேலயும் தப்பு சொல்ல முடியாது. ஏன்னா நீங்க இன்புட் வாங்கும்போது அவங்க மெயில் ஐடி இப்ப கொடுக்கல. இல்ல ஏதோ ஒரு அவசரத்துல நம்ம கேட்காம இருக்கோம். ரெண்டாவது சார்
+
+**[72:55]** EN: They will be in the field. It is very difficult for a customer to come to a company just because they want a lead. We know how important it is. Then they will buy and come. Then we would have called them and asked for our mail ID, it wouldn't have been there. Those problems are practical. All of that is what comes from our self-discipline. If we use the system correctly, it will be correct. This
+
+> Original (ta-IN): வந்து ஃபீல்டுல இருப்பாங்க. எனக்கு லீடு வந்தா போதும்ன்றது ஏன்னா ஒரு கம்பெனிக்கு ஒரு கஸ்டமர் வரது ரொம்ப கஷ்டம். அது எவ்வளவுன்னு நமக்கு இம்பார்ட்டன்ஸ் தெரியும். அப்ப வாங்கிட்டு வந்துருவாங்க. அப்ப அவங்களுக்கு கால் பண்ணி நம்ம மெயில் ஐடி கேட்டுருக்கோம் இருந்திருக்காது. அந்த பிரச்சனைகள் தான் பிராக்டிகலா இருக்கும். அது இல்லாமே அதுதான் நம்மளோட செல்ப் சிப்ரிம்ல இருந்து வருது. சிஸ்டம் நம்ம கரெக்டா யூஸ் பண்ணனும்னா கரெக்டா இருக்கும். இந்த
+
+**[73:20]** EN: If this is what I need access to, ask for it, we can provide it. That's what I need. Payment, now, I don't know how much the kids are paying. They would have done three quotations for one client, invested. I don't know why they paid, why they did it, how much amount came, what it is. So, I can quickly say that I took that filter and this is all we need to give, sir. Okay, okay. Now each
+
+> Original (ta-IN): இதுதான் எனக்கு ஆக்சஸ் வேணும்னா அதை கேளுங்க நம்ம வச்சு தரலாம். எனக்கு அதுதான் பேமெண்ட் இப்போ வந்து பசங்க வந்து எவ்ளோ பே பண்றாங்கன்றது தெரியாது. ஒரு இவங்க ஒரே கிளைன்ட்க்கு ஒரு மூணு மூணு கொட்டேஷன் பண்ணிருக்கோம் இன்வெஸ்ட் பண்ணிருக்கோம். அவங்க எதுக்கு பே பண்ணாங்க எதுக்கு பண்ணாங்க எவ்ளோ அமௌன்ட் வந்தது என்னன்றது எனக்கு தெரியாது. சோ நான் அந்த பில்டர் எடுத்து இவ்வளவுதான் சார் நாங்க தர வேண்டியதுன்னு டக்குன்னு சொல்லிருக்கேன். ஓகே ஓகே. இப்போ ஒவ்வொரு
+
+**[73:45]** EN: I am telling the amount by looking at the invoice. Okay okay. So totally we have done this much amount, we have invested this much, they have received this much, balance this much. I will tell what they face. I will tell each invoice until I see it. Sorry, what is it for you? Now I have given the quotation and prepared everything, they have also selected the invoice. There are 10 customers. In 10 customers
+
+> Original (ta-IN): ஒரு இன்வெஸ்ட் நான் பார்த்து பார்த்து தான் இவ்வளவு அமௌன்ட் இவ்வளவு அமௌன்ட்ன்னு சொல்லிட்டு இருக்கேன். ஓகே ஓகே. சோ டோட்டலா இவ்வளவு அமௌன்ட் பண்ணிருக்கோம் நம்ம இவ்வளவு இன்வெஸ்ட் பண்ணிருக்கோம் அவங்க இவ்வளவு ரிசீவ் பண்ணிருக்கோம் பேலன்ஸ் இவ்வளவு இவங்க பேஸ் பண்றது நான் சொல்லுவேன் நான் பார்த்தது வரைக்கும் பேஸ் பண்றது நான் சொல்லுவேன் உங்களுக்கு என்னன்னா இப்ப நான் கொட்டேஷன் கொடுத்து எல்லாமே பிரிப்பேர் பண்ணிட்டேன் இவங்களும் இன்வெஸ்ட் செலக்ட் பண்ணிட்டாங்க. பத்து கஸ்டமர் தான் பத்து கஸ்டமர் எல்லாம்
+
+**[74:10]** EN: They will give it immediately. It will be there for 45 days. So, from there, the boss will ask. Please tell me the boss. Then, if you give it to them, if those 10 quotations are in one place, the invoice, the total value of the amount, if it's received, it will be received. If it comes as received, it will go out. The remaining nine years, they have told me this much, sir, they have told this much, this much amount.
+
+> Original (ta-IN): அப்போ இவங்க இவங்களுக்கு அந்த பத்து கொட்டேஷன் ஒரே இடத்துல இருந்துச்சுன்னா இன்வாய்ஸ் டோட்டல் வேல்யூ ஆஃப் அமௌன்ட் ரிசீவ்டுன்னா ரிசீவ்டு அது போயிடும் ரிசீவ்டு வந்துச்சுன்னாலே அது வெளிய போயிடும் மீதி இருக்குற அந்த ஒன்பது கஸ்டமர் எனக்கு இத்தனை டிகிரி சொல்லிருக்காங்க சார் இவ்வளவு சொல்லிருக்காங்க இவ்வளவு நோட் இருக்கு
+
+**[74:35]** EN: No, the advance has come. Now, if I give an advance of ₹10,000, ₹5,000 will come. ₹5,000 is the balance, sir. They said they would book it in 15 days. That kind of input is complete. Okay. Otherwise, what they are doing is, every time they have to look at Tally, look at Excel, look at this, in that confusion, they will leave the entry of what is coming. Now I am talking to the customer.
+
+> Original (ta-IN): இல்ல, அட்வான்ஸ் வந்துருக்கு. இப்ப எனக்கு அட்வான்ஸ் நான் ஒரு ஒரு ₹10,000 நான் குடுத்தது ₹5,000 வந்துருக்கு. ₹5,000 பேலன்ஸ் இருக்கு சார். இது வந்து 15 டேஸ்ல புக்கிங் பண்ணி குடுக்குறேன். அந்த மாதிரி இருக்கு. ஓகே. இல்லன்னா இவங்க என்ன பண்றாங்க ஒவ்வொரு டைமும் டேலியும் பாக்கணும், எக்ஸலும் பாக்கணும், இதுவும் பாக்கணும் அந்த கன்பியூஷன்ல வரது என்ட்ரி பண்றது விட்டுருவாங்க. இப்ப நான் நான் பேசுறேன் கஸ்டமர்க்கு.
+
+**[75:00]** EN: He had put 5000 rupees, that's it, it's over, it's complete. So in this, if we enter that they have put 5000, then in that, okay, for that, they asked for Tally integration, we said we will do it. Yours is not in the cloud, Tally is in the local, so that configuration is the main reason for coming here. After giving you training, we will do it secondarily. That integration
+
+> Original (ta-IN): அவரு ₹5000 போட்டாரு வச்சுக்கோங்க அவ்வளவுதான் அது இல்ல முடிஞ்சு போயிடுச்சு அது கம்ப்ளீட் ஆயிடுச்சு. சோ இதுல ₹5000 போட்டுருக்காங்கன்னு என்ட்ரி போட்டுட்டா அதுல ஓகே அதுக்கு வந்து நம்ம டாலி இன்டகிரேஷன் கேட்டாங்க அது பண்ணி தரேன்னு சொன்னோம் உங்களோடது வந்து கிளவுட்ல இல்ல டாலி லோக்கல்ல இருக்கு அதனால அந்த கான்ஃபிகரேஷன் மட்டும் அதுக்குதான் முக்கியமா இங்க வந்தது ஒரு ரீசன் உங்களுக்கு ட்ரைனிங் கொடுத்துட்டு செகண்டரியா அது பண்ணனும் அந்த இன்டகிரேஷன்
+
+**[75:25]** EN: If we do it now, if you update in Tally, it will sync in this. It will sync, bro. It will sync. No need to do it two times. Mostly, our intention is to reduce our work. That's it for you. This is needed to reduce my work. Do this for three four, process it for someone. Even if it is two, two, it will reduce the burden. But that.
+
+> Original (ta-IN): இப்ப பண்ணிட்டோம்னா நீங்க டேலில போய் அப்டேட் பண்ணா இதுல சிங்க் ஆயிடும். சிங்க் ஆயிடும் ப்ரோ. சிங்க் ஆயிடும். ரெண்டு டைம் பண்ண தேவையில்ல. மோஸ்ட்லி நம்ம வொர்க்க குறைக்கிறதுதான் நம்ம இன்டென்ஷன். உங்களுக்கு அதுதான் என் வொர்க்க குறைக்கிறதுக்கு இது வேணும். த்ரீ ஃபோர் இது பண்ண ப்ராசஸ் பண்ணனும் ஒருத்தருக்கு. அது ஒரு டூ டூவா இருந்தா கூட பாடி குறையும் ஆனா அது பாடி இருக்கு இது சிங்க் ஆயிடும் நியூ ஆச்சு.
+
+**[75:50]** EN: I don't know. So, I am very happy. Sir is asking for payment, I will ask them. I don't even know how much it is. What is the old amount, sir? We will see the invoice number, then they will ask to mail it. So, if there are details in it, I will take it and confirm it. Okay. After filing it, I will get an offer to give it. Definitely. Okay okay.
+
+> Original (ta-IN): எனக்கு தெரியாது. சோ அதனால ரொம்ப சப்பா தான் இருக்கு. சார் கேக்குறாரு பேமெண்ட் இவங்ககிட்ட நான் வந்து கேட்பேன் அப்படின்னா ஒரு எவ்ளோ அரசுன்றது நான் சொல்றதுக்கே தெரியல. பழைய அமௌன்ட் என்ன இருக்கு சார் இந்த இன்வேஸ்ட் நம்பர் பாக்கும்போது அப்புறம் மெயின் ரைஸ் பண்ணுங்க அப்படின்பாங்க. சோ அந்த டீடைல்ஸ் இருந்ததுன்னா அப்படியே எடுத்து நான் வந்து சர்க்யூட் பண்ணிடுவேன். ஓகே. அத ஃபைண்ட் பண்ணிட்டு நான் குடுக்குறதுக்கே ஆஃபர் ஏறிடுது. ம் ம் கண்டிப்பா. அதனால ஓகே ஓகே.
+
+**[76:15]** EN: Okay. Then, I will show you that thing in a little while. Mani, can you go? Okay, I am here.
+
+> Original (ta-IN): சரி. அப்போ வந்து அந்த இது மட்டும் நான் உங்களுக்கு காட்டுறேன் கொஞ்ச நேரத்துல. மணி போக முடியுமா? ஓகே இங்க இருக்கேன்.
+
+**[76:40]** EN: It is written.
+
+> Original (ta-IN): விக்னா க்ரோன்ஸ். விக்னா க்ரோன்ஸ் இருக்கு. விக்னா இருக்கு.
+
+**[77:05]** EN: You said you would put it in one place, right? What, from what place should I put it? Hello.
+
+> Original (ta-IN): ஓகே சார் போட சொன்னீங்க இல்லையா நீங்க என்ன என்ன ஆளு என்ன போடணும்னு சொல்லுங்க ஓகே சார்
+
+**[77:30]** EN: Okay, okay sir, okay, okay. Okay, okay sir, okay. Invoice site, okay. 41 sir, 41 sir. Sir, now
+
+> Original (ta-IN): சரி
+
+**[77:55]** EN: Everyone is going out. Only if you give access, only if you give sales like that, I have to put a quotation. Now, only if sir says and gives, I have to put it. Now I am using only accounts. Sir said. Now I have to put a quotation for sale, they are saying. What can be done? They have access. They are the ones who will provide you with this, okay, you are customer
+
+> Original (ta-IN): எல்லாருமே வெளிய போடுறாங்க. மீன்ஸ் இப்ப அக்சஸ் குடுத்தா மட்டும்தான் சேல்ஸ் அந்த மாதிரி குடுத்தா மட்டும்தான் நல்லா கொட்டேஷன் போடணும். இப்போ சார் சொல்லி குடுத்தா மட்டும்தான் போடணும். இப்போ அக்கவுண்ட்ஸ் மட்டும் நான் யூஸ் பண்ணிட்டு இருக்கேன். சார் சொல்லிட்டாரு. இப்ப நான் வந்து சேல் ஒரு கொட்டேஷன் போடுமா அப்படிங்கறாங்க. என்ன பண்ண முடியும்? அவங்க அக்சஸ் ஃபார்ம் இருக்கு. அவங்கதான் வந்து உங்களுக்கு என்ன ப்ரொவைட் பண்ண போறோம். இந்த ஓகே நீங்க வந்து கஸ்டமர்
+
+**[78:20]** EN: If you want us to create it, they should tick what the customer creates. Admin. If they tick it, it will automatically happen for you. Even in an emergency, they said it was a matter of trust. Because that's what an emergency is, it's an internal matter, right? What I'm saying is, it's okay to give everyone access. No, no, everyone is going now, everyone will not be here, sometimes Rajagopal.
+
+> Original (ta-IN): நம்ம கிரியேட் பண்றது உங்களுக்கு வேணும் அப்படின்னா கஸ்டமர் கிரியேட் பண்ணத அவங்க டிக் பண்ணனும் அட்மின். அவங்க டிக் பண்ணாங்கன்னா உங்களுக்கு அது ஆட்டோமேட்டிக்கா வரும். எமர்ஜென்சில கூட அவங்க சொன்ன பட்டன் தான் அது எமர்ஜென்சின்னு அதுதான் கஸ்டம் இன்டர்னல் மேட்டர்ஸ் கரெக்டா? நான் என்ன சொல்றேன் எனக்கு எல்லாருக்கும் எல்லா ஆக்சஸும் கொடுக்க பிரச்சனை இல்ல யாருமே இப்ப இருக்காங்க எல்லாருமே கூட இருக்க மாட்டாங்க சம்பைன்ஸ் ராஜ் பண்ணி
+
+**[78:45]** EN: Okay, I will do it. DC, they should do that, service department. So, if someone wants to do it in my place, should I do it in one way? A phone call will come. I will do it even if they are working at that time, right? I am asking for that. That's what I'm saying, team. It's your team that says to do it in one way. It's your team that doesn't give you access. So, they should take the call.
+
+> Original (ta-IN): சரி அப்ரூவ்ஸ் பண்ணிட்டு இருக்கேன். பிசி அவங்க அந்த இது பண்ணிட்டு இருக்கேன் சேல்ஸ் பண்ணி இருக்கேன். சோ யாரோ உங்க இதுல என்னோட இதுலயே நான் பண்ணலன்னு வைக்கலாம் வொர்க் கூட ஒன்னு விதமா பண்ணிடுமா அப்படின்னு போன் வரும். நான் அந்த டைம்ல என் வொர்க் பண்ணிட்டு இருக்கேன் பண்ணுவேன்ல அதுக்காக கேட்கிறேன். அததான் சொல்றேன் டீம் ஒன்னு தானே பண்ணனும்னு சொல்றது உங்க டீம். உங்களுக்கு ஆக்சஸ் கொடுக்கல அப்படிங்கறதும் உங்க டீம். சோ அவங்கதான் கால் எடுக்கணும்.
+
+**[79:10]** EN: Can we give access when needed for an emergency, or should the sales team do it every day? That's their decision. Whatever they decide and give you, that's the rule. Please give me the accounts clearly. Definitely, definitely. Because of that, I am, sir. You only asked date-wise, I'll give it now. Because of that, I am a medicine teacher. Oh, okay.
+
+> Original (ta-IN): ஆக்சஸ் குடுக்கலாமா எமர்ஜென்சிக்கு தேவைப்படும்போது இல்ல ஒன்னுனாலும் சேல்ஸ் டீம் தான் பண்ணனுமா அது அவங்களோட டெசிஷன் அவங்க என்ன டிசைட் பண்ணி உங்களுக்கு குடுக்குறாங்களோ அந்த ரூல் இருக்கு. எனக்கு அக்கவுண்ட்ஸ் மட்டும் கிளியரா குடுக்குறீங்க சார் கண்டிப்பா கண்டிப்பா அது பிகாஸ் ஆஃப் நான் வந்து சார் நீங்க வந்து டேட் வைஸ் மட்டும் கேட்டீங்க அத நான் குடுத்துறேன் இப்போ பிகாஸ் ஆஃப் நான் வந்து மெடிசின் டீச்சரா இருந்து ஓ ஓகே
+
+**[79:35]** EN: Okay. Is that so? The teacher actually, after that, there is a problem with the network plus diagnosis center manager. Okay. Only then I know system work. Before that, I didn't know the system. If you have any doubts in the system, definitely ask, I will clear it. Here, now, totally, without this teacher, I am giving accounts. In accounts, I have knowledge.
+
+> Original (ta-IN): அப்படியா? டீச்சர் ஆக்சுவலா அது பக்கத்துல வந்து நெட்ரோ பிளஸ் டயனசிஸ் சென்ட்ரி மேனேஜரா இருந்த பிரச்சனை இருக்கு. ஓகே. அங்க வந்துதான் எனக்கு சிஸ்டம் ஒர்க் தெரியும். அதுக்கு முன்னாடி எல்லாம் சிஸ்டமும் தெரியாது. நீங்க அதாவது சிஸ்டம்ல டவுட் இருந்தா கண்டிப்பா கேளுங்க நான் கிளியர் பண்றேன். இங்க வந்து இப்போ டோட்டலாவே இந்த டீச்சர் இல்லாம அக்கவுண்ட்ஸ் குடுக்குறேன். அக்கவுண்ட்ஸ்ல எங்க வீடு எனக்கு நாலேஜ் இருக்கு.
+
+**[80:00]** EN: As far as I know, it's going to be needed only on the 19th. I have been observing a little bit. I am facing all these problems. So if you give it to me clearly, I will prepare it. Then sir has given me an Excel sheet to do vendor payable and receivable. That's why I can solve a lot whenever. He asked for a time statement. What else to do for vendor payable? Receivable customer.
+
+> Original (ta-IN): தெரிஞ்ச வழி இப்போ 19 வந்தாதான் ஒன்னு தேவை போகுது. கொஞ்சம் அப்சர்வ் பண்ணதுல எனக்கு இதுதான் இருக்கு. ப்ராப்ளம்ஸ் எல்லாம் ஃபேஸ் பண்ணிட்டு இருக்கேன். சோ அது எனக்கு கிளியரா குடுத்தீங்கன்னா நான் அப்சர்வ் பண்ணிருக்கேன். அப்புறம் சார் வந்து எனக்கு வெண்டார் பே டவுனும் ரிசீவபிலும் பண்ண சொல்லி ஒரு எக்ஸல் குடுத்திருந்தாங்க. அதுதான் நிறைய எப்போ வந்து எனக்கு சால்வ் பண்ண முடியுது. அவரு ஒரு தேங்க் ஸ்டேட்மென்ட் வந்து எடுக்கணும். வெண்டார் பே டவுனும் வேற என்ன பண்ண முடியும்? ரிசீவபில் கஸ்டமர்.
+
+**[80:25]** EN: Like that, both of them, what he did was, in the midnight, he is there, so I have done this much amount for them, but their company name will be different, the name they sent will be different, so because I need it now, there is that condition, but he will invest, so I will go back to them, to the purchase team, and then sir, what is it?
+
+> Original (ta-IN): அந்த ரெண்டுமே அவர் என்ன பண்ணாருன்னா பேர் மிட்நைட்ல மீன்ஸ் அவர் அங்க இருந்து இருக்கிறது ஏன்னா நான் இவ்வளவு அமௌன்ட் இவங்களுக்கு பண்ணிட்டேன் பட் அவங்க கம்பெனி நேம் வந்து வேற இருக்கும் அவங்க அனுப்புன நேம் வேற இருக்கும் சோ எனக்கு வந்து இப்போ வேணும்னால அந்த கண்டிஷன் இருக்கும் பட் ஆனா இன்னும் சம்பளம் இருக்கும் சோ நான் வந்து திருப்பி அவங்ககிட்ட நான் பர்ச்சேஸ் டீம் கிட்ட போட்டுதான் சாரு என்ன பண்ணி
+
+**[80:50]** EN: How much amount have you done, he said he would take it. I am going to do it with the bank statement. There are chances of doing it without that kind of thing. They are purchasing. They have done it in sales. Okay, if I glow that they have done this much amount, then okay, if there is an invoice number, they will take it from here.
+
+> Original (ta-IN): எவ்வளவு அமௌன்ட் பண்ணிருக்கீங்க அப்படிங்கறது எடுக்கறதுக்கு அவர் சொல்லி சொல்ல மாட்டாங்க. பேங்க் ஸ்டேட்மென்ட் வச்சுதான் நான் பண்ண போறேன். அந்த மாதிரி ஒரு இது இல்லாம பண்ண சான்சஸ் இருக்கு. பர்சேஸ் பண்றாங்க சேல்ஸ் அது இன்வாய்ஸ் இதுல பண்ணிட்டாங்க. ஓகேங்களா இவங்க அமௌன்ட் இதுல பண்ணாங்கறத நான் அதுல ப்ளோ பண்ணிட்டா அதுல சரி அந்த இன்வாய்ஸ் நம்பர் இருந்தா இதுல எடுத்துக்கலாம்.
+
+**[81:15]** EN: Upload with the invoice number No, invoice number again okay. There is a purchase order purchase index, right? Yes, that's it. Now, I am purchasing, I have purchased for this much. Next to it, they have 30 30 lakhs, if you pay only 10 lakhs, the balance is 40 lakhs. We have to do only that. Now, see, invoice you create
+
+> Original (ta-IN): இன்வாய்ஸ் நம்பரோட நம்ம அப்லோட் பண்ணி இல்ல இன்வாய்ஸ் நம்பர் அகைன் ஓகே பர்சேஸ் ஆர்டர் பர்சேஸ் இன்டேஸ் இருக்கு ஆமா அதுதான் இப்ப வந்து நான் பர்சேஸ் பண்றது நான் வந்து பர்சேஸ் பண்ணிருக்கேன் எவ்ளோ இதுக்குன்னு பண்ணிருக்கேன் பக்கத்துல வந்து அவங்க 30 30 லாக்ஸ் ஒரு 10 லாக்ஸ் மட்டும் பே பண்ணா பேலன்ஸ் 40 லாக் அத மட்டும் நம்மளுக்கு அது விஷயம் ஆகணும் இப்ப இன்வாய்ஸ் நீங்க கிரியேட்
+
+**[81:40]** EN: He will pay partially in that itself. He won't see that. If an investor makes 11000, 12000, he will round it up to 65000 like that. Sometimes he will do it with a roundup. He will do issues like that. It will be continuous like that. It has been like that since the sixth month of June, July. That is still in the answer. Why has he paid? How much has he paid?
+
+> Original (ta-IN): பண்ணதுலேயே பார்ஷியலா பே பண்ணுவாரு. அது அவர் பார்க்க மாட்டாரு. ஒரு இன்வெஸ்டர் 11000, 12000 அவர் 65000 அப்படி அந்த மாதிரி ஒரு ரவுண்டப்ல பண்ணிடுவாரு. சம்டைம்ஸ் ரவுண்டப்போட பண்ணுவாரு. அந்த மாதிரி இஸ்யூஸ் பண்ணுவாரு. அது அப்படியே கண்டினியூஸா இருக்கு ஒரு சிக்ஸ்த் மன்த் ஜூன் ஜூலைல இருந்து அப்படியே இருக்கு எனக்கு. அது இன்னும் ஒரு எனக்கு ஆன்சர் வரல எதுக்கு பே பண்ணிருக்காரு எவ்ளோ பே பண்ணிருக்காரு.
+
+**[82:05]** EN: Only then I told him. Which invoice did he pay? Now, only sir has to say that. This invoice, he told me that it will be given to me from next January. So, I said, you pay for what you purchase. Then I can pay after looking at it. Now, how he has done this invoice, we can pay this amount correctly. Then we can solve the existing issues. Okay.
+
+> Original (ta-IN): பாருங்க இப்ப தான் டிவி என் செட் பண்ணிருக்காரு. எந்த இன்வெஸ்ட் பே பண்ணாரு இப்ப சாருக்கு மட்டும் தான் அது சொல்லணும்னு சொல்லிருக்காரு. இந்த அது எனக்கு நெக்ஸ்ட் ஜனவரில இருந்து எனக்கு ட்ரிப் வந்து சொல்லிருக்காரு. சோ நான் வந்து இன்னைக்கு பர்சேஸ் பண்றத நீ பே பண்ணிக்கோ அப்படின்னு. அப்ப நான் பாத்துட்டு பே பண்ணலாம். இப்ப வந்து இந்த இன்வெஸ்ட் பத்தி எப்படி பண்ணிருக்காருன்னா ஓகே இந்த பட்டா சின்ன வந்து நம்ம பே பண்ணிக்கலாம்னு கரெக்டா அந்த அமௌன்ட் பே பண்ணலாம். இப்ப இருக்குற இஸ்யூஸ சால்வ் பண்ண முடியும். ஓகே ஓகே.
+
+**[82:30]** EN: That, what is invoice actually, we raise only the amount that they have to pay. Earlier, before invoking the customer, we would have given a delivery quotation. We are invoking this much for this port, partial amount, like that, that is what they usually pay as their full amount. Isn't it? They will pay as installment. A partial
+
+> Original (ta-IN): அது இன்வாய்ஸ் என்பது ஆக்சுவலா என்னன்னா நம்ம அவங்க பே பண்ண வேண்டிய அமௌன்ட்ட தான் ரைசே பண்ணுவோம். முன்னாடி நம்ம ஓகே கஸ்டமருக்கு இன்வாய்ஸ் பண்றதுக்கு முன்னாடி டெலிவரி கொட்டேஷன் ஒன்னு கொடுத்திருக்கோம். இந்த போர்ட்டுக்கு இவ்வளவு இன்வாய்ஸ் பண்றோம் பார்ஷியல் அமௌன்ட் அப்படின்னு சொல்லி அதைதான் அவங்க ஃபுல் அமௌன்ட் தான் யூஸ்வலா பே பண்ணுவோம். இல்லையா இன்ஸ்டால்மெண்ட்டா பே பண்ணுவோம். ஒரு பார்ஷியல்
+
+**[82:55]** EN: If it's an amount, we can do one thing. We have raised this invoice, but it has been partially received. They are changing that. Now, I won't get the invoice. Sir, now every patient will purchase, he will purchase. But even without me getting that invoice, purchase purchase material purchase.
+
+> Original (ta-IN): அமௌன்ட்னா நம்ம வேணும்னா ஒன்னு பண்ணலாம். இந்த இன்வாய்ஸ் ரைஸ் பண்ணிருக்கோம் பட் பார்ஷியலி தான் ரிசீவ் ஆயிருக்கு. அப்படின்றத மறந்தாங்க. இப்ப வந்து எனக்கு இன்வாய்ஸ் வராது. சார் இப்ப ஒவ்வொரு பேஷன்ட் அவங்க பர்சேஸ் பண்ணுவாங்க அவர் பர்சேஸ் பண்ணுவாங்க. ஆனா அந்த இன்வாய்ஸ் எனக்கு வராம பர்சேஸ் பண்ணுவாரு. பர்சேஸ் மெட்டீரியல் பர்சேஸ் பண்ணுவாரு.
+
+**[83:20]** EN: You are saying invoice. Purchase orders. Purchase orders. That is, tell me if they are purchasing the material. That's it, for that, your team will purchase it, but they won't get the bill. That's what you are saying. That will be in the system from now on. They cannot do it without it. But you said earlier that it is customer payment, right? No, I asked the same thing.
+
+> Original (ta-IN): பர்சேஸ் ஆர்டர் பர்சேஸ் ஆர்டர் அதாவது அந்த மெட்டீரியல் பர்சேஸ் பண்றாங்களா அது சொல்லுங்க அதுதான் அதுக்கு வந்து உங்க டீம் வந்து பர்சேஸ் பண்ணிடுவாங்க இவங்களுக்கு வந்து அந்த பில் வராதுன்றோம் அதான் சொல்றீங்க அது இனிமே சிஸ்டம்ல இருக்கும் அவங்க இல்லாம பண்ண முடியாது பட் நீங்க முன்னாடி சொன்னது கஸ்டமர் பேமெண்ட் தானே சொன்னீங்க இல்ல இதேதான் நான் கேட்டேன்
+
+**[83:45]** EN: Purchases, purchases, we are purchasing. Oh, is that so? That's it, purchases means our team does it. For that, the customer raises the invoice for us. Your customer raises the invoice for you. Now we, for the last four or five people, they are purchasing.
+
+> Original (ta-IN): ஓ பர்சேஸஸ் பர்சேஸஸ் நம்ம பர்சேஸ் பண்றது. ஓ அப்படி அதுதான் பர்சேஸஸ்னா அப்ப நம்ம டீம் பண்றது. அதுக்கு கஸ்டமர் தான் நமக்கு இன்வாய்ஸ் வைஸ் பண்ணுவாங்க. உங்களோட கஸ்டமர் தான் உங்களுக்கு இன்வாய்ஸ் வைஸ் பண்ணுவாங்க. இப்ப நம்ம லாஸ்ட் இப்ப இருக்கு நாலு பேருக்கு நாலு பேருக்கு பர்சேஸ் பண்ணிக்குவாங்க.
+
+**[84:10]** EN: After purchasing, now the bill is not coming. I don't know what it is. But they have purchased, sir has done it now. I will follow that. If it is not like that, if they purchase now, will they show us the bill right away? That again, see, this is the system we have created. They have to enter what they purchased. They have to enter.
+
+> Original (ta-IN): பர்சேஸ் பண்ணிட்டு இப்ப வந்து பில் வராம இருக்கு. அது என்னண்டு எனக்கு தெரியாது. ஆனா பர்சேஸ் பண்ணிருக்காங்க சார் எப்படி பண்ணிருக்காங்க நான் அத ஃபாலோ பண்றேன். அந்த மாதிரி இல்லாம இப்ப பர்சேஸ் பண்றாங்க அப்பயே நமக்கு அது பில் பார்க்கிடுமா? அது அகைன் சீ இது வந்து சிஸ்டம் நம்ம கிரியேட் பண்ணி இருக்கோம். பர்சேஸ் பண்ணத இவங்க என்டர் பண்ணனும். என்டர் பண்ணனும்.
+
+**[84:35]** EN: Yes, yes, yes. If you do the entry, I will get it. Only then I will get the amount. Yes. I will tell you the policy, sir. Definitely, definitely, we will tell that. That's why. If they put the entry, I will get the amount. Yes. Then, how much amount they have to do, sir, since I have been appointed, I will do it accordingly.
+
+> Original (ta-IN): ஆமா ஆமா ஆமா. என்ட்ரி பண்ண உடனே எனக்கு அது அப்ப நான் எனக்கு அமௌன்ட் எஸ். பல்லி சீக்கிரம் சொல்லி சார் சொல்றேன் சார் கண்டிப்பா கண்டிப்பா அத நம்ம சொல்லுவோம் அதுக்காக தான் அவங்க என்ட்ரி போட்டாங்கன்னா இன்னும் எனக்கு தாண்டி ஆமா. அப்ப வந்து எவ்ளோ அமௌன்ட் பண்ணாங்கன்றதுக்கும் சார் வந்து சார் பண்றது எனக்கு ஆப்போசிட் டைப் பண்றதுனால அத அப்படியே பண்றது மாலின்
+
+**[85:00]** EN: If you apply that, it will be clear. He will see that it comes out clear. Then, those who purchase will definitely tell us the entry code. Only then we can apply. Yes. If you purchase, it will be in our place, we will put it in that. If you purchase, we will purchase.
+
+> Original (ta-IN): அப்படியே பண்ணி எனக்கு தெரியல அது வந்து கிளியரா வர மாதிரி பாப்பாரு அப்போ பர்சேஸ் பண்றவங்களும் இன்வைஸ் வந்து நம்ம கண்டிப்பா என்ட்ரி கோட் ஆமா சொல்லணும் அப்பதான் நம்ம அப்படி பார்க்க முடியும் ஆமா பர்சேஸ் பண்ணா இன்வைஸ் வந்து போட்டுக்கோங்க பர்சேஸ் பண்ணா பர்சேஸ் பண்ணனும் பர்சேஸ் பண்ணனும்
+
+**[85:25]** EN: He had gone last week.
+
+> Original (ta-IN): ஒரு இன்வேஸ்ட் பண்ணி ரிலைஸ் பண்ணி ஐ டோனேட் பண்ணி ரிலைஸ் பண்ணி வாரிலா வாரிலான்னு சொல்லி இப்ப நான் அவை பண்ணி நான் எப்பவுமே போட்டுருக்கேன் மூணு டைம் அதனால இன்வேஸ்ட் பண்ணி பேமெண்ட் பண்ணிட்டாரு. ஃபைல் போயிடுச்சு. அப்படி வேணா அது அது மட்டும் தான் இப்ப கேட்டு வாங்க அப்படி ஜிஎஸ்டிபி அவங்க ஃபைல் பண்ணிருந்தா நம்மளுக்கு ப்ராப்ளம் இருக்கும் இப்போ போன வாரம் வரலை போனா
+
+**[85:50]** EN: Do you understand? Now, if you buy from the supplier, we would have filed GST. I am asking now, right? Just two days ago, he gave an alert, and I am paying with truth. It is like that. They, we, now after increasing, it is in hand.
+
+> Original (ta-IN): புரிஞ்சுங்களா? இப்ப நீங்க இவங்க சப்ளை கிட்ட இருந்து வாங்கலாம்னா நம்ம ஜிஎஸ்டி பைல் பண்ணிருக்க மாட்டோம். இப்பதான நான் கேக்குறேன் போன ரெண்டு நாளுக்கு முன்னாடி தான் நான் தட்ட தட்ட ஏறி போட்டு கேக்குறேன். அந்த மாதிரி இருக்கு அவங்க நம்ம இப்போ ரிலீஸ் பண்ணிட்டு தான் வந்து பண்ணி பண்ணி இருக்கு.
+
+**[86:15]** EN: No, this, this, our software won't do anything. Now I am purchasing, you have taken the order, so okay, I will send it to them, if I put it in the previous, they will be okay software. They have to come home and do the automatic thing, if you are purchasing, you have to come here and do it. Why should I come home? You can do it if you want to purchase. Purchase means you purchase
+
+> Original (ta-IN): இல்ல இது இது நம்ம சால்வர் ஒன்னும் செய்யாது. இப்ப நான் பர்சேஸ் பண்றேன் நீங்க ஆர்டர் எடுத்துட்டீங்க அதனால சரி ஓகேன்னா அவங்களுக்கு கழுவுவாங்க பிரிவியஸ் போட்டா அவங்க ஓகே சால்வர் ப்ராப்ளம். அவங்க டேட் வாங்க அவங்க டிப் பண்ணனும் நீங்க பர்சேஸ் பண்றீங்கன்னா நீங்க டேட் வாங்க போகணும் இல்ல. நான் என்னத்துக்கு போகணும்? டேட் பண்ண நீங்க பண்ண முடியும் பர்சேஸ் சொல்ல நான் இருக்கு. பர்சேஸ்னா நீங்க பர்சேஸ்
+
+**[86:40]** EN: They are the ones who will enter this invoice. I am saying that entering it is compulsory. Yes. Do you understand? If you put a bill in this note, then we will get it.
+
+> Original (ta-IN): யாரும் அவங்கதான் வந்து இந்த இன்வாயன்ஸ் என்ட்ரி பண்ணுவாங்க. என்ட்ரி பண்ணனும் கம்பல்சரின்னு சொல்றேன் நான். ஆமா. புரியுதா? இன்னும் நோண்டி ஒரு பில்லு போட்ட வந்து அதுல இருந்து நமக்கு இது

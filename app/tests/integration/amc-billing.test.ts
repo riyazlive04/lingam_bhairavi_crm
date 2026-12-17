@@ -139,7 +139,7 @@ describe("AMC billing periods", () => {
   });
 
   it("cancelling an invoice frees its period so it can be billed again", async () => {
-    await redirectOf(cancelInvoice((() => { const f = new FormData(); f.set("invoiceId", String(firstInvoiceId)); return f; })()));
+    await redirectOf(cancelInvoice((() => { const f = new FormData(); f.set("invoiceId", String(firstInvoiceId)); f.set("reason", "Raised for the wrong period"); return f; })()));
     expect((await amcPeriodInvoices(t.db, contractId)).map((i) => i.periodIndex)).toEqual([2]);
     expect(await nextBillingDate()).toBe(periods[0].from);
     expect((await openNewInvoice({})).hidden.amcPeriod).toBe(1);

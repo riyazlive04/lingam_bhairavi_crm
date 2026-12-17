@@ -9,6 +9,8 @@ import {
 } from "@/db/schema";
 import { requireWrite } from "@/lib/auth";
 import { audit } from "@/lib/audit";
+import { closeOwnerApproval, invoiceCancelKey, notifyRequester, openOwnerApproval, ownerApprovalOpen } from "@/lib/owner-approvals";
+import { pendingCancelRequest } from "./_lib/cancel-request";
 import { flushOutbox, queueEmail, smtpConfigured } from "@/lib/email";
 import { PAYMENT_MODES } from "@/lib/constants";
 import { addDays, fmtDate, round2, todayIST } from "@/lib/format";
@@ -260,14 +262,17 @@ export async function sendReminderNow(form: FormData) {
 }
 
 // ---------------------------------------------------------------- cancel invoice
-export async function cancelInvoice(form: FormData) {
-  const user = await requireWrite("billing");
-  const invoiceId = Number(form.get("invoiceId"));
-  let target: string;
-  try {
-    if (!Number.isInteger(invoiceId) || invoiceId <= 0) throw new UserError("Invalid invoice");
-    const db = await getDb();
-    const res = await db.transaction(async (tx) => {
+// REQ-101 (16 Dec): a cancellation always carries a reason. An admin cancels at once; anyone else sends a request
+// that the owner approves or rejects from the invoice page (bell alert for the admins, decision back to the requester).
+
+const cancelSchema = z.object({
+  invoiceId: z.coerce.number().int().positive("Invalid invoice"),
+  reason: z.string().trim().min(5, "Say why the invoice is being cancelled (at least a few words)").max(500),
+});
+
+/** Cancels the invoice and reverses its effects (order invoiced quantities, price history, AMC period). */
+async function doCancelInvoice(db: DB, invoiceId: number) {
+  const res = await db.transaction(async (tx) => {
       const [inv] = await tx.select().from(salesInvoices).where(eq(salesInvoices.id, invoiceId));
       if (!inv) throw new UserError("Invoice not found");
       if (inv.status === "cancelled") throw new UserError("Invoice is already cancelled");
@@ -292,11 +297,101 @@ export async function cancelInvoice(form: FormData) {
       if (inv.amcContractId) await refreshNextBillingDate(tx, inv.amcContractId);
       return { number: inv.number, orderId: inv.orderId, amcContractId: inv.amcContractId, docType: inv.docType };
     });
-    await audit(db, user.id, "update", "sales_invoice", invoiceId, { status: "cancelled", number: res.number });
-    revalidatePath("/billing", "layout");
-    if (res.orderId) revalidatePath(`/orders/${res.orderId}`);
-    if (res.amcContractId) revalidatePath(`/amc/${res.amcContractId}`);
-    target = withMsg(`/billing/invoices/${invoiceId}`, "ok", `${res.docType === "bill_of_supply" ? "Bill of supply" : "Invoice"} ${res.number} cancelled`);
+  return res;
+}
+
+export async function cancelInvoice(form: FormData) {
+  const user = await requireWrite("billing");
+  const invoiceId = Number(form.get("invoiceId"));
+  let target: string;
+  try {
+    const p = cancelSchema.parse({ invoiceId: form.get("invoiceId"), reason: form.get("reason") });
+    const db = await getDb();
+    if (user.role !== "admin") {
+      const [inv] = await db.select({ number: salesInvoices.number, status: salesInvoices.status, paid: salesInvoices.paidAmount, total: salesInvoices.total })
+        .from(salesInvoices).where(eq(salesInvoices.id, p.invoiceId));
+      if (!inv) throw new UserError("Invoice not found");
+      if (inv.status === "cancelled") throw new UserError("Invoice is already cancelled");
+      if (Number(inv.paid) > 0) throw new UserError("This invoice has payments recorded against it, so it cannot be cancelled");
+      if (await ownerApprovalOpen(db, invoiceCancelKey(p.invoiceId))) throw new UserError("A cancellation request is already waiting for the owner");
+      await audit(db, user.id, "cancel_request", "sales_invoice", p.invoiceId, { number: inv.number, reason: p.reason });
+      await openOwnerApproval(db, invoiceCancelKey(p.invoiceId), {
+        title: `Cancel invoice ${inv.number}? Waiting for your approval`,
+        message: `${user.name} asked to cancel invoice ${inv.number} (₹${Number(inv.total).toLocaleString("en-IN")}). Reason: ${p.reason}`,
+        link: `/billing/invoices/${p.invoiceId}`, entityType: "sales_invoice", entityId: p.invoiceId,
+      });
+      revalidatePath(`/billing/invoices/${p.invoiceId}`);
+      target = withMsg(`/billing/invoices/${p.invoiceId}`, "ok", "Cancellation sent to the owner for approval");
+    } else {
+      const res = await doCancelInvoice(db, p.invoiceId);
+      await audit(db, user.id, "update", "sales_invoice", p.invoiceId, { status: "cancelled", number: res.number, reason: p.reason });
+      await closeOwnerApproval(db, invoiceCancelKey(p.invoiceId));
+      revalidateCancelled(p.invoiceId, res);
+      target = withMsg(`/billing/invoices/${p.invoiceId}`, "ok", `${res.docType === "bill_of_supply" ? "Bill of supply" : "Invoice"} ${res.number} cancelled`);
+    }
+  } catch (e) {
+    target = withMsg(invoiceId ? `/billing/invoices/${invoiceId}` : "/billing/invoices", "err", errMsg(e));
+  }
+  redirect(target);
+}
+
+function revalidateCancelled(invoiceId: number, res: { orderId: number | null; amcContractId: number | null }) {
+  revalidatePath("/billing", "layout");
+  revalidatePath(`/billing/invoices/${invoiceId}`);
+  if (res.orderId) revalidatePath(`/orders/${res.orderId}`);
+  if (res.amcContractId) revalidatePath(`/amc/${res.amcContractId}`);
+}
+
+async function requireBillingAdmin() {
+  const user = await requireWrite("billing");
+  if (user.role !== "admin") throw new UserError("Only the owner or an admin can decide a cancellation");
+  return user;
+}
+
+/** Owner approves a waiting cancellation request: the invoice is cancelled with the requester's reason. */
+export async function approveInvoiceCancel(form: FormData) {
+  const invoiceId = Number(form.get("invoiceId"));
+  let target: string;
+  try {
+    const user = await requireBillingAdmin();
+    const db = await getDb();
+    const req = await pendingCancelRequest(db, invoiceId);
+    if (!req) throw new UserError("There is no cancellation request waiting for this invoice");
+    const res = await doCancelInvoice(db, invoiceId);
+    await audit(db, user.id, "update", "sales_invoice", invoiceId, { status: "cancelled", number: res.number, reason: req.reason, requestedBy: req.userId, approved: true });
+    await closeOwnerApproval(db, invoiceCancelKey(invoiceId));
+    await notifyRequester(db, req.userId, invoiceCancelKey(invoiceId), {
+      title: `Invoice ${res.number} cancelled`, message: `${user.name} approved your request to cancel it.`,
+      link: `/billing/invoices/${invoiceId}`, entityType: "sales_invoice", entityId: invoiceId,
+    });
+    revalidateCancelled(invoiceId, res);
+    target = withMsg(`/billing/invoices/${invoiceId}`, "ok", `Invoice ${res.number} cancelled`);
+  } catch (e) {
+    target = withMsg(invoiceId ? `/billing/invoices/${invoiceId}` : "/billing/invoices", "err", errMsg(e));
+  }
+  redirect(target);
+}
+
+/** Owner rejects a waiting cancellation request; the invoice stays as it is. */
+export async function rejectInvoiceCancel(form: FormData) {
+  const invoiceId = Number(form.get("invoiceId"));
+  let target: string;
+  try {
+    const user = await requireBillingAdmin();
+    const db = await getDb();
+    const req = await pendingCancelRequest(db, invoiceId);
+    if (!req) throw new UserError("There is no cancellation request waiting for this invoice");
+    const note = String(form.get("note") ?? "").trim().slice(0, 500);
+    const [inv] = await db.select({ number: salesInvoices.number }).from(salesInvoices).where(eq(salesInvoices.id, invoiceId));
+    await audit(db, user.id, "cancel_rejected", "sales_invoice", invoiceId, { number: inv?.number, reason: req.reason, requestedBy: req.userId, note: note || null });
+    await closeOwnerApproval(db, invoiceCancelKey(invoiceId));
+    await notifyRequester(db, req.userId, invoiceCancelKey(invoiceId), {
+      title: `Invoice ${inv?.number ?? ""} not cancelled`, severity: "warning",
+      message: `${user.name} did not approve the cancellation.${note ? ` ${note}` : ""}`,
+      link: `/billing/invoices/${invoiceId}`, entityType: "sales_invoice", entityId: invoiceId,
+    });
+    revalidatePath(`/billing/invoices/${invoiceId}`);
+    target = withMsg(`/billing/invoices/${invoiceId}`, "ok", "Cancellation not approved. The invoice stays as it is");
   } catch (e) {
     target = withMsg(invoiceId ? `/billing/invoices/${invoiceId}` : "/billing/invoices", "err", errMsg(e));
   }
