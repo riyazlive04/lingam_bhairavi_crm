@@ -22,6 +22,7 @@ import {
   openSalesInvoices, outstandingOf,
 } from "@/lib/billing";
 import { creditedQtyByOrderLine } from "@/lib/returns";
+import { findTallySalesDuplicates, tallyDuplicateConfirmed, tallyDuplicateMessage } from "@/lib/tally-duplicates";
 import type { Tx } from "@/lib/orders";
 
 class UserError extends Error {}
@@ -137,6 +138,9 @@ export async function createInvoice(form: FormData) {
       const subtotal = round2(priced.reduce((s, l) => s + l.amount, 0));
       const taxAmount = round2(priced.reduce((s, l) => s + (l.amount * l.gstRate) / 100, 0));
       const total = round2(subtotal + taxAmount);
+      // same customer, about the same total and date as an invoice brought in from Tally: only with the popup's "Save anyway"
+      const tallyDups = await findTallySalesDuplicates(tx, { customerId: h.customerId, invoiceDate: h.invoiceDate, total });
+      if (tallyDups.length && !tallyDuplicateConfirmed(form)) throw new UserError(tallyDuplicateMessage("sales", tallyDups));
 
       const number = await nextNumber(tx as unknown as DB, noGst ? "bill_of_supply" : "sales_invoice", h.invoiceDate);
       const [inv] = await tx.insert(salesInvoices).values({
@@ -161,9 +165,9 @@ export async function createInvoice(form: FormData) {
       }
       if (h.serviceCallId) await tx.update(serviceCalls).set({ salesInvoiceId: inv.id }).where(eq(serviceCalls.id, h.serviceCallId));
       if (h.amcId) await refreshNextBillingDate(tx, h.amcId);
-      return { id: inv.id, number, total };
+      return { id: inv.id, number, total, tallyDuplicateConfirmed: tallyDups.length ? tallyDups.map((d) => d.id) : undefined };
     });
-    await audit(db, user.id, "create", "sales_invoice", res.id, { number: res.number, docType: h.docType, total: res.total, orderId: h.orderId, lines: lines.length, amcId: h.amcId, amcPeriod: h.amcPeriod, serviceCallId: h.serviceCallId });
+    await audit(db, user.id, "create", "sales_invoice", res.id, { number: res.number, docType: h.docType, total: res.total, orderId: h.orderId, lines: lines.length, amcId: h.amcId, amcPeriod: h.amcPeriod, serviceCallId: h.serviceCallId, tallyDuplicateConfirmed: res.tallyDuplicateConfirmed });
     if (h.serviceCallId) revalidatePath(`/service-calls/${h.serviceCallId}`);
     if (h.amcId) revalidatePath(`/amc/${h.amcId}`);
     revalidatePath("/billing");

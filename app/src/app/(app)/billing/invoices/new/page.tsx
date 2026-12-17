@@ -11,6 +11,8 @@ import { Field, Flash, Input, Select, Textarea } from "@/components/ui";
 import { Callout, FormFooter, FormPage, FormSection, KeyValueGrid } from "@/components/patterns";
 import { SubmitButton } from "@/components/submit-button";
 import { createInvoice } from "../../actions";
+import { checkSalesTallyDuplicates } from "../../tally-check-actions";
+import { TallyDuplicateGuard } from "@/components/tally-duplicate-guard";
 import { creditedQtyByOrderLine } from "@/lib/returns";
 import { InvoiceLineEditor, type InvEditorLine, type InvPickItem } from "../../_components/invoice-line-editor";
 
@@ -117,6 +119,7 @@ export default async function NewInvoicePage({ searchParams }: { searchParams: P
       }
     >
       <form action={createInvoice} className="space-y-4">
+        <TallyDuplicateGuard check={checkSalesTallyDuplicates} kind="sales" hrefBase="/billing/invoices/" />
         {serviceCallId && <input type="hidden" name="serviceCallId" value={serviceCallId} />}
         {amcId && <input type="hidden" name="amcId" value={amcId} />}
         {amcId && amcPeriod && <input type="hidden" name="amcPeriod" value={amcPeriod} />}

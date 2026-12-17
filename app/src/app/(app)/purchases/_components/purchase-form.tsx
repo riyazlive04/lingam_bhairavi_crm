@@ -7,6 +7,8 @@ import { useKeepOnError } from "@/components/form-restore";
 import { Callout, FormFooter, FormSection, LineItemsTable, MoneySummary, StatusPill, li } from "@/components/patterns";
 import { addDays, fmtDate, money, qty as fmtQty, round2 } from "@/lib/format";
 import { allocateLandedCost } from "@/lib/landed-cost";
+import { TallyDuplicateGuard } from "@/components/tally-duplicate-guard";
+import { checkPurchaseTallyDuplicates } from "../tally-check-actions";
 
 export type PFVendor = { id: number; name: string; paymentTermsDays: number };
 export type PFProject = { id: number; code: string; name: string };
@@ -29,7 +31,7 @@ export type PFInitial = {
 
 const JUMP_PCT = 5;
 
-export function PurchaseForm({ action, vendors, projects, items, vendorRates, initial, editing, po }: {
+export function PurchaseForm({ action, vendors, projects, items, vendorRates, initial, editing, invoiceId, po }: {
   action: (fd: FormData) => Promise<void>;
   vendors: PFVendor[];
   projects: PFProject[];
@@ -38,6 +40,8 @@ export function PurchaseForm({ action, vendors, projects, items, vendorRates, in
   vendorRates: Record<string, Record<string, { rate: number | null; date: string | null }>>;
   initial: PFInitial;
   editing?: boolean;
+  /** id of the draft being edited, so the Tally duplicate check leaves it out */
+  invoiceId?: number;
   /** bill raised against this vendor PO: vendor is fixed and lines keep their PO link */
   po?: { id: number; number: string } | null;
 }) {
@@ -104,6 +108,8 @@ export function PurchaseForm({ action, vendors, projects, items, vendorRates, in
 
   return (
     <form action={action} className="space-y-4">
+      <TallyDuplicateGuard check={checkPurchaseTallyDuplicates} kind="purchase" hrefBase="/purchases/" />
+      {invoiceId && <input type="hidden" name="invoiceId" value={invoiceId} />}
       <input type="hidden" name="lines" value={JSON.stringify(validLines.map((l) => ({ itemId: l.itemId, description: l.description, qty: l.qty, rate: l.rate, gstRate: l.gstRate, poLineId: l.poLineId ?? null })))} />
       {po && <input type="hidden" name="purchaseOrderId" value={po.id} />}
       {po && (
