@@ -214,7 +214,7 @@ describe("proforma invoice", () => {
     expect(html).toContain("Karur Vysya Bank, Hosur");
     expect(html).toContain("IFSC code : KVBL0001234");
     expect(html).toContain("UPI SCAN TO PAY");
-    expect(html).toContain("am=6000.00");
+    expect(html).toContain("am=23600.00");
     expect(html).toContain("Customer po no : 4500012345");
     expect(html).toContain("30% with PO, balance before dispatch");
     expect(html).toContain("For : LINGA BHAIRAVI ENTERPRISE");

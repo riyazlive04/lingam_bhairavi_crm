@@ -158,7 +158,7 @@ export async function ProformaPrint({ proformaId, orderId, backHref, backLabel }
             <tr>
               <td style={{ padding: "2mm" }}>
                 <div className="bankq">
-                  <PayQr upiId={company.upiId} payee={company.name} amount={requestedAmount(p)} size="22mm" label="UPI SCAN TO PAY" />
+                  <PayQr upiId={company.upiId} payee={company.name} amount={total} size="22mm" label="UPI SCAN TO PAY" />
                   <div className="bankd">
                     {bankName && <div>Name : {bankName}</div>}
                     {bank.accountNo && <div>Account No. : {bank.accountNo}</div>}

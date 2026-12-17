@@ -122,7 +122,8 @@ export async function getDocPrintBranding(db: DB, company: CompanyKey = "lbe"): 
  */
 export function printLogos(b: DocBranding, company: CompanyKey = "lbe"): { letterhead: string; wordmark: string; partners: string | null } {
   return {
-    letterhead: b.logo ?? (company === "lbe" ? "/brand/lbe-logo.png" : COMPANIES[company].logo),
+    // owner 17 Dec 2026: every print carries the Chakraa Fire logo (the PO/challan logo setting, else the bundled one)
+    letterhead: b.wordmark ?? (company === "lbe" ? COMPANIES.chakraa.logo : b.logo ?? COMPANIES[company].logo),
     wordmark: b.wordmark ?? (company === "lbe" ? null : b.logo) ?? COMPANIES.chakraa.logo,
     partners: b.partners,
   };

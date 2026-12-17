@@ -510,7 +510,7 @@ form:has([data-opt-remove-checked][data-pending]) tr:has(input[type="checkbox"]:
 .pf-inv .open > tbody > tr > td { border-top: 0; }
 .pf-inv .foot { text-align: center; font-size: 8pt; margin-top: 1.5mm; }
 .pf-inv .seller { display: flex; gap: 2.5mm; align-items: flex-start; }
-.pf-inv .seller-logo { flex: none; width: 21mm; height: 26mm; object-fit: contain; object-position: left top; }
+.pf-inv .seller-logo { flex: none; width: 34mm; height: 22mm; object-fit: contain; object-position: left top; }
 
 /* Purchase order and delivery challan */
 .pf-po .pf-title { font-size: 13pt; }
@@ -547,7 +547,7 @@ form:has([data-opt-remove-checked][data-pending]) tr:has(input[type="checkbox"]:
 :is(.pf-q, .pf-tr) .lh-band { height: 2.6mm; width: 52%; background: var(--pf-red); margin-top: 0.6mm; overflow: hidden; }
 :is(.pf-q, .pf-tr) .lh-partners { height: 8mm; width: auto; max-width: 80mm; object-fit: contain; }
 :is(.pf-q, .pf-tr) .lh { display: flex; gap: 4mm; align-items: center; padding-bottom: 2.5mm; border-bottom: 0.6mm solid #222; }
-:is(.pf-q, .pf-tr) .lh-logo { flex: none; width: 30mm; height: 33mm; object-fit: contain; }
+:is(.pf-q, .pf-tr) .lh-logo { flex: none; width: 52mm; height: 27mm; object-fit: contain; }
 :is(.pf-q, .pf-tr) .lh-name { font-size: 25pt; font-weight: 800; color: var(--pf-red); line-height: 1.05; text-transform: uppercase; letter-spacing: -0.01em; margin-bottom: 2mm; }
 :is(.pf-q, .pf-tr) .lh-grid { display: grid; grid-template-columns: 1fr 0.8fr; gap: 1.2mm 5mm; font-size: 10pt; font-weight: 700; color: #222; }
 :is(.pf-q, .pf-tr) .lh-grid .it { display: flex; gap: 2mm; align-items: flex-start; }
@@ -601,7 +601,7 @@ form:has([data-opt-remove-checked][data-pending]) tr:has(input[type="checkbox"]:
 .pf-cb .cb .bank td { border: 0; padding: 0.4mm 0; }
 .pf-cb .cb .bank td:first-child { width: 28mm; }
 .pf-cb .cb-head { display: flex; align-items: center; justify-content: center; gap: 4mm; }
-.pf-cb .cb-head img { height: 14mm; width: auto; max-width: 30mm; object-fit: contain; }
+.pf-cb .cb-head img { height: 16mm; width: auto; max-width: 36mm; object-fit: contain; }
 .pf-cb .cb-bank { display: flex; gap: 3mm; align-items: flex-start; justify-content: space-between; }
 
 /* LBE fire fighting training report (letterhead as the quotation, src/app/(app)/training-reports/[id]/print) */

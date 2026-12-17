@@ -186,7 +186,7 @@ describe("logo, signatory, signature and stamp", () => {
     as("sales");
     const { default: PrintQuotationPage } = await import("@/app/(app)/quotations/[id]/print/page");
     let json = JSON.stringify(await PrintQuotationPage({ params: Promise.resolve({ id: String(qid) }) }));
-    expect(json).toContain(logoUrl);
+    expect(json).toContain("/brand/chakraa-fire.png"); // owner 17 Dec 2026: every print carries the Chakraa Fire logo
     expect(json).toContain("R. Sundaram");
     expect(json).not.toContain(sigUrl);
     expect(json).not.toContain(stampUrl);
@@ -205,7 +205,7 @@ describe("logo, signatory, signature and stamp", () => {
     as("sales");
     json = JSON.stringify(await PrintQuotationPage({ params: Promise.resolve({ id: String(qid) }) }));
     expect(json).not.toContain(logoUrl);
-    expect(json).toContain('"src":"/brand/lbe-logo.png"');
+    expect(json).toContain('"src":"/brand/chakraa-fire.png"');
     expect(json).toContain(stampUrl); // the stamp is still printed
     expect((await setting("documentBranding"))!.logo).toBeNull();
   });

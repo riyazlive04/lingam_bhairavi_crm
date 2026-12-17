@@ -94,7 +94,7 @@ export default async function PrintQuotationPage({ params }: { params: Promise<{
       </div>
       <header className="lh">
         {/* eslint-disable-next-line @next/next/no-img-element -- validated data URL from settings or a bundled brand file */}
-        <img className="lh-logo" src={branding.letterhead} alt="" />
+        <img className="lh-logo" src={branding.letterhead} alt="Chakraa Fire" />
         <div style={{ minWidth: 0, flex: 1 }}>
           <div className="lh-name">{company.name}</div>
           <div className="lh-grid">
