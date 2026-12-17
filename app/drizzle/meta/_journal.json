@@ -148,6 +148,13 @@
       "when": 1797497462098,
       "tag": "0021_v8_challan_expense_targets",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1797560000000,
+      "tag": "0022_v8_cash_bill_training_report",
+      "breakpoints": true
     }
   ]
 }

@@ -7,7 +7,7 @@ import {
   MapPinned, LayoutDashboard, FileText, PhoneCall, ListChecks, Truck, FolderKanban, Receipt, ShoppingCart, Package,
   Building2, Users, Warehouse, FireExtinguisher, Wallet, Bot, Mail, Settings, Bell, LifeBuoy, Undo2,
   ClipboardList, Wrench, LineChart, FileSpreadsheet, HandCoins, Headset, Menu,
-  Inbox, Ruler, Lightbulb, RefreshCw, ShieldCheck, ClipboardCheck,
+  Inbox, Ruler, Lightbulb, RefreshCw, ShieldCheck, ClipboardCheck, GraduationCap,
   type LucideIcon,
 } from "lucide-react";
 import { canReadPath, canWrite, roleOf, type Module, type Who } from "@/lib/rbac";
@@ -61,6 +61,7 @@ export const NAV: NavGroup[] = [
     { href: "/amc", label: "AMC", icon: Wrench, module: "amc", keywords: "annual maintenance contract visits" },
     { href: "/service-calls", label: "Service calls", icon: Headset, module: "amc", keywords: "breakdown complaint ticket" },
     { href: "/refills", label: "Refills", icon: FireExtinguisher, module: "refills", keywords: "extinguisher refill tracker" },
+    { href: "/training-reports", label: "Training reports", icon: GraduationCap, module: "amc", keywords: "fire fighting training mock drill evacuation attendees" },
   ] },
   { id: "automation", group: "Automation", items: [
     { href: "/alerts", label: "Alerts", icon: Bell, module: "agents", keywords: "notifications attention" },

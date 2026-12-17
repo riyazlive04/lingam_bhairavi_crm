@@ -1259,6 +1259,52 @@ export const buyMoneyScreens: HelpScreen[] = [
     ],
   },
   {
+    route: "/billing/invoices/cash-bill",
+    title: "New cash bill",
+    intro: "A quick bill without GST for small jobs such as a single refill, paid in advance or against the service. It has its own number series and counts in receivables and reports like any bill.",
+    topics: [
+      {
+        id: "cash-bill-create",
+        title: "Make a cash bill for a walk-in job",
+        summary: "Type the buyer, add the lines and issue the bill, marked paid if they paid now.",
+        roles: ["admin", "accounts"],
+        captureAs: "accounts",
+        capturePath: "/billing/invoices/cash-bill",
+        steps: [
+          { target: "cb-customer-mode", text: "Pick Walk-in buyer, or a customer from the list.", action: { kind: "click" } },
+          { target: "cb-walkin-name", text: "Type the buyer's name, and their phone below it.", action: { kind: "type", text: "Ravi Kumar" } },
+          { target: "cb-lines", text: "Pick an item or type the work, then the quantity, unit and cost.", action: { kind: "look" } },
+          { target: "cb-paid-now", text: "Leave Paid in full now ticked if they paid; untick it if they pay later.", action: { kind: "look" } },
+          { target: "cb-issue", text: "Click Issue cash bill, then print it from the bill page.", action: { kind: "click" } },
+        ],
+        tips: [
+          "A buyer who is not in the customer master is billed to the shared walk-in customer; their own name and phone print on the bill.",
+          "The payment note under the total is set in Settings, Documents.",
+        ],
+      },
+    ],
+  },
+  {
+    route: "/billing/invoices/[id]/cash-bill",
+    title: "Print cash bill",
+    intro: "The bill in LBE's own cash bill format, ready to print or save as PDF. Any bill without GST can print this way.",
+    topics: [
+      {
+        id: "cash-bill-print",
+        title: "Print a cash bill",
+        summary: "Check the cash bill and print it for the buyer.",
+        roles: ["admin", "accounts"],
+        captureAs: "accounts",
+        capturePath: `${INVOICE_ANY}/cash-bill`,
+        steps: [
+          { target: "cb-print", text: "Check the buyer, the lines, the total and the total in words.", action: { kind: "look" } },
+          { target: null, text: "Click Print or save PDF at the top right." },
+        ],
+        tips: ["Signature and stamp images print only when they are switched on in Settings, Documents."],
+      },
+    ],
+  },
+  {
     route: "/billing/receipts/[paymentId]",
     title: "Payment receipt",
     intro: "A printable receipt for money received from a customer, including advances.",

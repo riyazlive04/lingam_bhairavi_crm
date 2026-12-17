@@ -7,7 +7,10 @@ import { SubmitButton } from "@/components/submit-button";
 import { BRAND_IMAGE_ACCEPT, getDocBranding, getForm3Settings } from "@/lib/document-settings";
 import { DEFAULT_DIVISION } from "@/lib/form3";
 import { STANDARD_REFILL_ROWS, getRefillRateCard } from "@/lib/offer-templates";
-import { saveDocBranding, saveForm3Settings, saveRefillRateCard } from "../document-actions";
+import { saveCashBillSettings, saveDocBranding, saveForm3Settings, saveRefillRateCard, saveTrainingDefaults } from "../document-actions";
+import { CASH_BILL_DEFAULT_PAYMENT_NOTE, getCashBillSettings } from "@/lib/cash-bill";
+import { getTrainingDefaults } from "@/lib/training-report";
+import { TrainingSectionFields } from "../../training-reports/_components/section-fields";
 
 export const metadata = { title: "Document settings" };
 
@@ -29,7 +32,7 @@ export default async function DocumentSettingsPage({ searchParams }: { searchPar
   const db = await getDb();
   // v7 two companies: logo and signatory are kept per company
   const co = parseCompany(sp.company);
-  const [b, card, f3] = await Promise.all([getDocBranding(db, co), getRefillRateCard(db), getForm3Settings(db)]);
+  const [b, card, f3, cash, training] = await Promise.all([getDocBranding(db, co), getRefillRateCard(db), getForm3Settings(db), getCashBillSettings(db, co), getTrainingDefaults(db, co)]);
   const companyPills: FilterPillItem[] = COMPANY_KEYS.map((k) => ({ label: COMPANIES[k].name, href: k === "lbe" ? "/settings/documents" : `/settings/documents?company=${k}`, active: k === co }));
   const rows = [...(card ?? STANDARD_REFILL_ROWS), ...Array.from({ length: 3 }, () => null)];
   const num = "text-right";
@@ -78,6 +81,29 @@ export default async function DocumentSettingsPage({ searchParams }: { searchPar
         </FormSection>
         <FormFooter note="A new file replaces the current one. Applies to every document printed from now on.">
           <SubmitButton pendingText="Saving…">Save logo and signatory</SubmitButton>
+        </FormFooter>
+      </form>
+
+      <form action={saveCashBillSettings} id="cash-bill" data-help="settings-cash-bill" className="scroll-mt-24 space-y-4">
+        <input type="hidden" name="company" value={co} />
+        <FormSection title="Cash bill" description={`Printed under the total in words on every ${COMPANIES[co].name} cash bill.`} columns={1}>
+          <Field label="Payment note" hint={`Leave blank for the standard note: ${CASH_BILL_DEFAULT_PAYMENT_NOTE}`}>
+            <Input name="paymentNote" maxLength={300} defaultValue={cash.paymentNote} />
+          </Field>
+        </FormSection>
+        <FormFooter>
+          <SubmitButton pendingText="Saving…">Save payment note</SubmitButton>
+        </FormFooter>
+      </form>
+
+      <form action={saveTrainingDefaults} id="training" data-help="settings-training-text" className="scroll-mt-24 space-y-4">
+        <input type="hidden" name="company" value={co} />
+        <FormSection title="Fire fighting training report" description="Standard text for new training reports. Each report can still be changed on its own.">
+          <TrainingSectionFields value={training} />
+        </FormSection>
+        <FormFooter note="Applies to training reports created from now on.">
+          <SubmitButton name="reset" value="1" variant="ghost" pendingText="Resetting…">Reset to standard text</SubmitButton>
+          <SubmitButton pendingText="Saving…">Save training text</SubmitButton>
         </FormFooter>
       </form>
 

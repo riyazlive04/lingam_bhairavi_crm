@@ -103,6 +103,14 @@ export const taBuyMoney: HelpTranslations = {
       "title": "Print tax invoice",
       "intro": "Customer பார்க்கும் அதே வடிவில் Tax invoice, Print செய்ய அல்லது PDF-ஆக Save செய்ய தயார்."
     },
+    "/billing/invoices/cash-bill": {
+      "title": "New cash bill",
+      "intro": "ஒரு Refill போன்ற சிறிய வேலைகளுக்கு GST இல்லாத விரைவான Bill. முன்பணமாக அல்லது Service முடிந்ததும் பணம் பெறலாம். இதற்கு தனி Number series உண்டு, மற்ற Bill போலவே Receivables, Reports-ல் சேரும்."
+    },
+    "/billing/invoices/[id]/cash-bill": {
+      "title": "Print cash bill",
+      "intro": "LBE-யின் சொந்த Cash bill வடிவில் Bill, Print செய்ய அல்லது PDF-ஆக Save செய்ய தயார். GST இல்லாத எந்த Bill-ஐயும் இப்படி Print செய்யலாம்."
+    },
     "/billing/receipts/[paymentId]": {
       "title": "Payment receipt",
       "intro": "Customer-இடமிருந்து வந்த பணத்துக்கு Print செய்யக்கூடிய Receipt, Advance-களும் சேர்த்து."
@@ -925,6 +933,32 @@ export const taBuyMoney: HelpTranslations = {
         "GST, CGST மற்றும் SGST ஆக, அல்லது IGST ஆக பிரிக்கப்படும்.",
         "Bank விவரங்களும் Terms-உம் இங்கே Print ஆகும்.",
         "மேலே வலது பக்கம் “Print or save PDF”-ஐ கிளிக் செய்யுங்கள்."
+      ]
+    },
+    "cash-bill-create": {
+      "title": "Walk-in வேலைக்கு Cash bill போட",
+      "summary": "வாங்குபவர் பெயர், Lines சேர்த்து Bill போடுங்கள். இப்போதே பணம் கொடுத்தால் Paid ஆக குறியுங்கள்.",
+      "steps": [
+        "Walk-in buyer அல்லது List-ல் உள்ள Customer-ஐ தேர்ந்தெடுங்கள்.",
+        "வாங்குபவர் பெயரையும், கீழே அவர் Phone எண்ணையும் type செய்யுங்கள்.",
+        "Item-ஐ தேர்ந்தெடுங்கள் அல்லது வேலையை type செய்யுங்கள், பின் Quantity, Unit, Cost.",
+        "பணம் கொடுத்திருந்தால் Paid in full now tick-ஐ அப்படியே விடுங்கள்; பின்னர் கொடுப்பார் என்றால் untick செய்யுங்கள்.",
+        "Issue cash bill click செய்து, Bill page-ல் இருந்து Print செய்யுங்கள்."
+      ],
+      "tips": [
+        "Customer master-ல் இல்லாதவருக்கு பொதுவான Walk-in customer பெயரில் Bill போடப்படும்; அவருடைய சொந்த பெயர், Phone Bill-ல் Print ஆகும்.",
+        "Total-க்கு கீழே வரும் Payment note-ஐ Settings, Documents-ல் மாற்றலாம்."
+      ]
+    },
+    "cash-bill-print": {
+      "title": "Cash bill Print செய்ய",
+      "summary": "Cash bill-ஐ சரிபார்த்து வாங்குபவருக்கு Print செய்யுங்கள்.",
+      "steps": [
+        "வாங்குபவர், Lines, Total, Total in words சரியா என்று பாருங்கள்.",
+        "மேலே வலதுபுறம் Print or save PDF click செய்யுங்கள்."
+      ],
+      "tips": [
+        "Settings, Documents-ல் On செய்திருந்தால் மட்டுமே Signature, Stamp படங்கள் Print ஆகும்."
       ]
     },
     "billing-invoice-print-check": {

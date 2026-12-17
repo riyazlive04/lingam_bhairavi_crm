@@ -8,6 +8,8 @@ import { DEFAULT_COMPANY, companyPrefix, type CompanyKey } from "./companies";
 const PREFIX: Record<string, string> = {
   quotation: "LBE/Q", sales_order: "LBE/SO", sales_invoice: "LBE/INV", bill_of_supply: "LBE/BOS", delivery: "LBE/DC",
   purchase_order: "LBE/PO", sales_return: "LBE/CN", purchase_return: "LBE/DN", amc: "LBE/AMC", service_call: "LBE/SC", receipt: "LBE/RCPT", lead: "LBE/LD", site_survey: "LBE/SS",
+  // v8: cash bills (a bill of supply in LBE's own cash bill format) and fire fighting training reports
+  cash_bill: "LBE/CB", training_report: "LBE/TR",
 };
 
 export async function nextSeq(db: DB, key: string): Promise<number> {

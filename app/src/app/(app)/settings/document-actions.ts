@@ -23,6 +23,8 @@ import { REFILL_CARD_MAX_ROWS, getRefillRateCard, refillLabel, type RefillRateRo
 import { CREDIT_IMPORT_MAX_BYTES, CREDIT_IMPORT_MAX_ROWS, matchCreditRows, parseCreditGrid, type CreditPreview } from "@/lib/credit-import";
 import { UserError, errMsg, flashUrl } from "../projects/_lib/forms";
 import { readSetting, writeSetting } from "./_lib/settings";
+import { parseCashBillSettings } from "@/lib/cash-bill";
+import { TRAINING_DEFAULTS, parseTrainingSections, trainingSectionsFromForm } from "@/lib/training-report";
 import { CreditFileError, readCreditFile } from "./_lib/credit-file";
 
 const DOCS = "/settings/documents";
@@ -78,6 +80,51 @@ export async function saveDocBranding(form: FormData) {
     target = flashUrl(docsFor(co), "err", e instanceof BrandImageError ? e.message : errMsg(e));
   }
   revalidatePath("/", "layout");
+  redirect(target);
+}
+
+// ---------------------------------------------------------------- v8 cash bill payment note and training report text
+export async function saveCashBillSettings(form: FormData) {
+  const user = await requireWrite("settings", "documents");
+  const db = await getDb();
+  let target: string;
+  let co: CompanyKey = "lbe";
+  try {
+    co = parseCompany(form.get("company"));
+    const key = companySettingKey("cashBill", co);
+    const paymentNote = t(300).parse(form.get("paymentNote"));
+    const raw = await readSetting(db, key);
+    const before = parseCashBillSettings(raw);
+    const after = parseCashBillSettings({ paymentNote });
+    await writeSetting(db, key, { ...raw, paymentNote: after.paymentNote });
+    await audit(db, user.id, "update", "settings", null, { key, company: co }, diffFields(before, after, ["paymentNote"]));
+    target = flashUrl(`${docsFor(co)}#cash-bill`, "ok", "Cash bill payment note saved");
+  } catch (e) {
+    target = flashUrl(`${docsFor(co)}#cash-bill`, "err", errMsg(e));
+  }
+  revalidatePath(DOCS);
+  redirect(target);
+}
+
+export async function saveTrainingDefaults(form: FormData) {
+  const user = await requireWrite("settings", "documents");
+  const db = await getDb();
+  let target: string;
+  let co: CompanyKey = "lbe";
+  try {
+    co = parseCompany(form.get("company"));
+    const key = companySettingKey("trainingReport", co);
+    const raw = await readSetting(db, key);
+    const before = parseTrainingSections(raw);
+    const after = form.get("reset") === "1" ? TRAINING_DEFAULTS : trainingSectionsFromForm(form);
+    await writeSetting(db, key, { ...after });
+    await audit(db, user.id, "update", "settings", null, { key, company: co, reset: form.get("reset") === "1" },
+      diffFields(before, after, ["objective", "topics", "practicalIntro", "practical", "participation", "observations", "conclusion", "recommendations"]));
+    target = flashUrl(`${docsFor(co)}#training`, "ok", form.get("reset") === "1" ? "Training report text reset to the standard text" : "Training report text saved");
+  } catch (e) {
+    target = flashUrl(`${docsFor(co)}#training`, "err", errMsg(e));
+  }
+  revalidatePath(DOCS);
   redirect(target);
 }
 

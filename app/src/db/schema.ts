@@ -664,6 +664,11 @@ export const salesInvoices = pgTable("sales_invoices", {
   amcPeriodIndex: integer("amc_period_index"),
   /** tax_invoice (with GST, LBE/INV series) | bill_of_supply (without GST, LBE/BOS series, every line at 0%) */
   docType: varchar("doc_type", { length: 20 }).default("tax_invoice").notNull(),
+  /** v8 print format: standard (Tally-style) | cash_bill (LBE's own cash bill, a bill of supply on the LBE/CB series) */
+  billFormat: varchar("bill_format", { length: 20 }).default("standard").notNull(),
+  /** v8 cash bill to a walk-in buyer (billed to the shared walk-in customer): the name and phone printed on the bill */
+  walkInName: varchar("walk_in_name", { length: 160 }),
+  walkInPhone: varchar("walk_in_phone", { length: 30 }),
   createdBy: integer("created_by"),
   createdAt: ts(),
 }, (t) => [
@@ -681,6 +686,8 @@ export const salesInvoiceLines = pgTable("sales_invoice_lines", {
   rate: doublePrecision("rate").notNull(),
   gstRate: doublePrecision("gst_rate").default(18).notNull(),
   amount: doublePrecision("amount").notNull(),
+  /** v8 unit printed on the cash bill (Nos, Kg, Set); blank falls back to the item's unit */
+  unit: varchar("unit", { length: 20 }),
 });
 
 export const payments = pgTable("payments", {
@@ -1344,3 +1351,38 @@ export const quotationRefillSchedule = pgTable("quotation_refill_schedule", {
   nextDue: date("next_due"),
   remarks: text("remarks"),
 }, (t) => [index("qrefill_q_idx").on(t.quotationId)]);
+
+// ---------------------------------------------------------------- v8 fire fighting training reports
+/** A fire safety training or mock drill conducted for a customer, printed as the Fire Fighting Training Report. */
+export const trainingReports = pgTable("training_reports", {
+  id: serial("id").primaryKey(),
+  /** v7 two companies: lbe | chakraa (lib/companies) */
+  company: varchar("company", { length: 12 }).default("lbe").notNull(),
+  /** LBE/TR/2026-27/0001 */
+  number: varchar("number", { length: 40 }).notNull(),
+  customerId: integer("customer_id").notNull(),
+  /** optional customer order (sales order) the training was done against */
+  orderId: integer("order_id"),
+  /** customer PO reference when there is no order in the CRM, or to print it as given */
+  customerPo: varchar("customer_po", { length: 120 }),
+  reportDate: date("report_date").notNull(),
+  trainerName: varchar("trainer_name", { length: 160 }),
+  clientRepresentative: varchar("client_representative", { length: 160 }),
+  /** section texts (lib/training-report TrainingSections): objective, topics, practical, participation, observations, conclusion, recommendations */
+  sections: jsonb("sections").$type<Record<string, unknown>>().default({}).notNull(),
+  createdBy: integer("created_by"),
+  createdAt: ts(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }),
+}, (t) => [uniqueIndex("tr_number_uq").on(t.number), index("tr_customer_idx").on(t.customerId), index("tr_order_idx").on(t.orderId)]);
+
+export const trainingAttendees = pgTable("training_attendees", {
+  id: serial("id").primaryKey(),
+  reportId: integer("report_id").notNull().references(() => trainingReports.id, { onDelete: "cascade" }),
+  sortOrder: integer("sort_order").default(0).notNull(),
+  empNo: varchar("emp_no", { length: 40 }),
+  name: varchar("name", { length: 160 }).notNull(),
+  department: varchar("department", { length: 120 }),
+  plant: varchar("plant", { length: 120 }),
+  /** phone number or ID number, as the customer's list gives it */
+  phone: varchar("phone", { length: 60 }),
+}, (t) => [index("tra_report_idx").on(t.reportId, t.sortOrder)]);

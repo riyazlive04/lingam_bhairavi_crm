@@ -95,9 +95,12 @@ export async function applyInvoiceEdit(tx: Tx, invoiceId: number, p: InvoiceEdit
     const delta = round2((wanted.get(olId) ?? 0) - (mine.get(olId) ?? 0));
     if (Math.abs(delta) > 1e-9) await tx.update(salesOrderLines).set({ invoicedQty: sql`greatest(0, ${salesOrderLines.invoicedQty} + ${delta})` }).where(eq(salesOrderLines.id, olId));
   }
+  // v8 the unit typed on a cash bill line stays with a line of the same item and description
+  const unitOf = new Map(old.filter((l) => l.unit).map((l) => [`${l.itemId ?? ""}|${l.description}`, l.unit]));
   await tx.delete(salesInvoiceLines).where(eq(salesInvoiceLines.invoiceId, invoiceId));
   await tx.insert(salesInvoiceLines).values(priced.lines.map((l) => ({
     invoiceId, orderLineId: l.orderLineId, itemId: l.itemId, description: l.description, qty: l.qty, rate: l.rate, gstRate: l.gstRate, amount: l.amount,
+    unit: unitOf.get(`${l.itemId ?? ""}|${l.description}`) ?? null,
   })));
   // sale price history follows the edited lines (rule 6), and each item's last sale rate is worked out again
   await tx.delete(priceHistory).where(and(eq(priceHistory.refType, "sales_invoice"), eq(priceHistory.refId, invoiceId)));

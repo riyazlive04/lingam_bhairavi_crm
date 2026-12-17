@@ -10,6 +10,7 @@ import { canRead, canWrite, canWriteArea } from "@/lib/rbac";
 import { PAYMENT_MODES } from "@/lib/constants";
 import { daysBetween, fmtDate, fmtDateTime, money, qty, round2, todayIST } from "@/lib/format";
 import { OPEN_INVOICE_STATUSES, customerAdvances, outstandingOf, receiptNumber } from "@/lib/billing";
+import { isCashBill } from "@/lib/cash-bill";
 import { reasonLabel } from "@/lib/returns";
 import { Field, Flash, Input, LinkButton, Select, cx } from "@/components/ui";
 import {
@@ -145,10 +146,17 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
   ];
 
   const noGst = inv.docType === "bill_of_supply";
-  const docLabel = noGst ? "Bill of supply" : "Tax invoice";
-  const printBtn = (variant: "primary" | "secondary") => (
-    <LinkButton href={`${base}/print`} variant={variant} data-help="inv-print"><Printer className="icon-sm" aria-hidden /> Print {docLabel.toLowerCase()}</LinkButton>
-  );
+  const cashBill = isCashBill(inv);
+  const docLabel = cashBill ? "Cash bill" : noGst ? "Bill of supply" : "Tax invoice";
+  // v8: a cash bill prints in LBE's cash bill format first; any bill without GST can also print either way
+  const printBtn = (variant: "primary" | "secondary") => (<>
+    <LinkButton href={`${base}/${cashBill ? "cash-bill" : "print"}`} variant={variant} data-help="inv-print"><Printer className="icon-sm" aria-hidden /> Print {docLabel.toLowerCase()}</LinkButton>
+    {noGst && (
+      <LinkButton href={`${base}/${cashBill ? "print" : "cash-bill"}`} variant="secondary" data-help="inv-print-alt">
+        <Printer className="icon-sm" aria-hidden /> {cashBill ? "Print as bill of supply" : "Print as cash bill"}
+      </LinkButton>
+    )}
+  </>);
 
   return (
     <DetailPage
@@ -279,7 +287,8 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
         </SectionCard></div>
         <SectionCard title="Invoice details">
           <KeyValueGrid columns={1} items={[
-            { label: "Bill type", value: noGst ? "Without GST (bill of supply)" : "With GST (tax invoice)" },
+            { label: "Bill type", value: cashBill ? "Cash bill (without GST)" : noGst ? "Without GST (bill of supply)" : "With GST (tax invoice)" },
+            ...(inv.walkInName ? [{ label: "Walk-in buyer", value: [inv.walkInName, inv.walkInPhone].filter(Boolean).join(", ") }] : []),
             { label: "Invoice date", value: fmtDate(inv.invoiceDate) },
             { label: "Due date", value: fmtDate(inv.dueDate) },
             { label: "Customer GSTIN", value: c.gstin },

@@ -7,13 +7,14 @@
 import "server-only";
 import type { ReactNode } from "react";
 import QRCode from "qrcode";
+import { Globe, Mail, MapPin, Phone } from "lucide-react";
 import { DocToolbar, type DocumentSheetProps } from "@/components/patterns";
 import type { DocSignatory } from "@/lib/document-settings";
-import { stateLabel, upiPayUrl, type PrintCompany } from "@/lib/print-company";
+import { phones, stateLabel, upiPayUrl, type PrintCompany } from "@/lib/print-company";
 
 /** Screen toolbar plus one A4 sheet in the given format; only the sheet prints. */
 export function PrintFormat({ variant, title, watermark, toolbar, screenControls, children }: {
-  variant: "inv" | "po" | "q";
+  variant: "inv" | "po" | "q" | "cb" | "tr";
   /** printed centred above the sheet content ("Tax Invoice", "Purchase Order") */
   title?: ReactNode;
   watermark?: string;
@@ -64,11 +65,11 @@ export async function UpiQr({ upiId, payee, amount, size = "24mm" }: { upiId: st
   return <div className="pf-qr" style={{ width: size, height: size }} data-upi={url} aria-label="UPI payment QR code" dangerouslySetInnerHTML={{ __html: svg }} />;
 }
 
-/** dd-mm-yyyy, as the client's purchase order and challan print dates. */
-export function dmy(d: string | null | undefined): string {
+/** dd-mm-yyyy, as the client's purchase order and challan print dates (cash bill: dd/mm/yyyy, training report: dd.mm.yyyy). */
+export function dmy(d: string | null | undefined, sep: "-" | "/" | "." = "-"): string {
   if (!d) return "-";
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(d);
-  return m ? `${m[3]}-${m[2]}-${m[1]}` : d;
+  return m ? `${m[3]}${sep}${m[2]}${sep}${m[1]}` : d;
 }
 
 /** dd-Mon-yy, as Tally prints invoice dates ("10-Dec-26"). */
@@ -122,5 +123,35 @@ export function FormatParty({ left, right, party, facts }: {
         </tr>
       </tbody>
     </table>
+  );
+}
+
+/**
+ * The quotation letterhead (red band, large logo, company name, address and contacts, GSTIN) for other LBE documents
+ * such as the training report. Needs the "pf-lh" class on an ancestor (PrintFormat variant "q" or "tr").
+ */
+export function FormatLetterhead({ company, logo, partners, band }: { company: PrintCompany; logo: string; partners?: string | null; band?: string }) {
+  return (
+    <>
+      <div className="lh-top">
+        <div className="lh-band" title={band || undefined}>{band && <span style={{ display: "block", color: "#fff", fontSize: "6.5pt", fontWeight: 700, lineHeight: "2.6mm", paddingLeft: "2mm", whiteSpace: "nowrap", overflow: "hidden" }}>{band}</span>}</div>
+        {/* eslint-disable-next-line @next/next/no-img-element -- validated data URL from settings */}
+        {partners && <img className="lh-partners" src={partners} alt="Partner brands" />}
+      </div>
+      <header className="lh">
+        {/* eslint-disable-next-line @next/next/no-img-element -- validated data URL from settings or a bundled brand file */}
+        <img className="lh-logo" src={logo} alt="" />
+        <div style={{ minWidth: 0, flex: 1 }}>
+          <div className="lh-name">{company.name}</div>
+          <div className="lh-grid">
+            <div className="it">{company.address && <><MapPin aria-hidden /><span className="pre">{company.address}</span></>}</div>
+            <div className="it">{phones(company) && <><Phone aria-hidden /><span>{phones(company)}</span></>}</div>
+            <div className="it">{company.email && <><Mail aria-hidden /><span>{company.email}</span></>}</div>
+            <div className="it">{company.website && <><Globe aria-hidden /><span>{company.website.replace(/^https?:\/\//, "")}</span></>}</div>
+          </div>
+          {company.gstin && <div style={{ fontSize: "8.5pt", marginTop: "1mm", color: "#333" }}>GSTIN: <b>{company.gstin}</b></div>}
+        </div>
+      </header>
+    </>
   );
 }
