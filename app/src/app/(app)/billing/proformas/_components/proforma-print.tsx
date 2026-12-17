@@ -25,7 +25,7 @@ const pctTxt = (r: number) => `${Number.isInteger(r) ? r : r.toFixed(2).replace(
 export async function ProformaPrint({ proformaId, orderId, backHref, backLabel }: { proformaId: number; orderId?: number; backHref?: string; backLabel?: string }) {
   if (!Number.isInteger(proformaId) || proformaId <= 0) notFound();
   const db = await getDb();
-  const [row] = await db.select({ p: proformaInvoices, c: customers, po: salesOrders.customerPoNumber })
+  const [row] = await db.select({ p: proformaInvoices, c: customers, po: salesOrders.customerPoNumber, poDate: salesOrders.customerPoDate })
     .from(proformaInvoices)
     .innerJoin(customers, eq(customers.id, proformaInvoices.customerId))
     .innerJoin(salesOrders, eq(salesOrders.id, proformaInvoices.orderId))
@@ -72,7 +72,7 @@ export async function ProformaPrint({ proformaId, orderId, backHref, backLabel }
         <FormatParty
           left="Proforma Invoice For" right="Proforma Invoice Details"
           party={{ name: c.name, address: [c.address, c.city && !(c.address ?? "").toLowerCase().includes(c.city.toLowerCase()) ? c.city : null, "India"].filter(Boolean).join("\n"), gstin: c.gstin, state: stateLabel(buyerState) }}
-          facts={[["Proforma Invoice No.", p.number], ["Date", dmy(p.proformaDate)], ["Place of supply", stateLabel(buyerState)]]}
+          facts={[["Proforma Invoice No.", p.number], ["Date", dmy(p.proformaDate)], ...(row.po ? [["Customer PO No.", `${row.po}${row.poDate ? ` dt. ${dmy(row.poDate)}` : ""}`] as [string, string]] : []), ["Place of supply", stateLabel(buyerState)]]}
         />
 
         <table className="items" data-help="pi-print-lines">
