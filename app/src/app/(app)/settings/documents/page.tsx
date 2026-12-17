@@ -7,7 +7,9 @@ import { SubmitButton } from "@/components/submit-button";
 import { BRAND_IMAGE_ACCEPT, getDocBranding, getForm3Settings } from "@/lib/document-settings";
 import { DEFAULT_DIVISION } from "@/lib/form3";
 import { STANDARD_REFILL_ROWS, getRefillRateCard } from "@/lib/offer-templates";
-import { saveCashBillSettings, saveDocBranding, saveForm3Settings, saveRefillRateCard, saveTrainingDefaults } from "../document-actions";
+import { saveCashBillSettings, saveDocBranding, saveForm3Settings, saveLayoutSheetSettings, saveRefillRateCard, saveTrainingDefaults } from "../document-actions";
+import { LEGEND_LABEL_MAX, LAYOUT_NOTES_MAX, getLayoutSheetSettings, legendDefaultLabel } from "@/lib/layout-sheet";
+import { LegendSymbol } from "../../site-surveys/_components/legend-symbols";
 import { CASH_BILL_DEFAULT_PAYMENT_NOTE, getCashBillSettings } from "@/lib/cash-bill";
 import { getTrainingDefaults } from "@/lib/training-report";
 import { TrainingSectionFields } from "../../training-reports/_components/section-fields";
@@ -32,7 +34,9 @@ export default async function DocumentSettingsPage({ searchParams }: { searchPar
   const db = await getDb();
   // v7 two companies: logo and signatory are kept per company
   const co = parseCompany(sp.company);
-  const [b, card, f3, cash, training] = await Promise.all([getDocBranding(db, co), getRefillRateCard(db), getForm3Settings(db), getCashBillSettings(db, co), getTrainingDefaults(db, co)]);
+  const [b, card, f3, cash, training, layout] = await Promise.all([
+    getDocBranding(db, co), getRefillRateCard(db), getForm3Settings(db), getCashBillSettings(db, co), getTrainingDefaults(db, co), getLayoutSheetSettings(db, co),
+  ]);
   const companyPills: FilterPillItem[] = COMPANY_KEYS.map((k) => ({ label: COMPANIES[k].name, href: k === "lbe" ? "/settings/documents" : `/settings/documents?company=${k}`, active: k === co }));
   const rows = [...(card ?? STANDARD_REFILL_ROWS), ...Array.from({ length: 3 }, () => null)];
   const num = "text-right";
@@ -104,6 +108,43 @@ export default async function DocumentSettingsPage({ searchParams }: { searchPar
         <FormFooter note="Applies to training reports created from now on.">
           <SubmitButton name="reset" value="1" variant="ghost" pendingText="Resetting…">Reset to standard text</SubmitButton>
           <SubmitButton pendingText="Saving…">Save training text</SubmitButton>
+        </FormFooter>
+      </form>
+
+      <form action={saveLayoutSheetSettings} id="layout-sheet" data-help="settings-layout-sheet" className="scroll-mt-24 space-y-3">
+        <input type="hidden" name="company" value={co} />
+        <input type="hidden" name="count" value={layout.legend.length} />
+        <div>
+          <h2 className="font-display text-heading font-semibold text-ink">Layout drawing sheet</h2>
+          <p className="text-sm text-ink-soft">
+            Legend and standard notes printed on every {COMPANIES[co].name} survey layout sheet. Change a name, untick Show to leave a symbol out,
+            or change the numbers in Order to move rows.
+          </p>
+        </div>
+        <Table>
+          <thead>
+            <tr><Th className="w-20">Order</Th><Th>Symbol</Th><Th>Name on the sheet</Th><Th>Show</Th></tr>
+          </thead>
+          <tbody>
+            {layout.legend.map((r, i) => (
+              <tr key={r.key}>
+                <Td>
+                  <input type="hidden" name={`key_${i}`} value={r.key} />
+                  <Input name={`pos_${i}`} type="number" min={1} max={99} step="1" inputMode="numeric" defaultValue={i + 1} aria-label={`Order of ${r.label}`} className="w-16 text-right" />
+                </Td>
+                <Td><span className="inline-flex rounded-md bg-muted px-1.5 py-1 text-ink"><LegendSymbol k={r.key} className="h-5 w-10" /></span></Td>
+                <Td><Input name={`label_${i}`} maxLength={LEGEND_LABEL_MAX} defaultValue={r.label} placeholder={legendDefaultLabel(r.key)} aria-label={`Name for ${legendDefaultLabel(r.key)}`} className="min-w-48" /></Td>
+                <Td><input type="checkbox" name={`show_${i}`} defaultChecked={r.visible} aria-label={`Show ${r.label}`} className="icon-sm accent-brand-600" /></Td>
+              </tr>
+            ))}
+          </tbody>
+        </Table>
+        <Field label="Standard notes" hint={`One per line, up to ${LAYOUT_NOTES_MAX}. Printed under Notes on every layout sheet; notes typed on the print screen follow them.`}>
+          <Textarea name="notes" rows={4} defaultValue={layout.notes.join("\n")} data-help="settings-layout-notes" />
+        </Field>
+        <FormFooter note="A blank name prints the standard name.">
+          <SubmitButton name="reset" value="1" variant="ghost" pendingText="Resetting…">Reset to the standard legend</SubmitButton>
+          <SubmitButton pendingText="Saving…">Save legend and notes</SubmitButton>
         </FormFooter>
       </form>
 

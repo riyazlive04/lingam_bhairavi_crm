@@ -21,6 +21,7 @@ import { approveSurvey, createQuotationFromSurvey, generateAiReview, recalculate
 import { FigureList, SystemChecklist } from "../_components/rec-view";
 import { getNbcSettings, loadRules } from "../_lib/data";
 import { SURVEY_FILES_PER_SURVEY, listSurveyFiles } from "../_lib/files";
+import { canPrintLayout } from "@/lib/layout-sheet";
 import { FileUpload } from "@/components/file-upload";
 import { AttachmentList } from "@/components/attachment-list";
 
@@ -268,7 +269,15 @@ export default async function SurveyPage({ params, searchParams }: { params: Pro
         {writable && (files.length < SURVEY_FILES_PER_SURVEY
           ? <div className="mb-4"><FileUpload id={s.id} action={uploadSurveyFile} label="Add drawings, photos or CAD files" dataHelp="survey-file-add" cad /></div>
           : <p className="mb-4 text-caption text-ink-soft">This survey holds the most files allowed ({SURVEY_FILES_PER_SURVEY}). Remove one to add another.</p>)}
-        <AttachmentList files={files} baseHref={`/site-surveys/${s.id}/files`} ownerId={s.id} remove={canRemoveFiles ? removeSurveyFile : undefined} empty="No drawings or photos yet." />
+        <AttachmentList files={files} baseHref={`/site-surveys/${s.id}/files`} ownerId={s.id} remove={canRemoveFiles ? removeSurveyFile : undefined} empty="No drawings or photos yet."
+          actions={(f) => canPrintLayout(f.mime) && (
+            <LinkButton href={`/site-surveys/${s.id}/files/${f.id}/layout`} variant="secondary" size="sm" data-help="survey-file-layout" aria-label={`Print layout of ${f.name}`}>
+              <Printer className="icon-sm" aria-hidden /> Print layout
+            </LinkButton>
+          )} />
+        {files.some((f) => f.mime === "application/pdf") && (
+          <p className="mt-3 text-caption text-ink-soft">A PDF cannot be printed on a layout sheet. To print the layout on a drawing sheet, add it as a photo or a PNG or JPEG export.</p>
+        )}
       </SectionCard>
 
       {open && isAdmin && (

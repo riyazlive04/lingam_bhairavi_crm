@@ -26,6 +26,7 @@ import { readSetting, writeSetting } from "./_lib/settings";
 import { parseCashBillSettings } from "@/lib/cash-bill";
 import { TRAINING_DEFAULTS, parseTrainingSections, trainingSectionsFromForm } from "@/lib/training-report";
 import { CreditFileError, readCreditFile } from "./_lib/credit-file";
+import { layoutSettingsFromForm, layoutSheetKey, parseLayoutSheetSettings } from "@/lib/layout-sheet";
 
 const DOCS = "/settings/documents";
 const CUSTS = "/settings/customers";
@@ -123,6 +124,33 @@ export async function saveTrainingDefaults(form: FormData) {
     target = flashUrl(`${docsFor(co)}#training`, "ok", form.get("reset") === "1" ? "Training report text reset to the standard text" : "Training report text saved");
   } catch (e) {
     target = flashUrl(`${docsFor(co)}#training`, "err", errMsg(e));
+  }
+  revalidatePath(DOCS);
+  redirect(target);
+}
+
+// ---------------------------------------------------------------- layout drawing sheet: legend and standard notes
+export async function saveLayoutSheetSettings(form: FormData) {
+  const user = await requireWrite("settings", "documents");
+  const db = await getDb();
+  let target: string;
+  let co: CompanyKey = "lbe";
+  try {
+    co = parseCompany(form.get("company"));
+    const key = layoutSheetKey(co);
+    const reset = form.get("reset") === "1";
+    const before = parseLayoutSheetSettings(await readSetting(db, key));
+    const after = reset ? parseLayoutSheetSettings({}) : layoutSettingsFromForm(form);
+    await writeSetting(db, key, { legend: after.legend, notes: after.notes });
+    const view = (v: typeof after) => ({
+      legend: v.legend.map((r) => (r.visible ? r.label : `${r.label} (hidden)`)).join(", "),
+      notes: v.notes.join(" | "),
+    });
+    await audit(db, user.id, "update", "settings", null, { key, company: co, reset }, diffFields(view(before), view(after), ["legend", "notes"]));
+    // the message goes in the query and the section in the hash, so the flash shows and the page scrolls to it
+    target = `${flashUrl(docsFor(co), "ok", reset ? "Layout sheet legend and notes reset to the standard ones" : "Layout sheet legend and notes saved")}#layout-sheet`;
+  } catch (e) {
+    target = `${flashUrl(docsFor(co), "err", errMsg(e))}#layout-sheet`;
   }
   revalidatePath(DOCS);
   redirect(target);

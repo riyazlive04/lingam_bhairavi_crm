@@ -15,6 +15,10 @@ export const taNbc: HelpTranslations = {
       "title": "Site survey",
       "intro": "இந்த building-க்கான NBC recommendation, Owner-ன் Approval, Draft Quotation."
     },
+    "/site-surveys/[id]/files/[fileId]/layout": {
+      "title": "Layout drawing sheet",
+      "intro": "Survey layout ஒரு engineering drawing sheet-ல், legend, notes, title block-உடன். Sheet மட்டுமே print ஆகும்."
+    },
     "/site-surveys/rules": {
       "title": "NBC rule table",
       "intro": "Survey பயன்படுத்தும் NBC 2016 Part 4 Table 7-ன் row-கள். Owner மட்டுமே இவற்றை மாற்ற முடியும்."
@@ -71,6 +75,35 @@ export const taNbc: HelpTranslations = {
       "steps": [
         "ஏதாவது விடுபட்டிருந்தால் “Edit answers” கிளிக் செய்யுங்கள்.",
         "“Send for owner approval” கிளிக் செய்யுங்கள்."
+      ]
+    },
+    "site-surveys-layout-print": {
+      "title": "Layout drawing-ஐ drawing sheet-ல் print செய்யுங்கள்",
+      "summary": "Mark செய்த building layout-ஐ legend, customer விவரங்களுடன் A3 அல்லது A4 drawing sheet-ல் print செய்யுங்கள்.",
+      "steps": [
+        "Mark செய்த layout-ஐ photo-வாக, அல்லது drawing-ன் PNG அல்லது JPEG export-ஆக சேருங்கள்.",
+        "ஒவ்வொரு photo அல்லது image-க்கும் “Print layout” button இருக்கும்.",
+        "“Print layout” கிளிக் செய்யுங்கள். Customer, project, survey விவரங்கள் நிரப்பப்பட்ட drawing sheet திறக்கும்."
+      ],
+      "tips": [
+        "PDF-ஐ sheet-ல் போட முடியாது. Drawing-ஐ photo எடுங்கள், அல்லது page-ஐ PNG-ஆக export செய்து சேருங்கள்.",
+        "Legend, standard notes ஒவ்வொரு sheet-லும் ஒன்றே. Owner அவற்றை Settings > Documents-ல் மாற்றுவார்."
+      ]
+    },
+    "site-surveys-layout-sheet": {
+      "title": "Layout sheet-ஐ அமைத்து print செய்யுங்கள்",
+      "summary": "Paper-ஐ தேர்ந்தெடுங்கள், தேவையானால் drawing-ஐ திருப்புங்கள், title block-ஐ சரிபார்த்து print செய்யுங்கள்.",
+      "steps": [
+        "A3 (standard drawing sheet) அல்லது A4 தேர்ந்தெடுங்கள்.",
+        "Drawing நேராக படிக்கும் வரை இடது அல்லது வலது பக்கம் திருப்புங்கள்.",
+        "Drawing title, number, scale, revision, date, பெயர்களை மாற்ற “Title block for this print” திறங்கள்.",
+        "இந்த print-க்கு மட்டுமான notes-ஐ வரிக்கு ஒன்றாக type செய்யுங்கள்.",
+        "“Print or save PDF” கிளிக் செய்யுங்கள்."
+      ],
+      "tips": [
+        "உங்கள் தேர்வுகள் page address-ல் சேமிக்கப்படும், அதனால் சேமித்த link அதே sheet-ஐ மீண்டும் print செய்யும்.",
+        "Drawn by என்பது survey செய்த engineer. Survey approve ஆன பின் Approved by என்பது Owner.",
+        "Print window-ல் paper size-ஐ sheet-ன் அளவாகவே, scale-ஐ 100% ஆகவே வையுங்கள்."
       ]
     },
     "site-surveys-approve": {
