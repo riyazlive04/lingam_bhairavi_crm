@@ -113,6 +113,21 @@ export const taProjectsServiceAdmin: HelpTranslations = {
     }
   },
   "topics": {
+    "settings-evening-report": {
+      "title": "ஒவ்வொரு மாலையும் அன்றைய Report-ஐ Email-ல் பெறுவது",
+      "summary": "அன்றைய Owner's report, நீங்கள் தேர்ந்தெடுக்கும் நேரத்தில் Admin-களுக்கு Email-ல் அனுப்பப்படும்.",
+      "steps": [
+        "\"Email the day's report every evening\" என்பதை டிக் செய்யுங்கள்.",
+        "எல்லா Active admin-களுக்கும் அனுப்ப \"Send to\" காலியாக விடுங்கள், அல்லது Email-களை comma போட்டு டைப் செய்யுங்கள்.",
+        "நேரத்தைத் தேர்ந்தெடுங்கள். இயல்பாக மாலை 7:30.",
+        "\"Save evening report\" தட்டுங்கள்.",
+        "Email வருகிறதா என்று பார்க்க \"Send today's report now\" தட்டுங்கள்."
+      ],
+      "tips": [
+        "இதற்கு Server-ன் Email settings தேவை. அவை சேர்க்கப்படும் வரை திரையில் அது சொல்லப்படும், எதுவும் அனுப்பப்படாது.",
+        ".local என்று முடியும் முகவரிகள் Demo accounts, அவை தவிர்க்கப்படும்."
+      ]
+    },
     "home-morning-summary": {
       "title": "உங்கள் காலை summary-ஐ படியுங்கள்",
       "summary": "Sign in செய்த பின் வரும் Pop-up, இன்று உங்களுக்காக காத்திருக்கும் எல்லாவற்றையும் காட்டும்.",

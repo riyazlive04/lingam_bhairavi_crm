@@ -117,6 +117,19 @@ export const taSellDeliver: HelpTranslations = {
     }
   },
   "topics": {
+    "quotations-edit-install": {
+      "title": "Installation மற்றும் Commissioning charges சேர்ப்பது",
+      "summary": "Painting, Electrical cabling, Testing மற்றும் Commissioning, Manpower, Transport ஆகியவற்றை தனி section-ஆக Quote செய்யுங்கள்.",
+      "steps": [
+        "\"Add installation and commissioning\" கிளிக் செய்யுங்கள். தயாரான lines தனி section-ல் வரும்.",
+        "இந்த வேலைக்குத் தேவையான lines-க்கு Quantity மற்றும் Erection rate டைப் செய்யுங்கள். 0-வில் விட்ட lines Save ஆகாது.",
+        "\"Save changes\" கிளிக் செய்யுங்கள்."
+      ],
+      "tips": [
+        "இவை Service lines. இவை வாங்கப்படுவதில்லை, Stock-லும் வைக்கப்படுவதில்லை, அதனால் What to buy மற்றும் Stock reservation-ல் வராது.",
+        "Customer copy-ல் இவை தனி section-ஆக, தனி மொத்தத்துடன் அச்சாகும். Order மற்றும் Invoice-க்கும் தொடர்ந்து செல்லும்."
+      ]
+    },
     "quotations-create": {
       "title": "BOQ template-ல் இருந்து Quotation உருவாக்குவது",
       "summary": "Customer மற்றும் standard BOQ-ஐ தேர்ந்தெடுங்கள், அளவுகளை டைப் செய்தால் சமீபத்திய விலைகள் தானாக வரும்.",
@@ -567,6 +580,7 @@ export const taSellDeliver: HelpTranslations = {
         "அதன் lines-ஐ சேர்ப்பதற்கு முன் section பெயரை டைப் செய்யுங்கள்.",
         "அந்த section-க்கான items-ஐ சேருங்கள்.",
         "Labour அல்லது extras-க்கு ஒரு free text line சேருங்கள்.",
+        "Painting, Cabling, Testing, Manpower மற்றும் Transport-ஐ தனி section-ஆக சேர்க்க “Add installation and commissioning” கிளிக் செய்யுங்கள்.",
         "“Save template” கிளிக் செய்யுங்கள்."
       ]
     },
