@@ -11,7 +11,7 @@ SRC="${1:-}"; REPLACE=0; [ "${2:-}" = "--replace" ] && REPLACE=1
 TARGET="$(grep '^DATABASE_URL=' .env | cut -d= -f2-)"
 [ -n "$TARGET" ] || { echo "DATABASE_URL is empty in deploy/.env (run setup-vps.sh first)"; exit 1; }
 NET=supabase_default
-pg() { docker run --rm -i --network "$NET" -e PGCONNECT_TIMEOUT=20 postgres:17-alpine "$@"; }
+pg() { docker run --rm -i --network "$NET" -e PGCONNECT_TIMEOUT=20 postgres:18-alpine "$@"; }
 
 # Neon: dump through the direct host, not the pooler
 case "$SRC" in *neon.tech*) SRC="${SRC/-pooler./.}" ;; esac
@@ -32,7 +32,7 @@ else
   pg pg_dump --no-owner --no-privileges --schema=public "$SRC" | clean | pg psql -q -v ON_ERROR_STOP=1 "$TARGET" >/dev/null
 fi
 pg psql -q "$TARGET" < sql/lock-public.sql
-pg psql -q "$TARGET" -c "ANALYZE"
+pg psql -q "$TARGET" -c "SET client_min_messages = error; ANALYZE"
 
 echo "Checking row counts"
 COUNT_SQL="select string_agg(t || '=' || n, ' ' order by t) from (select table_name t, (xpath('/row/c/text()', query_to_xml(format('select count(*) c from public.%I', table_name), false, true, '')))[1]::text n from information_schema.tables where table_schema='public' and table_type='BASE TABLE') x"
