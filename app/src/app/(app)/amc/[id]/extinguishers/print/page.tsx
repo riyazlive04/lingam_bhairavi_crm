@@ -9,7 +9,6 @@ import { LinkButton } from "@/components/ui";
 import { Callout } from "@/components/patterns";
 import { ExtinguisherReport } from "../../../_components/extinguisher-report";
 import { loadExtinguisherReport } from "../../../_lib/extinguisher-report-data";
-import { PrintFooterLogo } from "@/components/print-format/print-footer";
 
 /** Tab and PDF name: the document number. */
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
@@ -34,7 +33,6 @@ export default async function ExtinguisherBlankSheetPage({ params, searchParams 
         actions={<LinkButton variant="ghost" href={letterhead ? `${base}?letterhead=0` : base}>{letterhead ? "Customer format (no letterhead)" : "Add our letterhead"}</LinkButton>}
         notice={data.sites.length === 0 ? <Callout tone="info" title="No extinguishers on this contract">Import the customer&apos;s list first.</Callout> : null}
       />
-      <PrintFooterLogo />
     </>
   );
 }

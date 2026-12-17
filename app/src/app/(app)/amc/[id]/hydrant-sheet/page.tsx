@@ -8,7 +8,6 @@ import { requireUser } from "@/lib/auth";
 import { loadSheetCompany } from "../../_lib/extinguisher-report-data";
 import { SheetToolbar } from "../../_components/extinguisher-report";
 import { HydrantSheet } from "../../_components/hydrant-sheet";
-import { PrintFooterLogo } from "@/components/print-format/print-footer";
 
 /** Tab and PDF name: the document number. */
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
@@ -29,7 +28,6 @@ export default async function HydrantSheetPage({ params }: { params: Promise<{ i
     <>
       <SheetToolbar backHref={`/amc/${cid}`} backLabel={`Back to ${row.number}`} printHelp="amc-hydrant-print" />
       <HydrantSheet customerName={row.customerName} company={await loadSheetCompany(db, row.company)} />
-      <PrintFooterLogo />
     </>
   );
 }

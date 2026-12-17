@@ -33,7 +33,7 @@ export function PrintFormat({ variant, title, watermark, toolbar, screenControls
           {title && <h1 className="pf-title">{title}</h1>}
           {watermark && <p className="pf-title" style={{ fontSize: "9pt", letterSpacing: "0.2em" }}>{watermark.toUpperCase()}</p>}
           {children}
-          <PrintFooterLogo />
+          {variant === "q" && <PrintFooterLogo />}
         </article>
       </div>
     </>

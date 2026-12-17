@@ -28,6 +28,8 @@ export type DocCompany = {
 export type DocParty = { label: string; name: ReactNode; address?: string | null; city?: string | null; state?: string | null; gstin?: string | null; /** extra lines (contact, phone) */ extra?: ReactNode[] };
 
 export type DocumentSheetProps = {
+  /** Chakraa Fire logo in the footer of every page (owner: only the quotation has it, so off by default) */
+  footerLogo?: boolean;
   company: DocCompany;
   /** Sentence case, printed large: "Tax invoice", "Credit note", "Purchase order". */
   title: string;
@@ -63,7 +65,7 @@ export type DocumentSheetProps = {
  *   <DocSignature company={company.name} />
  * </DocumentSheet>
  */
-export function DocumentSheet({ company, title, numberLabel = "No.", number, date, meta = [], party, secondParty, facts, watermark, toolbar, screenControls, children }: DocumentSheetProps) {
+export function DocumentSheet({ company, title, numberLabel = "No.", number, date, meta = [], party, secondParty, facts, watermark, toolbar, screenControls, children, footerLogo = false }: DocumentSheetProps) {
   const contact = [company.phone && `Phone ${company.phone}`, emails(company), company.website].filter(Boolean).join(" · ");
   return (
     <>
@@ -116,7 +118,7 @@ export function DocumentSheet({ company, title, numberLabel = "No.", number, dat
         )}
 
         <div className="space-y-4 pt-4">{children}</div>
-        <PrintFooterLogo />
+        {footerLogo && <PrintFooterLogo />}
       </article>
     </>
   );

@@ -9,7 +9,6 @@ import { LinkButton } from "@/components/ui";
 import { Callout } from "@/components/patterns";
 import { ExtinguisherReport } from "../../../../../_components/extinguisher-report";
 import { loadExtinguisherReport } from "../../../../../_lib/extinguisher-report-data";
-import { PrintFooterLogo } from "@/components/print-format/print-footer";
 
 /** Tab and PDF name: the document number. */
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
@@ -50,7 +49,6 @@ export default async function ExtinguisherReportPrintPage({ params, searchParams
               : null
         }
       />
-      <PrintFooterLogo />
     </>
   );
 }
