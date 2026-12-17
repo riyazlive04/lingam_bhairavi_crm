@@ -92,7 +92,7 @@ export default async function SecurityPage({ searchParams }: { searchParams: Pro
       notices={
         <>
           <Flash ok={sp.ok} err={sp.err} />
-          {!latest && <Callout tone="info" title="No check has run yet">Click Run check now, or wait for the daily run at 8:00 AM.</Callout>}
+          {!latest && <Callout tone="info" title="No check has run yet">Click Run check now, or wait for the next run at 8:00 AM or 5:00 PM.</Callout>}
           {status === "critical" && <Callout tone="danger" title="Something needs attention today">Read the urgent items below and fix them first.</Callout>}
           {status === "warning" && <Callout tone="warning" title="A few things need a look">None of them is urgent, but please check them this week.</Callout>}
           {status === "ok" && <Callout tone="success" title="All clear">The last check found nothing wrong.</Callout>}

@@ -78,7 +78,7 @@ export default async function AgentsPage({ searchParams }: { searchParams: Promi
 
       <Callout tone="info" icon={Zap} title={`About ${hours(monthTotal)} of manual checking saved this month`}>
         These agents are rule-based and use no AI credits. Each one is a fixed set of database checks (dates, quantities, amounts) that runs
-        daily at 8:00 AM IST and whenever you run it. Time saved is estimated from the minutes a person would spend finding each issue by hand.
+        every day at 8:00 AM and 5:00 PM IST and whenever you run it. Time saved is estimated from the minutes a person would spend finding each issue by hand.
         Only new findings, emails and automatic updates count, so running an agent again never inflates it.
       </Callout>
 
@@ -86,7 +86,7 @@ export default async function AgentsPage({ searchParams }: { searchParams: Promi
         <Metric href={"/agents#run-history"} label="Hours saved (all time)" value={hours(allTime[0]?.m ?? 0)} icon={Clock} hint={`${hours(monthTotal)} this month`} />
         <Metric label="Open alerts" value={qty(openTotal)} href="/alerts" tone={openTotal ? "warn" : "good"} hint="Waiting for someone to act" />
         <Metric label="Reminder emails sent" value={qty(allTime[0]?.emails ?? 0)} href={canRead(user, "emails") ? "/emails" : undefined} hint="Queued by the agents" />
-        <Metric href={"/agents#run-history"} label="Last run" value={<span className="text-base leading-8">{lastAny ? fmtDateTime(lastAny) : "Never"}</span>} hint="Daily at 08:00 IST" />
+        <Metric href={"/agents#run-history"} label="Last run" value={<span className="text-base leading-8">{lastAny ? fmtDateTime(lastAny) : "Never"}</span>} hint="Daily at 08:00 and 17:00 IST" />
       </MetricStrip></div>
 
       <div className="grid gap-4 lg:grid-cols-2">

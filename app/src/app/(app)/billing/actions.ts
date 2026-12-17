@@ -8,6 +8,7 @@ import { z } from "zod";
 import { getDb, type DB } from "@/db";
 import {
   amcContracts, customers, items, payments, priceHistory, projects, serviceCalls, purchaseInvoices, salesInvoiceLines, salesInvoices, salesOrderLines, salesOrders,
+  salesReturns, tallyLinks,
 } from "@/db/schema";
 import { requireWrite } from "@/lib/auth";
 import { canWriteArea } from "@/lib/rbac";
@@ -312,6 +313,13 @@ async function doCancelInvoice(db: DB, invoiceId: number) {
       if (inv.status === "cancelled") throw new UserError("Invoice is already cancelled");
       const [{ n }] = await tx.select({ n: sql<number>`count(*)`.mapWith(Number) }).from(payments).where(eq(payments.salesInvoiceId, invoiceId));
       if (n > 0 || Number(inv.paidAmount) > 0) throw new UserError("This invoice has payments recorded against it, so it cannot be cancelled");
+      // An invoice brought in from Tally is cancelled in Tally (the next sync brings that in); a credit note against it must go first.
+      const [{ t }] = await tx.select({ t: sql<number>`count(*)`.mapWith(Number) }).from(tallyLinks)
+        .where(and(eq(tallyLinks.entityType, "sales_invoice"), eq(tallyLinks.entityId, invoiceId), sql`${tallyLinks.hash} like 'pulled%'`));
+      if (t > 0) throw new UserError("This invoice came from Tally, so cancel it in Tally. The next Tally sync brings the change in");
+      const [{ cn }] = await tx.select({ cn: sql<number>`count(*)`.mapWith(Number) }).from(salesReturns)
+        .where(and(eq(salesReturns.salesInvoiceId, invoiceId), ne(salesReturns.status, "cancelled")));
+      if (cn > 0) throw new UserError("This invoice has a credit note against it. Cancel the credit note first, then the invoice");
       const lines = await tx.select().from(salesInvoiceLines).where(eq(salesInvoiceLines.invoiceId, invoiceId));
       for (const l of lines) {
         if (l.orderLineId) {
