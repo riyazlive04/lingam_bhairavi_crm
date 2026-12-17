@@ -52,7 +52,7 @@ describe("planMasterImport", () => {
     expect(up.id).toBe(1);
     expect(up.changes).toEqual(["name", "city"]);
     expect(up.set).not.toHaveProperty("phone"); // blank cell never clears
-    expect(plan.skipped.map((x) => x.reason).join(" ")).toMatch(/share this name.*Same name as row 2|Same name as row 2.*share this name/s);
+    expect(plan.skipped.map((x) => x.reason).join(" ")).toMatch(/share this name[\s\S]*Same name as row 2|Same name as row 2[\s\S]*share this name/);
   });
   it("matches items by code, else by name + size + make, and leaves add-only rows alone", () => {
     const s = sheet("items", [["Item code", "Item name", "Size", "Make", "List price"], ["P1", "Pipe", "100 NB", "Tata", 900], [null, "Valve", "50", "Audco", 400], [null, "Elbow", null, null, 50]]);

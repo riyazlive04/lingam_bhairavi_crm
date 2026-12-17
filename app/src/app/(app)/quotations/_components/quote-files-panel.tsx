@@ -15,7 +15,7 @@ export async function QuoteFilesPanel({ quotationId, canEdit, canOpenSurvey }: {
     <SectionCard title="Sketches and drawings" icon={PencilRuler}
       description={`The site engineer's sketch, drawings and photos for this BOQ. Photo or PDF, up to ${QUOTE_FILES_PER_QUOTE} files.`}>
       {canEdit && files.length < QUOTE_FILES_PER_QUOTE && (
-        <div className="mb-4"><FileUpload id={quotationId} action={uploadQuoteFile} label="Attach sketch or drawing" dataHelp="quote-file-add" /></div>
+        <div className="mb-4"><FileUpload id={quotationId} action={uploadQuoteFile} label="Attach sketch or drawing" dataHelp="quote-file-add" cad /></div>
       )}
       <AttachmentList files={files} baseHref={`/tech-boq/${quotationId}/files`} ownerId={quotationId} remove={canEdit ? removeQuoteFile : undefined} empty="No sketch attached yet." />
       {survey && survey.files.length > 0 && (

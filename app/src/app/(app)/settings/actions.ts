@@ -12,6 +12,7 @@ import { ROLES, type Role } from "@/lib/constants";
 import { APPROVAL_MODES, type ApprovalMode } from "@/lib/pricing";
 import { UserError, errMsg, flashUrl, isUniqueViolation, zId } from "../projects/_lib/forms";
 import { formatBankDetails, readSetting } from "./_lib/settings";
+import { cleanSystems } from "@/lib/site-visits";
 import { settingsFormFailure, type SettingsFormState } from "./_lib/form-state";
 
 const ROLE_KEYS = Object.keys(ROLES) as [Role, ...Role[]];
@@ -156,6 +157,26 @@ export async function changeUserRole(form: FormData) {
       await audit(db, user.id, "update", "user", id, { role: [u.role, role] });
     }
     target = flashUrl("/settings/users", "ok", `${u.name} is now ${ROLES[role]} (applies immediately)`);
+  } catch (e) {
+    target = flashUrl("/settings/users", "err", errMsg(e));
+  }
+  revalidatePath("/settings/users");
+  redirect(target);
+}
+
+/** v6 site visits: the systems a site engineer handles, so the visit form suggests the right person. */
+export async function setUserSystems(form: FormData) {
+  const user = await requireWrite("settings");
+  const db = await getDb();
+  let target = "/settings/users";
+  try {
+    const id = zId.parse(form.get("id"));
+    const [u] = await db.select({ id: users.id, name: users.name, systems: users.systems }).from(users).where(eq(users.id, id)).limit(1);
+    if (!u) throw new UserError("User not found");
+    const systems = cleanSystems(form.getAll("systems"));
+    await db.update(users).set({ systems }).where(eq(users.id, id));
+    await audit(db, user.id, "update", "user", id, null, { systems: [u.systems ?? [], systems] });
+    target = flashUrl("/settings/users", "ok", `Systems saved for ${u.name}`);
   } catch (e) {
     target = flashUrl("/settings/users", "err", errMsg(e));
   }

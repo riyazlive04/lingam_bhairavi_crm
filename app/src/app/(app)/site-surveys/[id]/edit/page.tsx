@@ -50,6 +50,7 @@ export default async function EditSurveyPage({ params, searchParams }: { params:
           groupCode: s.groupCode ?? "", subdivision: s.subdivision ?? "", heightM: s.heightM, floorsAbove: s.floorsAbove, basements: s.basements,
           plotAreaSqm: s.plotAreaSqm, builtUpAreaSqm: s.builtUpAreaSqm, rooms: s.rooms, setbacks: s.setbacks ?? {},
           approachRoadM: n("approachRoadM"), supply: s.supply ?? "", notes: str("notes"), areaAsTold: str("areaAsTold"),
+          geoLat: s.geoLat, geoLng: s.geoLng, mapLink: s.mapLink ?? "",
         }}
         customers={custs}
         lead={lead ? { id: lead.id, label: `${lead.number} · ${lead.company || lead.name}` } : null}

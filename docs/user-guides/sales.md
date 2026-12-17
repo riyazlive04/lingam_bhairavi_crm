@@ -156,7 +156,21 @@ The owner can set a limit in Settings: **No approval needed below (₹, grand to
 The quote's **Terms and conditions** box shows exactly what prints. Change it for this customer if needed; one term per line. The owner sets the default terms in Settings. Terms print in bold.
 
 ### Sketches and drawings on the quote
-The engineer's sketch or drawing goes with the quote. Open the quotation, then the **Documents** tab, card **Sketches and drawings** → **Attach sketch or drawing** (PDF or photo, up to 4 MB). The site survey's drawings and photos are shown there too.
+The engineer's sketch or drawing goes with the quote. Open the quotation, then the **Documents** tab, card **Sketches and drawings** → **Attach sketch or drawing** (PDF, photo, or AutoCAD DWG or DXF, up to 4 MB). CAD files download when opened. The site survey's drawings and photos are shown there too.
+
+### Assign a site visit to an engineer
+1. Open the lead (or the customer, or the project) and find the **Site visits** card. Click **Assign a site visit**.
+2. Tick the systems to look at (hydrant, fire alarm, PA, extinguishers, pump house). The engineer list re-orders: the one who handles all of them comes first, marked **(handles all)**, and you see how many visits each already has that day.
+3. Pick the date, the time (morning, afternoon, evening or any time) and the engineer. Add a map link and notes if you have them. Address and phone come from the record.
+4. Click **Assign visit**. The engineer gets an alert and sees it in their **Start my day** pop-up.
+
+The card shows each visit's status: scheduled, today, overdue, visited (with what the engineer found) or cancelled. **Sell → Site visits** lists every engineer's visits; you can also assign a visit there for a site with no lead yet.
+
+### Project name when you mark a quote won
+The **Project name** on the won form now suggests "Customer (System)", for example "Srikam Hitech (Hydrant & Sprinkler)". The quote title is shown underneath. Change it if you want.
+
+### Lead with a known phone number
+When you type a phone number on a new lead and it belongs to an existing customer, the form shows the customer. Click **Link to this customer** so the survey, quote and order all go to the same customer.
 
 ### Additional quote on a running project
 When a customer asks for extra items near the end of a project, no new survey or engineer is needed.

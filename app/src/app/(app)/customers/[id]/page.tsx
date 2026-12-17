@@ -5,6 +5,7 @@ import { FileText, FolderKanban, Pencil, Plus, ReceiptText, Tag, Truck, Wallet }
 import { getDb } from "@/db";
 import { customers, extinguisherAssets, items, priceHistory, projects, quotationLines, quotations, salesInvoices, salesOrders } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
+import { VisitsPanel } from "../../site-visits/_components/visits-panel";
 import { canRead, canSeeSellingValues, canWrite } from "@/lib/rbac";
 import { fmtDate, money, qty, round2, todayIST } from "@/lib/format";
 import { Badge, Flash, LinkButton, cx } from "@/components/ui";
@@ -258,6 +259,8 @@ export default async function CustomerDetailPage({ params, searchParams }: { par
               { label: "Notes", value: c.notes, wide: true },
             ]} />
           </SectionCard>
+          <VisitsPanel db={db} user={user} today={today} scope={{ customerId: c.id }} back={`/customers/${c.id}`}
+            defaults={{ customerId: c.id, siteName: c.name, contactName: c.contactPerson, phone: c.phone, address: [c.address, c.city].filter(Boolean).join(", ") }} />
           <SectionCard title="Recent quotations" icon={FileText} count={quotes.length} flush
             actions={quotes.length > 5 && <Link href={`${base}?tab=quotations`} className="text-sm font-medium text-brand-700 hover:underline dark:text-brand-300">View all</Link>}
             empty={quotes.length === 0 && (quoteWrite ? "No quotations yet. Use New quotation to price a BOQ for this customer." : "No quotations yet.")}>

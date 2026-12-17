@@ -46,7 +46,7 @@ describe("survey-attachments", () => {
 
   it("AC3: an .exe renamed to .pdf is rejected by its bytes", async () => {
     expect(sniffSurveyFile(EXE)).toBeNull();
-    await expect(addSurveyFile(t.db, sales.id, surveyId, "drawing.pdf", EXE)).rejects.toThrow(/Only PDF, JPEG, PNG or WebP/);
+    await expect(addSurveyFile(t.db, sales.id, surveyId, "drawing.pdf", EXE)).rejects.toThrow(/Only PDF, JPEG, PNG, WebP, DWG or DXF/);
   });
 
   it("sniffs PNG and WebP, and rejects empty and over-4 MB files", async () => {

@@ -6,13 +6,14 @@
  * Maintainer: Sirah Digital.
  */
 import { useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { Check, ChevronLeft, ChevronRight, UserPlus } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, LocateFixed, Navigation, UserPlus } from "lucide-react";
 import { Field, Input, Select, Textarea, cx, buttonClass } from "@/components/ui";
 import { useKeepOnError } from "@/components/form-restore";
 import { Callout, FormFooter, FormSection, StatusPill } from "@/components/patterns";
 import { SubmitButton } from "@/components/submit-button";
 import { INDIAN_STATES, NBC_GROUPS, groupByCode, parseQuantity, recommend, toMetric, type NbcRuleLike, type SurveyFacts } from "@/lib/nbc";
 import { SystemChecklist } from "./rec-view";
+import { mapsLinkFor } from "@/lib/site-visits";
 
 export type SurveyFormValues = {
   id: number | null;
@@ -34,7 +35,16 @@ export type SurveyFormValues = {
   supply: string;
   notes: string;
   areaAsTold: string;
+  /** v6 (REQ-095): site location */
+  geoLat: number | null;
+  geoLng: number | null;
+  mapLink: string;
+  /** v6 (REQ-092): the site visit this survey was started from */
+  visitId?: number | null;
 };
+
+/** An open lead the stand-alone survey can start from (REQ-094). */
+export type LeadPick = { id: number; label: string; customerId: number | null; projectName: string; siteAddress: string };
 
 const STEPS = ["Client and site", "Occupancy", "Building", "Access and power", "Notes and check"] as const;
 
@@ -90,11 +100,13 @@ function CountField({ name, label, value, onChange, hint, dataHelp, max = 100000
   );
 }
 
-export function SurveyForm({ action, initial, customers, lead, rules, setbackCheckM, cancelHref }: {
+export function SurveyForm({ action, initial, customers, lead, leads = [], rules, setbackCheckM, cancelHref }: {
   action: (form: FormData) => void | Promise<void>;
   initial: SurveyFormValues;
   customers: { id: number; name: string; city: string | null }[];
   lead: { id: number; label: string } | null;
+  /** open leads offered when the survey is not started from a lead (stand-alone New site survey) */
+  leads?: LeadPick[];
   rules: NbcRuleLike[];
   setbackCheckM: number | null;
   cancelHref: string;
@@ -113,6 +125,30 @@ export function SurveyForm({ action, initial, customers, lead, rules, setbackChe
     setV((o) => { const sb = { ...o.setbacks }; if (x == null) delete sb[k]; else sb[k] = x; return { ...o, setbacks: sb }; });
   const group = groupByCode(v.groupCode);
   const last = step === STEPS.length - 1;
+  // REQ-094: a stand-alone survey can start from an open lead (prefilled like ?leadId) or a customer
+  const [from, setFrom] = useState<"customer" | "lead">(initial.leadId && !lead ? "lead" : "customer");
+  const pickLead = (id: number | null) => {
+    const l = leads.find((x) => x.id === id);
+    setV((o) => ({
+      ...o, leadId: l?.id ?? null,
+      ...(l ? { customerId: l.customerId, projectName: o.projectName.trim() ? o.projectName : l.projectName, siteAddress: o.siteAddress.trim() ? o.siteAddress : l.siteAddress } : {}),
+    }));
+  };
+  // REQ-095: "Use my location" (browser geolocation) stores lat,lng and builds a Google Maps link
+  const [geoMsg, setGeoMsg] = useState<string | null>(null);
+  const locate = () => {
+    if (!("geolocation" in navigator)) { setGeoMsg("This browser cannot share its location. Paste a map link instead."); return; }
+    setGeoMsg("Finding your location…");
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const lat = Math.round(pos.coords.latitude * 1e6) / 1e6, lng = Math.round(pos.coords.longitude * 1e6) / 1e6;
+        setV((o) => ({ ...o, geoLat: lat, geoLng: lng, mapLink: mapsLinkFor(lat, lng) }));
+        setGeoMsg(`Location saved, accurate to about ${Math.round(pos.coords.accuracy)} m.`);
+      },
+      (err) => setGeoMsg(err.code === err.PERMISSION_DENIED ? "Location permission was refused. Allow it in the browser, or paste a map link." : "Could not get the location. Try again outdoors, or paste a map link."),
+      { enableHighAccuracy: true, timeout: 20000, maximumAge: 60000 },
+    );
+  };
 
   const facts: SurveyFacts = {
     groupCode: v.groupCode || null, subdivision: v.subdivision || null, heightM: v.heightM, floorsAbove: v.floorsAbove, basements: v.basements,
@@ -147,6 +183,8 @@ export function SurveyForm({ action, initial, customers, lead, rules, setbackChe
     <form key={gen} ref={formRef} action={action} onSubmit={onSubmit} className="scroll-mt-24 space-y-4" noValidate>
       {v.id && <input type="hidden" name="id" value={v.id} />}
       {v.leadId && <input type="hidden" name="leadId" value={v.leadId} />}
+      {v.visitId && <input type="hidden" name="visitId" value={v.visitId} />}
+      {from === "lead" && !lead && v.customerId && <input type="hidden" name="customerId" value={v.customerId} />}
 
       {/* step chips */}
       <nav aria-label="Survey steps" className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1" data-help="survey-steps">
@@ -172,7 +210,28 @@ export function SurveyForm({ action, initial, customers, lead, rules, setbackChe
               From lead <span className="font-medium text-ink">{lead.label}</span>. The survey is linked to it.
             </div>
           )}
-          {!newCustomer ? (
+          {!lead && !v.id && leads.length > 0 && (
+            <fieldset className="sm:col-span-2" data-help="survey-from">
+              <legend className="mb-1.5 text-sm font-medium text-ink">Survey for</legend>
+              <div className="grid grid-cols-2 gap-2">
+                {([["customer", "A customer"], ["lead", "A lead (enquiry)"]] as const).map(([val, lbl]) => (
+                  <label key={val} className="flex min-h-10 cursor-pointer items-center justify-center gap-2 rounded-lg border border-line bg-surface px-2 text-sm hover:bg-muted has-[:checked]:border-brand-500 has-[:checked]:font-medium">
+                    <input type="radio" checked={from === val} onChange={() => { setFrom(val); if (val === "customer") pickLead(null); }} className="accent-brand-600" />
+                    {lbl}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+          )}
+          {!lead && from === "lead" && (
+            <Field label="Lead" className="sm:col-span-2" hint="The survey is linked to the lead, and its details fill the project name and address.">
+              <Select value={v.leadId ?? ""} onChange={(e) => pickLead(e.target.value ? Number(e.target.value) : null)} data-help="survey-lead">
+                <option value="">Select a lead</option>
+                {leads.map((l) => <option key={l.id} value={l.id}>{l.label}</option>)}
+              </Select>
+            </Field>
+          )}
+          {from === "lead" && !lead ? null : !newCustomer ? (
             <Field label="Customer" className="sm:col-span-2" hint={lead ? "Leave empty to use the lead's details when the quotation is made" : "Pick an existing customer, or add a new one"}>
               <Select name="customerId" value={v.customerId ?? ""} onChange={(e) => set("customerId", e.target.value ? Number(e.target.value) : null)} data-help="survey-customer">
                 <option value="">Select a customer</option>
@@ -186,7 +245,7 @@ export function SurveyForm({ action, initial, customers, lead, rules, setbackChe
               <Field label="City"><Input name="newCustomerCity" maxLength={80} /></Field>
             </>
           )}
-          <div className="sm:col-span-2">
+          <div className={cx("sm:col-span-2", from === "lead" && !lead && "hidden")}>
             <button type="button" className="inline-flex min-h-9 items-center gap-2 text-sm font-medium text-brand-700 hover:underline dark:text-brand-300"
               onClick={() => { setNewCustomer((x) => !x); set("customerId", null); }}>
               <UserPlus className="icon-sm" aria-hidden /> {newCustomer ? "Pick an existing customer instead" : "Add a new customer instead"}
@@ -198,6 +257,23 @@ export function SurveyForm({ action, initial, customers, lead, rules, setbackChe
           </Field>
           <Field label="Site address" className="sm:col-span-2">
             <Textarea name="siteAddress" rows={2} maxLength={2000} value={v.siteAddress} onChange={(e) => set("siteAddress", e.target.value)} className="min-h-16" />
+          </Field>
+          <Field label="Map link" className="sm:col-span-2"
+            hint={geoMsg ?? (v.geoLat != null && v.geoLng != null ? `Pinned at ${v.geoLat}, ${v.geoLng}` : "Use your location at the site, or paste a Google Maps link.")}>
+            <div className="flex flex-col gap-2 sm:flex-row" data-help="survey-location">
+              <Input name="mapLink" type="url" maxLength={500} value={v.mapLink} placeholder="https://maps.google.com/..."
+                onChange={(e) => setV((o) => ({ ...o, mapLink: e.target.value, geoLat: null, geoLng: null }))} />
+              <button type="button" onClick={locate} className={buttonClass("secondary", "md", "shrink-0")}>
+                <LocateFixed className="icon-sm" aria-hidden /> Use my location
+              </button>
+              {v.mapLink && /^https?:\/\//.test(v.mapLink) && (
+                <a href={v.mapLink} target="_blank" rel="noopener noreferrer" className={buttonClass("ghost", "md", "shrink-0")}>
+                  <Navigation className="icon-sm" aria-hidden /> Open
+                </a>
+              )}
+            </div>
+            <input type="hidden" name="geoLat" value={v.geoLat ?? ""} />
+            <input type="hidden" name="geoLng" value={v.geoLng ?? ""} />
           </Field>
           <Field label="State" hint="The state's own fire rules (for example the TN Fire Act) are checked next to NBC">
             <Select name="state" value={v.state} onChange={(e) => set("state", e.target.value)} data-help="survey-state">
@@ -246,7 +322,7 @@ export function SurveyForm({ action, initial, customers, lead, rules, setbackChe
         <FormSection title="Building" description="Measure or ask. Switch the unit to feet or sq ft if that is how the client tells it.">
           <MeasureField name="heightM" label="Building height" kind="length" value={v.heightM} onChange={(x) => set("heightM", x)} dataHelp="survey-height"
             hint="From the ground level to the terrace floor (the top floor people use), not the parapet or water tank." />
-          <CountField name="floorsAbove" label="Floors above ground" value={v.floorsAbove} onChange={(x) => set("floorsAbove", x)} max={300} hint="Ground floor counts as 1" />
+          <CountField name="floorsAbove" label="Floors above ground" value={v.floorsAbove} onChange={(x) => set("floorsAbove", x)} max={300} hint="Ground floor counts as one. A ground plus 3 building has 4 floors." />
           <CountField name="basements" label="Basements" value={v.basements} onChange={(x) => set("basements", x)} max={20} placeholder="0" hint="Leave empty if there is none" />
           {v.groupCode === "A" && (
             <CountField name="rooms" label="Rooms for lodging" value={v.rooms} onChange={(x) => set("rooms", x)} dataHelp="survey-rooms"

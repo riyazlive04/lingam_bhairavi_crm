@@ -4,11 +4,11 @@ import type { ReactNode } from "react";
 import { Download, FilePlus2, FileText, History, Package, Pencil, Printer, Receipt, Scale, StickyNote, Truck, Wallet } from "lucide-react";
 import { getDb } from "@/db";
 import { requireUser } from "@/lib/auth";
-import { canApproveExpenses, canRead, canWrite } from "@/lib/rbac";
+import { canApproveExpenses, canRead, canRecordFitting, canWrite } from "@/lib/rbac";
 import { asc, eq } from "drizzle-orm";
 import { quotations } from "@/db/schema";
 import { EXPENSE_CATEGORIES, PROJECT_STATUSES } from "@/lib/constants";
-import { fmtDate, money, money0, pct, qty } from "@/lib/format";
+import { fmtDate, money, money0, pct, qty, todayIST } from "@/lib/format";
 import { CardLink, Field, Flash, LinkButton, Select, Textarea, buttonClass, cx } from "@/components/ui";
 import {
   Callout, DetailPage, KeyValueGrid, MetaChip, Metric, MetricStrip, ProgressBar, ResponsiveTable, SectionCard, StatusPill, SummaryRows, Tabs, activeTab,
@@ -24,6 +24,9 @@ import { projectBuyVsSell } from "@/lib/reports";
 import { LinkedPosCard } from "../../purchase-orders/_components/linked-pos-card";
 import { EstimateVsActualCard } from "../../quotations/_components/estimate-vs-actual";
 import { addProjectNote, setProjectStatus } from "../actions";
+import { loadFitting } from "../_lib/fitting";
+import { FittingCard } from "../_components/fitting-card";
+import { VisitsPanel } from "../../site-visits/_components/visits-panel";
 
 export const metadata = { title: "Project" };
 
@@ -58,7 +61,7 @@ export default async function ProjectSheetPage({ params, searchParams }: { param
 
   // ------------------------------------------------------------------ tabs (?tab=)
   const tabIds = acc.spend
-    ? (["costing", "materials", ...(acc.full ? ["buy-vs-sell" as const] : []), "expenses", ...(acc.full ? ["billing" as const] : []), "orders", "history"] as const)
+    ? (["costing", "materials", ...(acc.full ? ["buy-vs-sell" as const] : []), "expenses", ...(acc.full ? ["billing" as const] : []), "orders", "fitting", "history"] as const)
     : (["orders"] as const);
   const tab = activeTab(sp.tab, tabIds);
   const tabItems: TabItem[] = [
@@ -68,13 +71,18 @@ export default async function ProjectSheetPage({ params, searchParams }: { param
     { id: "expenses", label: <span data-help="project-tab-expenses">Expenses</span>, count: s.expenses.length, alert: s.expenses.some((e) => e.status === "pending") },
     ...(acc.full ? [{ id: "billing", label: <span data-help="project-tab-billing">Billing</span>, count: s.invoices.length }] : []),
     { id: "orders", label: <span data-help="project-tab-orders">Orders</span>, count: s.orders.length },
+    { id: "fitting", label: <span data-help="project-tab-fitting">Fitting</span> },
     { id: "history", label: <span data-help="project-tab-history">History</span> },
   ];
   const base = `/projects/${p.id}`;
   const filter = historyFilter(sp);
-  const [buyVsSell, history] = await Promise.all([
+  // v6 fitting: own tab for the project team; others (Operations, Sales) see it with the orders
+  const showFitting = tab === "fitting" || (!acc.spend && tab === "orders");
+  const today = todayIST();
+  const [buyVsSell, history, fitting] = await Promise.all([
     tab === "buy-vs-sell" && acc.full ? projectBuyVsSell(db, { projectId: p.id }) : Promise.resolve([]),
     tab === "history" ? loadProjectHistory(db, p, user, acc.full) : Promise.resolve([]),
+    showFitting ? loadFitting(db, p.id) : Promise.resolve(null),
   ]);
   const printHref = `/projects/${p.id}/history${filter.types.length || filter.oldestFirst ? `?${new URLSearchParams([...filter.types.map((t) => ["t", t]), ...(filter.oldestFirst ? [["order", "oldest"]] : [])]).toString()}` : ""}`;
 
@@ -236,6 +244,8 @@ export default async function ProjectSheetPage({ params, searchParams }: { param
       aside={
         <>
           <div data-help="project-details"><SectionCard title="Project details">{details}</SectionCard></div>
+          <VisitsPanel db={db} user={user} today={today} scope={{ projectId: p.id }} back={`/projects/${p.id}`}
+            defaults={{ projectId: p.id, customerId: p.customerId, siteName: p.name, address: p.siteAddress }} />
           <SectionCard title="Status and notes" icon={StickyNote}>
             {acc.edit && (
               <form action={setProjectStatus} className="mb-4 flex flex-col gap-2">
@@ -381,6 +391,11 @@ export default async function ProjectSheetPage({ params, searchParams }: { param
             </SectionCard>
           )}
         </>
+      )}
+
+      {showFitting && fitting && (
+        <FittingCard projectId={p.id} lines={fitting.lines} overall={fitting.overall} today={today}
+          canEdit={acc.edit && canRecordFitting(user.role)} canOpenOrders={canRead(user.role, "orders")} />
       )}
 
       {tab === "orders" && (

@@ -25,6 +25,7 @@ import {
   Callout, DetailPage, KeyValueGrid, MenuLink, MetaChip, SectionCard, StatusPill, StatusTimeline, type TimelineItem,
 } from "@/components/patterns";
 import { SubmitButton } from "@/components/submit-button";
+import { VisitsPanel } from "../../site-visits/_components/visits-panel";
 import {
   changeLeadStatus, createCustomerFromLead, linkLeadCustomer, logLeadActivity, markLeadLost, quoteFromLead, reopenLead,
 } from "../actions";
@@ -146,7 +147,7 @@ export default async function LeadPage({ params, searchParams }: { params: Promi
               <input type="hidden" name="id" value={l.id} />
               <input type="hidden" name="customerId" value={m.id} />
               <span className="text-ink">Same phone or email as <strong>{m.name}</strong>{m.city ? `, ${m.city}` : ""}.</span>
-              <SubmitButton data-help="lead-link-customer" variant="secondary" size="sm" pendingText="Linking…">Link</SubmitButton>
+              <SubmitButton data-help="lead-link-customer" variant="secondary" size="sm" pendingText="Linking…">Link to this customer</SubmitButton>
             </form>
           ))}
           {writable && canCustomer && (
@@ -306,6 +307,11 @@ export default async function LeadPage({ params, searchParams }: { params: Promi
           })}
         </ol>
       </SectionCard></div>
+
+      {(open || l.status === "won") && (
+        <VisitsPanel db={db} user={user} today={today} scope={{ leadId: l.id }} back={`/leads/${l.id}`} allowAssign={open}
+          defaults={{ leadId: l.id, customerId: l.customerId ?? undefined, siteName: l.company || l.name, contactName: l.name, phone: l.phone, address: l.city }} />
+      )}
 
       {l.status === "lost" && <LostVerificationPanel db={db} entity="lead" id={l.id} role={user.role} back={`/leads/${l.id}`} />}
 

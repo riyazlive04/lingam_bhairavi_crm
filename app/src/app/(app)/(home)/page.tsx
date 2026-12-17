@@ -8,13 +8,13 @@ import { and, desc, eq, gte, inArray, ne, notInArray, sql } from "drizzle-orm";
 import { customerOutstanding, sumAgeing } from "@/lib/billing";
 import {
   AlertTriangle, BarChart3, Bell, CalendarDays, ClipboardCheck, ClipboardList, FilePlus2, HardHat, Clock, FileText, FireExtinguisher, FolderKanban, Info, LineChart,
-  OctagonAlert, PhoneCall, Plus, Receipt, ShoppingCart, Tags, TrendingUp, Truck, Wallet, Warehouse, Wrench, type LucideIcon,
+  MapPinned, OctagonAlert, PhoneCall, Plus, Receipt, ShoppingCart, Tags, TrendingUp, Truck, Wallet, Warehouse, Wrench, type LucideIcon,
 } from "lucide-react";
 import type { ReactNode } from "react";
 import { getDb, type DB } from "@/db";
-import { agentRuns, alerts, amcContracts, amcVisits, customers, extinguisherAssets, projects, purchaseInvoices, quotations, salesInvoices, siteSurveys, vendors } from "@/db/schema";
+import { agentRuns, alerts, amcContracts, amcVisits, customers, extinguisherAssets, projects, purchaseInvoices, quotations, salesInvoices, siteSurveys, siteVisits, vendors } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
-import { canRead, canSeeBuyingCost, canSeeSellingValues, canWrite } from "@/lib/rbac";
+import { canAssignVisits, canRead, canSeeBuyingCost, canSeeSellingValues, canWrite } from "@/lib/rbac";
 import { ROLES, type Role } from "@/lib/constants";
 import { addDays, addMonths, daysBetween, fmtDate, money0, moneyShort, pct, qty, todayIST } from "@/lib/format";
 import { lastMonths, istDayStart, monthStart, describeDue } from "@/lib/agents/rules";
@@ -75,6 +75,16 @@ async function payableKpis(db: DB, today: string) {
       sql`coalesce(${purchaseInvoices.dueDate}, ${purchaseInvoices.invoiceDate} + ${vendors.paymentTermsDays}) <= ${addDays(today, 7)}::date`,
     ));
   return r;
+}
+
+/** v6 site visits: today / overdue / later scheduled visits (the engineer's own, or the whole team's for Sales and Operations). */
+async function visitKpis(db: DB, user: { id: number; role: Role }, today: string) {
+  const [r] = await db.select({
+    today: sql<number>`count(*) filter (where ${siteVisits.visitDate} = ${today})`.mapWith(Number),
+    overdue: sql<number>`count(*) filter (where ${siteVisits.visitDate} < ${today})`.mapWith(Number),
+    upcoming: sql<number>`count(*) filter (where ${siteVisits.visitDate} > ${today})`.mapWith(Number),
+  }).from(siteVisits).where(and(eq(siteVisits.status, "scheduled"), user.role === "engineer" ? eq(siteVisits.engineerId, user.id) : undefined));
+  return { today: n(r?.today), overdue: n(r?.overdue), upcoming: n(r?.upcoming) };
 }
 
 async function refillKpis(db: DB, today: string) {
@@ -169,7 +179,9 @@ export default async function Dashboard() {
     deliveries: canRead(role, "orders"),
     receivables: canRead(role, "billing"),
     payables: canRead(role, "purchases") && ["admin", "accounts", "purchase"].includes(role),
-    refills: canRead(role, "refills"),
+    // v6 (REQ-093): no refill tiles on the engineer's home (admin / owner and Sales keep them)
+    refills: canRead(role, "refills") && role !== "engineer",
+    visits: role === "engineer" || canAssignVisits(role),
     projects: canRead(role, "projects"),
     stale: ["admin", "purchase", "sales"].includes(role),
     lowStock: ["admin", "purchase", "store"].includes(role),
@@ -209,6 +221,7 @@ export default async function Dashboard() {
     show.amc ? amcKpi(db, today) : none,
   ]);
   const sf = canRead(role, "surveys") || show.boqWork || show.boqPrice ? await surveyFlowKpis(db, user) : null;
+  const vk = show.visits ? await visitKpis(db, user, today) : null;
   const hoursSaved = n(saved[0]?.m) / 60;
   const firstName = user.name.split(" ")[0];
   const hourIST = Number(new Intl.DateTimeFormat("en-IN", { hour: "numeric", hour12: false, timeZone: "Asia/Kolkata" }).format(new Date()));
@@ -230,6 +243,11 @@ export default async function Dashboard() {
   if (show.approval && approvals != null) focus.push(
     tile("approvals", <Metric icon={ClipboardCheck} label="Awaiting your approval" value={qty(approvals)}
       hint={approvals ? "Quotes waiting before they can be sent" : "No quotes waiting"} tone={approvals ? "warn" : "good"} href="/quotations?approval=pending" />),
+  );
+  if (vk) focus.push(
+    tile("site-visits", <Metric icon={MapPinned} label={role === "engineer" ? "Site visits today" : "Site visits today (team)"} value={qty(vk.today)}
+      hint={vk.overdue ? `${vk.overdue} overdue, not marked visited` : vk.upcoming ? `${vk.upcoming} more coming up` : "None planned"}
+      tone={vk.overdue ? "bad" : vk.today ? "warn" : "good"} href="/site-visits" />),
   );
   if (sf && show.surveyApprove) focus.push(
     tile("surveys-approve", <Metric icon={ClipboardList} label="Site surveys to approve" value={qty(sf.toApprove)}

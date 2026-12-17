@@ -35,7 +35,7 @@ Why your entries matter: for each project, the owner wants to know **how much we
 Open **Projects**, then your project, to see what has been delivered and what is still pending. When material arrives, check it against the list. If anything is missing, tell the store team straight away. This stops items being forgotten, which is the old problem where 9 of 10 items arrive and the 10th is never followed up.
 
 ### Extinguisher refills and service at site
-Open **Refills**, find the customer, select the extinguishers you serviced (for example 12 × ABC 6 kg, Safex) and record the refill with the date. The next due date moves forward by itself (1 year or 3 years).
+If Sales asks you to do a refill, open **Refills**, find the customer, select the extinguishers you serviced (for example 12 × ABC 6 kg, Safex) and record the refill with the date. The next due date moves forward by itself (1 year or 3 years). Refill reminders no longer show on your home screen or in your alerts. Sales books those visits.
 
 ### Project view
 Your project page shows the site address, the customer contact, materials delivered and pending, and the expenses you submitted with their status.
@@ -44,6 +44,7 @@ Your project page shows the site address, the customer contact, materials delive
 
 | Agent | Reminder |
 |---|---|
+| Site visits | A visit Sales or Operations has assigned to you: date, time, address and phone. It closes when you mark the visit done or start the survey from it |
 | AMC & Service | AMC visits assigned to you that are due this week or overdue, and your service calls that have passed their response deadline |
 | Data Hygiene | A project of yours with no material or expense entry for 14 days (enter the costs, or ask the office to put it on hold) |
 
@@ -62,6 +63,29 @@ Tip: enter the expense **before you leave the petrol pump or the lodge counter**
 
 ## 4. New screens for you
 
+### My site visits
+Sales, Operations or the owner assign you site visits. You see them three ways:
+- The **Start my day** pop-up when you sign in lists today's and overdue visits with the address, phone and a **Map** link.
+- **Home** shows the tile **Site visits today**.
+- **Sell → Site visits** is your full list: **Today and overdue**, **Coming up**, and **Done or cancelled**.
+
+On each visit:
+1. **Start survey** opens a new site survey already filled from the lead or customer: name, address, map link and the office's notes. Saving the survey marks the visit done and links them.
+2. **Mark visited** if you went but did not do a survey. Write what you found.
+3. **Reschedule** if the customer asks for another day. Give a reason so the office knows.
+4. **Cancel** if the visit is no longer needed, with the reason.
+
+Tell the owner which systems you handle (hydrant, fire alarm, PA, extinguishers, pump house). They tick them under your name in **Settings → Users**, so the right visits come to you.
+
+### Fitting, line by line
+After the order is won, record what you have fitted at the site.
+1. Open the project and the **Fitting** tab.
+2. Each order line shows the quantity ordered and fitted so far, with a progress bar. The top bar is the overall progress.
+3. Pick the date, type the **fitted quantity to date** on the lines you worked on (the total so far, not just today's), add a remark if useful, and click **Save fitting**.
+4. If you enter more than was ordered, it is saved but flagged. Check the quantity, or ask Sales for an additional quote.
+
+You never see prices here. The owner and Operations see the same progress on the project.
+
 ### AMC visits
 **AMC** lists the maintenance contracts and their planned visits. Open a visit, fill in the checklist for each system and save your remarks. If you cannot go, use **Reschedule** or **Mark missed** so the office knows.
 
@@ -73,12 +97,13 @@ Your projects now have a **History** tab that shows everything that happened on 
 
 ### Site survey at the building
 The office may ask you to do the site survey. It works out the fire protection systems from the National Building Code.
-1. Open **Site survey & NBC** and click **New site survey**, or open the survey the office started and click **Edit answers**.
+1. Open **Site survey & NBC** and click **New site survey**, or open the survey the office started and click **Edit answers**. On a new survey, choose **A customer** or **A lead (enquiry)**. Picking a lead fills the project name and city for you and links the survey to the enquiry.
 2. Go through the five steps: **Client and site**, **Occupancy**, **Building**, **Access and power**, **Notes and check**.
-3. Measure height, areas, set-backs and the approach road width on site. You can type feet or metres.
-4. Click **Save and see recommendation**.
-5. Take photos and add the drawings with **Add drawings or photos** (PDF or photo, up to 4 MB each).
-6. Click **Send for owner approval**.
+3. At the site, tap **Use my location** (allow location when the phone asks). The CRM saves the point and a Google Maps link. You can paste a map link instead.
+4. Measure height, areas, set-backs and the approach road width on site. You can type feet or metres. For **Floors above ground**, the ground floor counts as one: a ground plus 3 building has 4 floors.
+5. Click **Save and see recommendation**.
+6. Take photos and add the drawings with **Add drawings, photos or CAD files** (PDF, photo, or AutoCAD DWG or DXF, up to 4 MB each). CAD files download when opened; they are not shown on screen.
+7. Click **Send for owner approval**.
 
 The **AI second opinion** card (button **Get AI opinion**) may list points to measure again. Check them at the site. It never decides which systems are required.
 
@@ -88,7 +113,7 @@ Your home screen shows **Surveys ready for a BOQ** and **BOQs to approve**.
 2. The CRM loads every line of the Master BOQ categories the survey needs: pump house, hydrant, sprinkler, fire alarm and extinguishers. Each line comes in at quantity 1, marked "Quantity to be measured".
 3. In **Build the BOQ**, enter the measured quantities, change units or remarks, tick **Remove** for lines that do not apply, and use **Add a line** for anything extra.
 4. To add another category (PA, CCTV, access control, signage boards), tick it under **Add whole categories** and click **Save BOQ**.
-5. Attach your sketch or drawing: card **Sketches and drawings** → **Attach sketch or drawing** (PDF or photo, up to 4 MB each, up to 15). It goes with the quote.
+5. Attach your sketch or drawing: card **Sketches and drawings** → **Attach sketch or drawing** (PDF, photo, DWG or DXF, up to 4 MB each, up to 15). It goes with the quote.
 6. When the BOQ is right, click **Save BOQ**. Sales and Operations are told at once (tile **BOQs to price**). Sales then prices it and sends the quotation. You never see prices.
 7. If Sales flags a make, size or rating to confirm, the BOQ shows under **BOQs to approve**: check it and click **Approve technical BOQ**, or reject it with a note.
 

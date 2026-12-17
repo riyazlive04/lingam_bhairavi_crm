@@ -2,15 +2,16 @@
 /** Once-per-login "Good morning" digest dialog. Dismiss clears the lbe_digest cookie set at login. */
 import Link from "@/components/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AlertTriangle, ArrowRight, Bell, CheckCircle2, FireExtinguisher, PhoneCall, Receipt, Truck, Wallet, X, type LucideIcon } from "lucide-react";
+import { AlertTriangle, ArrowRight, Bell, CheckCircle2, FireExtinguisher, MapPin, PhoneCall, Receipt, Truck, Wallet, X, type LucideIcon } from "lucide-react";
 import clsx from "clsx";
 import { buttonClass } from "./ui";
 
-export type DigestItem = { label: string; sub?: string; href: string; tone?: "bad" | "warn" | "info" };
+/** `extra` is a second link on the row, e.g. the map for a site visit (opens in a new tab). */
+export type DigestItem = { label: string; sub?: string; href: string; tone?: "bad" | "warn" | "info"; extra?: { href: string; label: string } };
 export type DigestSection = { key: string; title: string; href: string; total?: number; items: DigestItem[] };
 
 const ICONS: Record<string, LucideIcon> = {
-  deliveries: Truck, followups: PhoneCall, refills: FireExtinguisher, receivables: Wallet, expenses: Receipt, alerts: Bell,
+  visits: MapPin, deliveries: Truck, followups: PhoneCall, refills: FireExtinguisher, receivables: Wallet, expenses: Receipt, alerts: Bell,
 };
 
 export function StartupDigestDialog({ userName, sections, refreshed }: { userName: string; sections: DigestSection[]; refreshed: boolean }) {
@@ -114,8 +115,8 @@ export function StartupDigestDialog({ userName, sections, refreshed }: { userNam
                 </div>
                 <ul className="divide-y divide-line">
                   {s.items.map((i, idx) => (
-                    <li key={idx}>
-                      <Link href={i.href} onClick={dismiss} data-help={si === 0 && idx === 0 ? "digest-item" : undefined} className="flex items-start gap-2.5 px-4 py-2.5 text-sm hover:bg-muted">
+                    <li key={idx} className="flex items-stretch">
+                      <Link href={i.href} onClick={dismiss} data-help={si === 0 && idx === 0 ? "digest-item" : undefined} className="flex min-w-0 flex-1 items-start gap-2.5 px-4 py-2.5 text-sm hover:bg-muted">
                         {i.tone === "bad" ? <AlertTriangle className="icon-sm mt-0.5 text-danger" aria-label="Overdue" />
                           : <span className={clsx("mt-1.5 h-2 w-2 shrink-0 rounded-full", i.tone === "warn" ? "bg-warning" : "bg-info")} aria-hidden />}
                         <span className="min-w-0">
@@ -123,6 +124,12 @@ export function StartupDigestDialog({ userName, sections, refreshed }: { userNam
                           {i.sub && <span className={clsx("block text-caption", i.tone === "bad" ? "font-medium text-danger" : "text-ink-soft")}>{i.sub}</span>}
                         </span>
                       </Link>
+                      {i.extra && (
+                        <a href={i.extra.href} target="_blank" rel="noopener noreferrer"
+                          className="flex shrink-0 items-center px-4 text-xs font-semibold text-brand-700 hover:bg-muted hover:underline dark:text-brand-300">
+                          {i.extra.label}
+                        </a>
+                      )}
                     </li>
                   ))}
                 </ul>

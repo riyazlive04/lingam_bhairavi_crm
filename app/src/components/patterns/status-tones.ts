@@ -27,7 +27,7 @@ export const STATUS_SEMANTIC: Record<string, StatusSemantic> = {
   pending: "warning", pending_approval: "warning", awaiting_approval: "warning", partial: "warning", partially_paid: "warning",
   negotiation: "warning", on_hold: "warning", due_soon: "warning", due: "warning", queued: "warning", warning: "warning", high: "warning",
   // success
-  approved: "success", won: "success", delivered: "success", received: "success", posted: "success", paid: "success",
+  approved: "success", won: "success", visited: "success", delivered: "success", received: "success", posted: "success", paid: "success",
   completed: "success", done: "success", resolved: "success", ok: "success", adjusted: "success",
   // danger
   rejected: "danger", lost: "danger", overdue: "danger", missed: "danger", breached: "danger", failed: "danger", error: "danger",

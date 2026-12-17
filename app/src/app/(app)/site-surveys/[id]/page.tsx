@@ -174,6 +174,8 @@ export default async function SurveyPage({ params, searchParams }: { params: Pro
               { label: "Approach road", value: a.approachRoadM != null && a.approachRoadM !== "" ? `${a.approachRoadM} m` : null },
               { label: "Power supply", value: s.supply },
               { label: "Site address", value: s.siteAddress },
+              // v6 (REQ-095): pinned location / map link
+              { label: "Location", value: s.mapLink ? <a href={s.mapLink} target="_blank" rel="noopener noreferrer" className="font-medium text-brand-700 hover:underline dark:text-brand-300">{s.geoLat != null && s.geoLng != null ? `${s.geoLat}, ${s.geoLng}` : "Open map"}</a> : null },
               { label: "State", value: s.state ?? HOME_STATE },
               { label: "Notes", value: typeof a.notes === "string" ? <span className="whitespace-pre-line">{a.notes}</span> : null },
             ]} />
@@ -264,7 +266,7 @@ export default async function SurveyPage({ params, searchParams }: { params: Pro
       <SectionCard title="Drawings and photos" icon={Paperclip} count={files.length} dataHelp="survey-files"
         description="Building drawings and site photos for the owner's review. PDF, JPEG, PNG or WebP, up to 4 MB each.">
         {writable && (files.length < SURVEY_FILES_PER_SURVEY
-          ? <div className="mb-4"><FileUpload id={s.id} action={uploadSurveyFile} label="Add drawings or photos" dataHelp="survey-file-add" /></div>
+          ? <div className="mb-4"><FileUpload id={s.id} action={uploadSurveyFile} label="Add drawings, photos or CAD files" dataHelp="survey-file-add" cad /></div>
           : <p className="mb-4 text-caption text-ink-soft">This survey holds the most files allowed ({SURVEY_FILES_PER_SURVEY}). Remove one to add another.</p>)}
         <AttachmentList files={files} baseHref={`/site-surveys/${s.id}/files`} ownerId={s.id} remove={canRemoveFiles ? removeSurveyFile : undefined} empty="No drawings or photos yet." />
       </SectionCard>

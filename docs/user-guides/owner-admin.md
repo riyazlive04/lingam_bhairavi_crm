@@ -192,6 +192,18 @@ After you approve a survey, the site engineer creates the BOQ in **Technical BOQ
 ### Additional quote on a running project
 On a project, **Additional quote** makes a quote for extra items without a new survey. When it is won, its order and value join the same project (a completing project becomes active again).
 
+### Site visits
+Sales, Operations or you assign site visits from a lead, customer or project (**Site visits → Assign a site visit**). Set up once: **Settings & users → Users**, under each site engineer, open **Systems handled** and tick what they do. The assign form then suggests the right engineer. Every assignment, move, cancellation and visit is in the audit log. **Sell → Site visits** lists them all.
+
+### Fitting progress on a project
+After the order is won, the engineer records the fitted quantity on each order line (project, **Fitting** tab). You see the progress per line and overall, the last update and remarks. Over-fitting is flagged.
+
+### Engineer's home screen
+Site engineers no longer see refill tiles or refill alerts. You and Sales still do.
+
+### Location and CAD files on surveys
+The engineer can tap **Use my location** on the survey, so the survey and Form 3 carry the GPS point and a map link. Survey drawings and quote sketches now also take AutoCAD DWG and DXF files (up to 4 MB). They download when opened.
+
 ## Quick help
 
 

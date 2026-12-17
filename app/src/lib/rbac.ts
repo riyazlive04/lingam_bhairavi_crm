@@ -84,6 +84,11 @@ export const canVerifyLost = (role: Role | undefined) => role === "admin" || rol
 export const canApproveTechBoq = (role: Role | undefined) => role === "admin" || role === "engineer";
 export const canReadTechBoq = (role: Role | undefined) => canRead(role, "quotations") || role === "engineer";
 
+/** v6 site visits (REQ-092): Sales, Operations and the Owner assign visits to site engineers. */
+export const canAssignVisits = (role: Role | undefined) => role === "admin" || role === "sales" || role === "operations";
+/** v6 fitting: the engineer (and the Owner) records fitted quantities on a project; others with project access only read. */
+export const canRecordFitting = (role: Role | undefined) => role === "admin" || role === "engineer";
+
 /** URL prefix → module (used by middleware & nav). */
 export const ROUTE_MODULES: [string, Module][] = [
   ["/quotations", "quotations"], ["/follow-ups", "followups"], ["/boq-templates", "boq"], ["/orders", "orders"],
@@ -93,7 +98,7 @@ export const ROUTE_MODULES: [string, Module][] = [
   ["/settings", "settings"],
   ["/purchase-orders", "purchaseOrders"], ["/returns", "returns"], ["/amc", "amc"], ["/service-calls", "amc"], ["/reports", "reports"],
   ["/boq-import", "quotations"],
-  ["/leads", "leads"], ["/site-surveys", "surveys"], ["/purchase-advisor", "advisor"], ["/integrations", "integrations"], ["/security", "security"],
+  ["/leads", "leads"], ["/site-surveys", "surveys"], ["/site-visits", "surveys"], ["/purchase-advisor", "advisor"], ["/integrations", "integrations"], ["/security", "security"],
 ];
 export function moduleForPath(path: string): Module | null {
   for (const [p, m] of ROUTE_MODULES) if (path === p || path.startsWith(p + "/")) return m;
