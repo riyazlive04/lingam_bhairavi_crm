@@ -18,27 +18,47 @@ import { mobileTabsFor } from "../nav";
 import { HELP_ROLE_ORDER, allTopics, featuredTopics, isStaticRoute, searchTopics, topicsForRole, type TopicHit } from "./logic";
 import { useFocusTrap } from "./parts";
 import { TopicThumb } from "./topic-thumb";
+import { localizeScreen, localizeScreens, type HelpLang } from "@/content/help/i18n";
+import { useHelpLang, useHelpTranslations } from "./lang";
 
 const StepPlayer = dynamic(() => import("./step-player").then((m) => m.StepPlayer), {
   ssr: false,
   loading: () => <div className="skeleton aspect-[16/10] w-full rounded-2xl" />,
 });
 
-export function HelpHub({ userRole, initialRole, initialTopic }: { userRole: Role; initialRole?: Role; initialTopic?: string }) {
+export function HelpHub({ userRole, initialRole, initialTopic, serverLang }: { userRole: Role; initialRole?: Role; initialTopic?: string; serverLang?: HelpLang }) {
   const [role, setRole] = useState<Role>(initialRole ?? userRole);
   const [q, setQ] = useState("");
   const [open, setOpen] = useState<TopicHit | null>(null);
   const searchId = useId();
+  const [lang] = useHelpLang(serverLang);
+  const tr = useHelpTranslations(lang);
+  // Help text in the chosen language (English until the Tamil chunk has loaded); ids and routes never change.
+  const screens = useMemo(() => localizeScreens(HELP_SCREENS, tr), [tr]);
+  const byRoute = useMemo(() => new Map(screens.map((s) => [s.route, s])), [screens]);
+  const loc = useMemo(() => (h: TopicHit): TopicHit => {
+    const screen = byRoute.get(h.screen.route) ?? localizeScreen(h.screen, tr);
+    return { screen, topic: screen.topics.find((t) => t.id === h.topic.id) ?? h.topic };
+  }, [byRoute, tr]);
 
   useEffect(() => {
     if (!initialTopic) return;
     const hit = allTopics(HELP_SCREENS).find((h) => h.topic.id === initialTopic);
     if (hit) setOpen(hit);
   }, [initialTopic]);
+  // The open topic follows the language too.
+  const shown = open ? loc(open) : null;
 
-  const featured = useMemo(() => featuredTopics(HELP_SCREENS, role, mobileTabsFor(role).map((t) => t.href), helpForPath, 5), [role]);
-  const groups = useMemo(() => HELP_SCREENS.map((s) => ({ screen: s, topics: topicsForRole(s.topics, role) })).filter((g) => g.topics.length), [role]);
-  const results = useMemo(() => (q.trim() ? searchTopics(HELP_SCREENS, q, role, 40) : null), [q, role]);
+  const featured = useMemo(() => featuredTopics(HELP_SCREENS, role, mobileTabsFor(role).map((t) => t.href), helpForPath, 5).map(loc), [role, loc]);
+  const groups = useMemo(() => screens.map((s) => ({ screen: s, topics: topicsForRole(s.topics, role) })).filter((g) => g.topics.length), [screens, role]);
+  const results = useMemo(() => {
+    if (!q.trim()) return null;
+    const hits = searchTopics(screens, q, role, 40);
+    if (screens === HELP_SCREENS) return hits;
+    // In Tamil, English words still find topics (the screens themselves are in English).
+    const ids = new Set(hits.map((h) => h.topic.id));
+    return [...hits, ...searchTopics(HELP_SCREENS, q, role, 40).filter((h) => !ids.has(h.topic.id)).map(loc)].slice(0, 40);
+  }, [q, role, screens, loc]);
   const total = groups.reduce((n, g) => n + g.topics.length, 0);
 
   if (!HELP_SCREENS.some((s) => s.topics.length)) {
@@ -144,7 +164,7 @@ export function HelpHub({ userRole, initialRole, initialTopic }: { userRole: Rol
         </>
       )}
 
-      {open && <TopicModal hit={open} onClose={() => setOpen(null)} />}
+      {shown && <TopicModal hit={shown} onClose={() => setOpen(null)} />}
     </div>
   );
 }

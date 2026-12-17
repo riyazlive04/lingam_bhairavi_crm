@@ -17,6 +17,7 @@ import { HELP_ROLE_ORDER, defaultRoleFilter, topicsForRole, type HelpRoleFilter 
 import { useFocusTrap } from "./parts";
 import { SUPPORT_URL } from "./constants";
 import { TopicThumb } from "./topic-thumb";
+import { HelpLangToggle, useHelpLang } from "./lang";
 
 const StepPlayer = dynamic(() => import("./step-player").then((m) => m.StepPlayer), {
   ssr: false,
@@ -76,6 +77,7 @@ export function HelpPanel({ open, onClose, role, path, screen, loaded, watch, on
   const all = useMemo(() => screen?.topics ?? [], [screen]);
   const topics = useMemo(() => topicsForRole(all, filter), [all, filter]);
   const guideRole = filter === "all" ? role : filter;
+  const [lang] = useHelpLang();
 
   if (!open) return null;
 
@@ -108,7 +110,8 @@ export function HelpPanel({ open, onClose, role, path, screen, loaded, watch, on
               <X className="h-5 w-5" aria-hidden />
             </button>
           </div>
-          {screen?.intro && <p className="mt-2 text-[14px] leading-relaxed text-ink-soft">{screen.intro}</p>}
+          <HelpLangToggle className="mt-3" />
+          {screen?.intro && <p lang={lang} className="mt-2 text-[14px] leading-relaxed text-ink-soft">{screen.intro}</p>}
           {screen && all.length > 0 && (
             <label className="mt-3 inline-flex max-w-full items-center gap-1.5 rounded-full border border-line bg-surface-2 py-1 pl-3 pr-1 text-[13px] text-ink-soft focus-within:border-brand-500">
               <span className="shrink-0">Showing help for</span>

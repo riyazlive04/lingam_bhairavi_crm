@@ -11,6 +11,8 @@ import { usePathname } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Role } from "@/lib/constants";
 import type { HelpScreen, HelpTopic } from "@/content/help/types";
+import { localizeScreen } from "@/content/help/i18n";
+import { useHelpLang, useHelpTranslations } from "./lang";
 import { isTypingTarget, parseSeen, recordOpened, recordVisit, shouldPulse, type HelpSeenState } from "./logic";
 
 const HelpPanel = dynamic(() => import("./help-panel").then((m) => m.HelpPanel), { ssr: false });
@@ -24,7 +26,7 @@ export type HelpContextValue = {
   data: HelpData | null;
   /** Load the help chunk now (it also loads by itself shortly after the page settles). */
   load: () => Promise<HelpData>;
-  /** Help for the current pathname (null when none, or not loaded yet). */
+  /** Help for the current pathname in the chosen help language (null when none, or not loaded yet). */
   screen: HelpScreen | null;
   /** Show the attention dot on the "?" button. */
   pulse: boolean;
@@ -75,7 +77,12 @@ export function HelpProvider({ role, children }: { role: Role; children: ReactNo
     try { setSeen(parseSeen(localStorage.getItem(SEEN_KEY))); } catch { /* storage blocked */ }
   }, []);
 
-  const screen = useMemo(() => (data ? data.match(path) : null), [data, path]);
+  const [lang] = useHelpLang();
+  const tr = useHelpTranslations(lang);
+  const screen = useMemo(() => {
+    const s = data ? data.match(path) : null;
+    return s ? localizeScreen(s, tr) : null;
+  }, [data, path, tr]);
   const route = screen?.route ?? null;
   const hasHelp = !!screen && screen.topics.length > 0;
 
