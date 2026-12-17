@@ -22,7 +22,7 @@ type SP = { q?: string; status?: string; page?: string; ok?: string; err?: strin
 const PAGE = 50;
 
 export default async function SiteSurveysPage({ searchParams }: { searchParams: Promise<SP> }) {
-  const user = await requireUser("surveys");
+  const user = await requireUser("surveys", "surveys");
   const db = await getDb();
   const sp = await searchParams;
   const writable = canWrite(user, "surveys");

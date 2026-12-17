@@ -15,7 +15,7 @@ export const metadata = { title: "Price controls" };
  * inputs and the price categories (starting markup and floor markup). Owner (admin) only.
  */
 export default async function PriceControlsPage({ searchParams }: { searchParams: Promise<{ ok?: string; err?: string }> }) {
-  await requireUser("settings");
+  await requireUser("settings", "priceControls");
   const sp = await searchParams;
   const db = await getDb();
   const [pricing, cats] = await Promise.all([

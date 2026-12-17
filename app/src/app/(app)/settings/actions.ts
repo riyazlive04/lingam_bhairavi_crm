@@ -11,6 +11,8 @@ import { getDb, type DB } from "@/db";
 import { settings, users } from "@/db/schema";
 import { requireWrite } from "@/lib/auth";
 import { audit } from "@/lib/audit";
+import { canWrite, normaliseOverrides } from "@/lib/rbac";
+import { accessChanges, ticksFromForm } from "@/lib/user-access";
 import { ROLES, type Role } from "@/lib/constants";
 import { zPassword } from "@/lib/password-rules";
 import { isDemoEmail } from "@/lib/session";
@@ -53,7 +55,7 @@ const CompanyInput = z.object({
 
 /** Used with `useActionState` (`SettingsForm`): a failure returns state so the form keeps what was typed; success redirects. */
 export async function saveCompany(prev: SettingsFormState, form: FormData): Promise<SettingsFormState> {
-  const user = await requireWrite("settings");
+  const user = await requireWrite("settings", "company");
   const db = await getDb();
   let target = "/settings";
   try {
@@ -92,7 +94,7 @@ const PricingInput = z.object({
 
 /** Used with `useActionState` (`SettingsForm`): a failure returns state so the form keeps what was typed; success redirects. */
 export async function savePricing(prev: SettingsFormState, form: FormData): Promise<SettingsFormState> {
-  const user = await requireWrite("settings");
+  const user = await requireWrite("settings", "company");
   const db = await getDb();
   let target = "/settings";
   try {
@@ -124,7 +126,7 @@ const EveningInput = z.object({
 
 /** Evening report email settings (settings key "reports.evening"). Same form pattern as company and pricing. */
 export async function saveEveningReport(prev: SettingsFormState, form: FormData): Promise<SettingsFormState> {
-  const user = await requireWrite("settings");
+  const user = await requireWrite("settings", "company");
   const db = await getDb();
   let target = "/settings";
   try {
@@ -141,7 +143,7 @@ export async function saveEveningReport(prev: SettingsFormState, form: FormData)
 
 /** Sends today's report now to the chosen people (a test, or a day the owner wants it early). */
 export async function sendEveningReportNow() {
-  const user = await requireWrite("settings");
+  const user = await requireWrite("settings", "company");
   const db = await getDb();
   let target: string;
   try {
@@ -182,10 +184,12 @@ export async function createUser(form: FormData) {
     const [dupe] = await db.select({ id: users.id }).from(users).where(sql`lower(${users.email}) = ${d.email}`).limit(1);
     if (dupe) throw new UserError("A user with this email already exists");
     const passwordHash = await bcrypt.hash(d.password, 10);
+    // v8: the Add user form carries the access editor; only ticks that differ from the role defaults are kept
+    const access = canWrite(user, "users") && [...form.keys()].some((k) => k.startsWith("r:")) ? normaliseOverrides(d.role, ticksFromForm(form)) : null;
     let row: { id: number };
     try {
       [row] = await db.insert(users).values({
-        name: d.name, email: d.email, role: d.role, phone: d.phone ?? null, passwordHash, active: true, passwordChangedAt: new Date(),
+        name: d.name, email: d.email, role: d.role, phone: d.phone ?? null, passwordHash, active: true, passwordChangedAt: new Date(), access,
         // v6: they set their own password at first sign in (demo logins keep the shared one)
         mustChangePassword: !isDemoEmail(d.email),
       }).returning({ id: users.id });
@@ -193,7 +197,8 @@ export async function createUser(form: FormData) {
       if (isUniqueViolation(e)) throw new UserError("A user with this email already exists");
       throw e;
     }
-    await audit(db, user.id, "create", "user", row.id, { email: d.email, role: d.role });
+    await audit(db, user.id, "create", "user", row.id, { email: d.email, role: d.role, ...(access ? { access } : {}) });
+    if (access) await audit(db, user.id, "access_change", "user", row.id, { mode: "create", overrides: access }, accessChanges(d.role, null, d.role, access));
     target = flashUrl("/settings/users", "ok", `User ${d.name} added. Share the temporary password securely`);
   } catch (e) {
     target = flashUrl("/settings/users", "err", errMsg(e));

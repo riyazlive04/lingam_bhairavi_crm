@@ -27,7 +27,7 @@ const fyStart = (d: string) => (Number(d.slice(5, 7)) >= 4 ? `${d.slice(0, 4)}-0
 const monthLabel = (m: string) => new Date(`${m}-01T00:00:00Z`).toLocaleDateString("en-IN", { month: "short", year: "numeric", timeZone: "UTC" });
 
 export default async function GstReportsPage({ searchParams }: { searchParams: Promise<SP> }) {
-  const user = await requireUser("billing");
+  const user = await requireUser("billing", "gst");
   const company = await getActiveCompany(user); // v7: active company
   const sp = await searchParams;
   const today = todayIST();

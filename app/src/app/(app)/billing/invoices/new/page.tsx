@@ -20,7 +20,7 @@ import { InvoiceLineEditor, type InvEditorLine, type InvPickItem } from "../../_
 export const metadata = { title: "New invoice" };
 
 export default async function NewInvoicePage({ searchParams }: { searchParams: Promise<{ orderId?: string; customerId?: string; amcId?: string; amcPeriod?: string; serviceCallId?: string; type?: string; err?: string }> }) {
-  const user = await requireUser("billing");
+  const user = await requireUser("billing", "invoices");
   const company = await getActiveCompany(user); // v7: active company
   if (!canWrite(user, "billing")) redirect("/billing/invoices?err=" + encodeURIComponent("You do not have permission to create invoices"));
   const sp = await searchParams;

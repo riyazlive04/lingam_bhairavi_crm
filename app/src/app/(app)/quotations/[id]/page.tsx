@@ -55,7 +55,7 @@ const link = "font-medium text-brand-700 hover:underline dark:text-brand-300";
 type SP = { ok?: string; err?: string; action?: string; tab?: string };
 
 export default async function QuotationDetailPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<SP> }) {
-  const user = await requireUser("quotations");
+  const user = await requireUser("quotations", "quotations");
   const { id: idStr } = await params;
   const id = Number(idStr);
   if (!Number.isInteger(id) || id <= 0) notFound();

@@ -22,7 +22,7 @@ import { cleanSections } from "@/lib/quote-options";
 export const metadata = { title: "Edit quotation" };
 
 export default async function EditQuotationPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ ok?: string; err?: string }> }) {
-  const user = await requireUser("quotations");
+  const user = await requireUser("quotations", "quotations");
   if (!canWrite(user, "quotations")) redirect("/forbidden");
   const { id: idStr } = await params;
   const id = Number(idStr);

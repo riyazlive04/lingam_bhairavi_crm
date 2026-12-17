@@ -23,7 +23,7 @@ export const metadata = { title: "Print quotation" };
  * Built only from loadOfferDocument (customer-safe: no cost, markup or margin; central contact, not the salesperson).
  */
 export default async function PrintQuotationPage({ params }: { params: Promise<{ id: string }> }) {
-  await requireUser("quotations");
+  await requireUser("quotations", "quotations");
   const { id: idStr } = await params;
   const id = Number(idStr);
   if (!Number.isInteger(id) || id <= 0) notFound();

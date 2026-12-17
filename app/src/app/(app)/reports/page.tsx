@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { BarChart3, Download, Table2 } from "lucide-react";
 import { getDb } from "@/db";
 import { requireUser } from "@/lib/auth";
-import { canRead, canSeeBuyingCost, hrefIfReadable } from "@/lib/rbac";
+import { canRead, canReadArea, canSeeBuyingCost, hrefIfReadable } from "@/lib/rbac";
 import { searchString } from "@/lib/url";
 import { PROJECT_STATUSES, SYSTEMS } from "@/lib/constants";
 import { fmtDate, money0, moneyShort, pct, qty, todayIST } from "@/lib/format";
@@ -40,7 +40,7 @@ type TabView = {
 };
 
 export default async function ReportsPage({ searchParams }: { searchParams: Promise<ReportSP & { ok?: string; err?: string }> }) {
-  const user = await requireUser("reports");
+  const user = await requireUser("reports", "profit");
   const sp = await searchParams;
   const today = todayIST();
   const p = parseReportParams(sp, today);
@@ -71,7 +71,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
     <ListPage
       title={TITLE}
       subtitle="See what you made on every sale: what you bought it for, what you sold it at, month by month, order by order and project by project."
-      primaryAction={<LinkButton href="/reports/owner" data-help="reports-owner"><BarChart3 className="icon-sm" aria-hidden /> Owner&apos;s report</LinkButton>}
+      primaryAction={canReadArea(user, "reports", "owner") && <LinkButton href="/reports/owner" data-help="reports-owner"><BarChart3 className="icon-sm" aria-hidden /> Owner&apos;s report</LinkButton>}
       secondaryActions={
         // A plain link: the export is a route handler that returns a file, so it must not be prefetched.
         <a href={exportHref} className={buttonClass("secondary")} data-help="reports-export"><Download className="icon-sm" aria-hidden /> Download Excel</a>

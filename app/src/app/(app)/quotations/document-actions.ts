@@ -64,7 +64,7 @@ const offerSchema = z.object({
 });
 
 export async function saveOfferSettings(form: FormData) {
-  const user = await requireWrite("quotations");
+  const user = await requireWrite("quotations", "quotations");
   const id = idSchema.parse(form.get("id"));
   let target: string;
   try {
@@ -92,7 +92,7 @@ const amcSchema = z.object({
 });
 
 export async function saveAmcOption(form: FormData) {
-  const user = await requireWrite("quotations");
+  const user = await requireWrite("quotations", "quotations");
   const id = idSchema.parse(form.get("id"));
   let target: string;
   try {
@@ -127,7 +127,7 @@ export async function saveAmcOption(form: FormData) {
 }
 
 export async function deleteAmcOption(form: FormData) {
-  const user = await requireWrite("quotations");
+  const user = await requireWrite("quotations", "quotations");
   const id = idSchema.parse(form.get("id"));
   let target: string;
   try {
@@ -148,7 +148,7 @@ export async function deleteAmcOption(form: FormData) {
 
 /** Marks the option the customer chose. Only one option is selected at a time; choosing it again clears it. */
 export async function selectAmcOption(form: FormData) {
-  const user = await requireWrite("quotations");
+  const user = await requireWrite("quotations", "quotations");
   const id = idSchema.parse(form.get("id"));
   let target: string;
   try {
@@ -176,7 +176,7 @@ export async function selectAmcOption(form: FormData) {
 
 /** Adds the template's Basic / Professional / Premium packages (fees from settings offerTemplates, else the template). */
 export async function loadDefaultAmcOptions(form: FormData) {
-  const user = await requireWrite("quotations");
+  const user = await requireWrite("quotations", "quotations");
   const id = idSchema.parse(form.get("id"));
   let target: string;
   try {
@@ -215,7 +215,7 @@ const refillSchema = z.object({
 });
 
 export async function saveRefillRow(form: FormData) {
-  const user = await requireWrite("quotations");
+  const user = await requireWrite("quotations", "quotations");
   const id = idSchema.parse(form.get("id"));
   let target: string;
   try {
@@ -249,7 +249,7 @@ export async function saveRefillRow(form: FormData) {
 }
 
 export async function deleteRefillRow(form: FormData) {
-  const user = await requireWrite("quotations");
+  const user = await requireWrite("quotations", "quotations");
   const id = idSchema.parse(form.get("id"));
   let target: string;
   try {
@@ -270,7 +270,7 @@ export async function deleteRefillRow(form: FormData) {
 
 /** Adds the admin's refill rate card (settings "refillRateCard", else the FE template's typical rows) that are not on the schedule yet. */
 export async function addStandardRefillRows(form: FormData) {
-  const user = await requireWrite("quotations");
+  const user = await requireWrite("quotations", "quotations");
   const id = idSchema.parse(form.get("id"));
   let target: string;
   try {
@@ -369,7 +369,7 @@ const feeField = z.union([z.coerce.number().min(0, "Fees cannot be negative").ma
 const visitsField = z.union([z.literal("").transform(() => null), z.coerce.number().int("Visits must be a whole number").min(0).max(52, "At most 52 visits a year")]);
 
 export async function saveOfferTemplates(form: FormData) {
-  const user = await requireWrite("settings");
+  const user = await requireWrite("settings", "company");
   let target: string;
   try {
     const raw: Record<string, unknown> = {};

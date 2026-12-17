@@ -8,7 +8,7 @@ import { getDb } from "@/db";
 import { users } from "@/db/schema";
 import { ROLES, type Role } from "./constants";
 import { SESSION_COOKIE, SET_PASSWORD_PATH, isDemoEmail, verifySession, type SessionUser } from "./session";
-import { canRead, canWrite, parseOverrides, type Module } from "./rbac";
+import { canRead, canReadArea, canWrite, canWriteArea, parseOverrides, type AreaKey, type Module } from "./rbac";
 import { allowedCompanies } from "./companies";
 import { getPasswordExpiryDays, isPasswordExpired } from "./password-expiry";
 
@@ -47,20 +47,23 @@ export async function getSession(): Promise<SessionUser | null> {
   return loadActiveUser(token.id, token.sv);
 }
 
-/** Call at the top of every page: redirects to /login, Set your password (v6) or /forbidden. */
-export async function requireUser(module?: Module): Promise<SessionUser> {
+/**
+ * Call at the top of every page: redirects to /login, Set your password (v6) or /forbidden.
+ * area (v8): pages of an area inside the module (rbac AREAS) pass it, so an area switched off for this user is refused.
+ */
+export async function requireUser<M extends Module>(module?: M, area?: AreaKey<M>): Promise<SessionUser> {
   const u = await getSession();
   if (!u) redirect("/login");
   if (u.mustChangePassword) redirect(SET_PASSWORD_PATH);
-  if (module && !canRead(u, module)) redirect("/forbidden");
+  if (module && !(area ? canReadArea(u, module, area) : canRead(u, module))) redirect("/forbidden");
   return u;
 }
 
-/** Call at the top of every server action that mutates data. Throws; never trust the client. */
-export async function requireWrite(module: Module): Promise<SessionUser> {
+/** Call at the top of every server action that mutates data. Throws; never trust the client. area: as for requireUser. */
+export async function requireWrite<M extends Module>(module: M, area?: AreaKey<M>): Promise<SessionUser> {
   const u = await getSession();
   if (!u) throw new Error("Not signed in");
   if (u.mustChangePassword) throw new Error("Set a new password first");
-  if (!canWrite(u, module)) throw new Error("You do not have permission for this action");
+  if (!(area ? canWriteArea(u, module, area) : canWrite(u, module))) throw new Error("You do not have permission for this action");
   return u;
 }

@@ -6,18 +6,43 @@ import { users } from "@/db/schema";
 import { audit } from "./audit";
 import { ROLES, type Role } from "./constants";
 import {
-  ACCESS_PRESETS, MODULES, SELF_LOCKED, effectiveAccess, normaliseOverrides, parseOverrides, presetTicks, type Module,
+  ACCESS_PRESETS, MODULES, MODULE_LABELS, SELF_LOCKED, areasOf, effectiveAccess, effectiveAreas, normaliseOverrides, parseOverrides, presetTicks,
+  type AccessOverrides, type WantTicks,
 } from "./rbac";
 
 export class AccessError extends Error {}
 
-type Ticks = Partial<Record<Module, { read: boolean; write: boolean }>>;
+type Ticks = WantTicks;
 
-/** Reads r:<module> / w:<module> checkboxes from the Access form. Every module is listed, so an unticked box means off. */
+/**
+ * Reads r:<module> / w:<module> checkboxes and (v8) a:<module>:<area> boxes from the Access editor. Every module and
+ * area is listed, so an unticked box means off.
+ */
 export function ticksFromForm(form: FormData): Ticks {
   const out: Ticks = {};
-  for (const m of MODULES) out[m] = { read: form.get(`r:${m}`) === "on", write: form.get(`w:${m}`) === "on" };
+  for (const m of MODULES) {
+    const defs = areasOf(m);
+    out[m] = {
+      read: form.get(`r:${m}`) === "on", write: form.get(`w:${m}`) === "on",
+      ...(defs.length ? { areas: Object.fromEntries(defs.map((a) => [a.key, form.get(`a:${m}:${a.key}`) === "on"])) } : {}),
+    };
+  }
   return out;
+}
+
+/** Module and area changes between two access states, in plain words for the audit log. */
+export function accessChanges(beforeRole: Role, before: AccessOverrides | null, afterRole: Role, after: AccessOverrides | null): Record<string, [unknown, unknown]> {
+  const changes: Record<string, [unknown, unknown]> = {};
+  const fmt = (x: { read: boolean; write: boolean }) => (x.write ? "write" : x.read ? "read" : "none");
+  for (const m of MODULES) {
+    const a = effectiveAccess({ role: beforeRole, access: before }, m), b = effectiveAccess({ role: afterRole, access: after }, m);
+    if (fmt(a) !== fmt(b)) changes[m] = [fmt(a), fmt(b)];
+    const aa = effectiveAreas({ role: beforeRole, access: before }, m), ba = effectiveAreas({ role: afterRole, access: after }, m);
+    for (const def of areasOf(m)) {
+      if (aa[def.key] !== ba[def.key]) changes[`${m}.${def.key}`] = [aa[def.key] ? "on" : "off", ba[def.key] ? "on" : "off"];
+    }
+  }
+  return changes;
 }
 
 /**
@@ -44,17 +69,16 @@ export async function saveUserAccess(db: DB, actorId: number, targetId: number, 
     for (const m of SELF_LOCKED) {
       const now = effectiveAccess({ role, access: parseOverrides(u.access) }, m);
       if (now.write && !(ticks[m]?.write)) throw new AccessError("You cannot remove your own Settings or Users access. Ask another admin");
+      // v8: nor switch off an area of them (for example the Settings company page)
+      const areas = ticks[m]?.areas;
+      const off = areas ? areasOf(m).filter((a) => areas[a.key] === false) : [];
+      if (now.write && off.length) throw new AccessError(`You cannot switch off ${off.map((a) => a.label).join(", ")} in your own ${MODULE_LABELS[m]} access. Ask another admin`);
     }
   }
   const before = parseOverrides(u.access);
   const after = ticks ? normaliseOverrides(role, ticks) : null;
   await db.update(users).set({ role, access: after, sessionVersion: sql`${users.sessionVersion} + 1` }).where(eq(users.id, targetId));
-  const changes: Record<string, [unknown, unknown]> = {};
-  for (const m of MODULES) {
-    const a = effectiveAccess({ role: u.role as Role, access: before }, m), b = effectiveAccess({ role, access: after }, m);
-    const fmt = (x: { read: boolean; write: boolean }) => (x.write ? "write" : x.read ? "read" : "none");
-    if (fmt(a) !== fmt(b)) changes[m] = [fmt(a), fmt(b)];
-  }
+  const changes = accessChanges(u.role as Role, before, role, after);
   if (role !== u.role) changes.role = [u.role, role];
   await audit(db, actorId, "access_change", "user", targetId, { mode: input.mode, ...(input.mode === "preset" ? { preset: input.key } : {}), overrides: after }, changes);
   return { name: u.name, self };

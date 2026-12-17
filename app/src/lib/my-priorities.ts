@@ -4,7 +4,7 @@ import type { DB } from "@/db";
 import { alerts, customers, expenses, leads, purchaseInvoices, quotations, salesInvoices, serviceCalls, siteSurveys, siteVisits, vendors } from "@/db/schema";
 import type { Role } from "@/lib/constants";
 import type { AccessOverrides } from "@/lib/rbac";
-import { canApproveExpenses, canRead, canReadTechBoq, canSeeSellingValues } from "@/lib/rbac";
+import { canApproveExpenses, canOpen, canRead, canReadArea, canReadTechBoq, canSeeSellingValues } from "@/lib/rbac";
 import { EDITABLE_QUOTE_STATUSES } from "@/lib/quotations";
 import { leadScope, quoteScope } from "@/lib/record-scope";
 import { alertScope } from "@/lib/agents/scope";
@@ -52,24 +52,24 @@ export async function myPriorities(db: DB, user: Who, today: string, limit = 15)
         .from(leads).where(and(ownLead, inArray(leads.status, OPEN_LEADS), lte(leads.nextFollowUpDate, today)))
         .orderBy(asc(leads.nextFollowUpDate)).limit(10)
       : none,
-    canRead(user, "quotations")
+    canReadArea(user, "quotations", "quotations")
       ? db.select({ id: quotations.id, number: quotations.number, customer: customers.name, due: quotations.nextFollowUpDate, value: quotations.grandTotal })
         .from(quotations).innerJoin(customers, eq(customers.id, quotations.customerId))
         .where(and(ownQuote, inArray(quotations.status, ["sent", "negotiation"]), lte(quotations.nextFollowUpDate, today)))
         .orderBy(asc(quotations.nextFollowUpDate)).limit(10)
       : none,
-    canRead(user, "quotations")
+    canReadArea(user, "quotations", "quotations")
       ? db.select({ id: quotations.id, number: quotations.number, customer: customers.name, approval: quotations.approvalStatus, note: quotations.approvalNote })
         .from(quotations).innerJoin(customers, eq(customers.id, quotations.customerId))
         .where(and(eq(quotations.preparedBy, user.id), eq(quotations.status, "draft"), inArray(quotations.approvalStatus, ["approved", "rejected"])))
         .limit(10)
       : none,
-    isEngineer
+    isEngineer && canReadArea(user, "surveys", "visits")
       ? db.select({ id: siteVisits.id, siteName: siteVisits.siteName, address: siteVisits.address, due: siteVisits.visitDate, slot: siteVisits.timeSlot })
         .from(siteVisits).where(and(eq(siteVisits.engineerId, user.id), eq(siteVisits.status, "scheduled"), lte(siteVisits.visitDate, today)))
         .orderBy(asc(siteVisits.visitDate)).limit(10)
       : none,
-    canRead(user, "amc")
+    canReadArea(user, "amc", "serviceCalls")
       ? db.select({ id: serviceCalls.id, number: serviceCalls.number, customer: customers.name, description: serviceCalls.description, dueBy: serviceCalls.dueBy, priority: serviceCalls.priority })
         .from(serviceCalls).innerJoin(customers, eq(customers.id, serviceCalls.customerId))
         .where(and(eq(serviceCalls.engineerId, user.id), inArray(serviceCalls.status, ["open", "assigned", "in_progress"])))
@@ -81,7 +81,7 @@ export async function myPriorities(db: DB, user: Who, today: string, limit = 15)
         .where(and(inArray(quotations.status, [...EDITABLE_QUOTE_STATUSES]), inArray(quotations.techBoqStatus, ["pending", "rejected"])))
         .orderBy(asc(quotations.id)).limit(5)
       : none,
-    role === "admin" && canRead(user, "surveys")
+    role === "admin" && canReadArea(user, "surveys", "surveys")
       ? db.select({ id: siteSurveys.id, number: siteSurveys.number, projectName: siteSurveys.projectName }).from(siteSurveys)
         .where(eq(siteSurveys.status, "recommended")).orderBy(asc(siteSurveys.id)).limit(5)
       : none,
@@ -132,6 +132,7 @@ export async function myPriorities(db: DB, user: Who, today: string, limit = 15)
     ...exp.filter((e) => n(e.c) > 0).map((e) => ({ key: "expenses", kind: "Approval", title: `${n(e.c)} expense voucher${n(e.c) === 1 ? "" : "s"} waiting for approval`, sub: `${money0(n(e.v))} in all`, href: "/expenses?status=pending", due: null, severity: "warning" })),
     ...alertRows.map((a) => ({ key: `alert:${a.id}`, kind: "Alert", title: a.title, href: a.link ?? "/alerts", due: a.dueDate, severity: a.severity, createdAt: a.createdAt ? new Date(a.createdAt).getTime() : 0 })),
   ];
-  const sorted = sortPriorities(items, today);
+  // v8: never list something whose page (module or area) this person cannot open
+  const sorted = sortPriorities(items.filter((i) => canOpen(user, i.href)), today);
   return { items: sorted.slice(0, limit), total: sorted.length };
 }

@@ -10,6 +10,7 @@ import {
   amcContracts, customers, items, payments, priceHistory, projects, serviceCalls, purchaseInvoices, salesInvoiceLines, salesInvoices, salesOrderLines, salesOrders,
 } from "@/db/schema";
 import { requireWrite } from "@/lib/auth";
+import { canWriteArea } from "@/lib/rbac";
 import { audit } from "@/lib/audit";
 import { closeOwnerApproval, invoiceCancelKey, notifyRequester, openOwnerApproval, ownerApprovalOpen } from "@/lib/owner-approvals";
 import { pendingCancelRequest } from "./_lib/cancel-request";
@@ -73,7 +74,7 @@ const invHeader = z.object({
 });
 
 export async function createInvoice(form: FormData) {
-  const user = await requireWrite("billing");
+  const user = await requireWrite("billing", "invoices");
   let target: string;
   const orderIdRaw = form.get("orderId");
   try {
@@ -206,7 +207,7 @@ const payIn = z.object({
 });
 
 export async function recordPayment(form: FormData) {
-  const user = await requireWrite("billing");
+  const user = await requireWrite("billing", "invoices");
   const invoiceId = Number(form.get("invoiceId"));
   let target: string;
   try {
@@ -240,7 +241,7 @@ export async function recordPayment(form: FormData) {
 
 // ---------------------------------------------------------------- reminder e-mail now
 export async function sendReminderNow(form: FormData) {
-  const user = await requireWrite("billing");
+  const user = await requireWrite("billing", "invoices");
   const invoiceId = Number(form.get("invoiceId"));
   let target: string;
   try {
@@ -318,7 +319,7 @@ async function doCancelInvoice(db: DB, invoiceId: number) {
 }
 
 export async function cancelInvoice(form: FormData) {
-  const user = await requireWrite("billing");
+  const user = await requireWrite("billing", "invoices");
   const invoiceId = Number(form.get("invoiceId"));
   let target: string;
   try {
@@ -360,7 +361,7 @@ function revalidateCancelled(invoiceId: number, res: { orderId: number | null; a
 }
 
 async function requireBillingAdmin() {
-  const user = await requireWrite("billing");
+  const user = await requireWrite("billing", "invoices");
   if (user.role !== "admin") throw new UserError("Only the owner or an admin can decide a cancellation");
   return user;
 }
@@ -417,7 +418,7 @@ export async function rejectInvoiceCancel(form: FormData) {
 
 // ---------------------------------------------------------------- e-mail ledger statement
 export async function emailStatement(form: FormData) {
-  const user = await requireWrite("billing");
+  const user = await requireWrite("billing", "receivables");
   const customerId = Number(form.get("customerId"));
   const back = `/billing/receivables/${customerId}`;
   let target: string;
@@ -461,7 +462,9 @@ const payOut = z.object({
 });
 
 export async function recordVendorPayment(form: FormData) {
+  // v8: offered on Payables and on Payments, so either area may record it
   const user = await requireWrite("billing");
+  if (!canWriteArea(user, "billing", "payables") && !canWriteArea(user, "billing", "payments")) throw new Error("You do not have permission for this action");
   const back = safeBack(form.get("back"), "/billing/payables");
   let target: string;
   try {
@@ -504,7 +507,7 @@ const advanceSchema = z.object({
 });
 
 export async function recordAdvance(form: FormData) {
-  const user = await requireWrite("billing");
+  const user = await requireWrite("billing", "advances");
   const fromOrder = form.get("from") === "order";
   const rawOrder = Number(form.get("orderId")) || 0;
   let target: string;
@@ -557,7 +560,7 @@ const applySchema = z.object({
 });
 
 export async function applyAdvance(form: FormData) {
-  const user = await requireWrite("billing");
+  const user = await requireWrite("billing", "invoices");
   const invoiceId = Number(form.get("invoiceId"));
   let target: string;
   try {

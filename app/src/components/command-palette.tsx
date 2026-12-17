@@ -11,7 +11,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { CircleHelp, CornerDownLeft, PlayCircle, Search, type LucideIcon } from "lucide-react";
 import clsx from "clsx";
-import { canRead, type AccessOverrides, type Module } from "@/lib/rbac";
+import { canOpen, type AccessOverrides, type Module } from "@/lib/rbac";
 import type { Role } from "@/lib/constants";
 import { navFor, quickCreateFor } from "./nav";
 import { useHelp } from "./help/help-provider";
@@ -53,7 +53,7 @@ export function CommandPalette({ role, access, open, onClose }: { role: Role; ac
     const t = term.toLowerCase();
     const nav = t ? pages.filter((p) => t.split(/\s+/).every((w) => p.keywords.includes(w))) : pages;
     const searches: Entry[] = term
-      ? SEARCHES.filter((s) => canRead(who, s.module)).map((s) => ({
+      ? SEARCHES.filter((s) => canOpen(who, s.path)).map((s) => ({
         id: "search:" + s.path, label: `Search ${s.label} for "${term}"`, hint: "Search", href: `${s.path}?q=${encodeURIComponent(term)}`, icon: Search, keywords: "",
       }))
       : [];

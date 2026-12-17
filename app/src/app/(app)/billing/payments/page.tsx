@@ -5,7 +5,7 @@ import { HandCoins, Send } from "lucide-react";
 import { getDb } from "@/db";
 import { customers, payments, purchaseInvoices, salesInvoices, vendors } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
-import { canWrite } from "@/lib/rbac";
+import { canWriteArea } from "@/lib/rbac";
 import { PAYMENT_MODES } from "@/lib/constants";
 import { fmtDate, money, round2, todayIST } from "@/lib/format";
 import { gstFilterDocType, openPurchaseInvoices, receiptNumber } from "@/lib/billing";
@@ -21,7 +21,7 @@ export const metadata = { title: "Payments" };
 const isDate = (s?: string) => !!s && /^\d{4}-\d{2}-\d{2}$/.test(s);
 
 export default async function PaymentsPage({ searchParams }: { searchParams: Promise<{ direction?: string; mode?: string; from?: string; to?: string; gst?: string; ok?: string; err?: string }> }) {
-  const user = await requireUser("billing");
+  const user = await requireUser("billing", "payments");
   const sp = await searchParams;
   const db = await getDb();
   const today = todayIST();
@@ -54,7 +54,7 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Pro
     .limit(500);
   const totIn = round2(rows.filter((r) => r.p.direction === "in").reduce((s, r) => s + Number(r.p.amount), 0));
   const totOut = round2(rows.filter((r) => r.p.direction === "out").reduce((s, r) => s + Number(r.p.amount), 0));
-  const write = canWrite(user, "billing");
+  const write = canWriteArea(user, "billing", "payments");
   const openPI = write ? await openPurchaseInvoices(db, { today, company }) : [];
   const filtered = !!(direction || mode || from || to || gst);
   const qs = (patch: Record<string, string | undefined>) => {

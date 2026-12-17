@@ -12,7 +12,7 @@ export const maxDuration = 60;
 
 /** Settings › Imports: bulk import of customers, vendors, items with prices and BOQ templates from CSV or Excel. Admin only. */
 export default async function ImportsPage({ searchParams }: { searchParams: Promise<{ kind?: string }> }) {
-  await requireUser("settings");
+  await requireUser("settings", "imports");
   const sp = await searchParams;
   const kind = isMasterKind(sp.kind) ? sp.kind : "items";
   const db = await getDb();

@@ -38,7 +38,7 @@ function subRange(rules: NbcRuleLike[]): string {
 }
 
 export default async function NbcRulesPage({ searchParams }: { searchParams: Promise<{ ok?: string; err?: string; show?: string }> }) {
-  const user = await requireUser("surveys");
+  const user = await requireUser("surveys", "surveys");
   const isAdmin = user.role === "admin";
   const db = await getDb();
   const sp = await searchParams;

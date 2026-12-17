@@ -13,7 +13,7 @@ import { BillingTabs } from "../_components/billing-tabs";
 export const metadata = { title: "Receivables" };
 
 export default async function ReceivablesPage({ searchParams }: { searchParams: Promise<OutstandingSearch & { ok?: string; err?: string }> }) {
-  const user = await requireUser("billing");
+  const user = await requireUser("billing", "receivables");
   const sp = await searchParams;
   const db = await getDb();
   const today = todayIST();

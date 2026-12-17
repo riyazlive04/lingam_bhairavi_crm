@@ -57,7 +57,12 @@ export const ACCESS: Record<Module, Access> = {
  * v6: per-user access. The role gives the defaults; the admin ticks or unticks Read and Write per module per user,
  * stored on users.access as only the ticks that differ. Write always implies read; no read means no write.
  */
-export type AccessTick = { read?: boolean; write?: boolean };
+/**
+ * v8: areas inside a module (users.access[m].areas). An area can only narrow the module: it is on when the module is
+ * readable and the area is not set to false. A missing area (and every value saved before areas existed) follows the
+ * module. Only switched-off areas are stored, for example {"billing":{"areas":{"payables":false}}}.
+ */
+export type AccessTick = { read?: boolean; write?: boolean; areas?: Record<string, boolean> };
 export type AccessOverrides = Partial<Record<Module, AccessTick>>;
 /** a bare role (defaults only) or a signed-in user carrying their overrides */
 export type Who = Role | { role: Role; access?: AccessOverrides | null } | null | undefined;
@@ -92,32 +97,158 @@ export function effectiveAccess(who: Who, m: Module): { read: boolean; write: bo
 export const canRead = (who: Who, m: Module) => effectiveAccess(who, m).read;
 export const canWrite = (who: Who, m: Module) => effectiveAccess(who, m).write;
 
-/** Keeps only valid ticks that differ from the role defaults, so a role change still moves the rest. */
-export function normaliseOverrides(role: Role, want: Partial<Record<Module, { read: boolean; write: boolean }>>): AccessOverrides | null {
+// ---------------------------------------------------------------- areas inside a module (v8)
+
+/**
+ * paths: URL prefixes of the area ("/billing/payables" also covers "/billing/payables/..."). A path starting with "="
+ * matches only exactly (the module's own start page). The longest matching prefix wins, so "/returns/vendor" beats
+ * "/returns". Pages of a module that are in no area (for example the /billing overview) need only the module.
+ */
+export type AreaDef = { key: string; label: string; paths: readonly string[] };
+
+/** The one place areas are defined. Modules with a single screen have none. */
+export const AREAS = {
+  dashboard: [
+    { key: "roleDashboards", label: "Role dashboards", paths: ["/dashboard"] },
+  ],
+  quotations: [
+    { key: "quotations", label: "Quotations", paths: ["/quotations"] },
+    { key: "boqImport", label: "Import BOQ", paths: ["/boq-import"] },
+  ],
+  surveys: [
+    { key: "visits", label: "Site visits", paths: ["/site-visits"] },
+    { key: "surveys", label: "Site surveys and NBC", paths: ["/site-surveys"] },
+  ],
+  amc: [
+    { key: "contracts", label: "AMC contracts", paths: ["/amc"] },
+    { key: "serviceCalls", label: "Service calls", paths: ["/service-calls"] },
+  ],
+  returns: [
+    { key: "customer", label: "Customer returns and credit notes", paths: ["/returns"] },
+    { key: "vendor", label: "Vendor returns and debit notes", paths: ["/returns/vendor"] },
+  ],
+  billing: [
+    { key: "invoices", label: "Invoices", paths: ["/billing/invoices", "/billing/export/invoices"] },
+    { key: "receivables", label: "Receivables", paths: ["/billing/receivables", "/billing/export/receivables"] },
+    { key: "payables", label: "Payables", paths: ["/billing/payables", "/billing/export/payables"] },
+    { key: "payments", label: "Payments and receipts", paths: ["/billing/payments", "/billing/receipts"] },
+    { key: "advances", label: "Advances", paths: ["/billing/advances"] },
+    { key: "gst", label: "GST reports", paths: ["/billing/gst-reports", "/billing/export/gst-reports"] },
+  ],
+  reports: [
+    { key: "profit", label: "Reports and profit", paths: ["/reports"] },
+    { key: "owner", label: "Owner's report", paths: ["/reports/owner"] },
+  ],
+  settings: [
+    { key: "company", label: "Company, pricing and evening report", paths: ["=/settings"] },
+    { key: "priceControls", label: "Price controls", paths: ["/settings/price-controls"] },
+    { key: "documents", label: "Documents", paths: ["/settings/documents"] },
+    { key: "customers", label: "Customers and credit", paths: ["/settings/customers"] },
+    { key: "imports", label: "Imports", paths: ["/settings/imports"] },
+    { key: "system", label: "System", paths: ["/settings/system"] },
+    { key: "audit", label: "Audit log", paths: ["/settings/audit"] },
+  ],
+} as const satisfies Partial<Record<Module, readonly AreaDef[]>>;
+
+type AreaModule = keyof typeof AREAS;
+/** Area keys of one module, for example AreaKey<"billing"> = "invoices" | "receivables" | ... */
+export type AreaKey<M extends Module> = M extends AreaModule ? (typeof AREAS)[M][number]["key"] : never;
+
+/** Areas of a module (empty when it has none). */
+export const areasOf = (m: Module): readonly AreaDef[] => (AREAS as Partial<Record<Module, readonly AreaDef[]>>)[m] ?? [];
+
+/** The area tick alone: false only when the user's overrides switch it off. Missing areas follow the module. */
+function areaTicked(who: Who, m: Module, area: string): boolean {
+  const t = typeof who === "object" && who ? who.access?.[m] : undefined;
+  return t?.areas?.[area] !== false;
+}
+
+/** Read access to one area: the module is readable and the area is not switched off. */
+export function canReadArea<M extends Module>(who: Who, m: M, area: AreaKey<M>): boolean {
+  return canRead(who, m) && areaTicked(who, m, area);
+}
+/** Write access to one area: the module is writable and the area is not switched off. */
+export function canWriteArea<M extends Module>(who: Who, m: M, area: AreaKey<M>): boolean {
+  return canWrite(who, m) && areaTicked(who, m, area);
+}
+
+/** Every area of a module with whether the user has it (read level). */
+export function effectiveAreas(who: Who, m: Module): Record<string, boolean> {
+  const read = canRead(who, m);
+  return Object.fromEntries(areasOf(m).map((a) => [a.key, read && areaTicked(who, m, a.key)]));
+}
+
+/** Which area of module m a path belongs to (longest prefix wins), or null when it is a module-level page. */
+export function areaForPath(m: Module, path: string): string | null {
+  let best: { key: string; len: number } | null = null;
+  for (const a of areasOf(m)) for (const p of a.paths) {
+    const exact = p.startsWith("=");
+    const base = exact ? p.slice(1) : p;
+    const hit = exact ? path === base : path === base || path.startsWith(base + "/");
+    if (hit && (!best || base.length > best.len)) best = { key: a.key, len: base.length };
+  }
+  return best?.key ?? null;
+}
+
+/** Read access to a path inside module m, area included (used by the middleware, nav and cards). */
+export function canReadPath(who: Who, m: Module, path: string): boolean {
+  if (!canRead(who, m)) return false;
+  const area = areaForPath(m, path.split(/[?#]/)[0]);
+  return area == null || areaTicked(who, m, area);
+}
+
+/**
+ * Whether a link may be shown to this user: module and area of the URL, query string ignored. Links outside any module
+ * (help, account, technical BOQs with their own check) are left to their page.
+ */
+export function canOpen(who: Who, href: string): boolean {
+  const path = href.split(/[?#]/)[0];
+  if (path === "/tech-boq" || path.startsWith("/tech-boq/")) return canReadTechBoq(who);
+  const m = moduleForPath(path);
+  return m == null ? !!roleOf(who) : canReadPath(who, m, path);
+}
+
+/** Want shape from the Access editor: module ticks plus every area of the module (unticked = off). */
+export type WantTicks = Partial<Record<Module, { read: boolean; write: boolean; areas?: Record<string, boolean> }>>;
+
+/**
+ * Keeps only valid ticks that differ from the role defaults, so a role change still moves the rest.
+ * Areas are stored only when the module is readable and some area is off; all areas off switches the module off.
+ */
+export function normaliseOverrides(role: Role, want: WantTicks): AccessOverrides | null {
   const out: AccessOverrides = {};
   for (const m of MODULES) {
     const w = want[m];
     if (!w) continue;
-    const write = !!w.write;
-    const read = write || !!w.read;
+    let write = !!w.write;
+    let read = write || !!w.read;
+    const defs = areasOf(m);
+    const off = read && w.areas ? defs.filter((a) => w.areas![a.key] === false).map((a) => a.key) : [];
+    if (defs.length && off.length === defs.length) { read = false; write = false; }
     const t: AccessTick = {};
     if (read !== roleCanRead(role, m)) t.read = read;
     if (write !== roleCanWrite(role, m)) t.write = write;
+    if (read && off.length) t.areas = Object.fromEntries(off.map((k) => [k, false]));
     if (Object.keys(t).length) out[m] = t;
   }
   return Object.keys(out).length ? out : null;
 }
 
-/** Reads overrides from untrusted JSON (DB row or token), dropping anything that is not a known module tick. */
+/** Reads overrides from untrusted JSON (DB row or token), dropping anything that is not a known module tick or area. */
 export function parseOverrides(v: unknown): AccessOverrides | null {
   if (!v || typeof v !== "object" || Array.isArray(v)) return null;
   const out: AccessOverrides = {};
   for (const [k, t] of Object.entries(v as Record<string, unknown>)) {
     if (!(k in ACCESS) || !t || typeof t !== "object") continue;
     const tick: AccessTick = {};
-    const r = (t as AccessTick).read, w = (t as AccessTick).write;
+    const r = (t as AccessTick).read, w = (t as AccessTick).write, a = (t as AccessTick).areas;
     if (typeof r === "boolean") tick.read = r;
     if (typeof w === "boolean") tick.write = w;
+    if (a && typeof a === "object" && !Array.isArray(a)) {
+      const known = new Set(areasOf(k as Module).map((x) => x.key));
+      const areas = Object.fromEntries(Object.entries(a).filter(([ak, av]) => known.has(ak) && typeof av === "boolean"));
+      if (Object.keys(areas).length) tick.areas = areas as Record<string, boolean>;
+    }
     if (Object.keys(tick).length) out[k as Module] = tick;
   }
   return Object.keys(out).length ? out : null;
@@ -214,6 +345,6 @@ export function moduleForPath(path: string): Module | null {
  * @example <Stat label="Customers" value={n} href={hrefIfReadable(user, "/customers")} />
  */
 export function hrefIfReadable(who: Who, href: string): string | undefined {
-  const m = moduleForPath(href.split(/[?#]/)[0]);
-  return !m || canRead(who, m) ? href : undefined;
+  // module and area of the target (per-user ticks), same rule as menus and Home links
+  return canOpen(who, href) ? href : undefined;
 }

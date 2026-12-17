@@ -13,7 +13,7 @@ import { DocNotes, DocSignature, DocTable, DocTotals, DocumentSheet, GstSummaryT
 export const metadata = { title: "Tax invoice" };
 
 export default async function InvoicePrintPage({ params }: { params: Promise<{ id: string }> }) {
-  await requireUser("billing");
+  await requireUser("billing", "invoices");
   const { id } = await params;
   const invoiceId = Number(id);
   if (!Number.isInteger(invoiceId) || invoiceId <= 0) notFound();

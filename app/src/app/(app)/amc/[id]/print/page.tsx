@@ -15,7 +15,7 @@ import { amcAccess } from "../../_lib/access";
 export const metadata = { title: "AMC contract" };
 
 export default async function ContractPrintPage({ params }: { params: Promise<{ id: string }> }) {
-  const user = await requireUser("amc");
+  const user = await requireUser("amc", "contracts");
   const { id } = await params;
   const cid = Number(id);
   if (!Number.isInteger(cid) || cid <= 0) notFound();

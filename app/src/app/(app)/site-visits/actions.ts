@@ -29,7 +29,7 @@ const AssignInput = z.object({
 });
 
 export async function assignSiteVisit(form: FormData) {
-  const user = await requireUser("surveys");
+  const user = await requireUser("surveys", "visits");
   const back = backTo(form.get("back"));
   let target = back;
   try {
@@ -45,7 +45,7 @@ export async function assignSiteVisit(form: FormData) {
 }
 
 export async function rescheduleSiteVisit(form: FormData) {
-  const user = await requireUser("surveys");
+  const user = await requireUser("surveys", "visits");
   const back = backTo(form.get("back"));
   let target = back;
   try {
@@ -61,7 +61,7 @@ export async function rescheduleSiteVisit(form: FormData) {
 }
 
 export async function cancelSiteVisit(form: FormData) {
-  const user = await requireUser("surveys");
+  const user = await requireUser("surveys", "visits");
   const back = backTo(form.get("back"));
   let target = back;
   try {
@@ -76,7 +76,7 @@ export async function cancelSiteVisit(form: FormData) {
 }
 
 export async function markSiteVisited(form: FormData) {
-  const user = await requireUser("surveys");
+  const user = await requireUser("surveys", "visits");
   const back = backTo(form.get("back"));
   let target = back;
   try {

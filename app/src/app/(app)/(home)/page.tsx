@@ -16,7 +16,7 @@ import type { ReactNode } from "react";
 import { getDb, type DB } from "@/db";
 import { agentRuns, alerts, amcContracts, amcVisits, customers, extinguisherAssets, projects, purchaseInvoices, quotations, salesInvoices, siteSurveys, siteVisits, vendors } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
-import { canAssignVisits, canRead, canSeeBuyingCost, canSeeSellingValues, canWrite, hrefIfReadable } from "@/lib/rbac";
+import { canAssignVisits, canOpen, canRead, canReadArea, canReadTechBoq, canSeeBuyingCost, canSeeSellingValues, canWriteArea, hrefIfReadable } from "@/lib/rbac";
 import { ROLES, type Role } from "@/lib/constants";
 import { addDays, addMonths, daysBetween, fmtDate, money0, moneyShort, pct, qty, todayIST } from "@/lib/format";
 import { lastMonths, istDayStart, monthStart, describeDue } from "@/lib/agents/rules";
@@ -185,26 +185,27 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const money = canSeeSellingValues(role);
   const showMargin = canSeeBuyingCost(role); // v5: margin is owner/accounts only (operations and sales see selling values, never margin)
   const show = {
-    quotes: money && canRead(user, "quotations"),
+    // v8: each block also needs its area (Settings > Users > Access), so Home never shows or links to a switched-off area
+    quotes: money && canReadArea(user, "quotations", "quotations"),
     followups: canRead(user, "followups"),
     deliveries: canRead(user, "orders"),
-    receivables: canRead(user, "billing"),
+    receivables: canReadArea(user, "billing", "receivables"),
     payables: canRead(user, "purchases") && ["admin", "accounts", "purchase"].includes(role),
     // v6 (REQ-093): no refill tiles on the engineer's home (admin / owner and Sales keep them)
     refills: canRead(user, "refills") && role !== "engineer",
-    visits: role === "engineer" || canAssignVisits(role),
+    visits: (role === "engineer" || canAssignVisits(role)) && canReadArea(user, "surveys", "visits"),
     projects: canRead(user, "projects"),
     stale: ["admin", "purchase", "sales"].includes(role),
     lowStock: ["admin", "purchase", "store"].includes(role),
     // invoiced figures are billing data: only roles that can read billing see the invoiced tile and the chart
-    chart: money && canRead(user, "quotations") && canRead(user, "billing"),
-    profit: money && canRead(user, "reports"),
-    approval: role === "admin",
-    amc: ["admin", "sales", "engineer"].includes(role),
+    chart: money && canReadArea(user, "quotations", "quotations") && canReadArea(user, "billing", "invoices"),
+    profit: money && canReadArea(user, "reports", "profit"),
+    approval: role === "admin" && canReadArea(user, "quotations", "quotations"),
+    amc: ["admin", "sales", "engineer"].includes(role) && canReadArea(user, "amc", "contracts"),
     // v6 next actions: owner approves surveys, engineer builds and approves the BOQ, Sales and Operations price it
-    surveyApprove: role === "admin",
-    boqWork: role === "admin" || role === "engineer",
-    boqPrice: money && canWrite(user, "quotations"),
+    surveyApprove: role === "admin" && canReadArea(user, "surveys", "surveys"),
+    boqWork: (role === "admin" || role === "engineer") && canReadTechBoq(user),
+    boqPrice: money && canWriteArea(user, "quotations", "quotations"),
     surveyWatch: role === "sales" || role === "operations",
   };
   const none = Promise.resolve(null);
@@ -222,7 +223,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     topAlerts(db, user, 8),
     show.deliveries ? pendingDeliveryLines(db, 8, company) : Promise.resolve([]),
     show.refills ? refillsDueByCustomer(db, today, 10, 6) : Promise.resolve([]),
-    canRead(user, "quotations")
+    canReadArea(user, "quotations", "quotations")
       ? db.select({ id: quotations.id, number: quotations.number, status: quotations.status, quoteDate: quotations.quoteDate, grandTotal: quotations.grandTotal, customer: customers.name })
         .from(quotations).innerJoin(customers, eq(customers.id, quotations.customerId)).where(and(quoteScope(user), eq(quotations.company, company))).orderBy(desc(quotations.createdAt), desc(quotations.id)).limit(6)
       : Promise.resolve([]),
@@ -231,7 +232,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     show.approval ? approvalKpi(db, company) : none,
     show.amc ? amcKpi(db, today, company) : none,
   ]);
-  const sf = canRead(user, "surveys") || show.boqWork || show.boqPrice ? await surveyFlowKpis(db, user) : null;
+  const sf = canReadArea(user, "surveys", "surveys") || show.boqWork || show.boqPrice ? await surveyFlowKpis(db, user) : null;
   // 17 Dec: each person's own priorities come first on Home (tasks, follow-ups, visits, dues, approvals, their alerts)
   const [mine, taskPeople] = await Promise.all([
     myPriorities(db, user, today),
@@ -402,17 +403,17 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
-            {canWrite(user, "quotations") && (
+            {canWriteArea(user, "quotations", "quotations") && (
               <Link href="/quotations/new" data-help="home-new-quote" className={buttonClass("secondary", "lg", "border-transparent text-brand-700 dark:text-brand-300")}>
                 <Plus className="icon-sm" aria-hidden /> New quotation
               </Link>
             )}
-            {role === "admin" && canRead(user, "reports") && (
+            {role === "admin" && canReadArea(user, "reports", "owner") && (
               <Link href="/reports/owner" data-help="home-owner-report" className={buttonClass("ghost", "lg", "bg-white/15 text-white ring-1 ring-inset ring-white/25 hover:bg-white/25 hover:text-white")}>
                 <BarChart3 className="icon-sm" aria-hidden /> Today&apos;s report
               </Link>
             )}
-            {canRead(user, "billing") && (role === "accounts" || role === "admin") && (
+            {viewsFor(user).includes("accounts") && (role === "accounts" || role === "admin") && (
               <Link href={`${DASHBOARD_PATH}?view=accounts&period=today`} data-help="home-end-of-day" className={buttonClass("secondary", "lg", "border-transparent text-brand-700 dark:text-brand-300")}>
                 <Scale className="icon-sm" aria-hidden /> End of day dues
               </Link>
@@ -489,7 +490,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
                 const late = a.dueDate != null && a.dueDate < today;
                 return (
                   <li key={a.id}>
-                    <Link href={a.link ?? "/alerts"} className="flex min-h-14 items-start gap-3 px-4 py-3 hover:bg-muted sm:px-5">
+                    <Link href={a.link && canOpen(user, a.link) ? a.link : "/alerts"} className="flex min-h-14 items-start gap-3 px-4 py-3 hover:bg-muted sm:px-5">
                       <span className={cx("grid h-8 w-8 shrink-0 place-items-center rounded-lg", s.cls)}><Icon className="icon-sm" aria-label={s.label} /></span>
                       <span className="min-w-0 flex-1">
                         <span className="block text-sm text-ink">{a.title}</span>

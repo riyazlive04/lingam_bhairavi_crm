@@ -41,7 +41,7 @@ const BrandingInput = z.object({
 const docsFor = (co: CompanyKey) => (co === "lbe" ? DOCS : `${DOCS}?company=${co}`);
 
 export async function saveDocBranding(form: FormData) {
-  const user = await requireWrite("settings");
+  const user = await requireWrite("settings", "documents");
   const db = await getDb();
   let target: string;
   let co: CompanyKey = "lbe";
@@ -89,7 +89,7 @@ const RateRow = z.object({
 });
 
 export async function saveRefillRateCard(form: FormData) {
-  const user = await requireWrite("settings");
+  const user = await requireWrite("settings", "documents");
   const db = await getDb();
   let target: string;
   try {
@@ -124,7 +124,7 @@ export async function saveRefillRateCard(form: FormData) {
 
 // ---------------------------------------------------------------- Form 3 divisions
 export async function saveForm3Settings(form: FormData) {
-  const user = await requireWrite("settings");
+  const user = await requireWrite("settings", "documents");
   const db = await getDb();
   let target: string;
   try {
@@ -147,7 +147,7 @@ export async function saveForm3Settings(form: FormData) {
 
 // ---------------------------------------------------------------- customers: default credit limit
 export async function saveCustomerDefaults(form: FormData) {
-  const user = await requireWrite("settings");
+  const user = await requireWrite("settings", "customers");
   const db = await getDb();
   let target: string;
   try {
@@ -173,7 +173,7 @@ export type CreditPreviewState =
 
 export async function previewCreditImport(_prev: CreditPreviewState, form: FormData): Promise<CreditPreviewState> {
   try {
-    await requireWrite("settings");
+    await requireWrite("settings", "customers");
     const file = form.get("file");
     if (!(file instanceof File) || file.size === 0) throw new CreditFileError("Choose the CSV or Excel file to upload.");
     if (file.size > CREDIT_IMPORT_MAX_BYTES) throw new CreditFileError("The file is larger than 2 MB.");
@@ -200,7 +200,7 @@ const ApplyPayload = z.array(z.object({
 
 /** Applies the previewed rows. Values are re-validated and every customer is re-read, so the audit diff is the real before/after. */
 export async function applyCreditImport(form: FormData) {
-  const user = await requireWrite("settings");
+  const user = await requireWrite("settings", "customers");
   const db = await getDb();
   let target: string;
   try {

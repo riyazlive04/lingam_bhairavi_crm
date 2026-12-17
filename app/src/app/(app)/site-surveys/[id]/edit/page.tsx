@@ -15,7 +15,7 @@ import { getNbcSettings, loadRules } from "../../_lib/data";
 export const metadata = { title: "Edit site survey" };
 
 export default async function EditSurveyPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ err?: string }> }) {
-  const user = await requireUser("surveys");
+  const user = await requireUser("surveys", "surveys");
   if (!canWrite(user, "surveys")) redirect("/forbidden");
   const { id } = await params;
   const sid = Number(id);

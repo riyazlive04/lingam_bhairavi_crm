@@ -11,7 +11,7 @@ import { after } from "next/server";
 import { getDb } from "@/db";
 import type { SessionUser } from "@/lib/session";
 import { pendingQtyOf } from "@/lib/orders";
-import { canApproveExpenses, canRead } from "@/lib/rbac";
+import { canApproveExpenses, canRead, canReadArea } from "@/lib/rbac";
 import { daysBetween, fmtDate, money0, moneyShort, qty, todayIST } from "@/lib/format";
 import { lastAgentRunAt, refreshIfStale } from "@/lib/agents";
 import {
@@ -44,7 +44,7 @@ export async function StartupDigest({ user }: { user: SessionUser }) {
     // v6 (REQ-093): the site engineer's day is visits and BOQs, not refill reminders
     const showRefills = canRead(user, "refills") && role !== "accounts" && role !== "engineer";
     const showVisits = role === "engineer";
-    const showReceivables = canRead(user, "billing");
+    const showReceivables = canReadArea(user, "billing", "invoices"); // v8: lists invoices, so it needs that area
     const showExpenses = canApproveExpenses(role);
 
     const [lines, lineCounts, fus, refills, rcv, exps, alerts, visits] = await Promise.all([

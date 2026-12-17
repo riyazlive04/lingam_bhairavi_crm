@@ -46,7 +46,7 @@ const ContractInput = z.object({
 
 /** Create a contract: number via nextNumber("amc"), status active, visits auto-scheduled (rule 19). */
 export async function createContract(form: FormData) {
-  const user = await requireWrite("amc");
+  const user = await requireWrite("amc", "contracts");
   const db = await getDb();
   let target = "/amc";
   try {
@@ -85,7 +85,7 @@ const RenewInput = z.object({
  * one renewed early keeps running (visits, calls, billing) until its end date, when the service agent marks it renewed.
  */
 export async function renewContract(form: FormData) {
-  const user = await requireWrite("amc");
+  const user = await requireWrite("amc", "contracts");
   const db = await getDb();
   const id = Number(form.get("id")) || 0;
   let target = `/amc/${id}`;
@@ -127,7 +127,7 @@ export async function renewContract(form: FormData) {
 
 /** Cancel a contract; its remaining scheduled visits are cancelled too. */
 export async function cancelContract(form: FormData) {
-  const user = await requireWrite("amc");
+  const user = await requireWrite("amc", "contracts");
   const db = await getDb();
   const id = Number(form.get("id")) || 0;
   let target = `/amc/${id}`;
@@ -159,7 +159,7 @@ export async function cancelContract(form: FormData) {
 
 /** Change the contract engineer; scheduled visits that had no engineer or the old one move to the new engineer. */
 export async function assignContractEngineer(form: FormData) {
-  const user = await requireWrite("amc");
+  const user = await requireWrite("amc", "contracts");
   const db = await getDb();
   const id = Number(form.get("id")) || 0;
   let target = `/amc/${id}`;
@@ -216,7 +216,7 @@ const VisitInput = z.object({
 
 /** Record (or correct) a visit report: checklist OK / Not OK + remark per item, findings, sign-off. Marks the visit done. */
 export async function recordVisit(form: FormData) {
-  const user = await requireWrite("amc");
+  const user = await requireWrite("amc", "contracts");
   const db = await getDb();
   const visitId = Number(form.get("visitId")) || 0;
   const contractId = Number(form.get("contractId")) || 0;
@@ -282,7 +282,7 @@ export async function recordVisit(form: FormData) {
 
 /** Move a scheduled (or missed) visit to a new date. */
 export async function rescheduleVisit(form: FormData) {
-  const user = await requireWrite("amc");
+  const user = await requireWrite("amc", "contracts");
   const db = await getDb();
   const visitId = Number(form.get("visitId")) || 0;
   const contractId = Number(form.get("contractId")) || 0;
@@ -307,7 +307,7 @@ export async function rescheduleVisit(form: FormData) {
 
 /** Mark a scheduled visit as missed, with a reason (kept in findings). */
 export async function markVisitMissed(form: FormData) {
-  const user = await requireWrite("amc");
+  const user = await requireWrite("amc", "contracts");
   const db = await getDb();
   const visitId = Number(form.get("visitId")) || 0;
   const contractId = Number(form.get("contractId")) || 0;
@@ -331,7 +331,7 @@ export async function markVisitMissed(form: FormData) {
 
 /** Assign the engineer for one visit. */
 export async function assignVisitEngineer(form: FormData) {
-  const user = await requireWrite("amc");
+  const user = await requireWrite("amc", "contracts");
   const db = await getDb();
   const visitId = Number(form.get("visitId")) || 0;
   const contractId = Number(form.get("contractId")) || 0;

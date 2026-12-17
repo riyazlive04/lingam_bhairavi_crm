@@ -39,7 +39,7 @@ const numIn = (v: string | undefined, fallback: number, min: number, max: number
 };
 
 export default async function NewQuotationPage({ searchParams }: { searchParams: Promise<SP> }) {
-  const user = await requireUser("quotations");
+  const user = await requireUser("quotations", "quotations");
   if (!canWrite(user, "quotations")) redirect("/forbidden");
   const db = await getDb();
   const sp = await searchParams;

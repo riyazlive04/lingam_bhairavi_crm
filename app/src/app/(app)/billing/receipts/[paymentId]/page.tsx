@@ -14,7 +14,7 @@ export const metadata = { title: "Payment receipt" };
 const MODE_LABEL: Record<string, string> = { bank: "Bank transfer", upi: "UPI", cheque: "Cheque", cash: "Cash" };
 
 export default async function ReceiptPage({ params }: { params: Promise<{ paymentId: string }> }) {
-  await requireUser("billing");
+  await requireUser("billing", "payments");
   const { paymentId } = await params;
   const id = Number(paymentId);
   if (!Number.isInteger(id) || id <= 0) notFound();

@@ -34,7 +34,7 @@ const CallInput = z.object({
 
 /** Log a breakdown call. Number via nextNumber("service_call"); dueBy = now + contract response hours, else 48 h (rule 19). */
 export async function createCall(form: FormData) {
-  const user = await requireWrite("amc");
+  const user = await requireWrite("amc", "serviceCalls");
   const db = await getDb();
   let target = "/service-calls";
   try {
@@ -88,7 +88,7 @@ function assertCanWork(user: SessionUser, call: { engineerId: number | null }) {
 
 /** Assign (or take) a call. */
 export async function assignCall(form: FormData) {
-  const user = await requireWrite("amc");
+  const user = await requireWrite("amc", "serviceCalls");
   const db = await getDb();
   const id = Number(form.get("id")) || 0;
   let target = `/service-calls/${id}`;
@@ -120,7 +120,7 @@ const TRANSITIONS: Record<string, string[]> = {
 
 /** Move a call along the board (resolving has its own action because it needs the resolution text). */
 export async function updateCallStatus(form: FormData) {
-  const user = await requireWrite("amc");
+  const user = await requireWrite("amc", "serviceCalls");
   const db = await getDb();
   const id = Number(form.get("id")) || 0;
   const back = String(form.get("back") || "");
@@ -154,7 +154,7 @@ const ResolveInput = z.object({
 
 /** Resolve with what was done; mark chargeable (no AMC, or outside coverage) with an amount. */
 export async function resolveCall(form: FormData) {
-  const user = await requireWrite("amc");
+  const user = await requireWrite("amc", "serviceCalls");
   const db = await getDb();
   const id = Number(form.get("id")) || 0;
   let target = `/service-calls/${id}`;
@@ -179,7 +179,7 @@ export async function resolveCall(form: FormData) {
 
 /** Owner / sales: correct the charge on a call (e.g. after checking AMC coverage). */
 export async function updateCharge(form: FormData) {
-  const user = await requireWrite("amc");
+  const user = await requireWrite("amc", "serviceCalls");
   const db = await getDb();
   const id = Number(form.get("id")) || 0;
   let target = `/service-calls/${id}`;

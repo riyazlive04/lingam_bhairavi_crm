@@ -5,7 +5,7 @@ import { HandCoins, Printer } from "lucide-react";
 import { getDb } from "@/db";
 import { customers, projects, salesOrders } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
-import { canRead, canWrite } from "@/lib/rbac";
+import { canRead, canWriteArea } from "@/lib/rbac";
 import { PAYMENT_MODES } from "@/lib/constants";
 import { fmtDate, money, moneyShort, round2, todayIST } from "@/lib/format";
 import { customerAdvances, receiptNumber } from "@/lib/billing";
@@ -22,11 +22,11 @@ export const metadata = { title: "Advances" };
 type SP = { orderId?: string; customerId?: string; from?: string; receipt?: string; open?: string; ok?: string; err?: string };
 
 export default async function AdvancesPage({ searchParams }: { searchParams: Promise<SP> }) {
-  const user = await requireUser("billing");
+  const user = await requireUser("billing", "advances");
   const sp = await searchParams;
   const db = await getDb();
   const today = todayIST();
-  const write = canWrite(user, "billing");
+  const write = canWriteArea(user, "billing", "advances");
   const orderId = Number(sp.orderId) || undefined;
   const customerFilter = Number(sp.customerId) || undefined;
   const openOnly = sp.open === "1";

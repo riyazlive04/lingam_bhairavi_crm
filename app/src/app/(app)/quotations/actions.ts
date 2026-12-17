@@ -138,7 +138,7 @@ const startSchema = z.object({
 });
 
 export async function startQuotation(form: FormData) {
-  const user = await requireWrite("quotations");
+  const user = await requireWrite("quotations", "quotations");
   let target: string;
   try {
     const p = startSchema.parse(Object.fromEntries(form));
@@ -222,7 +222,7 @@ const saveSchema = z.object({
 const optionSchema = z.object({ section: z.string().trim().min(1).max(120), replacesSection: optText(120) });
 
 export async function saveQuotation(form: FormData) {
-  const user = await requireWrite("quotations");
+  const user = await requireWrite("quotations", "quotations");
   const rawId = form.get("id");
   let target: string;
   try {
@@ -399,7 +399,7 @@ export async function saveQuotation(form: FormData) {
 
 // ---------------------------------------------------------------- status transitions
 export async function markSent(form: FormData) {
-  const user = await requireWrite("quotations");
+  const user = await requireWrite("quotations", "quotations");
   const id = idSchema.parse(form.get("id"));
   const back = safeBack(form.get("back"), `/quotations/${id}`);
   let target: string;
@@ -422,7 +422,7 @@ export async function markSent(form: FormData) {
 }
 
 export async function markNegotiation(form: FormData) {
-  const user = await requireWrite("quotations");
+  const user = await requireWrite("quotations", "quotations");
   const id = idSchema.parse(form.get("id"));
   const back = safeBack(form.get("back"), `/quotations/${id}`);
   let target: string;
@@ -446,7 +446,7 @@ const lostSchema = z.object({
 }).refine((p) => p.category !== "other" || p.reason.length >= 3, { message: "Please describe the reason (Other needs a note)", path: ["reason"] });
 
 export async function markLost(form: FormData) {
-  const user = await requireWrite("quotations");
+  const user = await requireWrite("quotations", "quotations");
   const id = idSchema.parse(form.get("id"));
   const back = safeBack(form.get("back"), `/quotations/${id}`);
   let target: string;
@@ -478,7 +478,7 @@ const wonSchema = z.object({
 
 /** Won → sales order (+ optional project) + price_history(kind 'quote'). */
 export async function markWon(form: FormData) {
-  const user = await requireWrite("quotations");
+  const user = await requireWrite("quotations", "quotations");
   const id = idSchema.parse(form.get("id"));
   const back = safeBack(form.get("back"), `/quotations/${id}`);
   let target: string;
@@ -656,7 +656,7 @@ async function copyQuotation(userId: number, srcId: number, mode: "revise" | "du
 }
 
 export async function reviseQuotation(form: FormData) {
-  const user = await requireWrite("quotations");
+  const user = await requireWrite("quotations", "quotations");
   const id = idSchema.parse(form.get("id"));
   let target: string;
   try {
@@ -670,7 +670,7 @@ export async function reviseQuotation(form: FormData) {
 }
 
 export async function duplicateQuotation(form: FormData) {
-  const user = await requireWrite("quotations");
+  const user = await requireWrite("quotations", "quotations");
   const id = idSchema.parse(form.get("id"));
   let target: string;
   try {
@@ -684,7 +684,7 @@ export async function duplicateQuotation(form: FormData) {
 }
 
 export async function deleteDraft(form: FormData) {
-  const user = await requireWrite("quotations");
+  const user = await requireWrite("quotations", "quotations");
   const id = idSchema.parse(form.get("id"));
   let target: string;
   try {
@@ -708,7 +708,7 @@ export async function deleteDraft(form: FormData) {
 }
 
 export async function refreshPrices(form: FormData) {
-  const user = await requireWrite("quotations");
+  const user = await requireWrite("quotations", "quotations");
   const id = idSchema.parse(form.get("id"));
   let target: string;
   try {
@@ -746,7 +746,7 @@ const emailSchema = z.object({
 
 /** Queues an HTML summary to the customer (no attachment). A draft is marked as sent. */
 export async function emailQuotation(form: FormData) {
-  const user = await requireWrite("quotations");
+  const user = await requireWrite("quotations", "quotations");
   const id = idSchema.parse(form.get("id"));
   let target: string;
   try {
@@ -786,7 +786,7 @@ const requestSchema = z.object({ id: idSchema, note: optText(1000) });
 
 /** Sales asks an admin to approve a quotation that needs approval (not_required / rejected → pending). */
 export async function requestApproval(form: FormData) {
-  const user = await requireWrite("quotations");
+  const user = await requireWrite("quotations", "quotations");
   const id = idSchema.parse(form.get("id"));
   let target: string;
   try {
@@ -821,7 +821,7 @@ const decideSchema = z.object({ id: idSchema, note: optText(1000) });
 const rejectSchema = z.object({ id: idSchema, note: z.string().trim().min(3, "Please say why the quotation is not approved, so sales knows what to change").max(1000) });
 
 async function requireApprover() {
-  const user = await requireWrite("quotations");
+  const user = await requireWrite("quotations", "quotations");
   if (user.role !== "admin") throw new Error("Only an admin can approve or reject quotations");
   return user;
 }
@@ -896,7 +896,7 @@ const useOptionSchema = z.object({ id: idSchema, group: z.string().trim().min(1)
  * be edited (a draft not yet issued); a sent quotation is revised first. Prices and approvals are re-checked like an edit.
  */
 export async function useQuoteOption(form: FormData) {
-  const user = await requireWrite("quotations");
+  const user = await requireWrite("quotations", "quotations");
   const id = idSchema.parse(form.get("id"));
   const back = `/quotations/${id}`;
   let target: string;

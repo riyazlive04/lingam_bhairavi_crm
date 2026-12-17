@@ -8,7 +8,7 @@ import { RuleForm } from "../../_components/rule-form";
 export const metadata = { title: "Add NBC rule" };
 
 export default async function NewRulePage({ searchParams }: { searchParams: Promise<{ err?: string }> }) {
-  const user = await requireUser("surveys");
+  const user = await requireUser("surveys", "surveys");
   if (user.role !== "admin") redirect(`/site-surveys/rules?err=${encodeURIComponent("Only the owner (admin) can change the rule table")}`);
   const sp = await searchParams;
   return (

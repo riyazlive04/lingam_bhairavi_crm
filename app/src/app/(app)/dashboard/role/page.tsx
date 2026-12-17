@@ -4,7 +4,7 @@ import {
 } from "lucide-react";
 import { getDb } from "@/db";
 import { requireUser } from "@/lib/auth";
-import { canRead, canReadTechBoq, type Module, hrefIfReadable } from "@/lib/rbac";
+import { canOpen, canRead, canReadArea, canReadTechBoq, hrefIfReadable, type Module } from "@/lib/rbac";
 import { AGEING_LABELS } from "@/lib/billing";
 import { describeDue } from "@/lib/agents/rules";
 import { fmtDate, money0, moneyShort, pct, todayIST } from "@/lib/format";
@@ -30,7 +30,7 @@ const s = (count: number, one: string, many = `${one}s`) => `${count} ${count ==
  * switches with the pills. Every block checks the person's access.
  */
 export default async function RoleDashboardPage({ searchParams }: { searchParams: Promise<SP> }) {
-  const user = await requireUser("dashboard");
+  const user = await requireUser("dashboard", "roleDashboards");
   const sp = await searchParams;
   const view = pickView(user, sp.view);
   if (!view) redirect("/");
@@ -63,9 +63,9 @@ export default async function RoleDashboardPage({ searchParams }: { searchParams
   const body = view === "accounts"
     ? <AccountsView user={user} data={await accountsDashboard(db, range, today, { expenses: canRead(user, "expenses"), orders: canRead(user, "orders") })} today={today} label={label} />
     : view === "sales"
-      ? <SalesView user={user} data={await salesDashboard(db, user, range, today, { leads: canRead(user, "leads"), quotes: canRead(user, "quotations") })} today={today} />
+      ? <SalesView user={user} data={await salesDashboard(db, user, range, today, { leads: canRead(user, "leads"), quotes: canReadArea(user, "quotations", "quotations") })} today={today} />
       : <EngineerView user={user} data={await engineerDashboard(db, user.role === "engineer" ? user.id : null, range, today,
-          { surveys: canRead(user, "surveys"), boq: canReadTechBoq(user), projects: canRead(user, "projects") })} today={today} />;
+          { surveys: canReadArea(user, "surveys", "visits") || canReadArea(user, "surveys", "surveys"), boq: canReadTechBoq(user), projects: canRead(user, "projects") })} today={today} />;
 
   const subtitle: Record<DashboardView, string> = {
     accounts: "Money in and out, what to collect and pay, and what is waiting on Accounts.",
@@ -88,7 +88,7 @@ export default async function RoleDashboardPage({ searchParams }: { searchParams
             <Input type="date" name="from" defaultValue={from} max={today} aria-label="From" title="From" data-help="role-dash-from" />
             <Input type="date" name="to" defaultValue={to} max={today} aria-label="To" title="To" data-help="role-dash-to" />
           </ListFilters>
-          {isAdmin && <p className="text-caption text-ink-soft">The Owner&apos;s report has the whole business on one page: <CardLink href="/reports/owner">Open the Owner&apos;s report</CardLink></p>}
+          {isAdmin && canReadArea(user, "reports", "owner") && <p className="text-caption text-ink-soft">The Owner&apos;s report has the whole business on one page: <CardLink href="/reports/owner">Open the Owner&apos;s report</CardLink></p>}
         </>
       }
     >
@@ -97,7 +97,9 @@ export default async function RoleDashboardPage({ searchParams }: { searchParams
   );
 }
 
-const linkIf = (user: SessionUser, m: Module, href: string) => (canRead(user, m) ? href : undefined);
+/** v8: a card links only when this person may open the page (module and area); m stays as a readable hint */
+const linkIf = (user: SessionUser, m: Module, href: string) => (canRead(user, m) && canOpen(user, href) ? href : undefined);
+const go = (user: SessionUser, href: string) => (canOpen(user, href) ? href : undefined);
 
 // ------------------------------------------------------------------ Accounts
 
@@ -117,7 +119,7 @@ function AccountsView({ user, data: r, today, label }: { user: SessionUser; data
       </SectionCard>
 
       <SectionCard title="To collect and to pay" icon={Wallet} description={`Live figures as of ${fmtDate(today)}, not limited to the period`} dataHelp="role-dash-acc-position"
-        actions={<span className="flex gap-3 print:hidden" data-help="role-dash-acc-excel"><a href="/billing/export/receivables" className="rounded-md text-xs font-semibold text-brand-700 hover:underline dark:text-brand-300">Receivables Excel</a><a href="/billing/export/payables" className="rounded-md text-xs font-semibold text-brand-700 hover:underline dark:text-brand-300">Payables Excel</a></span>}>
+        actions={<span className="flex gap-3 print:hidden" data-help="role-dash-acc-excel">{canOpen(user, "/billing/export/receivables") && <a href="/billing/export/receivables" className="rounded-md text-xs font-semibold text-brand-700 hover:underline dark:text-brand-300">Receivables Excel</a>}{canOpen(user, "/billing/export/payables") && <a href="/billing/export/payables" className="rounded-md text-xs font-semibold text-brand-700 hover:underline dark:text-brand-300">Payables Excel</a>}</span>}>
         <MetricStrip>
           <Metric label="Receivables" value={moneyShort(r.receivable.netDue)} hint={`Overdue ${moneyShort(r.receivable.overdue)} · due in 7 days ${moneyShort(r.receivable.dueNext7)}`}
             tone={r.receivable.overdue ? "bad" : "good"} href={hrefIfReadable(user, "/billing/receivables")} />
@@ -139,20 +141,20 @@ function AccountsView({ user, data: r, today, label }: { user: SessionUser; data
         </div>
         <div className="mt-4 grid gap-4 lg:grid-cols-2">
           <MiniList title="Customers to collect from" empty="No customer owes money right now."
-            rows={r.toCollect.map((c) => ({ key: c.id, href: `/billing/receivables/${c.id}`, main: c.name, sub: c.overdue ? `Overdue ${money0(c.overdue)}, up to ${s(c.maxDaysOverdue, "day")}` : "Not overdue", value: c.netDue }))} />
+            rows={r.toCollect.map((c) => ({ key: c.id, href: go(user, `/billing/receivables/${c.id}`), main: c.name, sub: c.overdue ? `Overdue ${money0(c.overdue)}, up to ${s(c.maxDaysOverdue, "day")}` : "Not overdue", value: c.netDue }))} />
           <MiniList title="Vendors to pay" empty="Nothing to pay right now."
-            rows={r.toPay.map((v) => ({ key: v.id, href: `/billing/payables?q=${encodeURIComponent(v.name)}`, main: v.name, sub: v.overdue ? `Overdue ${money0(v.overdue)}` : v.dueNext7 ? `Due in 7 days ${money0(v.dueNext7)}` : "Not due yet", value: v.netDue }))} />
+            rows={r.toPay.map((v) => ({ key: v.id, href: go(user, `/billing/payables?q=${encodeURIComponent(v.name)}`), main: v.name, sub: v.overdue ? `Overdue ${money0(v.overdue)}` : v.dueNext7 ? `Due in 7 days ${money0(v.dueNext7)}` : "Not due yet", value: v.netDue }))} />
         </div>
       </SectionCard>
 
       <SectionCard title="Waiting on Accounts" icon={Receipt} dataHelp="role-dash-acc-waiting">
         <div className="grid gap-4 lg:grid-cols-2">
           <MiniList title="Invoices due this week" empty="No invoice falls due in the next 7 days."
-            rows={r.dueThisWeek.list.map((i) => ({ key: i.id, href: `/billing/invoices/${i.id}`, main: `${i.number} · ${i.customer}`, sub: describeDue(i.dueDate, today), value: Number(i.balance) }))} />
+            rows={r.dueThisWeek.list.map((i) => ({ key: i.id, href: go(user, `/billing/invoices/${i.id}`), main: `${i.number} · ${i.customer}`, sub: describeDue(i.dueDate, today), value: Number(i.balance) }))} />
           {showOrders && <MiniList title="Delivered, not invoiced" empty="Every delivered order has been invoiced."
-            rows={r.notInvoiced.map((o) => ({ key: o.id, href: `/orders/${o.id}`, main: `${o.poNumber ? `PO ${o.poNumber}` : o.number} · ${o.customer}`, sub: o.lastDelivery ? `Last delivery ${fmtDate(o.lastDelivery)}` : "Delivered", value: o.uninvoicedValue }))} />}
+            rows={r.notInvoiced.map((o) => ({ key: o.id, href: go(user, `/orders/${o.id}`), main: `${o.poNumber ? `PO ${o.poNumber}` : o.number} · ${o.customer}`, sub: o.lastDelivery ? `Last delivery ${fmtDate(o.lastDelivery)}` : "Delivered", value: o.uninvoicedValue }))} />}
           <MiniList title="Invoice cancellation requests" empty="No cancellation is waiting for the owner."
-            rows={r.cancelRequests.map((a) => ({ key: a.id, href: a.link ?? "/alerts", main: a.title, sub: `Asked ${fmtDate(a.createdAt)}` }))} />
+            rows={r.cancelRequests.map((a) => ({ key: a.id, href: go(user, a.link ?? "/alerts"), main: a.title, sub: `Asked ${fmtDate(a.createdAt)}` }))} />
         </div>
       </SectionCard>
     </>
@@ -162,7 +164,7 @@ function AccountsView({ user, data: r, today, label }: { user: SessionUser; data
 // ------------------------------------------------------------------ Sales
 
 function SalesView({ user, data: r, today }: { user: SessionUser; data: Awaited<ReturnType<typeof salesDashboard>>; today: string }) {
-  const showLeads = canRead(user, "leads"), showQuotes = canRead(user, "quotations");
+  const showLeads = canRead(user, "leads"), showQuotes = canReadArea(user, "quotations", "quotations");
   const dueToday = r.leads.dueToday + r.quotes.fuToday, overdue = r.leads.overdue + r.quotes.fuOverdue;
   return (
     <>
@@ -176,7 +178,7 @@ function SalesView({ user, data: r, today }: { user: SessionUser; data: Awaited<
         </MetricStrip>
         <div className="mt-4">
           <MiniList title="Calls to make" empty="No follow-up is due. Nice work."
-            rows={r.followUps.map((f) => ({ key: f.key, href: f.href, main: f.main, sub: `${f.kind === "lead" ? "Lead" : "Quotation"} · ${describeDue(f.date, today)}`, value: f.value }))} />
+            rows={r.followUps.map((f) => ({ key: f.key, href: go(user, f.href), main: f.main, sub: `${f.kind === "lead" ? "Lead" : "Quotation"} · ${describeDue(f.date, today)}`, value: f.value }))} />
         </div>
       </SectionCard>
 
@@ -191,9 +193,9 @@ function SalesView({ user, data: r, today }: { user: SessionUser; data: Awaited<
           </MetricStrip>
           <div className="mt-4 grid gap-4 lg:grid-cols-2">
             <MiniList title="Quotes won" empty="No quotes won in the period yet."
-              rows={r.wonList.map((w) => ({ key: w.id, href: `/quotations/${w.id}`, main: `${w.number} · ${w.customer}`, sub: w.project, value: w.value }))} />
+              rows={r.wonList.map((w) => ({ key: w.id, href: go(user, `/quotations/${w.id}`), main: `${w.number} · ${w.customer}`, sub: w.project, value: w.value }))} />
             <MiniList title="Waiting for the owner's approval" empty="No quote is waiting for approval."
-              rows={r.approvals.map((a) => ({ key: a.id, href: `/quotations/${a.id}`, main: `${a.number} · ${a.customer}`, sub: a.project, value: a.value }))} />
+              rows={r.approvals.map((a) => ({ key: a.id, href: go(user, `/quotations/${a.id}`), main: `${a.number} · ${a.customer}`, sub: a.project, value: a.value }))} />
           </div>
         </SectionCard>
       )}
@@ -213,10 +215,11 @@ function SalesView({ user, data: r, today }: { user: SessionUser; data: Awaited<
 // ------------------------------------------------------------------ Site engineer (no prices)
 
 function EngineerView({ user, data: r, today }: { user: SessionUser; data: Awaited<ReturnType<typeof engineerDashboard>>; today: string }) {
-  const showSurveys = canRead(user, "surveys"), showBoq = canReadTechBoq(user), showProjects = canRead(user, "projects");
+  const showVisits = canReadArea(user, "surveys", "visits"), showSurveys = canReadArea(user, "surveys", "surveys");
+  const showBoq = canReadTechBoq(user), showProjects = canRead(user, "projects");
   return (
     <>
-      {showSurveys && (
+      {showVisits && (
         <SectionCard title="Site visits" icon={MapPinned} dataHelp="role-dash-eng-visits">
           <MetricStrip>
             <Metric label="Today" value={r.visits.today} tone={r.visits.today ? "warn" : "good"} hint={r.visits.today ? "Planned for today" : "None planned"} href={hrefIfReadable(user, "/site-visits")} />
@@ -227,7 +230,7 @@ function EngineerView({ user, data: r, today }: { user: SessionUser; data: Await
           <div className="mt-4">
             <MiniList title="Visits to make (next 7 days and overdue)" empty="No visits scheduled in the next 7 days."
               rows={r.visits.list.map((v) => ({
-                key: v.id, href: "/site-visits", main: v.siteName,
+                key: v.id, href: go(user, "/site-visits"), main: v.siteName,
                 sub: [v.address, v.contact, v.phone].filter(Boolean).join(" · ") || undefined,
                 side: <span className={v.date < today ? "font-medium text-danger" : "text-ink-soft"}>{describeDue(v.date, today)}{v.slot !== "any" ? `, ${slotLabel(v.slot).toLowerCase()}` : ""}</span>,
               }))} />
@@ -245,9 +248,9 @@ function EngineerView({ user, data: r, today }: { user: SessionUser; data: Await
           </MetricStrip>
           <div className="mt-4 grid gap-4 lg:grid-cols-2">
             {showSurveys && <MiniList title="Surveys waiting on you" empty="No survey is waiting."
-              rows={r.surveys.list.map((sv) => ({ key: sv.id, href: `/site-surveys/${sv.id}`, main: `${sv.number} · ${sv.projectName}`, sub: sv.status === "approved" ? "Approved, create the BOQ" : "Draft, finish and send" }))} />}
+              rows={r.surveys.list.map((sv) => ({ key: sv.id, href: go(user, `/site-surveys/${sv.id}`), main: `${sv.number} · ${sv.projectName}`, sub: sv.status === "approved" ? "Approved, create the BOQ" : "Draft, finish and send" }))} />}
             {showBoq && <MiniList title="Technical BOQs" empty="No technical BOQ is waiting."
-              rows={r.boqs.list.map((b) => ({ key: b.id, href: `/tech-boq/${b.id}`, main: `${b.number} · ${b.customer ?? "-"}`, sub: b.project, side: <span className={b.status === "rejected" ? "font-medium text-danger" : "text-ink-soft"}>{b.status === "rejected" ? "Sent back, fix it" : "To confirm"}</span> }))} />}
+              rows={r.boqs.list.map((b) => ({ key: b.id, href: go(user, `/tech-boq/${b.id}`), main: `${b.number} · ${b.customer ?? "-"}`, sub: b.project, side: <span className={b.status === "rejected" ? "font-medium text-danger" : "text-ink-soft"}>{b.status === "rejected" ? "Sent back, fix it" : "To confirm"}</span> }))} />}
           </div>
         </SectionCard>
       )}
@@ -255,7 +258,7 @@ function EngineerView({ user, data: r, today }: { user: SessionUser; data: Await
       {showProjects && (
         <SectionCard title="Fitting pending" icon={FolderKanban} description="Projects with order lines not fully fitted" dataHelp="role-dash-eng-fitting">
           <MiniList title={user.role === "engineer" ? "Your projects" : "Projects"} empty="Every project line has been fitted."
-            rows={r.fitting.map((p) => ({ key: p.id, href: `/projects/${p.id}`, main: `${p.code} · ${p.name}`, sub: `${s(p.lines, "line")} still to fit`, side: <span className="tabular-nums text-ink-soft">{p.pct}% fitted</span> }))} />
+            rows={r.fitting.map((p) => ({ key: p.id, href: go(user, `/projects/${p.id}`), main: `${p.code} · ${p.name}`, sub: `${s(p.lines, "line")} still to fit`, side: <span className="tabular-nums text-ink-soft">{p.pct}% fitted</span> }))} />
         </SectionCard>
       )}
 

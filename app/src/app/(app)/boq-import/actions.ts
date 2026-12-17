@@ -35,7 +35,7 @@ const analyseSchema = z.object({
 
 export async function analyseBoq(_prev: AnalyseState, form: FormData): Promise<AnalyseState> {
   try {
-    await requireWrite("quotations");
+    await requireWrite("quotations", "boqImport");
     const h = analyseSchema.parse({ customerId: form.get("customerId"), projectName: form.get("projectName"), siteLocation: form.get("siteLocation") });
     const file = form.get("file");
     if (!(file instanceof File) || file.size === 0) throw new BoqFileError("Choose the BOQ file to upload.");
@@ -120,7 +120,7 @@ function zodMessage(e: z.ZodError): string {
 export async function createFromBoq(_prev: CreateState, form: FormData): Promise<CreateState> {
   let target: string;
   try {
-    const user = await requireWrite("quotations");
+    const user = await requireWrite("quotations", "boqImport");
     let raw: unknown;
     try {
       raw = JSON.parse(String(form.get("payload") ?? ""));

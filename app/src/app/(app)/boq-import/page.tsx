@@ -16,7 +16,7 @@ export const metadata = { title: "Import consultant BOQ" };
 type SP = { ok?: string; err?: string; customerId?: string };
 
 export default async function BoqImportPage({ searchParams }: { searchParams: Promise<SP> }) {
-  const user = await requireUser("quotations");
+  const user = await requireUser("quotations", "boqImport");
   const sp = await searchParams;
   const intro = "Upload the bill of quantities you received in Excel. We match each row to your items with the latest price and date, you check it, and a draft quotation is ready.";
   const back = { href: "/quotations", label: "Quotations" };

@@ -32,7 +32,7 @@ const isDate = (s?: string) => !!s && /^\d{4}-\d{2}-\d{2}$/.test(s);
 const posInt = (s?: string) => (s && /^\d+$/.test(s) && Number(s) > 0 ? Number(s) : null);
 
 export default async function QuotationsPage({ searchParams }: { searchParams: Promise<SP> }) {
-  const user = await requireUser("quotations");
+  const user = await requireUser("quotations", "quotations");
   const db = await getDb();
   const sp = await searchParams;
   const writable = canWrite(user, "quotations");

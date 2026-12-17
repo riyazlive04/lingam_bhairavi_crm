@@ -24,7 +24,7 @@ function groupResults(list: ChecklistResult[]) {
 }
 
 export default async function VisitReportPrintPage({ params }: { params: Promise<{ id: string; visitId: string }> }) {
-  await requireUser("amc");
+  await requireUser("amc", "contracts");
   const { id, visitId } = await params;
   const cid = Number(id), vid = Number(visitId);
   if (!Number.isInteger(cid) || cid <= 0 || !Number.isInteger(vid) || vid <= 0) notFound();

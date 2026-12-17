@@ -2,7 +2,7 @@ import { CalendarClock, Download, HandCoins, Plus, Truck } from "lucide-react";
 import { getActiveCompany } from "@/lib/active-company";
 import { getDb } from "@/db";
 import { requireUser } from "@/lib/auth";
-import { canWrite, hrefIfReadable } from "@/lib/rbac";
+import { canReadArea, canWriteArea, hrefIfReadable } from "@/lib/rbac";
 import { addDays, fmtDate, money, moneyShort, todayIST } from "@/lib/format";
 import { customerOutstanding, openPurchaseInvoices, paymentTotals, sumAgeing, vendorOutstanding } from "@/lib/billing";
 import { CardLink, Flash, LinkButton, PageHeader, buttonClass } from "@/components/ui";
@@ -29,7 +29,12 @@ export default async function BillingOverview({ searchParams }: { searchParams: 
   const rt = sumAgeing(recv), pt = sumAgeing(pay);
   const dueSoon = openPI.filter((p) => p.daysOverdue <= 0 && p.dueDate <= addDays(today, 7));
   const overduePI = openPI.filter((p) => p.daysOverdue > 0).length;
-  const write = canWrite(user, "billing");
+  // v8: each block shows only when its area is on for this person
+  const can = {
+    receivables: canReadArea(user, "billing", "receivables"), payables: canReadArea(user, "billing", "payables"),
+    invoices: canReadArea(user, "billing", "invoices"), payments: canReadArea(user, "billing", "payments"),
+    newInvoice: canWriteArea(user, "billing", "invoices"), advance: canWriteArea(user, "billing", "advances"),
+  };
 
   type Due = (typeof dueSoon)[number];
   const dueCols: Column<Due>[] = [
@@ -46,15 +51,15 @@ export default async function BillingOverview({ searchParams }: { searchParams: 
         title="Billing and outstanding"
         subtitle="Customer receivables, vendor payables and collections."
         actions={<>
-          <a href="/billing/export/receivables" className={buttonClass("secondary")} data-help="billing-export-receivables"><Download className="icon-sm" aria-hidden /> Download receivables Excel</a>
-          {write && <LinkButton href="/billing/advances" variant="secondary" data-help="billing-record-advance"><HandCoins className="icon-sm" aria-hidden /> Record advance</LinkButton>}
-          {write && <LinkButton href="/billing/invoices/new" data-help="billing-new-invoice"><Plus className="icon-sm" aria-hidden /> New invoice</LinkButton>}
+          {can.receivables && <a href="/billing/export/receivables" className={buttonClass("secondary")} data-help="billing-export-receivables"><Download className="icon-sm" aria-hidden /> Download receivables Excel</a>}
+          {can.advance && <LinkButton href="/billing/advances" variant="secondary" data-help="billing-record-advance"><HandCoins className="icon-sm" aria-hidden /> Record advance</LinkButton>}
+          {can.newInvoice && <LinkButton href="/billing/invoices/new" data-help="billing-new-invoice"><Plus className="icon-sm" aria-hidden /> New invoice</LinkButton>}
         </>}
       />
       <BillingTabs active="overview" />
       <Flash ok={sp.ok} err={sp.err} />
 
-      <div data-help="billing-receivables"><SectionCard title="Receivables from customers" icon={HandCoins} flush
+      {can.receivables && <div data-help="billing-receivables"><SectionCard title="Receivables from customers" icon={HandCoins} flush
         actions={recv.length > 0 && <CardLink href="/billing/receivables">{recv.length > 10 ? `View all ${recv.length} customers` : "View all"}</CardLink>}>
         <div className="border-b border-line p-4 sm:p-5">
           <MetricStrip>
@@ -67,9 +72,9 @@ export default async function BillingOverview({ searchParams }: { searchParams: 
         </div>
         <AgeingTable flush kind="customer" rows={recv} limit={10} hrefFor={(id) => `/billing/receivables/${id}`}
           emptyTitle="Nothing outstanding" emptyText="All customer invoices are paid." />
-      </SectionCard></div>
+      </SectionCard></div>}
 
-      <div data-help="billing-payables"><SectionCard title="Payables to vendors" icon={Truck} flush
+      {can.payables && <div data-help="billing-payables"><SectionCard title="Payables to vendors" icon={Truck} flush
         actions={<>
           <a href="/billing/export/payables" data-help="billing-export-payables" className="text-sm font-semibold text-brand-700 hover:underline dark:text-brand-300">Download Excel</a>
           {pay.length > 0 && <CardLink href="/billing/payables">View all</CardLink>}
@@ -85,12 +90,12 @@ export default async function BillingOverview({ searchParams }: { searchParams: 
         </div>
         <AgeingTable flush kind="vendor" rows={pay} limit={10} hrefFor={(id) => `/billing/payables?vendor=${id}`}
           emptyTitle="No vendor payables outstanding" emptyText="Posted purchase invoices with a balance show up here." />
-      </SectionCard></div>
+      </SectionCard></div>}
 
-      <div data-help="billing-due-soon"><SectionCard title="Vendor bills due in the next 7 days" icon={CalendarClock} count={dueSoon.length} flush={dueSoon.length > 0}
+      {can.payables && <div data-help="billing-due-soon"><SectionCard title="Vendor bills due in the next 7 days" icon={CalendarClock} count={dueSoon.length} flush={dueSoon.length > 0}
         empty={dueSoon.length === 0 && "Nothing due this week."}>
         <ResponsiveTable flush rows={dueSoon} columns={dueCols} rowKey={(p) => p.id} caption="Vendor bills due in the next 7 days" />
-      </SectionCard></div>
+      </SectionCard></div>}
 
       <p className="text-caption text-ink-faint">Ageing buckets are by days past the due date. Net receivable is invoices due less unadjusted credit notes and unused advances. Net payable is bills due less unadjusted debit notes. Payables include posted purchase invoices only, and the due date defaults to the invoice date plus the vendor&apos;s credit days. Amounts in ₹ (INR).</p>
     </div>

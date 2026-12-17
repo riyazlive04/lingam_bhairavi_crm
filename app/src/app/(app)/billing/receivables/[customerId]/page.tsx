@@ -7,7 +7,7 @@ import { Mail } from "lucide-react";
 import { getDb } from "@/db";
 import { customers } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
-import { canRead, canWrite } from "@/lib/rbac";
+import { canRead, canWriteArea } from "@/lib/rbac";
 import { fmtDate, money, todayIST } from "@/lib/format";
 import { amountInWords, customerAdvances, customerLedger, getCompany, openSalesInvoices, receiptNumber } from "@/lib/billing";
 import { getDocPrintBranding } from "@/lib/document-settings";
@@ -29,7 +29,7 @@ export default async function CustomerLedgerPage({ params, searchParams }: {
   params: Promise<{ customerId: string }>;
   searchParams: Promise<{ from?: string; to?: string; ok?: string; err?: string }>;
 }) {
-  const user = await requireUser("billing");
+  const user = await requireUser("billing", "receivables");
   const { customerId: cid } = await params;
   const sp = await searchParams;
   const customerId = Number(cid);
@@ -48,7 +48,7 @@ export default async function CustomerLedgerPage({ params, searchParams }: {
   ]);
   const returnsLink = canRead(user, "returns");
   const creditTotal = cns.reduce((s, c) => s + c.balance, 0) + advs.reduce((s, a) => s + a.balance, 0);
-  const write = canWrite(user, "billing");
+  const write = canWriteArea(user, "billing", "receivables");
   const overdue = open.filter((o) => o.daysOverdue > 0).reduce((s, o) => s + o.outstanding, 0);
   const base = `/billing/receivables/${c.id}`;
 

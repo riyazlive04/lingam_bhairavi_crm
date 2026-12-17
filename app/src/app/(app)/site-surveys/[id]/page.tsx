@@ -30,7 +30,7 @@ const m = (v: number | null | undefined, unit: string) => (v != null ? `${v.toLo
 const said = (systems: RecSystem[], k: NbcSystemKey) => (systems.find((x) => x.key === k)?.status === "not_required" ? "Not required" : "Required");
 
 export default async function SurveyPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ ok?: string; err?: string }> }) {
-  const user = await requireUser("surveys");
+  const user = await requireUser("surveys", "surveys");
   const { id } = await params;
   const sid = Number(id);
   if (!Number.isInteger(sid) || sid <= 0) notFound();

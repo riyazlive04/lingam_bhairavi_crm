@@ -3,7 +3,7 @@ import { asc, eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { boqTemplateLines, boqTemplates, customers, items, vendors } from "@/db/schema";
 import { getSession } from "@/lib/auth";
-import { canWrite } from "@/lib/rbac";
+import { canWriteArea } from "@/lib/rbac";
 import { todayIST } from "@/lib/format";
 import { MASTER_SPECS, isMasterKind, type MasterKind } from "@/lib/master-import";
 
@@ -17,7 +17,7 @@ export const dynamic = "force-dynamic";
 export async function GET(req: Request) {
   const user = await getSession();
   if (!user) return new Response("Not signed in", { status: 401 });
-  if (!canWrite(user, "settings")) return new Response("Forbidden", { status: 403 });
+  if (!canWriteArea(user, "settings", "imports")) return new Response("Forbidden", { status: 403 });
   const url = new URL(req.url);
   const kind = url.searchParams.get("kind");
   if (!isMasterKind(kind)) return new Response("Unknown import", { status: 400 });
