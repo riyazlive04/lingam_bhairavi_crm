@@ -1,11 +1,12 @@
 import Link from "@/components/link";
 import { notFound } from "next/navigation";
 import { asc, desc, eq, inArray, sql } from "drizzle-orm";
-import { Ban, FileText, GraduationCap, Lock, Receipt, RotateCcw, Truck, Undo2, Wallet } from "lucide-react";
+import { Ban, FileText, FileSpreadsheet, GraduationCap, Lock, Receipt, RotateCcw, Truck, Undo2, Wallet } from "lucide-react";
 import { getDb } from "@/db";
-import { customers, deliveries, deliveryLines, items, projects, quotations, salesInvoices, salesOrderLines, salesOrders } from "@/db/schema";
+import { customers, deliveries, deliveryLines, items, projects, proformaInvoices, quotations, salesInvoices, salesOrderLines, salesOrders } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
-import { canRead, canSeeSellingValues, canSeeVendorRates, canWrite, canWriteArea } from "@/lib/rbac";
+import { canRead, canReadArea, canSeeSellingValues, canSeeVendorRates, canWrite, canWriteArea } from "@/lib/rbac";
+import { PROFORMA_STATUS_LABEL, type ProformaStatus } from "@/lib/proforma";
 import { fmtDate, money as fmtMoney, money0, qty, todayIST } from "@/lib/format";
 import { LINE_STATUS_LABEL, MANUAL_LINE_STATUSES, OPEN_ORDER_STATUSES, netDeliveredQty, pendingQtyOf } from "@/lib/orders";
 import { noteBalance, reasonLabel, returnsForOrder } from "@/lib/returns";
@@ -129,15 +130,24 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
   const isOwner = user.role === "admin";
   const earlyRequest = billingRead && !readiness.ready ? await pendingEarlyInvoiceRequest(db, o.id) : null;
   const expenseWrite = canWrite(user, "expenses") && o.status !== "cancelled";
+  // v8 proforma invoices: Accounts raise them; sales and operations (who see order values) can view and print them
+  const proformaBilling = canReadArea(user, "billing", "proformas");
+  const proformaView = proformaBilling || canSeeSellingValues(user.role);
+  const proformaWrite = canWriteArea(user, "billing", "proformas") && o.status !== "cancelled" && o.status !== "closed";
+  const proformas = proformaView
+    ? await db.select({ id: proformaInvoices.id, number: proformaInvoices.number, date: proformaInvoices.proformaDate, billMode: proformaInvoices.billMode, billPct: proformaInvoices.billPct, total: proformaInvoices.total, status: proformaInvoices.status })
+      .from(proformaInvoices).where(eq(proformaInvoices.orderId, orderId)).orderBy(desc(proformaInvoices.proformaDate), desc(proformaInvoices.id))
+    : [];
 
   // ------------------------------------------------------------------ tabs (?tab=)
-  const tabIds = ["lines", "deliveries", ...(billingRead ? ["billing" as const] : []), ...(returnsRead ? ["returns" as const] : []),
+  const tabIds = ["lines", "deliveries", ...(billingRead ? ["billing" as const] : []), ...(proformaView ? ["proformas" as const] : []), ...(returnsRead ? ["returns" as const] : []),
     ...(showPurchasing ? ["purchasing" as const] : [])] as const;
   const tab = activeTab(sp.tab, tabIds);
   const tabItems: TabItem[] = [
     { id: "lines", label: <span data-help="order-tab-lines">Lines</span>, count: lines.length, alert: isOpen && overdue.length > 0 },
     { id: "deliveries", label: <span data-help="order-tab-deliveries">Deliveries</span>, count: dels.length },
     ...(billingRead ? [{ id: "billing", label: <span data-help="order-tab-invoices">Invoices &amp; advances</span>, count: invs.length + advances.length }] : []),
+    ...(proformaView ? [{ id: "proformas", label: <span data-help="order-tab-proformas">Proformas</span>, count: proformas.length }] : []),
     ...(returnsRead ? [{ id: "returns", label: <span data-help="order-tab-returns">Returns</span>, count: creditNotes.length }] : []),
     ...(showPurchasing ? [{ id: "purchasing", label: <span data-help="order-tab-purchasing">Vendor POs &amp; profit</span> }] : []),
   ];
@@ -216,6 +226,16 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
     { key: "open", header: "Not yet applied", align: "right", nowrap: true, cell: (a) => a.balance > 0.005 ? money0(a.balance) : "-" },
   ];
 
+  type Pi = (typeof proformas)[number];
+  const piCols: Column<Pi>[] = [
+    { key: "no", header: "Proforma", card: "title", nowrap: true,
+      cell: (r) => <Link href={proformaBilling ? `/billing/proformas/${r.id}` : `/orders/${o.id}/proformas/${r.id}`} className="rt-stretch font-medium text-brand-700 hover:underline dark:text-brand-300">{r.number}</Link> },
+    { key: "date", header: "Date", card: "subtitle", nowrap: true, cell: (r) => fmtDate(r.date) },
+    { key: "for", header: "Bill for", cell: (r) => (r.billMode === "percent" ? `${r.billPct}% advance` : "Full value") },
+    { key: "total", header: "Total", align: "right", card: "amount", nowrap: true, cell: (r) => money0(r.total) },
+    { key: "status", header: "Status", card: "badge", cell: (r) => <StatusPill status={r.status} label={PROFORMA_STATUS_LABEL[r.status as ProformaStatus] ?? r.status} /> },
+  ];
+
   // ------------------------------------------------------------------ actions
   const invoiceBtn = (variant: "primary" | "secondary") => (
     <LinkButton href={`/billing/invoices/new?orderId=${o.id}`} variant={variant} data-help="order-create-invoice"
@@ -245,6 +265,11 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
           <Wallet className="icon-sm" aria-hidden /> Record advance
         </LinkButton>
       )}
+      {proformaWrite && (
+        <LinkButton href={`/billing/proformas/new?orderId=${o.id}`} variant="secondary" data-help="order-proforma">
+          <FileSpreadsheet className="icon-sm" aria-hidden /> Proforma invoice
+        </LinkButton>
+      )}
       {poWrite && isOpen && pendingLines.length > 0 && <CreateVendorPoButton salesOrderId={o.id} />}
       {returnsWrite && canReturn && (
         <LinkButton href={`/returns/new?orderId=${o.id}`} variant="secondary" data-help="order-record-return">
@@ -258,7 +283,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
       )}
     </>
   );
-  const hasSecondary = (canInvoice && !invoiceIsPrimary) || expenseWrite || (billingWrite && o.status !== "cancelled" && o.status !== "closed")
+  const hasSecondary = (canInvoice && !invoiceIsPrimary) || expenseWrite || (billingWrite && o.status !== "cancelled" && o.status !== "closed") || proformaWrite
     || (poWrite && isOpen && pendingLines.length > 0) || (returnsWrite && canReturn) || (trainingWrite && o.status !== "cancelled");
   const more = write && (
     <>
@@ -459,6 +484,13 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
             <ResponsiveTable flush rows={advances} columns={advCols} rowKey={(a) => a.id} caption="Advances" />
           </SectionCard></div>
         </>
+      )}
+
+      {tab === "proformas" && proformaView && (
+        <div data-help="order-proformas"><SectionCard title="Proforma invoices" count={proformas.length} icon={FileSpreadsheet} flush
+          empty={proformas.length === 0 && (proformaWrite ? "No proforma yet. Use “Proforma invoice” to ask for an advance against this PO." : "Proforma invoices raised by Accounts for this order appear here.")}>
+          <ResponsiveTable flush rows={proformas} columns={piCols} rowKey={(r) => r.id} caption="Proforma invoices" />
+        </SectionCard></div>
       )}
 
       {tab === "returns" && returnsRead && (

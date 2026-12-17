@@ -132,6 +132,8 @@ export const AREAS = {
   ],
   billing: [
     { key: "invoices", label: "Invoices", paths: ["/billing/invoices", "/billing/export/invoices"] },
+    // v8: proforma invoices raised after order acceptance (not tax invoices)
+    { key: "proformas", label: "Proforma invoices", paths: ["/billing/proformas"] },
     { key: "receivables", label: "Receivables", paths: ["/billing/receivables", "/billing/export/receivables"] },
     { key: "payables", label: "Payables", paths: ["/billing/payables", "/billing/export/payables"] },
     { key: "payments", label: "Payments and receipts", paths: ["/billing/payments", "/billing/receipts"] },

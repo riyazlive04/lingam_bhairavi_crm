@@ -19,7 +19,7 @@ import { BillingTabs } from "../_components/billing-tabs";
 
 export const metadata = { title: "Advances" };
 
-type SP = { orderId?: string; customerId?: string; from?: string; receipt?: string; open?: string; ok?: string; err?: string };
+type SP = { orderId?: string; customerId?: string; from?: string; receipt?: string; open?: string; amount?: string; notes?: string; ok?: string; err?: string };
 
 export default async function AdvancesPage({ searchParams }: { searchParams: Promise<SP> }) {
   const user = await requireUser("billing", "advances");
@@ -51,6 +51,9 @@ export default async function AdvancesPage({ searchParams }: { searchParams: Pro
   const unused = round2(rows.reduce((s, r) => s + r.balance, 0));
   const ordersLink = canRead(user, "orders");
   const half = order ? round2(Number(order.o.total) * 0.5) : undefined;
+  // prefill from a proforma invoice ("Record advance received"): amount and a note naming the proforma
+  const askedAmount = Number(sp.amount) > 0 ? round2(Number(sp.amount)) : undefined;
+  const prefillNotes = typeof sp.notes === "string" ? sp.notes.slice(0, 1000) : undefined;
   const listHref = (open: boolean) => {
     const p = new URLSearchParams();
     if (customerFilter) p.set("customerId", String(customerFilter));
@@ -142,13 +145,13 @@ export default async function AdvancesPage({ searchParams }: { searchParams: Pro
                       </Field>
                     </>
                   )}
-                  <Field label="Amount (₹)" required hint={half ? `50% of the order value is ${money(half)}` : undefined}>
-                    <Input name="amount" data-help="adv-amount" type="number" inputMode="decimal" step="0.01" min="0.01" defaultValue={half} className="text-right" required />
+                  <Field label="Amount (₹)" required hint={askedAmount ? "The amount on the proforma invoice. Change it if they paid a different amount." : half ? `50% of the order value is ${money(half)}` : undefined}>
+                    <Input name="amount" data-help="adv-amount" type="number" inputMode="decimal" step="0.01" min="0.01" defaultValue={askedAmount ?? half} className="text-right" required />
                   </Field>
                   <Field label="Date" required><Input name="date" type="date" defaultValue={today} max={today} required /></Field>
                   <Field label="Mode" required><Select name="mode" data-help="adv-mode" defaultValue="bank">{PAYMENT_MODES.map((m) => <option key={m} value={m}>{m.toUpperCase()}</option>)}</Select></Field>
                   <Field label="Reference"><Input name="reference" data-help="adv-reference" maxLength={80} placeholder="UTR or cheque no." /></Field>
-                  <Field label="Notes" className="sm:col-span-2 lg:col-span-4"><Input name="notes" maxLength={1000} placeholder="For example: 50% advance as per quotation terms" /></Field>
+                  <Field label="Notes" className="sm:col-span-2 lg:col-span-4"><Input name="notes" maxLength={1000} defaultValue={prefillNotes} placeholder="For example: 50% advance as per quotation terms" /></Field>
                 </div>
                 <div className="flex justify-end">
                   <SubmitButton data-help="adv-save" variant="success" pendingText="Saving…" className="max-sm:w-full">Record advance</SubmitButton>

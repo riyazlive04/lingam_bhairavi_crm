@@ -1,0 +1,110 @@
+import { asc, eq } from "drizzle-orm";
+import { getDb } from "@/db";
+import { customers, items, salesOrderLines, salesOrders } from "@/db/schema";
+import { requireUser } from "@/lib/auth";
+import { canWriteArea } from "@/lib/rbac";
+import { addDays, fmtDate, money, qty, round2, todayIST } from "@/lib/format";
+import { EmptyState, Field, Flash, Input, LinkButton, Select, Textarea } from "@/components/ui";
+import { Callout, FormFooter, FormPage, FormSection, KeyValueGrid, LineItemsTable } from "@/components/patterns";
+import { SubmitButton } from "@/components/submit-button";
+import { createProforma } from "../actions";
+
+export const metadata = { title: "New proforma invoice" };
+
+/** Raise a proforma invoice from an order: the order lines are ticked and priced as ordered; bill the full value or a percentage. */
+export default async function NewProformaPage({ searchParams }: { searchParams: Promise<{ orderId?: string; err?: string }> }) {
+  const user = await requireUser("billing", "proformas");
+  const sp = await searchParams;
+  if (!canWriteArea(user, "billing", "proformas")) {
+    return <EmptyState title="You can view proforma invoices but not raise them" action={<LinkButton href="/billing/proformas">Back to proformas</LinkButton>} />;
+  }
+  const orderId = Number(sp.orderId) || 0;
+  const db = await getDb();
+  const [order] = orderId
+    ? await db.select({ o: salesOrders, customerName: customers.name }).from(salesOrders)
+      .innerJoin(customers, eq(customers.id, salesOrders.customerId)).where(eq(salesOrders.id, orderId))
+    : [];
+  if (!order) {
+    return (
+      <FormPage title="New proforma invoice" back={{ href: "/billing/proformas", label: "Proformas" }} notices={<Flash err={sp.err} />}>
+        <EmptyState title="Open the order first" action={<LinkButton href="/orders">Go to orders</LinkButton>}>
+          A proforma invoice is raised from an accepted order. Open the order and click Proforma invoice.
+        </EmptyState>
+      </FormPage>
+    );
+  }
+  const o = order.o;
+  const lines = (await db.select({ l: salesOrderLines, gstRate: items.gstRate, hsn: items.hsn }).from(salesOrderLines)
+    .leftJoin(items, eq(items.id, salesOrderLines.itemId))
+    .where(eq(salesOrderLines.orderId, o.id)).orderBy(asc(salesOrderLines.sortOrder), asc(salesOrderLines.id)))
+    .filter((r) => r.l.deliveryStatus !== "cancelled");
+  const today = todayIST();
+  const orderValue = round2(lines.reduce((s, r) => s + Number(r.l.qty) * Number(r.l.rate), 0));
+
+  return (
+    <FormPage title="New proforma invoice" width="wide" eyebrow={`Order ${o.number}`}
+      subtitle="A proforma invoice asks the customer to pay, usually an advance with the PO, before the goods go out. It is not a tax invoice and does not count in receivables or GST."
+      back={{ href: `/orders/${o.id}`, label: o.number }} notices={<Flash err={sp.err} />}>
+      {o.status === "cancelled" ? (
+        <Callout tone="warning">This order is cancelled, so a proforma invoice cannot be raised.</Callout>
+      ) : (
+        <form action={createProforma} className="space-y-4">
+          <input type="hidden" name="orderId" value={o.id} />
+          <FormSection title="Order" columns={1}>
+            <KeyValueGrid columns={3} items={[
+              ["Customer", order.customerName],
+              ["Customer PO", o.customerPoNumber ? `${o.customerPoNumber}${o.customerPoDate ? ` dated ${fmtDate(o.customerPoDate)}` : ""}` : "Not given"],
+              ["Order value before GST", money(orderValue)],
+            ]} />
+          </FormSection>
+
+          <FormSection title="Proforma details">
+            <Field label="Proforma date" required><Input type="date" name="proformaDate" defaultValue={today} required data-help="pi-date" /></Field>
+            <Field label="Valid until" hint="Optional"><Input type="date" name="validUntil" defaultValue={addDays(today, 15)} min={today} /></Field>
+            <Field label="Bill for" required hint="Percentage prints as one advance line against the PO, with GST on that amount.">
+              <Select name="billMode" defaultValue="percent" data-help="pi-bill-mode">
+                <option value="percent">A percentage of the order (advance)</option>
+                <option value="full">The full value of the lines below</option>
+              </Select>
+            </Field>
+            <Field label="Percentage (%)" hint="Used only when billing a percentage">
+              <Input type="number" name="billPct" defaultValue={30} min="0.01" max="100" step="0.01" inputMode="decimal" className="text-right" data-help="pi-bill-pct" />
+            </Field>
+          </FormSection>
+
+          <FormSection title="Lines from the order" columns={1} description="Untick a line to leave it out. Quantity, rate and GST rate can be changed for this proforma only.">
+            <div data-help="pi-lines">
+              <LineItemsTable minWidth={760} caption="Proforma lines">
+                <thead>
+                  <tr><th className="w-10">Use</th><th>Description</th><th className="w-24">HSN</th><th className="w-28 text-right">Quantity</th><th className="w-32 text-right">Rate (₹)</th><th className="w-24 text-right">GST %</th></tr>
+                </thead>
+                <tbody>
+                  {lines.map(({ l, gstRate, hsn }) => (
+                    <tr key={l.id}>
+                      <td><input type="checkbox" name={`take_${l.id}`} defaultChecked aria-label={`Use ${l.description}`} className="h-4 w-4" /></td>
+                      <td className="whitespace-normal">{l.description}<div className="text-caption text-ink-soft">Ordered {qty(l.qty)} {l.uom}</div></td>
+                      <td className="text-ink-soft">{hsn || "-"}</td>
+                      <td><Input type="number" name={`qty_${l.id}`} defaultValue={Number(l.qty)} min="0" max={Number(l.qty)} step="any" className="text-right" aria-label="Quantity" /></td>
+                      <td><Input type="number" name={`rate_${l.id}`} defaultValue={Number(l.rate)} min="0" step="0.01" className="text-right" aria-label="Rate" /></td>
+                      <td><Input type="number" name={`gst_${l.id}`} defaultValue={gstRate == null ? 18 : Number(gstRate)} min="0" max="28" step="0.01" className="text-right" aria-label="GST rate" /></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </LineItemsTable>
+            </div>
+            {lines.length === 0 && <Callout tone="warning">This order has no lines to bill.</Callout>}
+          </FormSection>
+
+          <FormSection title="Notes and terms">
+            <Field label="Notes" hint="Printed as remarks"><Textarea name="notes" maxLength={2000} placeholder="For example: Kindly release the advance to start procurement." /></Field>
+            <Field label="Terms" hint="Printed under the declaration"><Textarea name="terms" maxLength={2000} placeholder="For example: 30% advance with PO, balance before dispatch." /></Field>
+          </FormSection>
+
+          <FormFooter cancelHref={`/orders/${o.id}`} note="Totals with GST are worked out when you save.">
+            <SubmitButton pendingText="Saving…" data-help="pi-save">Raise proforma invoice</SubmitButton>
+          </FormFooter>
+        </form>
+      )}
+    </FormPage>
+  );
+}

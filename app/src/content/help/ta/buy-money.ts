@@ -3,6 +3,22 @@ import type { HelpTranslations } from "../i18n";
 /** Tamil help text for screens/buy-money.ts (same routes and topic ids). Maintainer: Sirah Digital. */
 export const taBuyMoney: HelpTranslations = {
   "screens": {
+    "/billing/proformas": {
+      "title": "Proforma invoices",
+      "intro": "Order ஏற்றுக்கொண்ட பின் போடப்படும் Proforma invoice-கள், பெரும்பாலும் Advance வாங்க. இவை Tax invoice அல்ல; Receivables, GST reports, Profit-ல் சேராது, Tally-க்கும் போகாது."
+    },
+    "/billing/proformas/new": {
+      "title": "New proforma invoice",
+      "intro": "ஒரு Order-ன் Lines-இலிருந்து Proforma invoice. முழு மதிப்புக்கோ அல்லது ஒரு சதவீதத்தை Advance ஆகவோ Bill செய்யலாம்."
+    },
+    "/billing/proformas/[id]": {
+      "title": "Proforma invoice",
+      "intro": "ஒரு Proforma invoice: அதன் Lines, GST உடன் தொகை, அதன் நிலை. Print செய்யலாம், Customer பணம் கொடுத்தால் Advance பதிவு செய்யலாம், பின்னர் Tax invoice-ஐ இணைக்கலாம், அல்லது Cancel செய்யலாம்."
+    },
+    "/billing/proformas/[id]/print": {
+      "title": "Print proforma invoice",
+      "intro": "Tax invoice போன்ற அதே வடிவில் Proforma invoice என்ற தலைப்புடன், Bank details, UPI ID இருந்தால் UPI QR உடன்."
+    },
     "/billing/invoices/[id]/edit": {
       "title": "Edit invoice",
       "intro": "Issue ஆன Invoice-ன் Lines, Rates, தேதிகள் அல்லது Notes-ஐ மாற்றுங்கள். மாற்றத்தை Owner Approve செய்வார்."
@@ -149,6 +165,73 @@ export const taBuyMoney: HelpTranslations = {
     }
   },
   "topics": {
+    "proforma-raise": {
+      "title": "Advance-க்காக Proforma invoice போட",
+      "summary": "ஏற்றுக்கொண்ட Order-இலிருந்து 30% (அல்லது முழு மதிப்பு) Proforma ஆக Bill செய்யுங்கள், Customer Advance கொடுக்க.",
+      "steps": [
+        "Orders and delivery-ல் Order-ஐ திறந்து Proforma invoice click செய்யுங்கள்.",
+        "Advance-க்கு சதவீதத்தையோ, Lines-ன் முழு மதிப்பையோ தேர்ந்தெடுங்கள்.",
+        "சதவீதத்தை type செய்யுங்கள், உதாரணமாக 30.",
+        "வேண்டாத Line-ஐ untick செய்து, Quantity, Rate, GST rate-ஐ சரிபாருங்கள்.",
+        "Raise proforma invoice click செய்து, அதன் Page-இலிருந்து Print செய்யுங்கள்."
+      ],
+      "tips": [
+        "சதவீதம் ஒரே Line ஆக Print ஆகும், உதாரணமாக Advance 30% against PO 4500012345, அந்த தொகைக்கு GST உடன்.",
+        "Sales, Operations Order-ன் Proformas tab-இலிருந்து Proforma-வை திறந்து Print செய்யலாம்."
+      ]
+    },
+    "proforma-find": {
+      "title": "ஒரு Proforma invoice-ஐ தேட",
+      "summary": "Proforma எண், Customer, Order அல்லது PO மூலம் தேடுங்கள், Status வாரியாக Filter செய்யுங்கள்.",
+      "steps": [
+        "பணமோ Invoice-ஓ இன்னும் வராத Proforma-களைப் பார்க்க Issued தேர்ந்தெடுங்கள்.",
+        "Proforma எண், Customer, Order அல்லது PO எண்ணை type செய்யுங்கள்.",
+        "திறக்க ஒரு Proforma-வை click செய்யுங்கள்."
+      ]
+    },
+    "proforma-form": {
+      "title": "Proforma invoice-ஐ நிரப்ப",
+      "summary": "எதற்கு Bill செய்வது என்று தேர்ந்தெடுத்து, Lines-ஐ சரிபார்த்து Save செய்யுங்கள்.",
+      "steps": [
+        "Proforma date-ஐ சரிபாருங்கள்; Valid until விருப்பமானது.",
+        "சதவீதம் (Advance) அல்லது முழு மதிப்பைத் தேர்ந்தெடுங்கள்.",
+        "வேண்டாத Lines-ஐ untick செய்து Rate-களை சரிபாருங்கள்.",
+        "Raise proforma invoice click செய்யுங்கள்."
+      ]
+    },
+    "proforma-advance": {
+      "title": "Proforma-க்கு வந்த Advance-ஐ பதிவு செய்ய",
+      "summary": "Customer பணம் கொடுத்ததும், தொகையும் Proforma எண்ணும் ஏற்கனவே நிரப்பிய நிலையில் Advance-ஐ பதிவு செய்யுங்கள்.",
+      "steps": [
+        "Proforma-வை Print செய்து Customer-க்கு அனுப்புங்கள்.",
+        "பணம் வந்ததும் Record advance received click செய்யுங்கள்.",
+        "தொகையை சரிபார்த்து, UTR அல்லது Cheque எண்ணைச் சேர்த்து Record advance click செய்யுங்கள்.",
+        "Tax invoice போட்டதும், Invoice page-ல் Advance-ஐ Apply செய்யுங்கள்."
+      ],
+      "tips": [
+        "Tax invoice போட்ட பின், Tax invoice raised-ல் அதைத் தேர்ந்தெடுத்து Mark converted click செய்யுங்கள்."
+      ]
+    },
+    "proforma-cancel": {
+      "title": "Proforma invoice-ஐ Cancel செய்ய",
+      "summary": "இனி தேவையில்லாத Proforma-வை காரணத்துடன் Cancel செய்யுங்கள்.",
+      "steps": [
+        "ஏன் Cancel என்று type செய்யுங்கள், உதாரணமாக Customer PO-வை மாற்றினார்.",
+        "Cancel proforma click செய்து, பின் Yes, cancel it click செய்யுங்கள்."
+      ],
+      "tips": [
+        "எண் List-ல் Cancelled ஆக இருக்கும், காரணம் Audit log-ல் சேமிக்கப்படும்."
+      ]
+    },
+    "proforma-print": {
+      "title": "Proforma invoice Print செய்ய",
+      "summary": "Proforma-வை சரிபார்த்து Print செய்யுங்கள் அல்லது PDF-ஆக Save செய்யுங்கள்.",
+      "steps": [
+        "வாங்குபவர், PO எண், தேதியை சரிபாருங்கள்.",
+        "Lines அல்லது Advance line-ஐயும் GST-ஐயும் சரிபாருங்கள்.",
+        "மேலே வலதுபுறம் Print or save PDF click செய்யுங்கள்."
+      ]
+    },
     "invoices-early-request": {
       "title": "முழு Delivery-க்கு முன் Invoice போட Owner-இடம் கேட்பது",
       "summary": "Order-ன் ஒரு பகுதி இன்னும் Delivery ஆகவில்லை என்றால், இப்போது Bill போடலாமா என்று Owner முடிவு செய்வார்.",

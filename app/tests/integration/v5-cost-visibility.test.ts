@@ -72,11 +72,16 @@ describe("migration 0008_v5_pricing_controls", () => {
     expect(m.sql).toContain(relaxed);
     expect(m.sql.replace(relaxed, "")).not.toMatch(/\bDROP\b|\bRENAME\b|ALTER COLUMN/i);
   });
-  it("0022_v8_cash_bill_training_report only adds and is the last migration", () => {
+  it("0022_v8_cash_bill_training_report only adds", () => {
     const m = MIGRATIONS.find((x) => x.name === "0022_v8_cash_bill_training_report.sql")!;
     expect(m).toBeTruthy();
     expect(m.sql).not.toMatch(/\bDROP\b|\bRENAME\b|ALTER COLUMN/i);
-    expect(MIGRATIONS[MIGRATIONS.length - 1].name).toBe("0022_v8_cash_bill_training_report.sql");
+  });
+  it("0023_v8_proforma_invoice only adds and is the last migration", () => {
+    const m = MIGRATIONS.find((x) => x.name === "0023_v8_proforma_invoice.sql")!;
+    expect(m).toBeTruthy();
+    expect(m.sql).not.toMatch(/\bDROP\b|\bRENAME\b|ALTER COLUMN/i);
+    expect(MIGRATIONS[MIGRATIONS.length - 1].name).toBe("0023_v8_proforma_invoice.sql");
   });
 });
 
