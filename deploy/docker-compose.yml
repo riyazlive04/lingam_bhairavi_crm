@@ -35,10 +35,32 @@ services:
       APP_DOMAIN: ${APP_DOMAIN}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./caddy.d:/etc/caddy/caddy.d:ro
       - caddy_data:/data
       - caddy_config:/config
     networks: [web]
     logging: { driver: json-file, options: { max-size: "20m", max-file: "5" } }
+
+  # Optional training copy (COMPOSE_PROFILES=caddy,train): same image, its own database (TRAIN_DATABASE_URL) and sign-in
+  # secret, a "Training copy" banner, no e-mail, no scheduled agents and no Tally. Caddy serves it from caddy.d/train.caddy.
+  app-train:
+    image: lbe-crm:latest
+    profiles: [train]
+    restart: unless-stopped
+    depends_on: [app]
+    env_file: .env
+    environment:
+      APP_ENV: production
+      TRAINING_MODE: "1"
+      DATABASE_URL: ${TRAIN_DATABASE_URL:-}
+      AUTH_SECRET: ${TRAIN_AUTH_SECRET:-}
+      CRON_SECRET: ${TRAIN_AUTH_SECRET:-}
+      APP_URL: ${TRAIN_URL:-}
+      SMTP_HOST: ""
+      SMTP_USER: ""
+      SMTP_PASS: ""
+    networks: [web, supabase]
+    logging: { driver: json-file, options: { max-size: "10m", max-file: "3" } }
 
   # Daily agents + Tally sync (was Vercel Cron) and the nightly database backup.
   ops:

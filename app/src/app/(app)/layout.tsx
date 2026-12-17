@@ -19,6 +19,11 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       roles ? or(inArray(alerts.assignedRole, roles), eq(alerts.assignedUserId, user.id), isNull(alerts.assignedRole)) : undefined));
   return (
     <AppShell user={{ id: user.id, name: user.name, role: user.role, access: user.access ?? null }} alertCount={Number(n)} demo={isDemoDatabase()}>
+      {process.env.TRAINING_MODE === "1" && (
+        <div role="note" className="mb-4 rounded-xl border border-amber-300 bg-amber-50 px-4 py-2.5 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-200">
+          <b>Training copy.</b> Practise freely: nothing here reaches the real books, Tally or customers. The live CRM is a separate site.
+        </div>
+      )}
       {/* Streams in after the page paints, so it can never hold up first render. */}
       <Suspense fallback={null}><StartupDigest user={user} /></Suspense>
       {children}

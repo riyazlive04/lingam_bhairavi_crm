@@ -22,3 +22,5 @@ Report_by_clients/
 # server settings (secrets)
 deploy/.env
 !deploy/.env.example
+
+deploy/caddy.d/*.caddy

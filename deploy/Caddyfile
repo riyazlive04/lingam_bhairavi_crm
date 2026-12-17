@@ -8,3 +8,6 @@
 		max_size 12MB
 	}
 }
+
+# Extra sites written on the server (for example the training copy, caddy.d/train.caddy). Nothing there is fine.
+import /etc/caddy/caddy.d/*.caddy

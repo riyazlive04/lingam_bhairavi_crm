@@ -90,6 +90,9 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
             </div>
           </div>
 
+          {process.env.TRAINING_MODE === "1" && (
+            <p className="mb-4 rounded-xl border border-amber-300 bg-amber-50 px-4 py-2.5 text-sm text-amber-900"><b>Training copy.</b> For practice only; nothing here reaches the real books.</p>
+          )}
           <h1 className="font-display text-2xl font-bold tracking-tight text-ink sm:text-3xl">Welcome back</h1>
           <p className="mt-1.5 text-sm text-ink-soft">Sign in with your work email to continue.</p>
 
