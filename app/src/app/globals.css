@@ -436,7 +436,9 @@ form:has([data-opt-remove-checked][data-pending]) tr:has(input[type="checkbox"]:
 }
 
 @media print {
-  @page { size: A4; margin: 12mm; }
+  /* No page margin, so the browser has nowhere to print its own header and footer (date, page title, URL).
+     The 12 mm margin is padding on #main instead, repeated on every printed page (box-decoration-break). */
+  @page { size: A4; margin: 0; }
   html, body { background: #fff !important; }
   .doc-sheet {
     --doc-ink: #000; --doc-soft: #333; --doc-line: #999;
@@ -449,13 +451,16 @@ form:has([data-opt-remove-checked][data-pending]) tr:has(input[type="checkbox"]:
   .doc-table th { background: #f2f2f2 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .doc-table tr, .doc-avoid-break { break-inside: avoid; }
   .doc-table thead { display: table-header-group; }
-  #main { padding: 0 !important; max-width: none !important; }
+  #main {
+    padding: 12mm !important; max-width: none !important;
+    -webkit-box-decoration-break: clone; box-decoration-break: clone;
+  }
+  #main > * { animation: none !important; }
 }
 
 /* ------------------------------------------------------------------ client-format prints (src/components/print-format)
  * Tally-style tax invoice, purchase order, delivery challan and quotation letterhead, built to the client's own forms.
- * One A4 page = 190 mm of content (10 mm margins); the screen shows the same sheet centred. Always black on white. */
-@page pf { size: A4; margin: 10mm; }
+ * One A4 page = 186 mm of content (12 mm page padding on #main, see the print rules above); the screen shows the same sheet centred. Always black on white. */
 .pf-scroll { overflow-x: auto; }
 .pf-sheet {
   --doc-ink: #000; --doc-soft: #333; --doc-line: #999; --pf-bar: #575757; --pf-red: #c3203a; --pf-maroon: #7a2b2b; --pf-tan: #d8b46a;
@@ -558,6 +563,8 @@ form:has([data-opt-remove-checked][data-pending]) tr:has(input[type="checkbox"]:
 .pf-q .qd td:last-child { font-weight: 700; }
 .pf-q .sect { color: var(--pf-maroon); font-weight: 700; font-size: 10pt; letter-spacing: 0.03em; margin: 5mm 0 0; padding-bottom: 1.2mm; border-bottom: 0.5pt solid #ccc; }
 .pf-q .boq.split { font-size: 8.5pt; }
+.pf-q .boq.split td.tab { font-size: 8pt; padding-left: 1mm; padding-right: 1mm; }
+.pf-q .boq.split th, .pf-q .boq.split td:first-child { padding-left: 1mm; padding-right: 1mm; }
 .pf-q .boq th { color: #555; font-weight: 600; padding: 2.2mm 1.5mm; vertical-align: bottom; }
 .pf-q .boq td { padding: 1.6mm 1.5mm; border-bottom: 0.5pt solid #ddd; vertical-align: middle; }
 .pf-q .boq tr.sec td { background: #f3f3f3; font-weight: 700; }

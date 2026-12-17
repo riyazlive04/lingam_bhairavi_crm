@@ -1,3 +1,5 @@
+import type { Metadata } from "next";
+import { printTitle } from "@/lib/print-title";
 import { notFound, redirect } from "next/navigation";
 import { parseCompany } from "@/lib/companies";
 import { asc, eq } from "drizzle-orm";
@@ -12,7 +14,11 @@ import { getFormatBranding } from "@/lib/document-settings";
 import { getPrintCompany, gstState, rupeesWordsAfter, stateLabel } from "@/lib/print-company";
 import { FormatHeader, FormatParty, PrintFormat, SignatureImages, dmy } from "@/components/print-format";
 
-export const metadata = { title: "Purchase order" };
+/** Tab and PDF name: the document number. */
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  const id = Number((await params).id) || 0;
+  return printTitle("Purchase order", async () => (await (await getDb()).select({ n: purchaseOrders.number }).from(purchaseOrders).where(eq(purchaseOrders.id, id)))[0]?.n);
+}
 
 const pctTxt = (r: number) => `${Number.isInteger(r) ? r : r.toFixed(2).replace(/0+$/, "")}%`;
 

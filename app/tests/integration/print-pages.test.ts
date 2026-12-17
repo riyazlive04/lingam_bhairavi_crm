@@ -3,7 +3,7 @@
  * (set PRINT_OUT=<folder> to also write each page's HTML for a Chrome headless print check):
  *   tax invoice, bill of supply as cash bill, proforma, purchase order, delivery challan, quotation, AMC contract,
  *   visit report, fire extinguishers monthly report, blank sheet, master list, hydrant sheet, receipt, statement,
- *   credit note, debit note, site survey.
+ *   credit note, debit note, site survey, technical BOQ (and Form 3, the customer's own application, without it).
  * Also the QR rule on bills: UPI "Scan to pay" when the company has a UPI ID, else the invoice verification QR, and
  * the public invoice verification page shows only number, date, masked customer, total and status.
  */
@@ -54,6 +54,8 @@ const PAGES: Record<string, () => Promise<{ default: unknown }>> = {
   "returns/[id]/print/page": () => import("@/app/(app)/returns/[id]/print/page"),
   "returns/vendor/[id]/print/page": () => import("@/app/(app)/returns/vendor/[id]/print/page"),
   "site-surveys/[id]/print/page": () => import("@/app/(app)/site-surveys/[id]/print/page"),
+  "site-surveys/[id]/form3/page": () => import("@/app/(app)/site-surveys/[id]/form3/page"),
+  "tech-boq/[id]/page": () => import("@/app/(app)/tech-boq/[id]/page"),
 };
 const page = async (p: string) => (await PAGES[p]()).default as Page;
 
@@ -156,6 +158,7 @@ describe("every print carries the logo and renders", () => {
     ["credit-note", "returns/[id]/print/page", () => ({ id: String(ids.creditNote) })],
     ["debit-note", "returns/vendor/[id]/print/page", () => ({ id: String(ids.debitNote) })],
     ["site-survey", "site-surveys/[id]/print/page", () => ({ id: String(ids.survey) })],
+    ["technical-boq", "tech-boq/[id]/page", () => ({ id: String(ids.quote) })],
   ];
   for (const [name, p, args] of cases) {
     it(name, async () => {
@@ -164,6 +167,19 @@ describe("every print carries the logo and renders", () => {
       expect(html, name).toMatch(LOGO);
     });
   }
+});
+
+describe("other prints", () => {
+  it("fire licence application (Form 3) renders; it is the customer's own application, so no company logo", async () => {
+    const html = await render("site-survey-form3", createElement(await page("site-surveys/[id]/form3/page"), params({ id: String(ids.survey) })));
+    expect(html).toContain("FORM OF APPLICATION FOR APPLYING FIRE LICENSE");
+  });
+  it("a draft quotation still prints the verification QR", async () => {
+    const [d] = await t.db.select({ id: quotations.id }).from(quotations).where(eq(quotations.status, "draft")).limit(1);
+    const html = await render("quotation-draft", createElement(await page("quotations/[id]/print/page"), params({ id: String(d.id) })));
+    expect(html).toContain("Verify this quotation");
+    expect(html).toContain("https://crm.example.in/verify/");
+  });
 });
 
 describe("QR on bills", () => {

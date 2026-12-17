@@ -14,6 +14,10 @@ import { groupBySection, numberToIndianWords, splitSection } from "@/lib/quotati
 import { groupOptions, lumpSumView, type LumpSumSettings } from "@/lib/quote-options";
 import { uomLabel } from "@/lib/units";
 
+/** split BOQ cells: the column heads carry the ₹, so the figures fit their columns */
+const nf2 = new Intl.NumberFormat("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const n2 = (v: number) => nf2.format(Math.round(v * 100) / 100);
+
 export type TableLine = {
   id: number; section: string | null; boqRef: string | null; description: string; qty: number; uom: string;
   supplyRate: number; erectionRate: number; remarks: string | null;
@@ -119,9 +123,9 @@ function PrintTable<T extends TableLine>({ groups, totals, discountPct, gstPct, 
     <>
       <table className={split ? "boq split" : "boq"}>
         <colgroup>
-          <col style={{ width: "9mm" }} /><col /><col style={{ width: split ? "14mm" : "20mm" }} /><col style={{ width: split ? "10mm" : "13mm" }} /><col style={{ width: split ? "10mm" : "14mm" }} />
+          <col style={{ width: split ? "15mm" : "12mm" }} /><col /><col style={{ width: split ? "12mm" : "20mm" }} /><col style={{ width: split ? "9mm" : "13mm" }} /><col style={{ width: split ? "9mm" : "14mm" }} />
           {split
-            ? <><col style={{ width: "20mm" }} /><col style={{ width: "22mm" }} /><col style={{ width: "20mm" }} /><col style={{ width: "22mm" }} /></>
+            ? <><col style={{ width: "20mm" }} /><col style={{ width: "23mm" }} /><col style={{ width: "17mm" }} /><col style={{ width: "20mm" }} /></>
             : <><col style={{ width: "27mm" }} /><col style={{ width: "29mm" }} /></>}
         </colgroup>
         <thead>
@@ -161,10 +165,10 @@ function PrintTable<T extends TableLine>({ groups, totals, discountPct, gstPct, 
                   return split ? (
                     <tr key={x.id} className={cls}>
                       {head}
-                      <td className="r tab nw">{showSupply ? money(x.supplyRate) : "-"}</td>
-                      <td className="r tab nw">{showSupply ? money(x.qty * x.supplyRate) : "-"}</td>
-                      <td className="r tab nw">{x.erectionRate ? money(x.erectionRate) : "-"}</td>
-                      <td className="r tab nw">{x.erectionRate ? money(x.qty * x.erectionRate) : "-"}</td>
+                      <td className="r tab nw">{showSupply ? n2(x.supplyRate) : "-"}</td>
+                      <td className="r tab nw">{showSupply ? n2(x.qty * x.supplyRate) : "-"}</td>
+                      <td className="r tab nw">{x.erectionRate ? n2(x.erectionRate) : "-"}</td>
+                      <td className="r tab nw">{x.erectionRate ? n2(x.qty * x.erectionRate) : "-"}</td>
                     </tr>
                   ) : (
                     <tr key={x.id} className={cls}>
@@ -183,8 +187,8 @@ function PrintTable<T extends TableLine>({ groups, totals, discountPct, gstPct, 
                 {!lumpSec && g.section && groups.length > 1 && (split ? (
                   <tr className="sect-tot">
                     <td colSpan={6} className="r">Total: {title}</td>
-                    <td className="r tab nw">{money(s.supply)}</td><td />
-                    <td className="r tab nw">{money(s.erection)}</td>
+                    <td className="r tab nw">{n2(s.supply)}</td><td />
+                    <td className="r tab nw">{n2(s.erection)}</td>
                   </tr>
                 ) : (
                   <tr className="sect-tot">

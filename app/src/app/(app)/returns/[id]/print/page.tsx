@@ -1,3 +1,5 @@
+import type { Metadata } from "next";
+import { printTitle } from "@/lib/print-title";
 import type { ReactNode } from "react";
 import { parseCompany } from "@/lib/companies";
 import { notFound, redirect } from "next/navigation";
@@ -17,7 +19,11 @@ import { DocNotes, DocSignature, DocTable, DocTotals, DocumentSheet, GstSummaryT
  * DocumentSheet (letterhead, number, party, facts, watermark, toolbar) > DocTable lines >
  * GstSummaryTable + DocTotals > DocNotes > DocSignature.
  */
-export const metadata = { title: "Credit note" };
+/** Tab and PDF name: the document number. */
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  const id = Number((await params).id) || 0;
+  return printTitle("Credit note", async () => (await (await getDb()).select({ n: salesReturns.number }).from(salesReturns).where(eq(salesReturns.id, id)))[0]?.n);
+}
 
 export default async function CreditNotePrintPage({ params }: { params: Promise<{ id: string }> }) {
   const user = await requireUser("returns");

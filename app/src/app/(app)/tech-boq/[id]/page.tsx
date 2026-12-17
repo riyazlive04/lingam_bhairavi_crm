@@ -1,8 +1,10 @@
+import type { Metadata } from "next";
+import { printTitle } from "@/lib/print-title";
 import type { ReactNode } from "react";
 import { notFound, redirect } from "next/navigation";
 import { asc, count, eq, sql } from "drizzle-orm";
 import { getDb } from "@/db";
-import { boqTemplateLines, boqTemplates, items, users } from "@/db/schema";
+import { boqTemplateLines, boqTemplates, items, users, quotations } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
 import { canApproveTechBoq, canRead, canReadTechBoq, canWrite } from "@/lib/rbac";
 import { SYSTEMS, type SystemKey } from "@/lib/constants";
@@ -16,8 +18,13 @@ import { OfferTechBoqPanel, type TechBoqLine } from "../../quotations/_component
 import { loadOfferDocument } from "../../quotations/_lib/offer-document";
 import { TechBoqEditor } from "../../quotations/_components/tech-boq-editor";
 import { QuoteFilesPanel } from "../../quotations/_components/quote-files-panel";
+import { getDocPrintBranding } from "@/lib/document-settings";
 
-export const metadata = { title: "Technical BOQ" };
+/** Tab and PDF name: the document number. */
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  const id = Number((await params).id) || 0;
+  return printTitle("Technical BOQ", async () => (await (await getDb()).select({ n: quotations.number }).from(quotations).where(eq(quotations.id, id)))[0]?.n);
+}
 
 /**
  * Technical bill of quantities (Reference Pack page 3): quantities and specifications to confirm, no prices.
@@ -39,6 +46,7 @@ export default async function TechBoqPage({ params, searchParams }: { params: Pr
     id: l.id, boqRef: l.boqRef, description: l.description, qty: l.qty, uom: l.uom, remarks: l.remarks, specToConfirm: l.specToConfirm,
   }));
   const printLines = doc.lines.map((l) => ({ ...l, supplyRate: 0, erectionRate: 0 }));
+  const branding = await getDocPrintBranding(db, doc.companyKey); // the company logo on every print
   const [decider] = q.techBoqApprovedBy != null
     ? await db.select({ name: users.name }).from(users).where(eq(users.id, q.techBoqApprovedBy))
     : [];
@@ -61,7 +69,7 @@ export default async function TechBoqPage({ params, searchParams }: { params: Pr
 
   return (
     <DocumentSheet
-      company={{ name: doc.brand, tagline: company.name !== doc.brand ? company.name : company.tagline, address: company.address, gstin: company.gstin, phone: company.phone, email: company.email }}
+      company={{ name: doc.brand, tagline: company.name !== doc.brand ? company.name : company.tagline, address: company.address, gstin: company.gstin, phone: company.phone, email: company.email, logo: branding.logo }}
       title="Technical bill of quantities"
       numberLabel="Reference"
       number={q.number}

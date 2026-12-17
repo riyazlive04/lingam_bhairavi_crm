@@ -45,9 +45,9 @@ const CSS = `
 .fe-table tbody td.fe-left { text-align: left; }
 .fe-table tbody td.fe-remark { text-align: left; font-size: 8.5pt; }
 @media print {
-  @page { size: A4 portrait; margin: 12mm; }
+  @page { size: A4 portrait; margin: 0; }
   html, body { background: #fff !important; }
-  #main { padding: 0 !important; max-width: none !important; }
+  #main { padding: 12mm !important; max-width: none !important; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
   .fe-doc { max-width: none; color: #000; }
   .fe-page { border: 0; border-radius: 0; box-shadow: none; padding: 0 0.5mm; margin: 0; overflow: visible; background: #fff; }
   .fe-page + .fe-page { break-before: page; }
@@ -94,9 +94,9 @@ export const SHEET_CSS = `
 .lbe-company img { height: 11mm; width: auto; max-width: 45mm; object-fit: contain; }
 .lbe-company strong { font-size: 11pt; }
 @media print {
-  @page { size: A4 portrait; margin: 12mm; }
+  @page { size: A4 portrait; margin: 0; }
   html, body { background: #fff !important; }
-  #main { padding: 0 !important; max-width: none !important; }
+  #main { padding: 12mm !important; max-width: none !important; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
   .lbe-doc { max-width: none; color: #000; }
   .lbe-page { border: 0; border-radius: 0; box-shadow: none; padding: 0 0.5mm; margin: 0; overflow: visible; background: #fff; }
   .lbe-page + .lbe-page { break-before: page; }

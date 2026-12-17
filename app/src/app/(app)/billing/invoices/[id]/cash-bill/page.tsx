@@ -1,3 +1,5 @@
+import type { Metadata } from "next";
+import { printTitle } from "@/lib/print-title";
 import { notFound, redirect } from "next/navigation";
 import { asc, eq } from "drizzle-orm";
 import { getDb } from "@/db";
@@ -11,7 +13,11 @@ import { invoiceVerifyLink } from "@/lib/invoice-verify";
 import { cashBillParty, cashBillWords, getCashBillSettings } from "@/lib/cash-bill";
 import { PayQr, PrintFormat, SignatureImages, dmy } from "@/components/print-format";
 
-export const metadata = { title: "Cash bill" };
+/** Tab and PDF name: the document number. */
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  const id = Number((await params).id) || 0;
+  return printTitle("Cash bill", async () => (await (await getDb()).select({ n: salesInvoices.number }).from(salesInvoices).where(eq(salesInvoices.id, id)))[0]?.n);
+}
 
 const nf = new Intl.NumberFormat("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const n2 = (v: number) => nf.format(v);

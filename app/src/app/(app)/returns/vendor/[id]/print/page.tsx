@@ -1,3 +1,5 @@
+import type { Metadata } from "next";
+import { printTitle } from "@/lib/print-title";
 import type { ReactNode } from "react";
 import { parseCompany } from "@/lib/companies";
 import { notFound, redirect } from "next/navigation";
@@ -12,7 +14,11 @@ import { getDocPrintBranding } from "@/lib/document-settings";
 import { gstSummary, isIntraState } from "@/lib/returns";
 import { DocNotes, DocSignature, DocTable, DocTotals, DocumentSheet, GstSummaryTable } from "@/components/patterns";
 
-export const metadata = { title: "Debit note" };
+/** Tab and PDF name: the document number. */
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  const id = Number((await params).id) || 0;
+  return printTitle("Debit note", async () => (await (await getDb()).select({ n: purchaseReturns.number }).from(purchaseReturns).where(eq(purchaseReturns.id, id)))[0]?.n);
+}
 
 export default async function DebitNotePrintPage({ params }: { params: Promise<{ id: string }> }) {
   const user = await requireUser("returns");

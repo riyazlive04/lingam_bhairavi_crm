@@ -1,3 +1,5 @@
+import type { Metadata } from "next";
+import { printTitle } from "@/lib/print-title";
 import type { ReactNode } from "react";
 import { parseCompany } from "@/lib/companies";
 import { notFound } from "next/navigation";
@@ -12,7 +14,11 @@ import { BILLING_FREQUENCIES, COVERAGE, billingSchedule, systemLabel } from "@/l
 import { DocNotes, DocSignature, DocTable, DocumentSheet } from "@/components/patterns";
 import { amcAccess } from "../../_lib/access";
 
-export const metadata = { title: "AMC contract" };
+/** Tab and PDF name: the document number. */
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  const id = Number((await params).id) || 0;
+  return printTitle("AMC contract", async () => (await (await getDb()).select({ n: amcContracts.number }).from(amcContracts).where(eq(amcContracts.id, id)))[0]?.n);
+}
 
 export default async function ContractPrintPage({ params }: { params: Promise<{ id: string }> }) {
   const user = await requireUser("amc", "contracts");

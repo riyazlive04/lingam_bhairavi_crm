@@ -1,3 +1,5 @@
+import type { Metadata } from "next";
+import { printTitle } from "@/lib/print-title";
 import { notFound } from "next/navigation";
 import { parseCompany } from "@/lib/companies";
 import { asc, eq } from "drizzle-orm";
@@ -9,7 +11,14 @@ import { amountInWords, getCompany, receiptNumber } from "@/lib/billing";
 import { getDocPrintBranding } from "@/lib/document-settings";
 import { DocNotes, DocSignature, DocTable, DocTotals, DocumentSheet } from "@/components/patterns";
 
-export const metadata = { title: "Payment receipt" };
+/** Tab and PDF name: the receipt number. */
+export async function generateMetadata({ params }: { params: Promise<{ paymentId: string }> }): Promise<Metadata> {
+  const id = Number((await params).paymentId) || 0;
+  return printTitle("Payment receipt", async () => {
+    const [p] = await (await getDb()).select({ id: payments.id, date: payments.date, company: payments.company }).from(payments).where(eq(payments.id, id));
+    return p ? receiptNumber(p) : null;
+  });
+}
 
 const MODE_LABEL: Record<string, string> = { bank: "Bank transfer", upi: "UPI", cheque: "Cheque", cash: "Cash" };
 

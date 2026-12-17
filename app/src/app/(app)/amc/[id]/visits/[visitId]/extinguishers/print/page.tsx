@@ -1,3 +1,7 @@
+import type { Metadata } from "next";
+import { printTitle } from "@/lib/print-title";
+import { eq } from "drizzle-orm";
+import { amcContracts } from "@/db/schema";
 import { notFound } from "next/navigation";
 import { getDb } from "@/db";
 import { requireUser } from "@/lib/auth";
@@ -6,7 +10,11 @@ import { Callout } from "@/components/patterns";
 import { ExtinguisherReport } from "../../../../../_components/extinguisher-report";
 import { loadExtinguisherReport } from "../../../../../_lib/extinguisher-report-data";
 
-export const metadata = { title: "Fire extinguishers monthly report" };
+/** Tab and PDF name: the document number. */
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  const id = Number((await params).id) || 0;
+  return printTitle("Fire extinguishers monthly report", async () => (await (await getDb()).select({ n: amcContracts.number }).from(amcContracts).where(eq(amcContracts.id, id)))[0]?.n);
+}
 
 export default async function ExtinguisherReportPrintPage({ params, searchParams }: {
   params: Promise<{ id: string; visitId: string }>; searchParams: Promise<{ blank?: string; letterhead?: string }>;

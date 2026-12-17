@@ -1,3 +1,5 @@
+import type { Metadata } from "next";
+import { printTitle } from "@/lib/print-title";
 import { notFound } from "next/navigation";
 import { eq } from "drizzle-orm";
 import { getDb } from "@/db";
@@ -7,7 +9,11 @@ import { loadSheetCompany } from "../../_lib/extinguisher-report-data";
 import { SheetToolbar } from "../../_components/extinguisher-report";
 import { HydrantSheet } from "../../_components/hydrant-sheet";
 
-export const metadata = { title: "Check sheet for hydrant" };
+/** Tab and PDF name: the document number. */
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  const id = Number((await params).id) || 0;
+  return printTitle("Check sheet for hydrant", async () => (await (await getDb()).select({ n: amcContracts.number }).from(amcContracts).where(eq(amcContracts.id, id)))[0]?.n);
+}
 
 /** Blank monthly hydrant check sheet (weekly ticks) for a contract, printed for the site to fill in. */
 export default async function HydrantSheetPage({ params }: { params: Promise<{ id: string }> }) {

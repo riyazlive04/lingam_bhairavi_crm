@@ -1,3 +1,5 @@
+import type { Metadata } from "next";
+import { printTitle } from "@/lib/print-title";
 import { notFound } from "next/navigation";
 import { parseCompany } from "@/lib/companies";
 import { and, asc, eq } from "drizzle-orm";
@@ -10,7 +12,11 @@ import { checklistStats, systemLabel, type ChecklistResult } from "@/lib/amc";
 import { Callout, DocNotes, DocSignature, DocTable, DocumentSheet } from "@/components/patterns";
 import { getDocPrintBranding } from "@/lib/document-settings";
 
-export const metadata = { title: "Visit report" };
+/** Tab and PDF name: the document number. */
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  const id = Number((await params).id) || 0;
+  return printTitle("Visit report", async () => (await (await getDb()).select({ n: amcContracts.number }).from(amcContracts).where(eq(amcContracts.id, id)))[0]?.n);
+}
 
 /** Group "Section: item" results by section for the printed table. */
 function groupResults(list: ChecklistResult[]) {

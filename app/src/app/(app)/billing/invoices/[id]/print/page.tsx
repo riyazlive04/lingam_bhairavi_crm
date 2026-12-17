@@ -1,3 +1,5 @@
+import type { Metadata } from "next";
+import { printTitle } from "@/lib/print-title";
 import type { ReactNode } from "react";
 import { notFound } from "next/navigation";
 import { parseCompany } from "@/lib/companies";
@@ -12,7 +14,11 @@ import { getPrintCompany, gstState, inrWords, panFromGstin, phones, upiPayUrl } 
 import { invoiceVerifyLink } from "@/lib/invoice-verify";
 import { PayQr, PrintFormat, SignatureImages, tallyDate } from "@/components/print-format";
 
-export const metadata = { title: "Tax invoice" };
+/** Tab and PDF name: the document number. */
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  const id = Number((await params).id) || 0;
+  return printTitle("Tax invoice", async () => (await (await getDb()).select({ n: salesInvoices.number }).from(salesInvoices).where(eq(salesInvoices.id, id)))[0]?.n);
+}
 
 const nf = new Intl.NumberFormat("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 /** Tally prints amounts without the rupee sign inside the table: 1,560.00 */

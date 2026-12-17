@@ -1,3 +1,5 @@
+import type { Metadata } from "next";
+import { printTitle } from "@/lib/print-title";
 import { notFound } from "next/navigation";
 import { and, asc, eq } from "drizzle-orm";
 import { getDb } from "@/db";
@@ -9,7 +11,11 @@ import { loadSheetCompany } from "../../../_lib/extinguisher-report-data";
 import { SheetToolbar } from "../../../_components/extinguisher-report";
 import { MasterList } from "../../../_components/master-list";
 
-export const metadata = { title: "Fire extinguisher master list" };
+/** Tab and PDF name: the document number. */
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  const id = Number((await params).id) || 0;
+  return printTitle("Fire extinguisher master list", async () => (await (await getDb()).select({ n: amcContracts.number }).from(amcContracts).where(eq(amcContracts.id, id)))[0]?.n);
+}
 
 export default async function MasterListPage({ params }: { params: Promise<{ id: string }> }) {
   await requireUser("amc");

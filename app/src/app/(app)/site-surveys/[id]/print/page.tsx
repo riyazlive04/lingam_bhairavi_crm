@@ -1,4 +1,6 @@
 /** One-page "Fire protection recommendation" for the client, after the owner's approval. Maintainer: Sirah Digital. */
+import type { Metadata } from "next";
+import { printTitle } from "@/lib/print-title";
 import { getActiveCompany } from "@/lib/active-company";
 import type { ReactNode } from "react";
 import { notFound, redirect } from "next/navigation";
@@ -14,7 +16,11 @@ import { checkText, figureText, groupLabel, parseRecommendation, parseSurveyStat
 import { DocNotes, DocSignature, DocTable, DocumentSheet } from "@/components/patterns";
 import { effectiveStatus } from "../../_components/rec-view";
 
-export const metadata = { title: "Fire protection recommendation" };
+/** Tab and PDF name: the document number. */
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  const id = Number((await params).id) || 0;
+  return printTitle("Fire protection recommendation", async () => (await (await getDb()).select({ n: siteSurveys.number }).from(siteSurveys).where(eq(siteSurveys.id, id)))[0]?.n);
+}
 
 export default async function SurveyPrintPage({ params }: { params: Promise<{ id: string }> }) {
   const user = await requireUser("surveys", "surveys");

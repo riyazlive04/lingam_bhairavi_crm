@@ -1,3 +1,7 @@
+import type { Metadata } from "next";
+import { printTitle } from "@/lib/print-title";
+import { eq } from "drizzle-orm";
+import { quotations } from "@/db/schema";
 import { notFound } from "next/navigation";
 import { ClipboardCheck, FileSpreadsheet, Globe, Mail, MapPin, Phone } from "lucide-react";
 import { getDb } from "@/db";
@@ -16,7 +20,11 @@ import { VerifyQr } from "../../_components/verify-qr";
 import { AnnexureAmcPrint, AnnexureHeading, AnnexureRefillPrint, CentralContactNote } from "../../_components/annexure-print";
 import { loadOfferDocument } from "../../_lib/offer-document";
 
-export const metadata = { title: "Print quotation" };
+/** Tab and PDF name: the document number. */
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  const id = Number((await params).id) || 0;
+  return printTitle("Quotation", async () => (await (await getDb()).select({ n: quotations.number }).from(quotations).where(eq(quotations.id, id)))[0]?.n);
+}
 
 /**
  * Customer copy in the client's quotation format: letterhead band, Bill to and Quote details boxes, the bill of
@@ -163,7 +171,7 @@ export default async function PrintQuotationPage({ params }: { params: Promise<{
         <CentralContactNote contact={doc.contact} />
 
         {/* verify-qr: the verification QR block lives here, above the signature */}
-        <VerifyQr quotation={q} />
+        <VerifyQr quotation={q} always />
 
         <DocSignature company={company.name} signatory={branding.signatory} left="Customer acceptance (name, signature and seal)" />
 

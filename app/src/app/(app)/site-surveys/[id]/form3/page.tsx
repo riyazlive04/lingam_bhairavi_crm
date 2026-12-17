@@ -3,6 +3,10 @@
  * Laid out like the TN Fire & Rescue Services form so it prints on A4 ready to sign.
  * Maintainer: Sirah Digital.
  */
+import type { Metadata } from "next";
+import { printTitle } from "@/lib/print-title";
+import { eq } from "drizzle-orm";
+import { siteSurveys } from "@/db/schema";
 import Link from "@/components/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, Pencil } from "lucide-react";
@@ -15,7 +19,11 @@ import { Callout, DocTable } from "@/components/patterns";
 import { PrintButton } from "@/components/patterns/print-button";
 import { loadForm3 } from "../../_lib/form3";
 
-export const metadata = { title: "Fire licence application (Form 3)" };
+/** Tab and PDF name: the document number. */
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  const id = Number((await params).id) || 0;
+  return printTitle("Fire licence application (Form 3)", async () => (await (await getDb()).select({ n: siteSurveys.number }).from(siteSurveys).where(eq(siteSurveys.id, id)))[0]?.n);
+}
 
 const INDENT = ["", "pl-4", "pl-8"] as const;
 
