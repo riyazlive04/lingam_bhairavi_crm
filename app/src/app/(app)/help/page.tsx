@@ -3,19 +3,22 @@
  * signed-in user's role selected, plus the full Markdown user guides below ("Read the full guide").
  * Guides are embedded at build time from docs/user-guides (see scripts/embed-guides.mjs).
  * Query: ?role=<role> picks the role (tabs and guide), ?topic=<id> opens that video, ?guide=<slug>.
+ * Help language (English / Tamil) comes from the lbe-help-lang cookie set by the switch in the header.
  * Open to every signed-in user (not mapped in ROUTE_MODULES, so the middleware only checks the login).
  */
 import { ArrowLeft, ArrowRight, BookOpen, CircleHelp, Download, ExternalLink, Keyboard, LifeBuoy, Printer, Video } from "lucide-react";
 import { requireUser } from "@/lib/auth";
 import { ROLES, type Role } from "@/lib/constants";
 import { renderMarkdown } from "@/lib/markdown";
-import { GUIDES } from "@/content/guides.generated";
+import { guidesFor, isTamilGuide } from "@/content/guides";
+import { getHelpLang } from "@/lib/help-lang";
 import { TRAINING_VIDEOS } from "@/content/help/videos.generated";
 import { EmptyState, PageHeader, buttonClass } from "@/components/ui";
 import { Callout, Prose, SectionCard, StatusPill, SummaryRows, Tabs, type TabItem } from "@/components/patterns";
 import { HelpHub } from "@/components/help/help-hub";
 import { ReplayWelcomeButton } from "@/components/onboarding/replay-welcome-button";
 import { SUPPORT_URL } from "@/components/help/constants";
+import { HelpLangToggle } from "@/components/help/lang";
 
 export const metadata = { title: "Help and guides" };
 
@@ -25,6 +28,8 @@ const isRole = (v: string | undefined): v is Role => !!v && v in ROLES;
 export default async function HelpPage({ searchParams }: { searchParams: Promise<{ guide?: string; role?: string; topic?: string }> }) {
   const user = await requireUser();
   const sp = await searchParams;
+  const lang = await getHelpLang();
+  const GUIDES = guidesFor(lang);
   const pickedRole = isRole(sp.role) ? sp.role : undefined;
   const mine = GUIDES.find((g) => g.role === user.role) ?? GUIDES[0];
   const current = GUIDES.find((g) => g.slug === sp.guide) ?? (pickedRole ? GUIDES.find((g) => g.role === pickedRole) : undefined) ?? mine;
@@ -50,6 +55,7 @@ export default async function HelpPage({ searchParams }: { searchParams: Promise
         subtitle="Watch a short step by step video for any task. Your role is picked for you. Press ? on any screen for help with that screen."
         actions={
           <>
+          <HelpLangToggle serverLang={lang} refresh />
           <ReplayWelcomeButton />
           <a href={SUPPORT_URL} target="_blank" rel="noopener" className={buttonClass("secondary")}>
             <LifeBuoy className="icon-sm text-brand-600" aria-hidden /> Contact Sirah Digital <ExternalLink className="icon-xs text-ink-soft" aria-hidden />
@@ -59,7 +65,7 @@ export default async function HelpPage({ searchParams }: { searchParams: Promise
         }
       />
 
-      <HelpHub userRole={user.role} initialRole={pickedRole} initialTopic={sp.topic} />
+      <HelpHub userRole={user.role} initialRole={pickedRole} initialTopic={sp.topic} serverLang={lang} />
 
       {TRAINING_VIDEOS.length > 0 && (
         <section id="videos" className="mt-10 scroll-mt-24 space-y-4" aria-labelledby="videos-title">
@@ -109,7 +115,7 @@ export default async function HelpPage({ searchParams }: { searchParams: Promise
                 </>
               }
             >
-              <Prose as="article" html={html} className="max-w-3xl" />
+              <Prose as="article" html={html} className="max-w-3xl" lang={isTamilGuide(current) ? "ta" : "en"} />
             </SectionCard>
           ) : (
             <EmptyState title="No guides yet" icon={BookOpen}>The user guides will appear here once they are published.</EmptyState>

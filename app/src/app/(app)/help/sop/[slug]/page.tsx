@@ -5,7 +5,8 @@ import { requireUser } from "@/lib/auth";
 import { getCompany } from "@/lib/billing";
 import { fmtDate, todayIST } from "@/lib/format";
 import { renderMarkdown } from "@/lib/markdown";
-import { GUIDES } from "@/content/guides.generated";
+import { guidesFor } from "@/content/guides";
+import { getHelpLang } from "@/lib/help-lang";
 import { DocumentSheet, Prose } from "@/components/patterns";
 
 export const metadata = { title: "SOP" };
@@ -13,7 +14,8 @@ export const metadata = { title: "SOP" };
 export default async function SopPage({ params }: { params: Promise<{ slug: string }> }) {
   await requireUser();
   const { slug } = await params;
-  const g = GUIDES.find((x) => x.slug === slug);
+  // Same language as the guide on /help (Tamil when picked and translated).
+  const g = guidesFor(await getHelpLang()).find((x) => x.slug === slug);
   if (!g) notFound();
   const company = await getCompany(await getDb());
   return (

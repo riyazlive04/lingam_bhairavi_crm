@@ -34,7 +34,8 @@ export function allTopics(screens: HelpScreen[]): TopicHit[] {
   return out;
 }
 
-const norm = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+// \p{M} keeps combining vowel signs, so Tamil words stay whole.
+const norm = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, " ").trim();
 
 /**
  * Search topics by title, summary, screen title and step text. Every word must match somewhere;
