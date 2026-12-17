@@ -98,7 +98,9 @@ BOQ Excel file-ஆக வந்ததா? **Import BOQ** திறங்கள�
 ஒவ்வொரு line-இன் cost எங்கிருந்து வந்தது என்று Owner மற்றும் Accounts பார்ப்பார்கள், உதாரணமாக "₹1,250 · 12 Nov 2026 · Vendor name". Cost உங்களுக்குத் தெரியாது. ஒரு விலை பழையதாகத் தெரிந்தால், அனுப்புவதற்கு முன் Purchase-இடம் மீண்டும் உறுதி செய்யச் சொல்லுங்கள்.
 
 ### Quote Approval
-சில Quote-கள் வெளியே போவதற்கு முன் Owner-இன் Approval தேவை (உதாரணமாக ஒரு line minimum Margin-ஐ விட அல்லது cost-ஐ விடக் குறைவாக இருக்கும்போது). அப்படிப்பட்ட Quote-இல் **Mark sent** மற்றும் **Email** lock ஆகியிருக்கும். **Request approval** கிளிக் செய்யுங்கள். Owner ஒரு குறிப்புடன் approve அல்லது reject செய்வார், approve ஆனதும் நீங்கள் அனுப்பலாம். Approve ஆன Quote-ஐ edit செய்து அதற்கு இன்னும் Approval தேவைப்பட்டால், அது மீண்டும் Approval-க்குப் போகும்.
+சில Quote-கள் வெளியே போவதற்கு முன் Owner-இன் Approval தேவை (உதாரணமாக ஒரு line minimum Margin-ஐ விட அல்லது cost-ஐ விடக் குறைவாக இருக்கும்போது). அப்படிப்பட்ட Quote-இல் **Mark sent** மற்றும் **Email** lock ஆகியிருக்கும். **Request approval** கிளிக் செய்யுங்கள். Owner approve செய்வார், அல்லது ஒரு குறிப்புடன் மாற்றங்கள் கேட்பார், approve ஆனதும் நீங்கள் அனுப்பலாம். Approve ஆன Quote-ஐ edit செய்து அதற்கு இன்னும் Approval தேவைப்பட்டால், அது மீண்டும் Approval-க்குப் போகும். Refill tracker-இல் இருந்து தொடங்கும் Refill quotation-களுக்கு எப்போதும் Owner-இன் Approval தேவை.
+
+Owner மாற்றங்கள் கேட்டால், Quote-இல் **Changes requested** மற்றும் அவரின் குறிப்பு மேலே தெரியும், அது உங்கள் **Home**-இல் முதலில் இருக்கும். **Edit quotation** கிளிக் செய்து, மாற்றங்களைச் செய்து (குறிப்பு editor-இன் மேலேயும் இருக்கும்) Save செய்யுங்கள். பிறகு **Approval** box-இல் என்ன மாற்றினீர்கள் என்று எழுதி **Send back for approval** கிளிக் செய்யுங்கள். உங்கள் பதிலையும் முன்பும் பின்பும் உள்ள Total மற்றும் Discount-ஐயும் Owner பார்ப்பார். Owner approve செய்யும் வரை அனுப்புவது lock ஆகியிருக்கும்.
 
 ### Customer Returns
 Customer material-ஐத் திருப்பி அனுப்பினால், Order-ஐத் திறந்து **Record return** கிளிக் செய்யுங்கள். Lines, Quantity மற்றும் reason-ஐத் தேர்ந்தெடுங்கள். Post செய்தவுடன் அது Credit note ஆகி, Customer-இன் **Net due** குறையும். எல்லா Returns-உம் **Returns** கீழ் list ஆகும்.

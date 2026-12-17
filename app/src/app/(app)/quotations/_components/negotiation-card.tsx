@@ -11,6 +11,8 @@ import { fmtDateTime, money, pct } from "@/lib/format";
 import { TIER_LABEL, tierCovers, type DiscountTier, type FloorCheck } from "@/lib/price-controls";
 import type { DiscountTiers } from "@/lib/pricing";
 import { approveDiscount, rejectDiscount, requestDiscount, setProjectFloorInputs, withdrawDiscount } from "../pricing-actions";
+import { checkDiscountApproval } from "../owner-review-actions";
+import { OwnerConfirmGuard } from "./owner-confirm-guard";
 
 export type NegotiationRow = {
   id: number; discountPct: number; proposedPrice: number | null; reason: string | null; customerRequest: string | null;
@@ -56,15 +58,15 @@ export function NegotiationCard(props: {
   return (
     <div data-help="quote-negotiation">
       <SectionCard id="negotiation" title="Discount and negotiation" icon={BadgePercent} count={rows.length || undefined}
-        description={`Up to ${tiers.sales}% sales${props.salesDiscountEnabled ? "" : " (switched off)"}, ${tiers.operations}% operations, ${tiers.owner}% owner. Above that is blocked.`}>
+        description={`Up to ${tiers.sales}% sales${props.salesDiscountEnabled ? "" : " (switched off)"}, ${tiers.operations}% operations, ${tiers.owner}% owner. More than that goes to the owner, who decides.`}>
         <div className="space-y-4">
           {props.floorOk ? (
             <Callout tone="success" title="Price is within the allowed minimum">
               {props.discountPct > 0 ? `Current discount ${pct(props.discountPct)}.` : "No discount on this quotation."}
             </Callout>
           ) : (
-            <Callout tone="danger" title="Below the minimum allowed price">
-              {props.floorReasons.join(". ")}. It cannot be sent, emailed or won until it is re-costed or the scope changes.
+            <Callout tone="warning" title="Below the minimum allowed price">
+              {props.floorReasons.join(". ")}. It needs the owner&apos;s approval before it is sent, emailed or won. The owner can approve it as it is or ask for a scope change.
             </Callout>
           )}
 
@@ -121,6 +123,7 @@ export function NegotiationCard(props: {
                         <form action={approveDiscount} className="space-y-2">
                           <input type="hidden" name="id" value={quotationId} />
                           <input type="hidden" name="negotiationId" value={r.id} />
+                          {props.isAdmin && <OwnerConfirmGuard check={checkDiscountApproval} />}
                           <Field label="Approval note" hint="Optional"><Textarea name="note" rows={2} maxLength={1000} className="min-h-16" /></Field>
                           <SubmitButton className="w-full" pendingText="Approving…" data-help="quote-discount-approve">Approve {pct(r.discountPct)}</SubmitButton>
                         </form>
@@ -148,9 +151,12 @@ export function NegotiationCard(props: {
           {props.canRequest && props.open && !pending && (
             <form action={requestDiscount} className="space-y-3 rounded-xl border border-line bg-muted/50 p-3" data-help="quote-discount-request">
               <input type="hidden" name="id" value={quotationId} />
-              <p className="text-sm font-medium text-ink">Request a discount</p>
+              {props.isAdmin && <OwnerConfirmGuard check={checkDiscountApproval} confirmLabel="Give it anyway" />}
+              <p className="text-sm font-medium text-ink">{props.isAdmin ? "Give a discount" : "Request a discount"}</p>
               <p className="text-caption text-ink-soft">
-                {ownLimit > 0 ? `You can give up to ${pct(ownLimit)} yourself; more goes to the approver.` : "Every discount you ask for goes to an approver."}
+                {props.isAdmin
+                  ? `As the owner you can give any discount. Above ${pct(tiers.owner)}, or under the minimum price, you confirm a warning first.`
+                  : ownLimit > 0 ? `You can give up to ${pct(ownLimit)} yourself; more goes to the approver (above ${pct(tiers.operations)} the owner decides).` : "Every discount you ask for goes to an approver."}
                 {props.locked && " This quotation is already issued: once approved, use Revise to send the new price."}
               </p>
               <div className="grid gap-3 sm:grid-cols-2">

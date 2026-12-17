@@ -18,7 +18,8 @@ import { requireWrite } from "@/lib/auth";
 import { audit } from "@/lib/audit";
 import { publicError } from "@/lib/errors";
 import { canSeeBuyingCost } from "@/lib/rbac";
-import { approvalAfterChange, approvalReasons, computeQuoteTotals, getPricingSettings, parseApprovalStatus, type ApprovalStatus } from "@/lib/pricing";
+import { approvalAfterChange, computeQuoteTotals, getPricingSettings, parseApprovalStatus, type ApprovalStatus } from "@/lib/pricing";
+import { quoteApprovalReasons } from "@/lib/price-controls";
 import { isEditableStatus } from "@/lib/quotations";
 import { computeEstimate, getEstimateSettings, parseCheckDetails, recheckEstimate } from "@/lib/estimate";
 import { currentCostInputs } from "@/lib/estimate-data";
@@ -109,7 +110,7 @@ export async function applyPriceCheck(form: FormData) {
       const newLines = [...byId.values()];
       const t = computeQuoteTotals(newLines, q.discountPct, q.gstPct);
       // rule 11: same as an edit. Approved goes back to pending if it still needs approval; no longer needed clears it.
-      const needs = approvalReasons(newLines, { mode: pricing.approvalMode, noApprovalBelow: pricing.noApprovalBelow, minMarginPct: pricing.minMarginPct, discountPct: q.discountPct, gstPct: q.gstPct }).length > 0;
+      const needs = quoteApprovalReasons(newLines, pricing, q).length > 0;
       const prev = parseApprovalStatus(q.approvalStatus);
       const next = updated ? approvalAfterChange(prev, needs) : prev;
       await tx.update(quotations).set({ costTotal: t.cost, ...approvalPatch(next, prev, user.id) }).where(eq(quotations.id, id));

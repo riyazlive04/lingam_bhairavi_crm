@@ -131,8 +131,8 @@ export function QuoteEditor({
   );
   const approvalNeeded = useMemo(
     () => approvalReasons(mainLines.map((l) => ({ qty: l.qty, supplyRate: l.supplyRate, erectionRate: l.erectionRate, costRate: l.costRate ?? 0 })),
-      { mode: approvalMode, noApprovalBelow, minMarginPct, discountPct: discount, gstPct: gst }),
-    [mainLines, approvalMode, noApprovalBelow, minMarginPct, discount, gst],
+      { mode: approvalMode, noApprovalBelow, minMarginPct, discountPct: discount, gstPct: gst, refill: header.system === "extinguisher_refill" }),
+    [mainLines, approvalMode, noApprovalBelow, minMarginPct, discount, gst, header.system],
   );
   const staleCount = useMemo(
     () => lines.filter((l) => l.qty > 0 && isLineCostStale(l.costSource, l.costDate, l.volatile, today)).length,
@@ -356,7 +356,7 @@ export function QuoteEditor({
 
       {warnings.length > 0 && (
         <Callout tone="warning" title={`${warnings.length} ${plural(warnings.length, "line is", "lines are")} priced below cost or under the ${minMarginPct}% minimum margin`}>
-          Check the highlighted rows before saving.{approvalNeeded.length > 0 && " An admin will need to approve this quotation before it can be sent."}
+          Check the highlighted rows before saving.{approvalNeeded.length > 0 && " The owner will need to approve this quotation before it can be sent."}
         </Callout>
       )}
       {approvalNeeded.length > 0 && warnings.length === 0 && (

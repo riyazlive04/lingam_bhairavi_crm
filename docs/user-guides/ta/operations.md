@@ -27,7 +27,7 @@ Quotation reference pack மூன்று discount band-களை set செ�
 | Operations | 4% |
 | Owner | 6% |
 
-Salesperson-ன் band-ஐ விட அதிகமான discount உங்களிடம் வரும். உங்கள் band-ஐ விட அதிகம் என்றால் Owner-இடம் போகும். Owner மாற்றுவதற்காக limit-கள் Settings-ல் வைக்கப்பட்டுள்ளன.
+Salesperson-ன் band-ஐ விட அதிகமான discount உங்களிடம் வரும். உங்கள் band-ஐ விட அதிகம் என்றால் Owner-இடம் போகும், விலையை minimum-க்கு கீழ் கொண்டு போகும் எந்த Discount-உம் அப்படியே. எதுவும் தடுக்கப்படாது: ஒரு எச்சரிக்கையை உறுதி செய்த பிறகு Owner எந்த Discount-ஐயும் approve செய்யலாம். Owner மாற்றுவதற்காக limit-கள் Settings-ல் வைக்கப்பட்டுள்ளன.
 
 ### Follow-ups
 எந்த Quotation-லும் Follow-up பதிவு செய்யலாம்: தேதி, Customer-ஐ எப்படி தொடர்பு கொண்டீர்கள், அவர் என்ன சொன்னார், அடுத்த தேதி.

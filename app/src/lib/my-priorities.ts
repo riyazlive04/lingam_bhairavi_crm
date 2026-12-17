@@ -1,6 +1,7 @@
 import "server-only";
-import { and, asc, eq, inArray, lte, notInArray, or, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, lte, not, notInArray, or, sql } from "drizzle-orm";
 import type { DB } from "@/db";
+import { CHANGES_REQUESTED_VALUES, parseApprovalStatus } from "@/lib/pricing";
 import { alerts, customers, expenses, leads, purchaseInvoices, quotations, salesInvoices, serviceCalls, siteSurveys, siteVisits, vendors } from "@/db/schema";
 import type { Role } from "@/lib/constants";
 import type { AccessOverrides } from "@/lib/rbac";
@@ -59,9 +60,14 @@ export async function myPriorities(db: DB, user: Who, today: string, limit = 15)
         .orderBy(asc(quotations.nextFollowUpDate)).limit(10)
       : none,
     canRead(user, "quotations")
-      ? db.select({ id: quotations.id, number: quotations.number, customer: customers.name, approval: quotations.approvalStatus, note: quotations.approvalNote })
+      ? db.select({ id: quotations.id, number: quotations.number, customer: customers.name, approval: quotations.approvalStatus, note: quotations.approvalNote, decidedAt: quotations.approvedAt })
         .from(quotations).innerJoin(customers, eq(customers.id, quotations.customerId))
-        .where(and(eq(quotations.preparedBy, user.id), eq(quotations.status, "draft"), inArray(quotations.approvalStatus, ["approved", "rejected"])))
+        .where(or(
+          and(eq(quotations.preparedBy, user.id), eq(quotations.status, "draft"), eq(quotations.approvalStatus, "approved")),
+          // owner meeting 17 Dec: the owner asked for changes; whoever asked for approval or prepared it updates it
+          and(or(eq(quotations.preparedBy, user.id), eq(quotations.approvalRequestedBy, user.id)), inArray(quotations.status, [...EDITABLE_QUOTE_STATUSES]),
+            inArray(quotations.approvalStatus, [...CHANGES_REQUESTED_VALUES])),
+        ))
         .limit(10)
       : none,
     isEngineer
@@ -106,6 +112,7 @@ export async function myPriorities(db: DB, user: Who, today: string, limit = 15)
     canRead(user, "agents")
       ? db.select().from(alerts)
         .where(and(eq(alerts.status, "open"), alertScope(user), notInArray(alerts.agent, hidden),
+          not(sql`${alerts.dedupeKey} like 'changes:quote:%'`), // shown as the quotation itself, at the top
           role === "admin" ? or(eq(alerts.assignedRole, "admin"), eq(alerts.assignedUserId, user.id)) : undefined))
         .orderBy(SEVERITY_ORDER, sql`${alerts.dueDate} asc nulls last`).limit(8)
       : none,
@@ -118,11 +125,16 @@ export async function myPriorities(db: DB, user: Who, today: string, limit = 15)
     })),
     ...leadRows.map((l) => ({ key: `lead:${l.id}`, kind: "Lead follow-up", title: `Call ${l.name}${l.company ? `, ${l.company}` : ""}`, sub: l.number, href: `/leads/${l.id}`, due: l.due, severity: "warning" })),
     ...quoteRows.map((q) => ({ key: `qfu:${q.id}`, kind: "Quote follow-up", title: `Follow up ${q.number} with ${q.customer}`, sub: money ? moneyShort(n(q.value)) : null, href: `/quotations/${q.id}`, due: q.due, severity: "warning" })),
-    ...decided.map((q) => ({
-      key: `qdec:${q.id}`, kind: "Quotation", due: null, href: `/quotations/${q.id}`, severity: q.approval === "rejected" ? "warning" : "info",
-      title: q.approval === "approved" ? `${q.number} for ${q.customer} is approved. Send it` : `${q.number} for ${q.customer} was sent back. Revise it`,
-      sub: q.note ? `Owner's note: ${q.note.slice(0, 120)}` : null,
-    })),
+    ...decided.map((q) => {
+      const changes = parseApprovalStatus(q.approval) === "changes_requested";
+      return {
+        key: `qdec:${q.id}`, kind: changes ? "Changes requested" : "Quotation", href: `/quotations/${q.id}`,
+        // top priority: dated the day the owner asked (overdue from the next day) and first inside its group
+        due: changes ? (q.decidedAt ? toISTDate(q.decidedAt) : today) : null, task: changes, severity: changes ? "critical" : "info",
+        title: changes ? `Update ${q.number} for ${q.customer} and send it back for approval` : `${q.number} for ${q.customer} is approved. Send it`,
+        sub: q.note ? `Owner's note: ${q.note.slice(0, 160)}` : null,
+      };
+    }),
     ...visits.map((v) => ({ key: `visit:${v.id}`, kind: "Site visit", title: v.siteName, sub: [v.address, v.slot !== "any" ? slotLabel(v.slot) : null].filter(Boolean).join(" · ") || null, href: "/site-visits", due: v.due, severity: "warning" })),
     ...calls.map((c) => ({ key: `call:${c.id}`, kind: "Service call", title: `${c.number} · ${c.customer}`, sub: c.description.slice(0, 120), href: `/service-calls/${c.id}`, due: toISTDate(c.dueBy), severity: c.priority === "critical" || c.priority === "high" ? "critical" : "warning" })),
     ...boqs.map((b) => ({ key: `boq:${b.id}`, kind: "Technical BOQ", title: `${b.number} · ${b.customer ?? "-"}`, sub: b.status === "rejected" ? "Sent back, fix it" : "Confirm the specifications", href: `/tech-boq/${b.id}`, due: null, severity: b.status === "rejected" ? "warning" : "info" })),

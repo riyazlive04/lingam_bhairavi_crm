@@ -193,7 +193,10 @@ function SalesView({ user, data: r, today }: { user: SessionUser; data: Awaited<
             <MiniList title="Quotes won" empty="No quotes won in the period yet."
               rows={r.wonList.map((w) => ({ key: w.id, href: `/quotations/${w.id}`, main: `${w.number} · ${w.customer}`, sub: w.project, value: w.value }))} />
             <MiniList title="Waiting for the owner's approval" empty="No quote is waiting for approval."
-              rows={r.approvals.map((a) => ({ key: a.id, href: `/quotations/${a.id}`, main: `${a.number} · ${a.customer}`, sub: a.project, value: a.value }))} />
+              rows={r.approvals.map((a) => ({
+                key: a.id, href: `/quotations/${a.id}`, main: `${a.number} · ${a.customer}`, value: a.value,
+                sub: a.estimate ? `${a.project ? `${a.project} · ` : ""}Cost ${money0(a.estimate.totalCost)}, margin ${pct(a.estimate.marginPct)}` : a.project,
+              }))} />
           </div>
         </SectionCard>
       )}

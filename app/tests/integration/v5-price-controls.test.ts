@@ -1,10 +1,11 @@
 /**
  * v5 price controls through the real server actions (Quotation Reference Pack acceptance points):
- * floors block sending, discount authority tiers, issued quotes are locked, no delete by sales,
+ * floors need the owner's approval, the owner may approve any discount (after confirming warnings), discount authority
+ * tiers, issued quotes are locked, no delete by sales,
  * PO number and credit limit on won, and the owner-only settings.
  */
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { eq } from "drizzle-orm";
+import { desc, eq } from "drizzle-orm";
 import { auditLog, customers, items, priceCategories, quotationLines, quotationNegotiations, quotations, settings, users } from "@/db/schema";
 import { parsePricingSettings } from "@/lib/pricing";
 import type { SessionUser } from "@/lib/session";
@@ -24,9 +25,9 @@ vi.mock("next/navigation", () => ({
   notFound: () => { throw new Error("NOT_FOUND"); },
 }));
 
-const { saveQuotation, markSent, markWon, deleteDraft, reviseQuotation, emailQuotation } = await import("@/app/(app)/quotations/actions");
+const { saveQuotation, markSent, markWon, deleteDraft, reviseQuotation, emailQuotation, approveQuotation } = await import("@/app/(app)/quotations/actions");
 const {
-  requestDiscount, approveDiscount, rejectDiscount, saveDiscountPolicy, savePriceCategory, setItemPriceCategory, setProjectFloorInputs,
+  requestDiscount, approveDiscount, rejectDiscount, withdrawDiscount, saveDiscountPolicy, savePriceCategory, setItemPriceCategory, setProjectFloorInputs,
 } = await import("@/app/(app)/quotations/pricing-actions");
 
 async function redirectOf(p: Promise<unknown>): Promise<string> {
@@ -57,9 +58,10 @@ async function newQuote(opts: { project: string; rates?: number[]; discountPct?:
 const quoteByProject = async (p: string) => (await t.db.select().from(quotations).where(eq(quotations.projectName, p)))[0];
 const quote = async (id: number) => (await t.db.select().from(quotations).where(eq(quotations.id, id)))[0];
 const negs = (id: number) => t.db.select().from(quotationNegotiations).where(eq(quotationNegotiations.quotationId, id));
-const request = (id: number, discountPct: number) => redirectOf(requestDiscount(fd({
-  id, discountPct, customerRequest: "Asked for a better price", reason: "Confirmed order this week", paymentTerms: "50% advance with PO",
+const request = (id: number, discountPct: number, extra: Record<string, string> = {}) => redirectOf(requestDiscount(fd({
+  id, discountPct, customerRequest: "Asked for a better price", reason: "Confirmed order this week", paymentTerms: "50% advance with PO", ...extra,
 })));
+const confirmed = { ownerOverride: "1" };
 
 let mainId = 0;
 
@@ -94,7 +96,7 @@ describe("floors", () => {
     expect((await quote(mainId)).fixedOverheadAmount).toBe(20000);
   });
 
-  it("a quote with a line below its floor cannot be sent, by any role", async () => {
+  it("a quote with a line below its floor needs the owner's approval before anyone can send it", async () => {
     const rates = SAMPLE.map(([, q]) => q);
     rates[0] = 105000; // under the 108,000 floor, while the project total still clears its floor
     as("sales");
@@ -103,7 +105,9 @@ describe("floors", () => {
     for (const role of ["sales", "admin"] as Role[]) {
       as(role);
       const to = await redirectOf(markSent(fd({ id: q.id })));
-      expect(to).toContain("err=1 line is below the minimum allowed price");
+      expect(to).toContain("err=");
+      expect(to).toContain("owner's approval");
+      expect(to).toContain("1 line is below the minimum allowed price");
       expect(to).not.toMatch(/108,?000/);
     }
     const after = await quote(q.id);
@@ -111,6 +115,14 @@ describe("floors", () => {
     expect(after.issuedAt).toBeNull();
     as("admin");
     expect(await redirectOf(emailQuotation(fd({ id: q.id, to: "buyer@example.com" })))).toContain("below the minimum allowed price");
+    // the owner approves it as it is: first the warnings, then "Approve anyway", saved in the history
+    expect(await redirectOf(approveQuotation(fd({ id: q.id, note: "" })))).toContain("Please confirm before approving");
+    expect((await quote(q.id)).approvalStatus).toBe("not_required");
+    expect(await redirectOf(approveQuotation(fd({ id: q.id, note: "Strategic customer", ...confirmed })))).toContain("Approved anyway");
+    const [a] = await t.db.select().from(auditLog).where(eq(auditLog.entityId, q.id)).orderBy(desc(auditLog.id)).limit(1);
+    expect((a.details as { override?: string[] }).override).toContain("1 line below the minimum price for the item");
+    as("sales");
+    expect(await redirectOf(markSent(fd({ id: q.id })))).toContain("ok=");
   });
 
   it("an item floor set by the owner is used; purchase cannot change it", async () => {
@@ -127,23 +139,49 @@ describe("floors", () => {
 });
 
 describe("discount authority", () => {
-  it("7% is blocked for everyone", async () => {
-    for (const role of ["sales", "admin"] as Role[]) {
-      as(role);
-      expect(await request(mainId, 7)).toContain("blocked");
-    }
+  it("7% is never blocked: it goes to the owner, who approves it after confirming the warnings", async () => {
+    as("sales");
+    await newQuote({ project: "V5 owner decides" });
+    const q = await quoteByProject("V5 owner decides");
+    as("sales");
+    expect(await request(q.id, 7)).toContain("owner approval");
+    const n = (await negs(q.id)).find((x) => x.status === "pending")!;
+    expect(n.approverTier).toBe("owner");
+    as("operations");
+    expect(await redirectOf(approveDiscount(fd({ id: q.id, negotiationId: n.id, note: "" })))).toContain("Only the owner");
+    as("admin");
+    const ask = await redirectOf(approveDiscount(fd({ id: q.id, negotiationId: n.id, note: "" })));
+    expect(ask).toContain("Please confirm before approving");
+    expect(ask).toContain("Discount 7% is above the usual 6% limit");
+    const ok = await redirectOf(approveDiscount(fd({ id: q.id, negotiationId: n.id, note: "Big order", ...confirmed })));
+    expect(ok).toContain("approved and applied");
+    expect(ok).toContain("The quotation is approved too");
+    const after = await quote(q.id);
+    expect([after.discountPct, after.approvalStatus]).toEqual([7, "approved"]);
+    as("sales");
+    expect(await redirectOf(markSent(fd({ id: q.id })))).toContain("ok=");
   });
 
-  it("4% is blocked by the project floor even for the owner; only cost roles see the maximum", async () => {
-    as("admin");
-    const owner = await request(mainId, 4);
-    expect(owner).toContain("below the minimum allowed price");
-    expect(owner).toContain("3.37%");
+  it("4% under the project floor goes to the owner; sales never sees the maximum; the owner can give it", async () => {
     as("sales");
     const sales = await request(mainId, 4);
-    expect(sales).toContain("not allowed");
+    expect(sales).toContain("owner approval");
+    expect(sales).toContain("under the minimum");
     expect(sales).not.toContain("3.37");
-    expect(await negs(mainId)).toHaveLength(0);
+    const pending = (await negs(mainId)).find((x) => x.status === "pending")!;
+    expect(await redirectOf(withdrawDiscount(fd({ id: mainId, negotiationId: pending.id })))).toContain("withdrawn");
+    await t.db.delete(quotationNegotiations).where(eq(quotationNegotiations.quotationId, mainId));
+    as("sales");
+    await newQuote({ project: "V5 owner gives" });
+    const q = await quoteByProject("V5 owner gives");
+    as("admin");
+    expect(await redirectOf(setProjectFloorInputs(fd({ id: q.id, fixedOverheadAmount: 20000, targetMarginPct: "" })))).toContain("ok=");
+    const ask = await request(q.id, 4);
+    expect(ask).toContain("Please confirm before approving");
+    expect(ask).toContain("The total is below the project's minimum price");
+    expect(await negs(q.id)).toHaveLength(0);
+    expect(await request(q.id, 4, confirmed)).toContain("4% discount applied and the quotation approved");
+    expect((await quote(q.id)).approvalStatus).toBe("approved");
   });
 
   it("sales at 3% needs operations approval; sales cannot approve it, operations can", async () => {
@@ -218,7 +256,7 @@ describe("issue, lock and revise", () => {
 
   it("an approval on an issued quote waits for Revise, which carries it to the new revision", async () => {
     as("admin");
-    expect(await request(mainId, 3.3)).toContain("Use Revise");
+    expect(await request(mainId, 3.3, confirmed)).toContain("Use Revise");
     expect((await quote(mainId)).discountPct).toBe(3);
     const to = await redirectOf(reviseQuotation(fd({ id: mainId })));
     const newId = Number(/\/quotations\/(\d+)\/edit/.exec(to)![1]);

@@ -31,7 +31,7 @@ export default async function PriceControlsPage({ searchParams }: { searchParams
 
       <form action={saveDiscountPolicy} data-help="settings-discount-policy" className="space-y-4">
         <FormSection title="Discount authority" columns={3}
-          description="Highest discount each role may give or approve. Above the owner limit a discount is blocked. A price below a line floor or the project floor is blocked for every role.">
+          description="Highest discount each role may give or approve on their own. Anything above the owner limit, or a price below a line floor or the project floor, goes to the owner, who can approve it after confirming a warning. Nothing is blocked once the owner approves.">
           <Field label="Sales, up to (%)"><Input type="number" name="sales" min={0} max={100} step="0.1" required inputMode="decimal" className={num} defaultValue={t.sales} /></Field>
           <Field label="Operations, up to (%)"><Input type="number" name="operations" min={0} max={100} step="0.1" required inputMode="decimal" className={num} defaultValue={t.operations} /></Field>
           <Field label="Owner, up to (%)"><Input type="number" name="owner" min={0} max={100} step="0.1" required inputMode="decimal" className={num} defaultValue={t.owner} /></Field>

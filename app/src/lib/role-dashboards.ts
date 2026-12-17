@@ -11,6 +11,9 @@ import { leadScope, quoteScope } from "@/lib/record-scope";
 import type { Role } from "@/lib/constants";
 import { OWNER_APPROVAL_AGENT } from "@/lib/owner-approvals";
 import { conversionPct } from "@/lib/role-dashboard-views";
+import { canSeeBuyingCost } from "@/lib/rbac";
+import { getEstimateSettings } from "@/lib/estimate";
+import { estimateFromTotals } from "@/lib/owner-review";
 
 /**
  * Role dashboards (Accounts, Sales, Site engineer), alongside the Owner's report (lib/owner-report).
@@ -147,7 +150,10 @@ export async function salesDashboard(db: DB, user: Who, r: DashRange, today: str
         .orderBy(asc(quotations.nextFollowUpDate), asc(quotations.id)).limit(10)
       : none,
     show.quotes
-      ? db.select({ id: quotations.id, number: quotations.number, customer: customers.name, value: quotations.grandTotal, project: quotations.projectName })
+      ? db.select({
+        id: quotations.id, number: quotations.number, customer: customers.name, value: quotations.grandTotal, project: quotations.projectName,
+        supply: quotations.subtotalSupply, erection: quotations.subtotalErection, cost: quotations.costTotal, discountPct: quotations.discountPct,
+      })
         .from(quotations).innerJoin(customers, eq(customers.id, quotations.customerId))
         .where(and(qs, eq(quotations.approvalStatus, "pending"))).orderBy(asc(quotations.approvalRequestedAt)).limit(10)
       : none,
@@ -172,7 +178,14 @@ export async function salesDashboard(db: DB, user: Who, r: DashRange, today: str
       fuToday: n(q?.fuToday), fuOverdue: n(q?.fuOverdue), conversion: conversionPct(quotesWon, quotesLost),
     },
     followUps,
-    approvals: approvals.map((a) => ({ ...a, value: n(a.value) })),
+    // owner meeting 17 Dec: the estimate beside each approval, for cost-visible roles only
+    approvals: await (async () => {
+      const est = approvals.length && canSeeBuyingCost(user.role) ? await getEstimateSettings(db) : null;
+      return approvals.map(({ supply, erection, cost, discountPct, ...a }) => ({
+        ...a, value: n(a.value),
+        estimate: est ? estimateFromTotals({ supply: n(supply), erection: n(erection), cost: n(cost), discountPct: n(discountPct) }, est) : null,
+      }));
+    })(),
     wonList: wonRows.map((w) => ({ ...w, value: n(w.value) })),
   };
 }

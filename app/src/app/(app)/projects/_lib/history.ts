@@ -170,9 +170,9 @@ export async function loadProjectHistory(db: DB, p: ProjectLike, viewer: Session
     const href = can.quotes ? `/quotations/${q.id}` : null;
     push({ key: `q:${q.id}:c`, type: "quotation", when: iso(q.createdAt), title: `Quotation ${q.number} prepared`, amount: sell(q.grandTotal), who: who(q.preparedBy), href });
     if (q.approvalRequestedAt) push({ key: `q:${q.id}:ar`, type: "quotation", when: iso(q.approvalRequestedAt), title: `Approval requested for ${q.number}`, who: who(q.approvalRequestedBy), href });
-    if (q.approvedAt && (q.approvalStatus === "approved" || q.approvalStatus === "rejected")) {
+    if (q.approvedAt && (q.approvalStatus === "approved" || q.approvalStatus === "rejected" || q.approvalStatus === "changes_requested")) {
       push({
-        key: `q:${q.id}:ap`, type: "quotation", when: iso(q.approvedAt), title: `${q.number} ${q.approvalStatus === "approved" ? "approved" : "rejected"} for sending`,
+        key: `q:${q.id}:ap`, type: "quotation", when: iso(q.approvedAt), title: q.approvalStatus === "approved" ? `${q.number} approved for sending` : `${q.number}: the owner asked for changes`,
         detail: q.approvalNote, status: q.approvalStatus, who: who(q.approvedBy), href,
       });
     }

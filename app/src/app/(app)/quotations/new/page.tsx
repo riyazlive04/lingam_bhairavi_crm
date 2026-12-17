@@ -91,7 +91,7 @@ export default async function NewQuotationPage({ searchParams }: { searchParams:
             customerId: cust.id, customerName: cust.name + (cust.city ? `, ${cust.city}` : ""),
             templateId: tmpl?.id ?? null, templateName: tmpl?.name ?? null,
             projectName: sp.projectName ?? "", siteLocation: sp.site ?? cust.city ?? "",
-            system: tmpl?.system ?? "", quoteDate: today, validUntil: addDays(today, validity),
+            system: refillAssetIds.length ? "extinguisher_refill" : tmpl?.system ?? "", quoteDate: today, validUntil: addDays(today, validity),
             markupPct: showCost ? markup : 0, discountPct: 0, gstPct: pricing.gstPct, terms: company.quoteTerms, notes: "",
           }}
           initialLines={lines}

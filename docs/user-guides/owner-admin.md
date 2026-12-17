@@ -75,7 +75,15 @@ After a big round of data entry, use **Run now** on the **Automation agents** pa
 ## 6. New in version 2
 
 ### Quote approval
-Choose how approvals work in **Settings & users**, under **Approval before sending**: **Off**, **Only below minimum margin** (the default) or **All quotations**. When a quote has waited for your approval for more than a day, you get the alert "Quote X awaiting your approval". Open the quote, then approve or reject it with a short note.
+Choose how approvals work in **Settings & users**, under **Approval before sending**: **Off**, **Only below minimum margin** (the default) or **All quotations**. When a quote has waited for your approval for more than a day, you get the alert "Quote X awaiting your approval". Open the quote, then approve it or request changes with a short note.
+
+Beside the **Approve** and **Request changes** buttons you see the **Project estimate**: the actual cost (materials at buying cost, erection labour and overheads), the quoted value after discount, the margin in rupees and percent, and any lines selling below cost or below their minimum price. **Full estimate** opens the Estimate tab.
+
+You can approve any discount and any price. Nothing is blocked and nothing needs re-costing. When the margin is under your minimum, a line is below cost or below its minimum price, or the discount is above your usual limit (6%), a popup lists the warnings first. Click **Approve anyway** if you are sure; your decision and the warnings are saved in the approval history. Discounts above the operations limit, and discounts that take the price under a floor, come to you to decide.
+
+**Request changes** asks for a note. The person who asked for approval and the person who prepared the quote get it at the top of their **Home** and as an alert. Your note stays at the top of the quote and its editor until they press **Send back for approval** with a reply. It then comes back to you with the history: your note, their reply and the total and discount before and after. You can still approve it directly while they are working on it.
+
+Refill quotations started from the Refill tracker always come to you for approval, even when the prices are fine. If you make one yourself, click **Approve now**.
 
 ### Reports & profit
 **Reports & profit** (under **Money**) shows the business profit month by month: sales after credit notes, cost of goods delivered or issued, expenses, gross profit and net profit. Each customer order also has a **Profit on this order** card.

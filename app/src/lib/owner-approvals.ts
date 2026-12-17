@@ -5,13 +5,15 @@
  * Maintainer: Sirah Digital.
  */
 import "server-only";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, like } from "drizzle-orm";
 import type { DB } from "@/db";
 import { alerts } from "@/db/schema";
 
 export const OWNER_APPROVAL_AGENT = "owner_approval";
 
 export const quoteApprovalKey = (quotationId: number) => `approve:quote:${quotationId}`;
+/** One open "update this quotation" alert per person when the owner requests changes. */
+export const quoteChangesKey = (quotationId: number, userId: number) => `changes:quote:${quotationId}:${userId}`;
 export const invoiceCancelKey = (invoiceId: number) => `approve:invoice-cancel:${invoiceId}`;
 
 type Content = { title: string; message: string; link: string; entityType: string; entityId: number };
@@ -41,6 +43,30 @@ export async function notifyRequester(db: DB, userId: number | null | undefined,
   if (!userId) return;
   const content = { severity: c.severity ?? "info", title: c.title.slice(0, 200), message: c.message, link: c.link, entityType: c.entityType, entityId: c.entityId, assignedRole: null, assignedUserId: userId };
   await db.insert(alerts)
-    .values({ agent: OWNER_APPROVAL_AGENT, dedupeKey: `${key}:decided:${Date.now()}`, status: "open", ...content })
+    .values({ agent: OWNER_APPROVAL_AGENT, dedupeKey: `${key}:decided:${userId}:${Date.now()}`, status: "open", ...content })
     .onConflictDoNothing({ target: alerts.dedupeKey });
+}
+
+/**
+ * The owner requested changes on a quotation: each person who should act (who asked for approval, who prepared it)
+ * gets an open alert assigned to them until the quotation goes back for approval or is approved.
+ */
+export async function openChangeRequests(db: DB, quotationId: number, userIds: (number | null | undefined)[], c: Omit<Content, "entityType" | "entityId">) {
+  const people = [...new Set(userIds.filter((x): x is number => typeof x === "number" && x > 0))];
+  for (const userId of people) {
+    const content = {
+      severity: "warning", title: c.title.slice(0, 200), message: c.message, link: c.link, entityType: "quotation", entityId: quotationId,
+      assignedRole: null, assignedUserId: userId,
+    };
+    await db.insert(alerts)
+      .values({ agent: OWNER_APPROVAL_AGENT, dedupeKey: quoteChangesKey(quotationId, userId), status: "open", ...content })
+      .onConflictDoUpdate({ target: alerts.dedupeKey, set: { ...content, status: "open", snoozedUntil: null, resolvedAt: null } });
+  }
+  return people;
+}
+
+/** Closes the change-request alerts of a quotation (sent back for approval, approved, or carried to a revision). */
+export async function closeChangeRequests(db: DB, quotationId: number) {
+  await db.update(alerts).set({ status: "done", resolvedAt: new Date(), snoozedUntil: null })
+    .where(and(eq(alerts.agent, OWNER_APPROVAL_AGENT), like(alerts.dedupeKey, `changes:quote:${quotationId}:%`), inArray(alerts.status, ["open", "snoozed"])));
 }

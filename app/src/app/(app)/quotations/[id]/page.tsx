@@ -10,12 +10,12 @@ import { getDb } from "@/db";
 import { auditLog, boqTemplates, customers, followUps, items, projects, quotationLines, quotationOptionLines, quotations, salesOrders, users, vendors } from "@/db/schema";
 import { lostCategoryLabel } from "@/lib/lost-reasons";
 import { unappliedDiscount } from "@/lib/quote-options";
-import { quoteNegotiations } from "@/lib/price-controls-server";
+import { ownerReviewFor, quoteNegotiations } from "@/lib/price-controls-server";
 import { requireUser } from "@/lib/auth";
 import { canRead, canSeeBuyingCost, canSeeVendorRates, canWrite } from "@/lib/rbac";
 import { SYSTEMS, type SystemKey } from "@/lib/constants";
 import { addDays, daysBetween, fmtDate, fmtDateTime, money, money0, pct, todayIST } from "@/lib/format";
-import { approvalBlocks, approvalReasons, computeQuoteTotals, getPricingSettings, linePriceWarning, parseCostSource } from "@/lib/pricing";
+import { approvalBlocks, computeQuoteTotals, getPricingSettings, linePriceWarning, parseApprovalStatus, parseCostSource } from "@/lib/pricing";
 import {
   FOLLOWUP_MODE_LABEL, FOLLOWUP_OUTCOME_LABEL, isEditableStatus, istDate, telLink, whatsappLink,
 } from "@/lib/quotations";
@@ -36,7 +36,7 @@ import { EstimateSection } from "../_components/estimate-section";
 import { EstimateSummaryCard } from "../_components/estimate-summary";
 import { NegotiationCard } from "../_components/negotiation-card"; // v5 price controls
 import { negotiationCardData, wonCredit } from "../_lib/price-controls-data";
-import { isQuoteLocked } from "@/lib/price-controls";
+import { isQuoteLocked, quoteApprovalReasons } from "@/lib/price-controls";
 import { techBoqBlocksIssue } from "@/lib/offer-templates";
 import { ShortfallCallout } from "../../purchase-advisor/_components/shortfall-callout";
 import { suggestProjectName } from "@/lib/site-visits";
@@ -100,6 +100,9 @@ export default async function QuotationDetailPage({ params, searchParams }: { pa
     return {
       id: h.id, at: h.at, userName: h.userName, status: String(d.approval ?? ""),
       note: typeof d.note === "string" && d.note ? d.note : null, reason: typeof d.reason === "string" ? d.reason : null,
+      changed: typeof d.changed === "string" && d.changed ? d.changed : null,
+      // the warnings the owner confirmed carry margins: only for cost-visible roles
+      override: canSeeBuyingCost(user.role) && Array.isArray(d.override) ? d.override.filter((x): x is string => typeof x === "string") : null,
     };
   });
 
@@ -120,9 +123,9 @@ export default async function QuotationDetailPage({ params, searchParams }: { pa
   const below = showCost ? lines.filter((l) => linePriceWarning(l, pricing.minMarginPct) === "below_cost").length : 0;
   const lowMargin = showCost ? lines.filter((l) => linePriceWarning(l, pricing.minMarginPct) === "low_margin").length : 0;
   const tmpl = tmplRows[0];
-  const reasons = isEditableStatus(q.status)
-    ? approvalReasons(lines, { mode: pricing.approvalMode, noApprovalBelow: pricing.noApprovalBelow, minMarginPct: pricing.minMarginPct, discountPct: q.discountPct, gstPct: q.gstPct })
-    : [];
+  const reasons = isEditableStatus(q.status) ? quoteApprovalReasons(lines, pricing, q) : [];
+  const approvalState = parseApprovalStatus(q.approvalStatus);
+  const changesRequested = isEditableStatus(q.status) && approvalState === "changes_requested";
   const approvalBlocked = approvalBlocks(reasons.length > 0, q.approvalStatus);
   // a technical BOQ waiting for (or rejected by) the site engineer also blocks sending, emailing and winning
   const sendBlocked = approvalBlocked || (isEditableStatus(q.status) && techBoqBlocksIssue(q));
@@ -131,7 +134,9 @@ export default async function QuotationDetailPage({ params, searchParams }: { pa
   const tel = telLink(cust?.phone);
   const overdue = open && q.nextFollowUpDate && q.nextFollowUpDate < today;
   const expiredValidity = open && q.validUntil && q.validUntil < today;
-  const showApproval = isEditableStatus(q.status) && (reasons.length > 0 || q.approvalStatus !== "not_required");
+  const showApproval = isEditableStatus(q.status) && (reasons.length > 0 || approvalState !== "not_required");
+  // owner meeting 17 Dec: the project estimate sits beside the approval decision (cost-visible roles only)
+  const review = showApproval && showCost ? await ownerReviewFor(db, q, q.discountPct, lines) : null;
   // v5 price controls: issued quotes are locked (Revise instead), discount card, credit check on the won form
   const locked = isQuoteLocked(q);
   const canEdit = editable && !locked;
@@ -313,8 +318,8 @@ export default async function QuotationDetailPage({ params, searchParams }: { pa
         <>
           <StatusPill status={q.status} />
           {q.revision > 0 && <Badge tone="violet">Rev {q.revision}</Badge>}
-          {editable && q.approvalStatus === "pending" && <StatusPill semantic="warning" label="Awaiting approval" noDot />}
-          {editable && q.approvalStatus === "rejected" && <StatusPill semantic="danger" label="Not approved" noDot />}
+          {editable && approvalState === "pending" && <StatusPill semantic="warning" label="Awaiting approval" noDot />}
+          {changesRequested && <StatusPill semantic="danger" label="Changes requested" noDot />}
           {q.status === "lost" && <LostVerificationBadge status={q.lostVerificationStatus} />}
         </>
       }
@@ -339,10 +344,22 @@ export default async function QuotationDetailPage({ params, searchParams }: { pa
               Some lines have specifications to confirm. Sending, emailing and issuing unlock once the engineer approves.
             </Callout>
           )}
-          {writable && approvalBlocked && (
-            <Callout tone="warning" title={q.approvalStatus === "pending" ? "Waiting for approval" : "Needs approval before sending"}
+          {changesRequested && (
+            <Callout tone="danger" title={`Changes requested by ${q.approvedBy ? userName.get(q.approvedBy) ?? "the owner" : "the owner"}`}
+              action={writable && (
+                <span className="flex flex-wrap gap-2">
+                  {canEdit && <LinkButton href={`/quotations/${id}/edit`} variant="secondary" size="sm" data-help="quote-changes-edit">Edit quotation</LinkButton>}
+                  <LinkButton href="#approval" variant="secondary" size="sm" data-help="quote-changes-send-back">Send back for approval</LinkButton>
+                </span>
+              )}>
+              <span className="block whitespace-pre-line" data-help="quote-changes-note">{q.approvalNote ?? "The owner asked for changes."}</span>
+              {writable && <span className="mt-1 block text-caption">{canEdit ? "Update the quotation based on this note, then send it back for approval with a short reply." : "This quotation was already issued: use Revise, make the changes on the new revision, then send it back for approval."}</span>}
+            </Callout>
+          )}
+          {writable && approvalBlocked && !changesRequested && (
+            <Callout tone="warning" title={approvalState === "pending" ? "Waiting for approval" : "Needs approval before sending"}
               action={<LinkButton href="#approval" variant="secondary" size="sm" data-help="quote-review-approval">Review approval</LinkButton>}>
-              Mark as sent, email and mark won unlock once an admin approves this quotation.
+              Mark as sent, email and mark won unlock once the owner approves this quotation.
             </Callout>
           )}
           {expiredValidity && (
@@ -367,6 +384,7 @@ export default async function QuotationDetailPage({ params, searchParams }: { pa
               requestedAt={q.approvalRequestedAt} requestedByName={q.approvalRequestedBy ? userName.get(q.approvalRequestedBy) ?? null : null}
               decidedAt={q.approvedAt} decidedByName={q.approvedBy ? userName.get(q.approvedBy) ?? null : null}
               reasons={reasons} mode={pricing.approvalMode} editable={editable} canRequest={writable} isAdmin={user.role === "admin"} history={history}
+              review={review}
             />
           )}
           <div data-help="quote-summary"><SectionCard title="Summary" icon={IndianRupee}>

@@ -4,8 +4,9 @@
  * the discount policy and an item's price category / floor. Maintainer: Sirah Digital.
  *
  * Discount authority (settings pricing.discountTiers): up to sales% sales (when pricing.salesDiscountEnabled),
- * up to operations% operations, up to owner% owner (admin); above that blocked. A discount that breaks a line
- * floor or the project floor is refused for every role.
+ * up to operations% operations, up to owner% owner (admin). Anything above that, or a discount that breaks a line
+ * floor or the project floor, goes to the owner, who may approve it after confirming the warnings (popup).
+ * Nothing is blocked once the owner approves (owner meeting 17 Dec 2026).
  */
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -16,11 +17,14 @@ import { items, priceCategories, quotationLines, quotationNegotiations, quotatio
 import { requireWrite } from "@/lib/auth";
 import { publicError } from "@/lib/errors";
 import { assertQuoteInScope } from "@/lib/record-scope-server";
-import { approvalAfterChange, approvalReasons, computeQuoteTotals, getPricingSettings, parseApprovalStatus } from "@/lib/pricing";
+import { approvalAfterChange, computeQuoteTotals, getPricingSettings, parseApprovalStatus } from "@/lib/pricing";
+import { closeChangeRequests, closeOwnerApproval, quoteApprovalKey } from "@/lib/owner-approvals";
 import { isEditableStatus } from "@/lib/quotations";
-import { canSeeBuyingCost, discountTierFor } from "@/lib/rbac";
-import { floorBlockReasons, isQuoteLocked, requiredTier, tierCovers, TIER_LABEL, type DiscountTier } from "@/lib/price-controls";
-import { PriceControlError, auditChange, floorCheckFor, refreshLineFloors } from "@/lib/price-controls-server";
+import { discountTierFor } from "@/lib/rbac";
+import { floorBlockReasons, isQuoteLocked, quoteApprovalReasons, requiredTier, tierCovers, TIER_LABEL, type DiscountTier } from "@/lib/price-controls";
+import {
+  PriceControlError, approvalReasonsForQuote, assertOwnerConfirmed, auditChange, floorCheckFor, ownerConfirmed, ownerReviewFor, refreshLineFloors,
+} from "@/lib/price-controls-server";
 
 const idSchema = z.coerce.number().int().positive();
 const reqText = (label: string, max: number) => z.string().trim().min(2, `${label} is required`).max(max);
@@ -48,25 +52,40 @@ async function loadQuote(db: DB, id: number) {
 }
 
 /**
- * Validates a discount % against the tiers and both floors for this quote. Returns the tier it needs.
- * The refusal message carries the maximum % only for roles that may see buying cost.
+ * Works out who must approve a discount % on this quote. A discount above the operations limit, or one that takes a
+ * line or the total under its floor, goes to the owner (never refused outright).
  */
-async function vetDiscount(db: DB, q: typeof quotations.$inferSelect, discountPct: number, role: Parameters<typeof canSeeBuyingCost>[0]) {
+async function vetDiscount(db: DB, q: typeof quotations.$inferSelect, discountPct: number) {
   const pricing = await getPricingSettings(db);
-  const tier = requiredTier(discountPct, pricing.discountTiers, pricing.salesDiscountEnabled);
-  if (tier === "none") throw new PriceControlError("Enter a discount above 0%");
-  if (tier === "blocked") {
-    throw new PriceControlError(`Discounts above ${pricing.discountTiers.owner}% are blocked. They need a special review: re-cost the job or change the scope`);
-  }
+  const byPct = requiredTier(discountPct, pricing.discountTiers, pricing.salesDiscountEnabled);
+  if (byPct === "none") throw new PriceControlError("Enter a discount above 0%");
   if (!isQuoteLocked(q)) await refreshLineFloors(db, q.id);
   const lines = await db.select().from(quotationLines).where(eq(quotationLines.quotationId, q.id));
   const check = floorCheckFor(q, lines, pricing, discountPct);
-  const reasons = floorBlockReasons(check);
-  if (reasons.length) {
-    const max = canSeeBuyingCost(role) ? ` The most this quotation allows is ${check.maxDiscountPct}%` : "";
-    throw new PriceControlError(`A ${discountPct}% discount is not allowed: ${reasons.join(". ").toLowerCase()}.${max}`);
-  }
-  return { tier, check, pricing };
+  const floorReasons = floorBlockReasons(check);
+  const tier: DiscountTier = floorReasons.length ? "owner" : byPct;
+  return { tier, check, pricing, floorReasons, lines };
+}
+
+/**
+ * The owner granted or approved a discount: when that leaves the (not yet issued) quote needing approval, the owner's
+ * decision counts as the approval too, so nobody has to ask again. The confirmed warnings go into the history.
+ */
+async function approveQuoteAsOwner(db: DB, quotationId: number, userId: number, note: string, warnings: string[]) {
+  const [q] = await db.select().from(quotations).where(eq(quotations.id, quotationId));
+  if (!q || isQuoteLocked(q) || !isEditableStatus(q.status)) return false;
+  const st = parseApprovalStatus(q.approvalStatus);
+  if (st === "approved" || !(await approvalReasonsForQuote(db, q)).length) return false;
+  await db.update(quotations).set({
+    approvalStatus: "approved", approvedBy: userId, approvedAt: new Date(), approvalNote: note,
+    ...(q.approvalRequestedAt ? {} : { approvalRequestedAt: new Date(), approvalRequestedBy: userId }),
+  }).where(eq(quotations.id, quotationId));
+  await auditChange(db, userId, "update", "quotation", quotationId, {
+    approval: "approved", from: st, reason: "with the discount", note, ...(warnings.length ? { override: warnings } : {}),
+  });
+  await closeOwnerApproval(db, quoteApprovalKey(quotationId));
+  await closeChangeRequests(db, quotationId);
+  return true;
 }
 
 /**
@@ -78,7 +97,7 @@ async function applyDiscount(db: DB, q: typeof quotations.$inferSelect, discount
   const lines = await db.select().from(quotationLines).where(eq(quotationLines.quotationId, q.id));
   const t = computeQuoteTotals(lines, discountPct, q.gstPct);
   const pricing = await getPricingSettings(db);
-  const needs = approvalReasons(lines, { mode: pricing.approvalMode, noApprovalBelow: pricing.noApprovalBelow, minMarginPct: pricing.minMarginPct, discountPct, gstPct: q.gstPct }).length > 0;
+  const needs = quoteApprovalReasons(lines, pricing, { ...q, discountPct }).length > 0;
   const prev = parseApprovalStatus(q.approvalStatus);
   const next = approvalAfterChange(prev, needs);
   const approvalPatch = next === prev ? {} : next === "pending"
@@ -115,20 +134,25 @@ export async function requestDiscount(form: FormData) {
     const [pending] = await db.select({ id: quotationNegotiations.id }).from(quotationNegotiations)
       .where(and(eq(quotationNegotiations.quotationId, id), eq(quotationNegotiations.status, "pending")));
     if (pending) throw new PriceControlError("A discount request is already waiting for approval. Withdraw it first");
-    const { tier, check } = await vetDiscount(db, q, p.discountPct, user.role);
+    const { tier, check, floorReasons, lines } = await vetDiscount(db, q, p.discountPct);
     const auto = tierCovers(discountTierFor(user.role), tier);
+    // the owner giving it themselves confirms the warnings first (popup), the same as approving one
+    const warnings = auto && user.role === "admin" ? assertOwnerConfirmed((await ownerReviewFor(db, q, p.discountPct, lines)).warnings, ownerConfirmed(form)) : [];
     const [n] = await db.insert(quotationNegotiations).values({
       quotationId: id, discountPct: p.discountPct, proposedPrice: check.finalPrice, reason: p.reason, customerRequest: p.customerRequest,
       paymentTerms: p.paymentTerms, requestedBy: user.id, approverTier: tier, status: auto ? "auto" : "pending",
       ...(auto ? { approverId: user.id, decidedAt: new Date(), decisionNote: "Within the user's own discount limit" } : {}),
     }).returning({ id: quotationNegotiations.id });
-    await auditChange(db, user.id, "create", "quotation_negotiation", n.id, { quotationId: id, status: auto ? "auto" : "pending", tier, discountPct: p.discountPct });
+    await auditChange(db, user.id, "create", "quotation_negotiation", n.id, {
+      quotationId: id, status: auto ? "auto" : "pending", tier, discountPct: p.discountPct, ...(warnings.length ? { override: warnings } : {}),
+    });
     let msg: string;
     if (auto) {
       const applied = await applyDiscount(db, q, p.discountPct, user.id);
-      msg = applied ? `${p.discountPct}% discount applied` : `${p.discountPct}% discount approved. Use Revise to issue the new price`;
+      const approved = applied && user.role === "admin" && await approveQuoteAsOwner(db, id, user.id, `Approved with the ${p.discountPct}% discount`, warnings);
+      msg = applied ? `${p.discountPct}% discount applied${approved ? " and the quotation approved" : ""}` : `${p.discountPct}% discount approved. Use Revise to issue the new price`;
     } else {
-      msg = `Discount request sent for ${TIER_LABEL[tier].toLowerCase()} approval`;
+      msg = `Discount request sent for ${TIER_LABEL[tier].toLowerCase()} approval${floorReasons.length ? ". It takes the price under the minimum, so the owner decides" : ""}`;
     }
     revalidateQuote(id);
     target = withMsg(back, "ok", msg, "#negotiation");
@@ -169,14 +193,19 @@ export async function approveDiscount(form: FormData) {
     const q = await loadQuote(db, id);
     if (!isEditableStatus(q.status)) throw new PriceControlError(`A ${q.status} quotation cannot be discounted`);
     // re-check at decision time: costs, floors or the policy may have changed since the request
-    await vetDiscount(db, q, n.discountPct, user.role);
+    const { tier, lines } = await vetDiscount(db, q, n.discountPct);
+    assertCanDecide(user.role, tier);
+    const warnings = user.role === "admin" ? assertOwnerConfirmed((await ownerReviewFor(db, q, n.discountPct, lines)).warnings, ownerConfirmed(form)) : [];
     const upd = await db.update(quotationNegotiations).set({ status: "approved", approverId: user.id, decidedAt: new Date(), decisionNote: p.note })
       .where(and(eq(quotationNegotiations.id, n.id), eq(quotationNegotiations.status, "pending"))).returning({ id: quotationNegotiations.id });
     if (!upd.length) throw new PriceControlError("Someone else just decided this request. Please reload");
-    await auditChange(db, user.id, "update", "quotation_negotiation", n.id, { quotationId: id, decision: "approved", note: p.note }, { status: ["pending", "approved"] });
+    await auditChange(db, user.id, "update", "quotation_negotiation", n.id, {
+      quotationId: id, decision: "approved", note: p.note, ...(warnings.length ? { override: warnings } : {}),
+    }, { status: ["pending", "approved"] });
     const applied = await applyDiscount(db, q, n.discountPct, user.id);
+    const approved = applied && user.role === "admin" && await approveQuoteAsOwner(db, id, user.id, p.note ?? `Approved with the ${n.discountPct}% discount`, warnings);
     revalidateQuote(id);
-    target = withMsg(back, "ok", applied ? `${n.discountPct}% discount approved and applied` : `${n.discountPct}% discount approved. Revise the quotation to issue the new price`, "#negotiation");
+    target = withMsg(back, "ok", applied ? `${n.discountPct}% discount approved and applied${approved ? ". The quotation is approved too" : ""}` : `${n.discountPct}% discount approved. Revise the quotation to issue the new price`, "#negotiation");
   } catch (e) {
     target = withMsg(back, "err", errMsg(e), "#negotiation");
   }
