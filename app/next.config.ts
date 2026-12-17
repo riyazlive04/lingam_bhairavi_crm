@@ -28,7 +28,11 @@ const nextConfig: NextConfig = {
   // Self-hosting (deploy/Dockerfile): a standalone server bundle with only the files it needs. Vercel ignores this.
   ...(process.env.BUILD_STANDALONE === "1" ? { output: "standalone" as const } : {}),
   outputFileTracingIncludes: {
-    "/**": ["./node_modules/@electric-sql/pglite/dist/**/*.{wasm,data}"],
+    "/**": [
+      "./node_modules/@electric-sql/pglite/dist/**/*.{wasm,data}",
+      // exceljs pulls this in through a conditional "require.mjs" export that the tracer misses; without it every Excel download fails on the VPS
+      "./node_modules/generator-function/**",
+    ],
   },
   poweredByHeader: false,
   // BOQ Excel uploads go through server actions (default limit is 1 MB).
