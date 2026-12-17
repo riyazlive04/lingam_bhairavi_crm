@@ -1,5 +1,5 @@
 /**
- * Daily agent run (Vercel Cron, 02:30 UTC = 08:00 IST; see vercel.json).
+ * Agent run, twice a day at 08:00 and 17:00 IST (deploy/ops/crontab on the VPS).
  * Vercel sends `Authorization: Bearer ${CRON_SECRET}`. Anything else gets 401.
  */
 import { NextResponse, type NextRequest } from "next/server";
