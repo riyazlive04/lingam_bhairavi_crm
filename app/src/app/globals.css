@@ -517,7 +517,7 @@ form:has([data-opt-remove-checked][data-pending]) tr:has(input[type="checkbox"]:
 .pf-po .frame { border: 0.75pt solid #444; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
 .pf-po .frame td, .pf-po .frame th { padding: 1.2mm 2mm; }
 .pf-po .head { display: flex; align-items: flex-start; justify-content: space-between; gap: 6mm; padding: 4mm 3mm 3mm 4mm; }
-.pf-po .head img { height: 15mm; width: auto; max-width: 70mm; object-fit: contain; margin-top: 2mm; }
+.pf-po .head img { height: 22mm; width: auto; max-width: 60mm; object-fit: contain; margin-top: 0; }
 .pf-po .head .co { text-align: right; line-height: 1.55; font-size: 9pt; }
 .pf-po .head .co .nm { font-size: 17pt; font-weight: 700; line-height: 1.2; margin-bottom: 1mm; text-transform: uppercase; }
 .pf-po .bar { background: var(--pf-bar); color: #fff; font-weight: 700; padding: 1.4mm 2mm; }

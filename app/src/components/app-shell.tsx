@@ -176,7 +176,7 @@ export function AppShell({ user, alertCount, demo, company, children }: {
       <span className="min-w-0 leading-tight">
         <span className="block truncate font-display text-[15px] font-bold text-ink">Linga Bhairavi</span>
         {/* eslint-disable-next-line @next/next/no-img-element -- static brand wordmark */}
-        <img src="/brand/chakraa-fire.png" alt="Chakraa Fire" className="mt-1 h-4 w-auto dark:rounded-sm dark:bg-white dark:px-1" />
+        <img src="/brand/chakraa-fire.png" alt="Chakraa Fire" className="mt-1 h-7 w-auto dark:rounded-sm dark:bg-white dark:px-1" />
       </span>
     </Link>
   );

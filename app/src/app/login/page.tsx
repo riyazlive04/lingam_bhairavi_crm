@@ -55,7 +55,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
             <p className="text-sm text-white/75">Fire safety systems · Hosur, Tamil Nadu</p>
           </div>
           {/* eslint-disable-next-line @next/next/no-img-element -- static brand wordmark */}
-          <img src="/brand/chakraa-fire.png" alt="Chakraa Fire" className="ml-auto h-10 w-auto rounded-lg bg-white px-2 py-1 shadow-sm" />
+          <img src="/brand/chakraa-fire.png" alt="Chakraa Fire" className="ml-auto h-14 w-auto rounded-lg bg-white px-2 py-1 shadow-sm" />
         </div>
 
         <div className="relative max-w-lg">
@@ -90,7 +90,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
             <div>
               <p className="font-display font-bold text-ink">Linga Bhairavi Enterprise</p>
               {/* eslint-disable-next-line @next/next/no-img-element -- static brand wordmark */}
-              <img src="/brand/chakraa-fire.png" alt="Chakraa Fire" className="mt-0.5 h-5 w-auto dark:rounded-sm dark:bg-white dark:px-1" />
+              <img src="/brand/chakraa-fire.png" alt="Chakraa Fire" className="mt-0.5 h-8 w-auto dark:rounded-sm dark:bg-white dark:px-1" />
             </div>
           </div>
 
