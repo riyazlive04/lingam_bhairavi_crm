@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import Link from "@/components/link";
 import { and, asc, count, eq, ilike, or, sql, type SQL } from "drizzle-orm";
-import { Download, Plus } from "lucide-react";
+import { Download, Plus, Upload } from "lucide-react";
 import { getDb } from "@/db";
 import { items, vendors } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
@@ -100,10 +100,12 @@ export default async function ItemsPage({ searchParams }: { searchParams: Promis
   const header = {
     title: "Item and price master",
     subtitle: "Latest cost is picked up from posted supplier invoices, so you never have to re-check prices for each quotation.",
-    secondaryActions: (
+    secondaryActions: (<>
       <a href={"/items/export" + qs({ system, group: sp.group, make: sp.make, q: sp.q })} className={buttonClass("secondary")} data-help="item-export">
         <Download className="icon-sm" aria-hidden /> Download Excel
       </a>
+      {canWrite(user.role, "settings") && <LinkButton href="/settings/imports?kind=items" variant="secondary" data-help="import-open"><Upload className="icon-sm" aria-hidden /> Import</LinkButton>}
+    </>
     ),
     primaryAction: write && <LinkButton href="/items/new" data-help="item-new"><Plus className="icon-sm" aria-hidden /> New item</LinkButton>,
     tabs,

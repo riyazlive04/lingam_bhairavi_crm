@@ -1,6 +1,6 @@
 import Link from "@/components/link";
 import { and, asc, eq, ilike, inArray, or, sql, type SQL } from "drizzle-orm";
-import { Plus } from "lucide-react";
+import { Plus, Upload } from "lucide-react";
 import { getDb } from "@/db";
 import { customers } from "@/db/schema";
 import { customerOutstanding } from "@/lib/billing";
@@ -125,6 +125,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
     <ListPage
       title="Customers"
       subtitle="Customers, consultants and builders, with their quotations, orders, invoices and refill assets."
+      secondaryActions={canWrite(user.role, "settings") && <LinkButton href="/settings/imports?kind=customers" variant="secondary" data-help="import-open"><Upload className="icon-sm" aria-hidden /> Import</LinkButton>}
       primaryAction={write && <LinkButton href="/customers/new" data-help="customer-new"><Plus className="icon-sm" aria-hidden /> New customer</LinkButton>}
       notices={<Flash ok={sp.ok} err={sp.err} />}
       stats={

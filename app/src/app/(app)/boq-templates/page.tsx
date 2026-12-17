@@ -1,6 +1,6 @@
 import Link from "@/components/link";
 import { and, asc, count, eq, ilike, or, type SQL } from "drizzle-orm";
-import { Plus } from "lucide-react";
+import { Plus, Upload } from "lucide-react";
 import { getDb } from "@/db";
 import { boqTemplateLines, boqTemplates } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
@@ -83,6 +83,7 @@ export default async function BoqTemplatesPage({ searchParams }: { searchParams:
     <ListPage
       title="BOQ templates"
       subtitle="Standard bills of quantities for each system. Pick one when you create a quotation and just enter the quantities."
+      secondaryActions={canWrite(user.role, "settings") && <LinkButton href="/settings/imports?kind=boq" variant="secondary" data-help="import-open"><Upload className="icon-sm" aria-hidden /> Import</LinkButton>}
       primaryAction={writable && <LinkButton href="/boq-templates/new" data-help="boq-new"><Plus className="icon-sm" aria-hidden /> New template</LinkButton>}
       notices={<Flash ok={sp.ok} err={sp.err} />}
       filters={

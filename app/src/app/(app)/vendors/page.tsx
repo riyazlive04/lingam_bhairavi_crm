@@ -1,6 +1,6 @@
 import Link from "@/components/link";
 import { and, asc, count, eq, ilike, max, or, sql, type SQL } from "drizzle-orm";
-import { Plus } from "lucide-react";
+import { Plus, Upload } from "lucide-react";
 import { getDb } from "@/db";
 import { purchaseInvoices, vendorItems, vendors } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
@@ -99,6 +99,7 @@ export default async function VendorsPage({ searchParams }: { searchParams: Prom
     <ListPage
       title="Vendors"
       subtitle="Vendor master: who supplies what, at what rate, and what we owe them."
+      secondaryActions={canWrite(user.role, "settings") && <LinkButton href="/settings/imports?kind=vendors" variant="secondary" data-help="import-open"><Upload className="icon-sm" aria-hidden /> Import</LinkButton>}
       primaryAction={write && <LinkButton href="/vendors/new" data-help="vendor-new"><Plus className="icon-sm" aria-hidden /> New vendor</LinkButton>}
       notices={<Flash ok={sp.ok} err={sp.err} />}
       stats={
