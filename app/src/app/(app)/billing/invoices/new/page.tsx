@@ -7,15 +7,17 @@ import { billingSchedule, nextBillablePeriod } from "@/lib/amc";
 import { amcPeriodInvoices } from "@/lib/amc-billing";
 import { requireUser } from "@/lib/auth";
 import { canWrite } from "@/lib/rbac";
-import { addDays, fmtDate, qty, round2, todayIST } from "@/lib/format";
-import { Field, Flash, Input, Select, Textarea } from "@/components/ui";
+import { addDays, fmtDate, fmtDateTime, qty, round2, todayIST } from "@/lib/format";
+import { Field, Flash, Input, LinkButton, Select, Textarea } from "@/components/ui";
 import { Callout, FormFooter, FormPage, FormSection, KeyValueGrid } from "@/components/patterns";
 import { SubmitButton } from "@/components/submit-button";
-import { createInvoice } from "../../actions";
 import { checkSalesTallyDuplicates } from "../../tally-check-actions";
 import { TallyDuplicateGuard } from "@/components/tally-duplicate-guard";
 import { creditedQtyByOrderLine } from "@/lib/returns";
 import { InvoiceLineEditor, type InvEditorLine, type InvPickItem } from "../../_components/invoice-line-editor";
+import { defaultInvoiceQty } from "@/lib/invoice-readiness";
+import { orderInvoiceReadiness, pendingEarlyInvoiceRequest } from "@/lib/invoice-readiness-server";
+import { createInvoice, requestEarlyInvoice } from "../../actions";
 
 export const metadata = { title: "New invoice" };
 
@@ -35,11 +37,14 @@ export default async function NewInvoicePage({ searchParams }: { searchParams: P
   const orderId = Number(sp.orderId) || undefined;
   let order: { o: typeof salesOrders.$inferSelect; c: typeof customers.$inferSelect; projectName: string | null } | undefined;
   let initial: InvEditorLine[] = [];
+  let readiness: Awaited<ReturnType<typeof orderInvoiceReadiness>> = null;
   if (orderId) {
     [order] = await db.select({ o: salesOrders, c: customers, projectName: projects.name }).from(salesOrders)
       .innerJoin(customers, eq(customers.id, salesOrders.customerId)).leftJoin(projects, eq(projects.id, salesOrders.projectId))
       .where(eq(salesOrders.id, orderId));
     if (order) {
+      readiness = await orderInvoiceReadiness(db, order.o.id);
+      const ready = readiness?.ready ?? true;
       const ol = await db.select().from(salesOrderLines).where(eq(salesOrderLines.orderId, orderId)).orderBy(asc(salesOrderLines.sortOrder));
       // credit notes give back invoiceable qty (replacements); returned goods no longer count as delivered
       const credited = await creditedQtyByOrderLine(db, ol.map((l) => l.id));
@@ -49,8 +54,8 @@ export default async function NewInvoicePage({ searchParams }: { searchParams: P
         .map((l) => {
           const room = roomOf(l);
           const cr = credited.get(l.id) ?? 0;
-          const netInvoiced = Number(l.invoicedQty) - cr;
-          const def = Math.max(0, Math.min(room, round2(Number(l.deliveredQty) - Number(l.returnedQty) - netInvoiced)));
+          // goods: delivered less invoiced; erection, labour and service lines (no item) come with the goods once delivered
+          const def = defaultInvoiceQty(l, room, cr, ready);
           return {
             orderLineId: l.id, itemId: l.itemId, description: l.description, uom: l.uom, qty: def, rate: Number(l.rate),
             gstRate: l.itemId ? gstOf.get(l.itemId) ?? 18 : 18, maxQty: room,
@@ -106,6 +111,36 @@ export default async function NewInvoicePage({ searchParams }: { searchParams: P
     db.select({ id: projects.id, code: projects.code, name: projects.name }).from(projects).where(and(ne(projects.status, "closed"), eq(projects.company, company))).orderBy(desc(projects.id)).limit(300),
   ]);
 
+  // v8: before full delivery an order is invoiced only with the owner (admin: popup; others: approval request)
+  const early = !!order && !!readiness && !readiness.ready;
+  const isOwner = user.role === "admin";
+  const waiting = early && !isOwner && !readiness?.earlyApproved ? await pendingEarlyInvoiceRequest(db, order!.o.id) : null;
+  if (early && !isOwner && !readiness?.earlyApproved) {
+    return (
+      <FormPage title="New invoice" subtitle={`Against order ${order!.o.number}`} back={{ href: `/orders/${order!.o.id}`, label: order!.o.number }} width="narrow"
+        notices={<><Flash err={sp.err} />
+          <Callout tone="warning" title="Not fully delivered yet" action={<LinkButton size="sm" variant="secondary" href={`/orders/${order!.o.id}#record-delivery`}>Record the next delivery</LinkButton>}>
+            {readiness!.message}.
+          </Callout></>}>
+        {waiting
+          ? <Callout tone="info" title="Waiting for the owner">{waiting.userName ?? "Someone"} asked to invoice this order early on {fmtDateTime(waiting.at)}. Reason: {waiting.reason}. You can invoice once the owner approves.</Callout>
+          : (
+            <form action={requestEarlyInvoice} className="space-y-4" data-help="inv-early-request">
+              <input type="hidden" name="orderId" value={order!.o.id} />
+              <FormSection title="Invoice before full delivery" columns={1} description="The owner decides. Once approved you can issue one invoice for this order.">
+                <Field label="Why does this need to be invoiced now?" required>
+                  <Textarea name="reason" required minLength={5} maxLength={500} placeholder="e.g. Customer asked for the bill of the delivered 7 to release part payment" />
+                </Field>
+              </FormSection>
+              <FormFooter cancelHref={`/orders/${order!.o.id}`}>
+                <SubmitButton data-help="inv-early-send" pendingText="Sending…">Ask the owner</SubmitButton>
+              </FormFooter>
+            </form>
+          )}
+      </FormPage>
+    );
+  }
+
   return (
     <FormPage
       title="New invoice"
@@ -117,11 +152,15 @@ export default async function NewInvoicePage({ searchParams }: { searchParams: P
           <Flash err={sp.err} />
           {orderId && !order && <Callout tone="warning">We could not find that order, so you are creating a manual invoice instead.</Callout>}
           {linkNotes.length > 0 && <Callout tone="warning">{linkNotes.join(" ")}</Callout>}
+          {early && (isOwner
+            ? <Callout tone="warning" title="Invoicing before full delivery">{readiness!.message}. As the owner you can still invoice now; you will be asked to confirm.</Callout>
+            : <Callout tone="success" title="Owner approved an early invoice">{readiness!.message}, but the owner approved invoicing now. This approval covers one invoice.</Callout>)}
         </>
       }
     >
       <form action={createInvoice} className="space-y-4">
         <TallyDuplicateGuard check={checkSalesTallyDuplicates} kind="sales" hrefBase="/billing/invoices/" />
+        {early && isOwner && <input type="hidden" name="earlyConfirmed" value="1" />}
         {serviceCallId && <input type="hidden" name="serviceCallId" value={serviceCallId} />}
         {amcId && <input type="hidden" name="amcId" value={amcId} />}
         {amcId && amcPeriod && <input type="hidden" name="amcPeriod" value={amcPeriod} />}
@@ -163,12 +202,14 @@ export default async function NewInvoicePage({ searchParams }: { searchParams: P
           </Field>
         </FormSection>
         <FormSection title="Lines" columns={1}
-          description={order && initial.length > 0 ? "Quantities default to delivered (less returns) minus already invoiced (less credit notes). Change them if you bill in advance, up to the ordered quantity." : undefined}>
+          description={order && initial.length > 0 ? "Goods default to delivered (less returns) minus already invoiced (less credit notes). Erection, labour and service lines are billed with the goods once the order is fully delivered." : undefined}>
           {order && initial.length === 0 && <Callout tone="info">All order lines are fully invoiced. You can still add extra lines, such as transport.</Callout>}
           <InvoiceLineEditor items={pick} initial={initial} initialDocType={sp.type === "without_gst" ? "bill_of_supply" : "tax_invoice"} />
         </FormSection>
         <FormFooter cancelHref={order ? `/orders/${order.o.id}` : "/billing/invoices"} note="Issuing updates price history and the order's invoiced quantities.">
-          <SubmitButton data-help="inv-issue" pendingText="Issuing…" confirm="Issue this invoice or bill of supply? It will update price history and order invoiced quantities.">Issue bill</SubmitButton>
+          <SubmitButton data-help="inv-issue" pendingText="Issuing…" confirm={early
+            ? `${readiness!.message}. Invoice it now anyway? This bills the order before the remaining goods are delivered.`
+            : "Issue this invoice or bill of supply? It will update price history and order invoiced quantities."}>Issue bill</SubmitButton>
         </FormFooter>
       </form>
     </FormPage>

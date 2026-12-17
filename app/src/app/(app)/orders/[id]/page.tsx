@@ -1,7 +1,7 @@
 import Link from "@/components/link";
 import { notFound } from "next/navigation";
 import { asc, desc, eq, inArray, sql } from "drizzle-orm";
-import { Ban, FileText, Lock, RotateCcw, Truck, Undo2, Wallet } from "lucide-react";
+import { Ban, FileText, Lock, Receipt, RotateCcw, Truck, Undo2, Wallet } from "lucide-react";
 import { getDb } from "@/db";
 import { customers, deliveries, deliveryLines, items, projects, quotations, salesInvoices, salesOrderLines, salesOrders } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
@@ -17,6 +17,10 @@ import {
 } from "@/components/patterns";
 import { SubmitButton } from "@/components/submit-button";
 import { changeOrderStatus, recordDelivery, updateOrderLine } from "../actions";
+import { approveEarlyInvoice, rejectEarlyInvoice } from "../../billing/actions";
+import { invoiceReadiness } from "@/lib/invoice-readiness";
+import { pendingEarlyInvoiceRequest } from "@/lib/invoice-readiness-server";
+import { newExpenseHref } from "@/lib/expense-targets";
 import { CreateVendorPoButton } from "../../purchase-orders/_components/create-po-button";
 import { LinkedPosCard } from "../../purchase-orders/_components/linked-pos-card";
 import { OrderPnlCard } from "../../reports/_components/order-pnl-card";
@@ -120,6 +124,11 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
   const showPurchasing = canRead(user, "purchaseOrders") || canSeeVendorRates(user.role);
   const canDeliver = write && isOpen && pendingLines.length > 0;
   const canInvoice = billingWrite && o.status !== "cancelled";
+  // v8 delivery challan before invoice: goods are invoiced once the order is fully delivered (lib/invoice-readiness)
+  const readiness = invoiceReadiness(lines, o.status);
+  const isOwner = user.role === "admin";
+  const earlyRequest = billingRead && !readiness.ready ? await pendingEarlyInvoiceRequest(db, o.id) : null;
+  const expenseWrite = canWrite(user, "expenses") && o.status !== "cancelled";
 
   // ------------------------------------------------------------------ tabs (?tab=)
   const tabIds = ["lines", "deliveries", ...(billingRead ? ["billing" as const] : []), ...(returnsRead ? ["returns" as const] : []),
@@ -209,19 +218,26 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
 
   // ------------------------------------------------------------------ actions
   const invoiceBtn = (variant: "primary" | "secondary") => (
-    <LinkButton href={`/billing/invoices/new?orderId=${o.id}`} variant={variant} data-help="order-create-invoice">
-      <FileText className="icon-sm" aria-hidden /> Create invoice
+    <LinkButton href={`/billing/invoices/new?orderId=${o.id}`} variant={variant} data-help="order-create-invoice"
+      title={readiness.ready ? undefined : `${readiness.message}${isOwner ? ". You can still invoice early after confirming" : o.earlyInvoiceApprovedAt ? ". The owner approved one early invoice" : ". Billing earlier needs the owner's approval"}`}>
+      <FileText className="icon-sm" aria-hidden /> {readiness.ready || isOwner || o.earlyInvoiceApprovedAt ? "Create invoice" : "Invoice early (needs owner)"}
     </LinkButton>
   );
-  // The most likely next step: bill what was delivered, otherwise deliver what is pending.
-  const primary = canInvoice && uninvoiced
+  // The most likely next step: bill once fully delivered, otherwise deliver what is pending.
+  const primary = canInvoice && uninvoiced && (readiness.ready || !canDeliver)
     ? invoiceBtn("primary")
     : canDeliver
       ? <LinkButton href={`${base}#record-delivery`} data-help="order-record-delivery"><Truck className="icon-sm" aria-hidden /> Record delivery</LinkButton>
       : null;
+  const invoiceIsPrimary = canInvoice && uninvoiced && (readiness.ready || !canDeliver);
   const secondary = (
     <>
-      {canInvoice && !uninvoiced && invoiceBtn("secondary")}
+      {canInvoice && !invoiceIsPrimary && invoiceBtn("secondary")}
+      {expenseWrite && (
+        <LinkButton href={newExpenseHref({ kind: "order", id: o.id })} variant="secondary" data-help="order-add-expense">
+          <Receipt className="icon-sm" aria-hidden /> Add expense
+        </LinkButton>
+      )}
       {billingWrite && o.status !== "cancelled" && o.status !== "closed" && (
         <LinkButton href={`/billing/advances?orderId=${o.id}&from=order`} variant="secondary" data-help="order-record-advance">
           <Wallet className="icon-sm" aria-hidden /> Record advance
@@ -235,7 +251,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
       )}
     </>
   );
-  const hasSecondary = (canInvoice && !uninvoiced) || (billingWrite && o.status !== "cancelled" && o.status !== "closed")
+  const hasSecondary = (canInvoice && !invoiceIsPrimary) || expenseWrite || (billingWrite && o.status !== "cancelled" && o.status !== "closed")
     || (poWrite && isOpen && pendingLines.length > 0) || (returnsWrite && canReturn);
   const more = write && (
     <>
@@ -291,6 +307,30 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
       notices={
         <>
           <Flash ok={sp.ok} err={sp.err} />
+          {billingRead && o.status !== "cancelled" && !readiness.ready && (dels.length > 0 || invs.length > 0) && (
+            <div data-help="order-invoice-wait"><Callout tone="info" title="Invoice after full delivery"
+              action={canDeliver && <LinkButton href={`${base}#record-delivery`} variant="secondary" size="sm">Record the next delivery</LinkButton>}>
+              {readiness.message}.{o.earlyInvoiceApprovedAt ? " The owner has approved one early invoice for this order." : isOwner ? " As the owner you can still invoice early from Create invoice." : " To bill earlier, use Invoice early and give a reason; the owner decides."}
+            </Callout></div>
+          )}
+          {earlyRequest && (
+            <Callout tone="warning" title="Early invoice waiting for the owner">
+              {earlyRequest.userName ?? "Someone"} asked to invoice this order before it is fully delivered. Reason: {earlyRequest.reason}
+              {isOwner && (
+                <div className="mt-3 flex flex-wrap items-end gap-2" data-help="order-early-decide">
+                  <form action={approveEarlyInvoice}>
+                    <input type="hidden" name="orderId" value={o.id} />
+                    <SubmitButton size="sm" variant="success" pendingText="Approving…">Approve early invoice</SubmitButton>
+                  </form>
+                  <form action={rejectEarlyInvoice} className="flex flex-wrap items-end gap-2">
+                    <input type="hidden" name="orderId" value={o.id} />
+                    <Input name="note" maxLength={500} placeholder="Note for them (optional)" className="h-8 w-56" aria-label="Note" />
+                    <SubmitButton size="sm" variant="secondary" pendingText="Saving…">Do not approve</SubmitButton>
+                  </form>
+                </div>
+              )}
+            </Callout>
+          )}
           {isOpen && overdue.length > 0 && (
             <Callout tone="danger" title={`${overdue.length} line${overdue.length === 1 ? " is" : "s are"} overdue`}
               action={tab !== "lines" && <LinkButton href={tabHref(base, tabParams, "lines", "lines")} variant="secondary" size="sm">Show lines</LinkButton>}>
@@ -304,6 +344,23 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
         <>
           <div data-help="order-progress"><SectionCard title="Delivery progress" icon={Truck}>
             <ProgressBar value={deliveredLines} max={active.length} label={`${deliveredLines} of ${active.length} lines delivered`} caption={`${deliveredLines}/${active.length} lines`} />
+            {!readiness.serviceOnly && (
+              <p className="mt-2 text-caption text-ink-soft" data-help="order-goods-progress">
+                Goods: {qty(readiness.delivered)} of {qty(readiness.ordered)} delivered{readiness.remaining > 0 ? `, ${qty(readiness.remaining)} to go` : ""}.{" "}
+                {readiness.ready ? "Ready to invoice." : "Invoice after full delivery."}
+              </p>
+            )}
+            {dels.length > 0 && (
+              <ul className="mt-3 space-y-1 text-sm" aria-label="Challans">
+                {dels.slice(0, 5).map((d) => (
+                  <li key={d.id} className="flex justify-between gap-2">
+                    <Link href={`/orders/${o.id}/challan/${d.id}`} className="font-medium text-brand-700 hover:underline dark:text-brand-300">{d.number}</Link>
+                    <span className="text-ink-soft">{fmtDate(d.date)} · {qty(delivTotalQty.get(d.id)?.q ?? 0)} qty</span>
+                  </li>
+                ))}
+                {dels.length > 5 && <li><Link href={tabHref(base, tabParams, "deliveries", "lines")} className="text-caption text-brand-700 hover:underline dark:text-brand-300">All {dels.length} challans</Link></li>}
+              </ul>
+            )}
             <SummaryRows className="mt-4" rows={[
               ["Pending lines", pendingLines.length],
               ["Overdue lines", <span key="o" className={cx(overdue.length > 0 && "text-danger")}>{overdue.length}</span>],

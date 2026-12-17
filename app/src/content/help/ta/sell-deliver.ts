@@ -117,6 +117,40 @@ export const taSellDeliver: HelpTranslations = {
     }
   },
   "topics": {
+    "orders-invoice-after-delivery": {
+      "title": "Order முழுவதும் Delivery ஆன பிறகு Invoice",
+      "summary": "முழு Order-ம் அனுப்பப்பட்ட பிறகு Goods-க்கு Bill போடப்படும், எல்லா Challan-களும் ஒரே Invoice-ல்.",
+      "steps": [
+        "Goods எவ்வளவு Delivery ஆனது என்று இது காட்டும், உதாரணமாக 10-ல் 7.",
+        "மீதி Delivery ஆகும் வரை Invoice காத்திருக்கும். அடுத்த Delivery-ஐ இங்கிருந்து பதிவு செய்யுங்கள்.",
+        "முன்பே Bill போட, “Invoice early” கிளிக் செய்து காரணம் சொல்லுங்கள். Owner முடிவு செய்வார்.",
+        "Owner இந்த கோரிக்கையை இங்கே Approve செய்வார் அல்லது மறுப்பார்."
+      ],
+      "tips": [
+        "Erection, labour மற்றும் service lines-க்கு Challan தேவையில்லை; அவை Goods உடன் Bill ஆகும்.",
+        "Owner-ன் ஒரு Approval ஒரு Invoice-க்கு மட்டும்."
+      ]
+    },
+    "orders-add-expense": {
+      "title": "இந்த Order-க்கு செலவை சேர்ப்பது",
+      "summary": "Supply Order-க்கு ஆன Petrol, Transport அல்லது Labour செலவு அதன் லாபத்தில் சேரும்.",
+      "steps": [
+        "“Add expense” கிளிக் செய்யுங்கள். இந்த Order ஏற்கனவே தேர்வு செய்யப்பட்டு Voucher திறக்கும்.",
+        "“Vendor POs and profit” திறங்கள்.",
+        "“Profit after expenses” Approve ஆன Voucher-களை மட்டும் கணக்கிடும்."
+      ],
+      "tips": [
+        "Project-ன் பகுதியான Order என்றால், செலவு Project-ன் Cost-ல் சேரும்."
+      ]
+    },
+    "orders-ready-to-invoice": {
+      "title": "Invoice போட தயாரான Orders",
+      "summary": "முழுவதும் Delivery ஆன, ஆனால் இன்னும் முழுமையாக Bill ஆகாத Orders.",
+      "steps": [
+        "இந்த Orders-ஐ பார்க்க “Ready to invoice” கிளிக் செய்யுங்கள்.",
+        "ஒரு Order-ஐ திறந்து “Create invoice” கிளிக் செய்யுங்கள்."
+      ]
+    },
     "quotations-edit-install": {
       "title": "Installation மற்றும் Commissioning charges சேர்ப்பது",
       "summary": "Painting, Electrical cabling, Testing மற்றும் Commissioning, Manpower, Transport ஆகியவற்றை தனி section-ஆக Quote செய்யுங்கள்.",

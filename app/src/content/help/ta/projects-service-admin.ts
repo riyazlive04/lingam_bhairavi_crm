@@ -113,6 +113,32 @@ export const taProjectsServiceAdmin: HelpTranslations = {
     }
   },
   "topics": {
+    "expenses-charge-target": {
+      "title": "Voucher-ஐ Order, AMC அல்லது Service call-க்கு சேர்ப்பது",
+      "summary": "Voucher-ன் ஒவ்வொரு பங்கும் ஒரு Project, Order, AMC contract அல்லது Service call-க்கு, அல்லது Office overhead-க்கு போகும்.",
+      "steps": [
+        "Project, Order, AMC அல்லது Service call-ன் சில எழுத்துகளை டைப் செய்து தேர்வு செய்யுங்கள்.",
+        "Project-ன் பகுதியான Order-ல் இருந்து திறந்தீர்களா? செலவு Project-ல் சேரும்.",
+        "Voucher-ஐ பிரிக்க “Add another” கிளிக் செய்யுங்கள், அல்லது “Office / general overhead” தேர்வு செய்யுங்கள்."
+      ]
+    },
+    "amc-expenses": {
+      "title": "AMC contract-ன் செலவுகளும் லாபமும்",
+      "summary": "ஒரு Contract-க்கு ஆன பயணம் மற்றும் Parts செலவு, அதற்கு போட்ட Bill-க்கு எதிராக தெரியும்.",
+      "steps": [
+        "இந்த Contract-க்கு Voucher போட “Add expense” கிளிக் செய்யுங்கள்.",
+        "“Billing” திறங்கள்.",
+        "“Profit after expenses”-ல் இந்த Contract-ன் Service calls-ன் Voucher-களும் சேரும்."
+      ]
+    },
+    "service-call-expenses": {
+      "title": "Service call-ன் செலவுகள்",
+      "summary": "ஒரு Call-க்கு நமக்கு ஆன செலவு, அதற்கு போட்ட Bill-க்கு எதிராக.",
+      "steps": [
+        "“Add expense” கிளிக் செய்யுங்கள். இந்த Call தேர்வு செய்யப்பட்டு Voucher திறக்கும்.",
+        "Approve ஆன Voucher-கள் Cost-ஆக கணக்கில் சேரும்; Pending ஆனவை காட்டப்படும் மட்டும்."
+      ]
+    },
     "settings-evening-report": {
       "title": "ஒவ்வொரு மாலையும் அன்றைய Report-ஐ Email-ல் பெறுவது",
       "summary": "அன்றைய Owner's report, நீங்கள் தேர்ந்தெடுக்கும் நேரத்தில் Admin-களுக்கு Email-ல் அனுப்பப்படும்.",

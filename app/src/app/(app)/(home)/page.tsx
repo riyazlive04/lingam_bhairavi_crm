@@ -21,6 +21,7 @@ import { ROLES, type Role } from "@/lib/constants";
 import { addDays, addMonths, daysBetween, fmtDate, money0, moneyShort, pct, qty, todayIST } from "@/lib/format";
 import { lastMonths, istDayStart, monthStart, describeDue } from "@/lib/agents/rules";
 import { pendingDeliveryCounts, pendingDeliveryLines, refillsDueByCustomer, topAlerts } from "@/lib/agents/queries";
+import { readyToInvoiceOrderIds } from "@/lib/invoice-readiness-server";
 import { projectCosts } from "@/lib/agents/hygiene";
 import { monthlyPnl } from "@/lib/reports";
 import { quoteScope } from "@/lib/record-scope"; // v5 follow-up and control
@@ -207,6 +208,8 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     boqWork: (role === "admin" || role === "engineer") && canReadTechBoq(user),
     boqPrice: money && canWriteArea(user, "quotations", "quotations"),
     surveyWatch: role === "sales" || role === "operations",
+    // v8: fully delivered orders still to bill (delivery challan before invoice)
+    readyToInvoice: canRead(user, "orders") && canReadArea(user, "billing", "invoices"),
   };
   const none = Promise.resolve(null);
 
@@ -232,6 +235,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     show.approval ? approvalKpi(db, company) : none,
     show.amc ? amcKpi(db, today, company) : none,
   ]);
+  const readyToBill = show.readyToInvoice ? (await readyToInvoiceOrderIds(db, { company })).length : null;
   const sf = canReadArea(user, "surveys", "surveys") || show.boqWork || show.boqPrice ? await surveyFlowKpis(db, user) : null;
   // 17 Dec: each person's own priorities come first on Home (tasks, follow-ups, visits, dues, approvals, their alerts)
   const [mine, taskPeople] = await Promise.all([
@@ -313,6 +317,10 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   );
 
   const moneyTiles: ReactNode[] = [];
+  if (readyToBill != null) moneyTiles.push(
+    tile("ready-to-invoice", <Metric icon={Receipt} label="Ready to invoice" value={qty(readyToBill)}
+      hint={readyToBill ? "Orders fully delivered, not yet billed in full" : "Nothing delivered waiting for a bill"} tone={readyToBill ? "warn" : "good"} href={hrefIfReadable(user, "/orders?ready=1")} />),
+  );
   if (show.profit && profit) moneyTiles.push(
     tile("profit", <Metric icon={LineChart} label="Profit this month" value={moneyShort(profit.netProfit)}
       hint={`${moneyShort(profit.sales)} sales · gross ${moneyShort(profit.grossProfit)}${profit.sales ? ` (${pct(profit.grossMarginPct, 0)})` : ""}`}
