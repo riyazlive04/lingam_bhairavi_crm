@@ -47,14 +47,10 @@ function useCollapsedGroups() {
 const SIRAH = "https://sirahdigital.in/";
 
 function BrandMark({ className }: { className?: string }) {
-  // Flame mark on a fire-red tile.
+  // Linga Bhairavi Enterprise badge (extinguisher and flame on red).
   return (
-    <span className={clsx("grid shrink-0 place-items-center rounded-xl bg-gradient-to-br from-brand-500 to-brand-700 text-white shadow-sm ring-1 ring-inset ring-white/10", className)} aria-hidden>
-      <svg viewBox="0 0 24 24" className="h-[58%] w-[58%]" fill="currentColor">
-        <path d="M12.6 2.2c.3 2.6-.8 4.3-2.2 5.9-1.5 1.7-3.2 3.4-3.2 6.4A4.9 4.9 0 0 0 12 19.5a4.9 4.9 0 0 0 4.8-5c0-1.9-.8-3.3-1.6-4.5.1 1.4-.4 2.6-1.4 3 .5-3.7-.5-7.6-1.2-10.8Z" opacity=".95" />
-        <path d="M12 21.8c-3.9 0-7-2.8-7-6.6 0-1.1.3-2.2.8-3.2-.1 3.3 2.8 6.2 6.2 6.2s6.3-2.9 6.2-6.2c.5 1 .8 2.1.8 3.2 0 3.8-3.1 6.6-7 6.6Z" opacity=".55" />
-      </svg>
-    </span>
+    // eslint-disable-next-line @next/next/no-img-element -- small static logo, no optimisation needed
+    <img src="/brand/lbe-mark.png" alt="" aria-hidden className={clsx("shrink-0 rounded-xl object-cover shadow-sm", className)} />
   );
 }
 
@@ -172,7 +168,8 @@ export function AppShell({ user, alertCount, demo, children }: { user: { id?: nu
       <BrandMark className="h-9 w-9" />
       <span className="min-w-0 leading-tight">
         <span className="block truncate font-display text-[15px] font-bold text-ink">Linga Bhairavi</span>
-        <span className="block truncate text-[11px] font-medium text-ink-soft">Fire Safety CRM · Hosur</span>
+        {/* eslint-disable-next-line @next/next/no-img-element -- static brand wordmark */}
+        <img src="/brand/chakraa-fire.png" alt="Chakraa Fire" className="mt-1 h-4 w-auto dark:rounded-sm dark:bg-white dark:px-1" />
       </span>
     </Link>
   );

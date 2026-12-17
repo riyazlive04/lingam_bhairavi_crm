@@ -44,11 +44,14 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
         <Flame className="pointer-events-none absolute -bottom-24 -right-16 h-[26rem] w-[26rem] text-white/[0.05]" />
 
         <div className="relative flex items-center gap-3">
-          <span className="grid h-12 w-12 place-items-center rounded-2xl bg-white/15 ring-1 ring-inset ring-white/20 backdrop-blur"><Flame className="h-7 w-7" /></span>
+          {/* eslint-disable-next-line @next/next/no-img-element -- static brand logo */}
+          <img src="/brand/lbe-mark.png" alt="" aria-hidden className="h-12 w-12 rounded-2xl object-cover ring-1 ring-white/30" />
           <div>
             <p className="font-display text-lg font-bold">Linga Bhairavi Enterprise</p>
             <p className="text-sm text-white/75">Fire safety systems · Hosur, Tamil Nadu</p>
           </div>
+          {/* eslint-disable-next-line @next/next/no-img-element -- static brand wordmark */}
+          <img src="/brand/chakraa-fire.png" alt="Chakraa Fire" className="ml-auto h-10 w-auto rounded-lg bg-white px-2 py-1 shadow-sm" />
         </div>
 
         <div className="relative max-w-lg">
@@ -78,10 +81,12 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
       <main className="flex flex-col px-4 py-8 sm:px-8">
         <div className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center">
           <div className="mb-8 flex items-center gap-3 lg:hidden">
-            <span className="grid h-11 w-11 place-items-center rounded-xl bg-gradient-to-br from-brand-500 to-brand-700 text-white shadow-sm"><Flame className="h-6 w-6" /></span>
+            {/* eslint-disable-next-line @next/next/no-img-element -- static brand logo */}
+            <img src="/brand/lbe-mark.png" alt="" aria-hidden className="h-11 w-11 rounded-xl object-cover shadow-sm" />
             <div>
               <p className="font-display font-bold text-ink">Linga Bhairavi Enterprise</p>
-              <p className="text-sm text-ink-soft">Fire safety CRM · Hosur</p>
+              {/* eslint-disable-next-line @next/next/no-img-element -- static brand wordmark */}
+              <img src="/brand/chakraa-fire.png" alt="Chakraa Fire" className="mt-0.5 h-5 w-auto dark:rounded-sm dark:bg-white dark:px-1" />
             </div>
           </div>
 
