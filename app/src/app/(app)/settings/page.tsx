@@ -1,10 +1,14 @@
 import { getDb } from "@/db";
 import { requireUser } from "@/lib/auth";
 import { Field, Flash, Input, Select, Textarea } from "@/components/ui";
-import { FormFooter, FormSection } from "@/components/patterns";
+import { Callout, FormFooter, FormSection } from "@/components/patterns";
 import { APPROVAL_MODES, APPROVAL_MODE_LABEL } from "@/lib/pricing";
 import { SubmitButton } from "@/components/submit-button";
-import { savePricing, saveCompany } from "./actions";
+import { savePricing, saveCompany, saveEveningReport, sendEveningReportNow } from "./actions";
+import { smtpConfigured } from "@/lib/email";
+import { EVENING_EARLIEST, EVENING_LATEST, eveningRecipients } from "@/lib/evening-report";
+import { activeAdmins, lastEveningSentDate, loadEveningSettings } from "@/lib/evening-report-server";
+import { fmtDate } from "@/lib/format";
 import { SettingsForm } from "./_components/settings-form";
 import { readSetting, toCompanyForm, toPricingForm } from "./_lib/settings";
 import { OfferTemplatesSettings } from "../quotations/_components/offer-templates-settings"; // v5 customer documents
@@ -15,7 +19,11 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   await requireUser("settings");
   const sp = await searchParams;
   const db = await getDb();
-  const [companyRaw, pricingRaw] = await Promise.all([readSetting(db, "company"), readSetting(db, "pricing")]);
+  const [companyRaw, pricingRaw, evening, admins, eveningLast] = await Promise.all([
+    readSetting(db, "company"), readSetting(db, "pricing"), loadEveningSettings(db), activeAdmins(db), lastEveningSentDate(db),
+  ]);
+  const smtp = smtpConfigured();
+  const eveningTo = eveningRecipients({ recipients: "" }, admins);
   const c = toCompanyForm(companyRaw);
   const p = toPricingForm(pricingRaw);
 
@@ -87,6 +95,35 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
           </FormSection>
           <FormFooter>
             <SubmitButton data-help="settings-pricing-save" pendingText="Saving…">Save pricing</SubmitButton>
+          </FormFooter>
+        </SettingsForm>
+
+        <SettingsForm action={saveEveningReport} id="evening-report" data-help="settings-evening" className="scroll-mt-24 space-y-4">
+          <FormSection title="Evening report email" description="The Owner's report for the day, sent by email at the end of the day.">
+            {!smtp && (
+              <Callout tone="warning" title="Email settings are needed" className="sm:col-span-2">
+                Email is not set up on the server yet, so the evening report can&apos;t be sent. Ask Sirah Digital to add the SMTP settings
+                (SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS and SMTP_FROM). Until then you can still read the same report under Reports, Owner&apos;s report.
+              </Callout>
+            )}
+            <label className="inline-flex items-center gap-2 text-sm text-ink sm:col-span-2" data-help="settings-evening-enabled">
+              <input type="checkbox" name="enabled" defaultChecked={evening.enabled} className="icon-sm accent-brand-600" /> Email the day&apos;s report every evening
+            </label>
+            <Field label="Send to" className="sm:col-span-2"
+              hint={eveningTo.emails.length
+                ? `Leave blank to send to every active admin: ${eveningTo.emails.join(", ")}. Separate several emails with commas.`
+                : "Leave blank to send to every active admin with a real email address (none yet). Separate several emails with commas."}>
+              <Textarea data-help="settings-evening-recipients" name="recipients" rows={2} maxLength={2000} defaultValue={evening.recipients} placeholder="owner@example.com, accounts@example.com" />
+            </Field>
+            <Field label="Time (IST)" hint={`Between ${EVENING_EARLIEST} and ${EVENING_LATEST}. The email goes out within 15 minutes after this time.`}>
+              <Input data-help="settings-evening-time" type="time" name="time" required min={EVENING_EARLIEST} max={EVENING_LATEST} step={900} defaultValue={evening.time} />
+            </Field>
+            <p className="self-end text-caption text-ink-soft">{eveningLast ? `Last sent on ${fmtDate(eveningLast)}.` : "Not sent yet."}</p>
+          </FormSection>
+          <FormFooter note="Addresses ending in .local are skipped.">
+            <SubmitButton variant="secondary" formAction={sendEveningReportNow} formNoValidate disabled={!smtp} pendingText="Sending…" data-help="settings-evening-send-now"
+              title={smtp ? "Sends today's report now to the people above, as saved" : "Email settings are needed first"}>Send today&apos;s report now</SubmitButton>
+            <SubmitButton data-help="settings-evening-save" pendingText="Saving…">Save evening report</SubmitButton>
           </FormFooter>
         </SettingsForm>
       </div>

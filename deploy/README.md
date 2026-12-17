@@ -7,7 +7,7 @@ The CRM runs on one Linux server. Docker runs four parts:
 | Supabase (`/opt/supabase`) | Self-hosted Supabase. Its Postgres is the CRM database. Studio is the table viewer. |
 | `app` | The CRM (Next.js), built from this repo. |
 | `caddy` | HTTPS on ports 80 and 443. The certificate is automatic. |
-| `ops` | Runs the agents and Tally sync daily at 08:00 IST and a database backup nightly at 01:30 IST. |
+| `ops` | Runs the agents and Tally sync daily at 08:00 IST, a database backup nightly at 01:30 IST, and checks every 15 minutes from 17:00 to 23:45 IST whether the evening report email is due (switched on under Settings, needs the SMTP settings). |
 
 Uploaded files (sketches, PO documents, survey photos) are stored inside the database, so the database is the only thing to move or back up.
 
