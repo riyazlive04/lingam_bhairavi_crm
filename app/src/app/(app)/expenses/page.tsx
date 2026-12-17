@@ -5,7 +5,9 @@ import { Check, FolderKanban, Plus, Tags, X } from "lucide-react";
 import { getDb } from "@/db";
 import { expenseAllocations, expenses, projects, users } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
-import { canApproveExpenses, canRead, hrefIfReadable } from "@/lib/rbac";
+import { canApproveExpenses, canOpen, hrefIfReadable } from "@/lib/rbac";
+import { targetHref, targetKey, targetOfRow } from "@/lib/expense-targets";
+import { targetLabels } from "@/lib/expense-targets-server";
 import { EXPENSE_CATEGORIES } from "@/lib/constants";
 import { fmtDate, money, money0, todayIST } from "@/lib/format";
 import { Flash, LinkButton, Select, cx } from "@/components/ui";
@@ -62,23 +64,30 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
       .where(and(where, ne(expenses.status, "rejected")))
       .groupBy(expenses.category, expenses.status),
     db
-      .select({ projectId: projects.id, code: projects.code, name: projects.name, status: expenses.status, total: sql<number>`coalesce(sum(${expenseAllocations.amount}),0)`.mapWith(Number) })
+      .select({
+        projectId: expenseAllocations.projectId, orderId: expenseAllocations.orderId, amcContractId: expenseAllocations.amcContractId, serviceCallId: expenseAllocations.serviceCallId,
+        status: expenses.status, total: sql<number>`coalesce(sum(${expenseAllocations.amount}),0)`.mapWith(Number),
+      })
       .from(expenseAllocations)
       .innerJoin(expenses, eq(expenses.id, expenseAllocations.expenseId))
-      .innerJoin(projects, eq(projects.id, expenseAllocations.projectId))
       .where(and(where, ne(expenses.status, "rejected")))
-      .groupBy(projects.id, projects.code, projects.name, expenses.status),
+      .groupBy(expenseAllocations.projectId, expenseAllocations.orderId, expenseAllocations.amcContractId, expenseAllocations.serviceCallId, expenses.status),
   ]);
 
-  const allocRows = rows.length
-    ? await db
-        .select({ expenseId: expenseAllocations.expenseId, amount: expenseAllocations.amount, code: projects.code, projectId: projects.id })
-        .from(expenseAllocations)
-        .innerJoin(projects, eq(projects.id, expenseAllocations.projectId))
-        .where(inArray(expenseAllocations.expenseId, rows.map((r) => r.id)))
+  const allocRowsRaw = rows.length
+    ? await db.select().from(expenseAllocations).where(inArray(expenseAllocations.expenseId, rows.map((r) => r.id))).orderBy(expenseAllocations.id)
     : [];
+  // v8: an allocation goes to a project, order, AMC contract, service call or office overhead (lib/expense-targets)
+  const labels = await targetLabels(db, [...allocRowsRaw, ...projTotals].map((a) => targetOfRow(a)));
+  /** Short chip text: the code or number without the kind word and the customer. */
+  const shortLabel = (label: string) => label.split(" · ")[0].replace(/^Project /, "");
+  const allocRows = allocRowsRaw.map((a) => {
+    const t = targetOfRow(a);
+    const key = targetKey(t);
+    return { expenseId: a.expenseId, amount: a.amount, key, target: t, label: shortLabel(labels.get(key) ?? "Overhead") };
+  });
   const allocByExpense = new Map<number, typeof allocRows>();
-  for (const a of allocRows) allocByExpense.set(a.expenseId, [...(allocByExpense.get(a.expenseId) ?? []), a]);
+  for (const a of allocRows) if (a.target.kind !== "overhead") allocByExpense.set(a.expenseId, [...(allocByExpense.get(a.expenseId) ?? []), a]);
 
   const byCat = new Map<string, { approved: number; pending: number }>();
   for (const r of catTotals) {
@@ -86,11 +95,14 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
     if (r.status === "approved") t.approved += r.total; else t.pending += r.total;
     byCat.set(r.category, t);
   }
-  const byProj = new Map<number, { code: string; name: string; approved: number; pending: number }>();
+  const byProj = new Map<string, { label: string; href: string | null; approved: number; pending: number }>();
   for (const r of projTotals) {
-    const t = byProj.get(r.projectId) ?? { code: r.code, name: r.name, approved: 0, pending: 0 };
+    const target = targetOfRow(r);
+    if (target.kind === "overhead") continue;
+    const key = targetKey(target);
+    const t = byProj.get(key) ?? { label: labels.get(key) ?? key, href: targetHref(target), approved: 0, pending: 0 };
     if (r.status === "approved") t.approved += r.total; else t.pending += r.total;
-    byProj.set(r.projectId, t);
+    byProj.set(key, t);
   }
   const approvedTotal = [...byCat.values()].reduce((s, t) => s + t.approved, 0);
   const pendingTotal = [...byCat.values()].reduce((s, t) => s + t.pending, 0);
@@ -130,7 +142,6 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
   ];
   const showSelect = approver && reviewable > 0;
   const firstReviewId = rows.find(canReview)?.id;
-  const projectsReadable = canRead(user, "projects");
 
   type Row = (typeof rows)[number];
   const projectChip = "relative z-[1] rounded-md bg-muted px-1.5 py-0.5 text-caption text-ink";
@@ -157,19 +168,22 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
     { key: "category", header: "Category", card: "hidden", cell: (r) => categoryLabel(r.category) },
     ...(approver ? [{ key: "by", header: "Entered by", priority: 3 as const, cell: (r: Row) => r.userName ?? "-" }] : []),
     {
-      key: "projects", header: "Projects",
+      key: "projects", header: "Charged to",
       cell: (r) => {
         const allocs = allocByExpense.get(r.id) ?? [];
         if (!allocs.length) return <span className="text-caption text-ink-faint">Overhead</span>;
         return (
           <div className="flex flex-wrap gap-1 max-sm:justify-end">
-            {allocs.map((a) => (projectsReadable ? (
-              <Link key={a.projectId} href={`/projects/${a.projectId}`} className={cx(projectChip, "hover:text-brand-700 dark:hover:text-brand-300")} title={money(a.amount)}>
-                {a.code}{allocs.length > 1 ? ` · ${money0(a.amount)}` : ""}
-              </Link>
-            ) : (
-              <span key={a.projectId} className={projectChip} title={money(a.amount)}>{a.code}{allocs.length > 1 ? ` · ${money0(a.amount)}` : ""}</span>
-            )))}
+            {allocs.map((a) => {
+              const to = targetHref(a.target);
+              return to && canOpen(user, to) ? (
+                <Link key={a.key} href={to} className={cx(projectChip, "hover:text-brand-700 dark:hover:text-brand-300")} title={money(a.amount)}>
+                  {a.label}{allocs.length > 1 ? ` · ${money0(a.amount)}` : ""}
+                </Link>
+              ) : (
+                <span key={a.key} className={projectChip} title={money(a.amount)}>{a.label}{allocs.length > 1 ? ` · ${money0(a.amount)}` : ""}</span>
+              );
+            })}
           </div>
         );
       },
@@ -186,21 +200,21 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
   ];
   const sortTotals = (list: Total[]) => [...list].sort((a, b) => b.approved + b.pending - (a.approved + a.pending));
   const catRows = sortTotals([...byCat.entries()].map(([k, t]) => ({ key: k, label: categoryLabel(k), ...t })));
-  const projRows = sortTotals([...byProj.entries()].map(([id, t]) => ({ key: String(id), label: `${t.code} · ${t.name}`, href: `/projects/${id}`, ...t })));
+  const projRows = sortTotals([...byProj.entries()].map(([key, t]) => ({ key, label: t.label, href: t.href && canOpen(user, t.href) ? t.href : undefined, approved: t.approved, pending: t.pending })));
   const filtered = activeFilters > 0 || !!status;
 
   return (
     <ListPage
       title={approver ? "Expenses" : "My expense vouchers"}
-      subtitle={approver ? "Review site vouchers. Approved amounts are added to each project's cost centre." : "Vouchers you submitted. Approved amounts are added to the project cost."}
+      subtitle={approver ? "Review site vouchers. Approved amounts are added to the cost of the project, order, AMC contract or service call they are for." : "Vouchers you submitted. Approved amounts are added to the cost of what they are for."}
       primaryAction={<LinkButton href="/expenses/new" data-help="expenses-new"><Plus className="icon-sm" aria-hidden /> New voucher</LinkButton>}
       notices={<Flash ok={sp.ok} err={sp.err} />}
       stats={
         <MetricStrip>
           <div data-help="expenses-metric-approved"><Metric href={href({ status: "approved" })} label="Approved" value={money0(approvedTotal)} hint={periodLabel} tone="good" /></div>
           <div data-help="expenses-metric-pending"><Metric label="Awaiting approval" value={money0(pendingTotal)} hint={`${pendingCount} voucher${pendingCount === 1 ? "" : "s"}`} tone={pendingCount ? "warn" : "default"} href={`/expenses?status=pending&month=${month}`} /></div>
-          <div data-help="expenses-metric-projects"><Metric href={hrefIfReadable(user, "/projects")} label="Charged to projects" value={money0(allocatedTotal)} /></div>
-          <div data-help="expenses-metric-overhead"><Metric label="Office overhead" value={money0(overhead)} hint="Not allocated to any project" /></div>
+          <div data-help="expenses-metric-projects"><Metric href={hrefIfReadable(user, "/projects")} label="Charged to jobs" value={money0(allocatedTotal)} hint="Projects, orders, AMC and service calls" /></div>
+          <div data-help="expenses-metric-overhead"><Metric label="Office overhead" value={money0(overhead)} hint="Not charged to a project, order, AMC or service call" /></div>
         </MetricStrip>
       }
       filters={
@@ -260,9 +274,9 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
             <div data-help="expenses-by-category"><SectionCard title="By category" description={periodLabel} icon={Tags} flush>
               <ResponsiveTable flush rows={catRows} columns={totalCols} rowKey={(t) => t.key} caption="Totals by category" />
             </SectionCard></div>
-            <div data-help="expenses-by-project"><SectionCard title="By project" description={periodLabel} icon={FolderKanban} flush={projRows.length > 0}
-              empty={projRows.length === 0 && "No project allocations in this period."}>
-              <ResponsiveTable flush rows={projRows} columns={totalCols} rowKey={(t) => t.key} caption="Totals by project" />
+            <div data-help="expenses-by-project"><SectionCard title="By cost target" description={periodLabel} icon={FolderKanban} flush={projRows.length > 0}
+              empty={projRows.length === 0 && "Nothing charged to a project, order, AMC contract or service call in this period."}>
+              <ResponsiveTable flush rows={projRows} columns={totalCols} rowKey={(t) => t.key} caption="Totals by cost target" />
             </SectionCard></div>
           </div>
         )}

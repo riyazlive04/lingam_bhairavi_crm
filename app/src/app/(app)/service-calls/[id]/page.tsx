@@ -2,7 +2,10 @@ import type { ReactNode } from "react";
 import Link from "@/components/link";
 import { notFound } from "next/navigation";
 import { and, asc, eq } from "drizzle-orm";
-import { CheckCircle2, Clock, FileText, Lock, Pause, Phone, Play, Receipt, RotateCcw, UserCheck, Wrench } from "lucide-react";
+import { CheckCircle2, Clock, FileText, Lock, Pause, Phone, Play, Receipt, RotateCcw, UserCheck, Wallet, Wrench } from "lucide-react";
+import { canWrite } from "@/lib/rbac";
+import { newExpenseHref } from "@/lib/expense-targets";
+import { CostCard } from "../../expenses/_components/cost-card";
 import { getDb } from "@/db";
 import { amcContracts, customers, serviceCalls, users } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
@@ -64,8 +67,14 @@ export default async function CallPage({ params, searchParams }: { params: Promi
     : canInvoice
       ? <LinkButton href={invoiceHref} data-help="sc-create-invoice"><Receipt className="icon-sm" aria-hidden /> Create invoice</LinkButton>
       : null;
-  const secondary = row.customerPhone
-    ? <LinkButton variant="secondary" href={`tel:${row.customerPhone}`} data-help="sc-call-customer"><Phone className="icon-sm" aria-hidden /> Call customer</LinkButton>
+  const addExpense = canWrite(user, "expenses");
+  const secondary = row.customerPhone || addExpense
+    ? (
+      <>
+        {row.customerPhone && <LinkButton variant="secondary" href={`tel:${row.customerPhone}`} data-help="sc-call-customer"><Phone className="icon-sm" aria-hidden /> Call customer</LinkButton>}
+        {addExpense && <LinkButton variant="secondary" href={newExpenseHref({ kind: "service_call", id: s.id })} data-help="sc-add-expense"><Wallet className="icon-sm" aria-hidden /> Add expense</LinkButton>}
+      </>
+    )
     : undefined;
   const showPause = canWork && s.status === "in_progress" && !!s.engineerId;
   const showReopen = acc.write && s.status === "resolved" && canWork;
@@ -145,6 +154,7 @@ export default async function CallPage({ params, searchParams }: { params: Promi
               ...(s.resolvedAt ? [{ label: "Resolved", value: fmtDateTime(s.resolvedAt) }] : []),
             ]} />
           </SectionCard></div>
+          <CostCard kind="service_call" id={s.id} />
           <div data-help="sc-history"><SectionCard title="History">
             <StatusTimeline items={history} />
           </SectionCard></div>
