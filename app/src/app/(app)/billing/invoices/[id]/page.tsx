@@ -11,6 +11,9 @@ import { PAYMENT_MODES } from "@/lib/constants";
 import { daysBetween, fmtDate, fmtDateTime, money, qty, round2, todayIST } from "@/lib/format";
 import { OPEN_INVOICE_STATUSES, customerAdvances, outstandingOf, receiptNumber } from "@/lib/billing";
 import { isCashBill } from "@/lib/cash-bill";
+import { getPrintCompany } from "@/lib/print-company";
+import { isInterState, placeOfSupply, splitGst } from "@/lib/tally/xml";
+import { parseCompany } from "@/lib/companies";
 import { reasonLabel } from "@/lib/returns";
 import { Field, Flash, Input, LinkButton, Select, cx } from "@/components/ui";
 import {
@@ -42,6 +45,10 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
     .where(eq(salesInvoices.id, invoiceId));
   if (!row) notFound();
   const { inv, c } = row;
+  // GST: CGST + SGST inside the company's state, IGST for a customer in another state (place of supply from the GSTIN, else the state)
+  const sellerState = (await getPrintCompany(db, parseCompany(inv.company))).state || "Tamil Nadu";
+  const interState = isInterState(sellerState, c);
+  const taxSplit = splitGst(Number(inv.taxAmount), interState);
   const [lines, pays, mails, allocs, cnAdj, cns] = await Promise.all([
     db.select().from(salesInvoiceLines).where(eq(salesInvoiceLines.invoiceId, invoiceId)).orderBy(asc(salesInvoiceLines.id)),
     db.select().from(payments).where(and(eq(payments.direction, "in"), eq(payments.salesInvoiceId, invoiceId))).orderBy(desc(payments.date), desc(payments.id)),
@@ -292,6 +299,10 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
             { label: "Invoice date", value: fmtDate(inv.invoiceDate) },
             { label: "Due date", value: fmtDate(inv.dueDate) },
             { label: "Customer GSTIN", value: c.gstin },
+            ...(inv.docType === "bill_of_supply" ? [] : [
+              { label: "Place of supply", value: placeOfSupply(c, sellerState) },
+              { label: "GST", value: interState ? `IGST ${money(taxSplit.igst)}` : `CGST ${money(taxSplit.cgst)} + SGST ${money(taxSplit.sgst)}` },
+            ]),
             { label: "Customer e-mail", value: c.email },
             { label: "Order", value: inv.orderId && row.orderNumber ? <Link href={`/orders/${inv.orderId}`} className={lnk}>{row.orderNumber}{row.customerPo ? ` (PO ${row.customerPo})` : ""}</Link> : null },
             { label: "Project", value: row.projectName },

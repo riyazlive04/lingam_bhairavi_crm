@@ -122,7 +122,7 @@ export const leadsHelpScreens: HelpScreen[] = [
           { target: "lead-journey", text: "The journey shows what is done and the next step.", action: { kind: "look" } },
           { target: "lead-create-quote", text: "Click Create quotation.", action: { kind: "click" } },
           { target: "quote-customer-select", text: "The customer is already picked.", action: { kind: "look" }, path: "/quotations/new?customerId=1" },
-          { target: "quote-template-select", text: "Pick the standard BOQ, then enter quantities.", action: { kind: "click" }, path: "/quotations/new?customerId=1" },
+          { target: "quote-start-choice", text: "Pick the standard BOQ, then enter quantities.", action: { kind: "click" }, path: "/quotations/new?customerId=1" },
           { target: null, text: "Save the quotation. The lead moves to Quoted and follows the quotation from then on." },
         ],
         tips: ["When the quotation is marked sent, in negotiation, won or lost, the lead follows by itself."],

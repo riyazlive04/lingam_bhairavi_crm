@@ -41,7 +41,7 @@ export const sellDeliverScreens: HelpScreen[] = [
           { target: "quote-new", text: "Click New quotation to start.", action: { kind: "click" } },
           { target: "quote-customer-select", text: "Choose the customer the quotation is for.", action: { kind: "click" }, path: "/quotations/new" },
           { target: "quote-project-name", text: "Type the project name, for example the new warehouse.", action: { kind: "type", text: "Hydrant and sprinkler for new warehouse" }, path: "/quotations/new" },
-          { target: "quote-template-select", text: "Pick the standard BOQ for the system.", action: { kind: "click" }, path: "/quotations/new" },
+          { target: "quote-start-choice", text: "Pick the standard BOQ for the system.", action: { kind: "click" }, path: "/quotations/new" },
           { target: "quote-next-step", text: "Click Next to enter the quantities.", action: { kind: "click" }, path: "/quotations/new" },
           { target: "quote-qty-cell", text: "Type quantities only on the lines you need.", action: { kind: "type", text: "120" }, path: QUOTE_STEP_2 },
           { target: "quote-save", text: "Click Save quotation. It is saved as a draft.", action: { kind: "click" }, path: QUOTE_STEP_2 },
@@ -109,7 +109,7 @@ export const sellDeliverScreens: HelpScreen[] = [
           { target: "quote-new-customer", text: "New customer? Open this and add their name and phone.", action: { kind: "click" } },
           { target: "quote-project-name", text: "Type the project name.", action: { kind: "type", text: "Fire alarm for new plant" } },
           { target: "quote-site-location", text: "Type the site location.", action: { kind: "type", text: "SIPCOT Phase II, Hosur" } },
-          { target: "quote-template-select", text: "Choose the standard BOQ, or a blank quotation.", action: { kind: "click" } },
+          { target: "quote-start-choice", text: "Start with a blank quotation, a sample BOQ template or Master BOQ categories. Blank brings in no lines.", action: { kind: "click" } },
           { target: "quote-validity", text: "Check the validity days. 30 days is the usual.", action: { kind: "look" } },
           { target: "quote-next-step", text: "Click Next: enter quantities.", action: { kind: "click" } },
         ],
@@ -619,7 +619,7 @@ export const sellDeliverScreens: HelpScreen[] = [
         steps: [
           { target: "customer-new-quote", text: "Click New quotation.", action: { kind: "click" } },
           { target: "quote-customer-select", text: "The customer is already filled in for you.", action: { kind: "look" }, path: "/quotations/new" },
-          { target: "quote-template-select", text: "Pick the BOQ template and continue.", action: { kind: "click" }, path: "/quotations/new" },
+          { target: "quote-start-choice", text: "Pick the BOQ template and continue.", action: { kind: "click" }, path: "/quotations/new" },
         ],
       },
       {
@@ -776,7 +776,7 @@ export const sellDeliverScreens: HelpScreen[] = [
         capturePath: ANY_TEMPLATE,
         steps: [
           { target: "boq-new-quote", text: "Click New quotation.", action: { kind: "click" } },
-          { target: "quote-template-select", text: "This template is already chosen for you.", action: { kind: "look" }, path: "/quotations/new" },
+          { target: "quote-start-choice", text: "This template is already chosen for you.", action: { kind: "look" }, path: "/quotations/new" },
           { target: "quote-customer-select", text: "Choose the customer, then click Next.", action: { kind: "click" }, path: "/quotations/new" },
         ],
       },

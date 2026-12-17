@@ -166,11 +166,11 @@ export function NegotiationCard(props: {
                 <Field label="Payment terms offered" required>
                   <Input name="paymentTerms" required minLength={2} maxLength={500} placeholder="e.g. 50% advance with PO" />
                 </Field>
-                <Field label="What the customer asked for" required className="sm:col-span-2">
-                  <Textarea name="customerRequest" rows={2} required minLength={2} maxLength={1000} className="min-h-16" />
+                <Field label="What the customer asked for (optional)" className="sm:col-span-2">
+                  <Textarea name="customerRequest" rows={2} maxLength={1000} className="min-h-16" />
                 </Field>
-                <Field label="Why we should agree" required className="sm:col-span-2" hint="For example confirmed volume, faster payment or an optional scope change. Never remove mandatory safety items.">
-                  <Textarea name="reason" rows={2} required minLength={2} maxLength={1000} className="min-h-16" />
+                <Field label="Why we should agree (optional)" className="sm:col-span-2" hint="For example confirmed volume, faster payment or an optional scope change. Never remove mandatory safety items.">
+                  <Textarea name="reason" rows={2} maxLength={1000} className="min-h-16" />
                 </Field>
               </div>
               <div className="flex justify-end">

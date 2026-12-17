@@ -15,6 +15,7 @@ import { Callout, FormFooter, FormPage, FormSection } from "@/components/pattern
 import { SubmitButton } from "@/components/submit-button";
 import { startQuotation, saveQuotation } from "../actions";
 import { QuoteEditor } from "../_components/quote-editor";
+import { StartChoice } from "../_components/start-choice";
 import { customerLastPrices, loadCatalog } from "../_lib/data";
 import { refillGridLines, templateGridLines } from "../_lib/grid";
 
@@ -166,37 +167,20 @@ export default async function NewQuotationPage({ searchParams }: { searchParams:
           </details>
         </FormSection>
 
-        <FormSection title="Project and BOQ" description="Every line of the chosen categories or template appears in the next step. Lines left at zero are not saved.">
+        <FormSection title="Project and BOQ" description="Choose how the quotation starts. Lines left at zero are not saved.">
           <Field label="Project name">
             <Input name="projectName" maxLength={200} defaultValue={sp.projectName} data-help="quote-project-name" placeholder="For example: hydrant and sprinkler for new warehouse" />
           </Field>
           <Field label="Site location">
             <Input name="siteLocation" maxLength={200} defaultValue={sp.site} data-help="quote-site-location" placeholder="For example: SIPCOT Phase II, Hosur" />
           </Field>
-          {masterCats.length > 0 && (
-            <fieldset className="sm:col-span-2 rounded-lg border border-line p-3" data-help="quote-master-categories">
-              <legend className="px-1 text-sm font-medium">Master BOQ categories (no site survey needed)</legend>
-              <p className="mb-2 text-caption text-ink-soft">Tick the categories this client needs. Every line of each one appears in the next step; enter quantities and prices there.</p>
-              <div className="grid gap-x-4 gap-y-1.5 sm:grid-cols-2 lg:grid-cols-3">
-                {masterCats.map((t) => (
-                  <label key={t.id} className="flex items-center gap-2 text-sm">
-                    <input type="checkbox" name="cat" value={t.id} defaultChecked={catIds.includes(t.id)} className="h-4 w-4 accent-brand-600" />
-                    {t.name.replace(/^Master BOQ: /, "")}
-                  </label>
-                ))}
-              </div>
-            </fieldset>
-          )}
-          <Field label="Sample BOQ template (optional)" className="sm:col-span-2">
-            <Select name="templateId" defaultValue={templateId ?? ""} data-help="quote-template-select">
-              <option value="">Blank quotation (add items yourself)</option>
-              {[...bySystem.entries()].map(([sys, list]) => (
-                <optgroup key={sys} label={SYSTEMS[sys as SystemKey] ?? sys}>
-                  {list.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
-                </optgroup>
-              ))}
-            </Select>
-          </Field>
+          <StartChoice
+            masterCats={masterCats.map((t) => ({ id: t.id, name: t.name }))}
+            groups={[...bySystem.entries()].map(([sys, list]) => ({ label: SYSTEMS[sys as SystemKey] ?? sys, templates: list.map((t) => ({ id: t.id, name: t.name })) }))}
+            initialMode={catIds.length ? "categories" : templateId ? "template" : "blank"}
+            templateId={templateId}
+            catIds={catIds}
+          />
           {canSeeBuyingCost(user.role) ? (
             <Field label="Markup % over latest cost" hint={`Default ${pricing.defaultMarkupPct}% from pricing settings`} required>
               <Input name="markupPct" data-help="quote-markup-start" type="number" inputMode="decimal" min={0} max={500} step="0.5" defaultValue={markup} required className="text-right" />

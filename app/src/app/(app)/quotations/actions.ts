@@ -159,6 +159,10 @@ export async function startQuotation(form: FormData) {
     if (!customerId) throw new Error("Choose a customer or enter a new customer name");
     const [c] = await db.select({ id: customers.id }).from(customers).where(eq(customers.id, customerId));
     if (!c) throw new Error("Customer not found");
+    // One starting point only: a blank quotation brings in no template and no Master BOQ categories.
+    const startMode = String(form.get("startMode") ?? "");
+    if (startMode === "blank" || startMode === "categories") p.templateId = undefined;
+    if (startMode === "template" && typeof p.templateId !== "number") throw new Error("Choose a sample BOQ template, or start with a blank quotation");
     if (typeof p.templateId === "number") {
       const [t] = await db.select({ id: boqTemplates.id }).from(boqTemplates).where(eq(boqTemplates.id, p.templateId));
       if (!t) throw new Error("BOQ template not found");
@@ -169,7 +173,9 @@ export async function startQuotation(form: FormData) {
     // markup is a buying-cost figure: never put it in the address for other roles (step 2 uses the default)
     if (seeMarkup) qs.set("markup", String(p.markupPct));
     if (typeof p.templateId === "number") qs.set("templateId", String(p.templateId));
-    const cats = [...new Set(form.getAll("cat").map((v) => Number(v)).filter((v) => Number.isInteger(v) && v > 0))].slice(0, 20);
+    const cats = startMode === "blank" || startMode === "template" ? []
+      : [...new Set(form.getAll("cat").map((v) => Number(v)).filter((v) => Number.isInteger(v) && v > 0))].slice(0, 20);
+    if (startMode === "categories" && !cats.length) throw new Error("Tick at least one Master BOQ category, or start with a blank quotation");
     if (cats.length) qs.set("cats", cats.join(","));
     if (p.projectName) qs.set("projectName", p.projectName);
     if (p.siteLocation) qs.set("site", p.siteLocation);

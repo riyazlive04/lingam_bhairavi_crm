@@ -115,8 +115,8 @@ async function applyDiscount(db: DB, q: typeof quotations.$inferSelect, discount
 const requestSchema = z.object({
   id: idSchema,
   discountPct: z.coerce.number().gt(0, "Enter a discount above 0%").max(100),
-  customerRequest: reqText("What the customer asked for", 1000),
-  reason: reqText("The reason", 1000),
+  customerRequest: optText(1000),
+  reason: optText(1000),
   paymentTerms: reqText("Payment terms", 500),
 });
 

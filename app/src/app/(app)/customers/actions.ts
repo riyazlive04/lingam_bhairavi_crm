@@ -10,13 +10,14 @@ import { requireWrite } from "@/lib/auth";
 import { audit } from "@/lib/audit";
 import { getCustomerDefaults } from "@/lib/document-settings";
 import { firstErr, formObj, optStr, partyBase } from "../vendors/_components/party-schema";
+import { stateFromGstin } from "@/lib/tally/xml";
 
 const customerSchema = z.object({
   ...partyBase,
   type: z.enum(["customer", "consultant", "builder"]),
   state: optStr(60),
   creditLimit: z.coerce.number().min(0).default(0),
-});
+}).transform((d) => ({ ...d, state: stateFromGstin(d.gstin) ?? d.state })); // GST: the state in the GSTIN decides the place of supply
 
 /** Only the owner sets credit limits: an over-limit order needs the owner's confirmation, so no other role may move the limit. */
 const canSetCreditLimit = (role: string) => role === "admin";

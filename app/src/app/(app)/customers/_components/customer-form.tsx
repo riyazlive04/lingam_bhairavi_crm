@@ -2,6 +2,8 @@ import { Field, Input, Select, Textarea } from "@/components/ui";
 import { FormFooter, FormSection } from "@/components/patterns";
 import { SubmitButton } from "@/components/submit-button";
 import type { customers } from "@/db/schema";
+import { GST_STATE_CODES } from "@/lib/tally/xml";
+import { gstState } from "@/lib/print-company";
 
 type Customer = typeof customers.$inferSelect;
 export const CUSTOMER_TYPES = { customer: "Customer", consultant: "Consultant", builder: "Builder" } as const;
@@ -28,7 +30,11 @@ export function CustomerForm({ action, customer, cancelHref, defaultCreditLimit 
         <Field label="Email" hint="Used for quotations and payment reminders"><Input name="email" type="email" maxLength={160} defaultValue={customer?.email ?? ""} data-help="customer-email" /></Field>
         <Field label="GSTIN"><Input name="gstin" maxLength={15} defaultValue={customer?.gstin ?? ""} autoCapitalize="characters" data-help="customer-gstin" /></Field>
         <Field label="City"><Input name="city" maxLength={80} defaultValue={customer?.city ?? ""} /></Field>
-        <Field label="State"><Input name="state" maxLength={60} defaultValue={customer?.state ?? "Tamil Nadu"} /></Field>
+        <Field label="State" hint="Decides CGST + SGST (Tamil Nadu) or IGST (other states) on invoices. When a GSTIN is entered, its state is used.">
+          <Select name="state" defaultValue={gstState(customer?.gstin, customer?.state ?? "Tamil Nadu").name || "Tamil Nadu"} data-help="customer-state">
+            {Object.entries(GST_STATE_CODES).sort((a, b) => a[1].localeCompare(b[1])).map(([code, name]) => <option key={code} value={name}>{name} ({code})</option>)}
+          </Select>
+        </Field>
         <Field label="Address" className="sm:col-span-2"><Textarea name="address" defaultValue={customer?.address ?? ""} data-help="customer-address" /></Field>
       </FormSection>
       <FormSection title="Credit and reminders" description="Used for due dates, credit checks and automatic payment reminders.">
