@@ -358,14 +358,22 @@ export async function runImport(ctx: Ctx): Promise<void> {
             company: crm, number: `${crm === "lbe" ? "" : `${COMPANIES[crm].prefix}-`}TALLY-OB-C${p.id}`, customerId: p.id, invoiceDate: day, dueDate: day, subtotal: amount, taxAmount: 0, total: amount,
             status: "issued", docType: "bill_of_supply", notes: note,
           }).onConflictDoNothing().returning({ id: salesInvoices.id });
-          if (inv) await db.insert(salesInvoiceLines).values({ invoiceId: inv.id, description: note, qty: 1, rate: amount, gstRate: 0, amount });
+          if (inv) {
+            await db.insert(salesInvoiceLines).values({ invoiceId: inv.id, description: note, qty: 1, rate: amount, gstRate: 0, amount });
+            // it came from Tally: a 2-way sync must never send it back
+            await addLink({ entityType: "sales_invoice", entityId: inv.id, tallyName: l.name, hash: "pulled:opening" });
+          }
         } else if (debtor) {
-          await db.insert(payments).values({ company: crm, direction: "in", customerId: p.id, amount, date: day, mode: "bank", isAdvance: true, reference: "Tally opening balance", notes: note });
+          const [op] = await db.insert(payments).values({ company: crm, direction: "in", customerId: p.id, amount, date: day, mode: "bank", isAdvance: true, reference: "Tally opening balance", notes: note }).returning({ id: payments.id });
+          if (op) await addLink({ entityType: "payment", entityId: op.id, tallyName: l.name, hash: "pulled:opening" });
         } else {
           const [pi] = await db.insert(purchaseInvoices).values({
             company: crm, vendorId: p.id, invoiceNo: crm === "lbe" ? "OPENING BALANCE" : `OPENING BALANCE ${COMPANIES[crm].prefix}`, invoiceDate: day, dueDate: day, subtotal: amount, taxAmount: 0, total: amount, status: "posted", notes: note,
           }).onConflictDoNothing().returning({ id: purchaseInvoices.id });
-          if (pi) await db.insert(purchaseInvoiceLines).values({ invoiceId: pi.id, itemId: await placeholderItem(), description: note, qty: 1, rate: amount, gstRate: 0, amount });
+          if (pi) {
+            await db.insert(purchaseInvoiceLines).values({ invoiceId: pi.id, itemId: await placeholderItem(), description: note, qty: 1, rate: amount, gstRate: 0, amount });
+            await addLink({ entityType: "purchase_invoice", entityId: pi.id, tallyName: l.name, hash: "pulled:opening" });
+          }
         }
         await addLink({ entityType: key, entityId: p.id, tallyName: l.name, hash: "pulled:opening" });
       }
