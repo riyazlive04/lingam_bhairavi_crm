@@ -2,7 +2,7 @@ import "server-only";
 import { and, asc, desc, eq, gte, inArray, like, lt, lte, notInArray, sql, type SQL } from "drizzle-orm";
 import type { DB } from "@/db";
 import {
-  alerts, customers, deliveries, expenses, leads, payments, projects, quotations, salesInvoices, salesOrderLines, salesOrders, siteSurveys, siteVisits,
+  alerts, customers, deliveries, expenses, leads, payments, projects, purchaseInvoices, quotations, salesInvoices, salesOrderLines, salesOrders, siteSurveys, siteVisits,
 } from "@/db/schema";
 import { OPEN_INVOICE_STATUSES, customerOutstanding, sumAgeing, vendorOutstanding } from "@/lib/billing";
 import { addDays } from "@/lib/format";
@@ -37,9 +37,11 @@ export async function accountsDashboard(db: DB, r: DashRange, today: string, sho
   const lastDel = db.select({ orderId: deliveries.orderId, last: sql<string>`max(${deliveries.date})::text`.as("last_del") })
     .from(deliveries).groupBy(deliveries.orderId).as("ld");
 
-  const [[inv], [moneyIn], [moneyOut], expRows, recv, pay, dueWeek, dni, cancelReqs] = await Promise.all([
+  const [[inv], [bills], [moneyIn], [moneyOut], expRows, recv, pay, dueWeek, dni, cancelReqs] = await Promise.all([
     db.select({ c: sql<number>`count(*)`.mapWith(Number), v: sql<number>`coalesce(sum(${salesInvoices.total}),0)`.mapWith(Number) })
       .from(salesInvoices).where(and(live, gte(salesInvoices.invoiceDate, r.from), lte(salesInvoices.invoiceDate, r.to))),
+    db.select({ c: sql<number>`count(*)`.mapWith(Number), v: sql<number>`coalesce(sum(${purchaseInvoices.total}),0)`.mapWith(Number) })
+      .from(purchaseInvoices).where(and(eq(purchaseInvoices.status, "posted"), gte(purchaseInvoices.invoiceDate, r.from), lte(purchaseInvoices.invoiceDate, r.to))),
     db.select({ c: sql<number>`count(*)`.mapWith(Number), v: sql<number>`coalesce(sum(${payments.amount}),0)`.mapWith(Number) })
       .from(payments).where(and(eq(payments.direction, "in"), gte(payments.date, r.from), lte(payments.date, r.to))),
     db.select({ c: sql<number>`count(*)`.mapWith(Number), v: sql<number>`coalesce(sum(${payments.amount}),0)`.mapWith(Number) })
@@ -81,6 +83,7 @@ export async function accountsDashboard(db: DB, r: DashRange, today: string, sho
   return {
     range: r,
     invoiced: { count: n(inv?.c), value: n(inv?.v) },
+    bills: { count: n(bills?.c), value: n(bills?.v) },
     received: { count: n(moneyIn?.c), value: n(moneyIn?.v) },
     paidOut: { count: n(moneyOut?.c), value: n(moneyOut?.v) },
     expensesPending: { count: n(exp?.c), value: n(exp?.v) },

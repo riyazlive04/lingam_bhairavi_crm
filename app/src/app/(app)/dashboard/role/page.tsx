@@ -110,13 +110,14 @@ function AccountsView({ user, data: r, today, label }: { user: SessionUser; data
         <MetricStrip>
           <Metric label="Invoices raised" value={money0(r.invoiced.value)} hint={s(r.invoiced.count, "invoice")} href="/billing/invoices" />
           <Metric label="Collected" value={money0(r.received.value)} tone={r.received.value ? "good" : "default"} hint={s(r.received.count, "receipt")} href="/billing/payments" />
-          <Metric label="Paid out" value={money0(r.paidOut.value)} hint={s(r.paidOut.count, "vendor payment")} href="/billing/payables" />
+          <Metric label="Paid out" value={money0(r.paidOut.value)} hint={`${s(r.paidOut.count, "vendor payment")} · bills booked ${moneyShort(r.bills.value)} (${r.bills.count})`} href="/billing/payables" />
           {showExp && <Metric label="Expenses to approve" value={r.expensesPending.count} hint={r.expensesPending.count ? `${money0(r.expensesPending.value)} waiting` : "Nothing waiting"}
             tone={r.expensesPending.count ? "warn" : "good"} href="/expenses?status=pending" />}
         </MetricStrip>
       </SectionCard>
 
-      <SectionCard title="To collect and to pay" icon={Wallet} description="Live figures, not limited to the period" dataHelp="role-dash-acc-position">
+      <SectionCard title="To collect and to pay" icon={Wallet} description={`Live figures as of ${fmtDate(today)}, not limited to the period`} dataHelp="role-dash-acc-position"
+        actions={<span className="flex gap-3 print:hidden" data-help="role-dash-acc-excel"><a href="/billing/export/receivables" className="rounded-md text-xs font-semibold text-brand-700 hover:underline dark:text-brand-300">Receivables Excel</a><a href="/billing/export/payables" className="rounded-md text-xs font-semibold text-brand-700 hover:underline dark:text-brand-300">Payables Excel</a></span>}>
         <MetricStrip>
           <Metric label="Receivables" value={moneyShort(r.receivable.netDue)} hint={`Overdue ${moneyShort(r.receivable.overdue)} · due in 7 days ${moneyShort(r.receivable.dueNext7)}`}
             tone={r.receivable.overdue ? "bad" : "good"} href="/billing/receivables" />

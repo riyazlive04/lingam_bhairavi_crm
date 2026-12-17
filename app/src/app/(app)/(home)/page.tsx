@@ -7,7 +7,7 @@ import Link from "@/components/link";
 import { and, desc, eq, gte, inArray, ne, notInArray, sql } from "drizzle-orm";
 import { customerOutstanding, sumAgeing } from "@/lib/billing";
 import {
-  AlertTriangle, BarChart3, Bell, CalendarDays, ClipboardCheck, ClipboardList, FilePlus2, HardHat, Clock, FileText, FireExtinguisher, FolderKanban, Info, LayoutDashboard, LineChart,
+  AlertTriangle, BarChart3, Bell, CalendarDays, ClipboardCheck, ClipboardList, FilePlus2, HardHat, Clock, FileText, FireExtinguisher, FolderKanban, Info, LayoutDashboard, LineChart, ListTodo, CheckCircle2, Scale,
   MapPinned, OctagonAlert, PhoneCall, Plus, Receipt, ShoppingCart, Tags, TrendingUp, Truck, Wallet, Warehouse, Wrench, type LucideIcon,
 } from "lucide-react";
 import type { ReactNode } from "react";
@@ -23,11 +23,17 @@ import { projectCosts } from "@/lib/agents/hygiene";
 import { monthlyPnl } from "@/lib/reports";
 import { quoteScope } from "@/lib/record-scope"; // v5 follow-up and control
 import { DASHBOARD_PATH, dashboardButtonLabel, viewsFor } from "@/lib/role-dashboard-views";
+import { myPriorities } from "@/lib/my-priorities";
+import { bucketOf, canGiveTasks } from "@/lib/team-task-rules";
+import { taskAssignees } from "@/lib/team-tasks";
+import { GiveTaskForm } from "../tasks/_components/give-task-form";
+import { completeTaskAction } from "../tasks/actions";
+import { SubmitButton } from "@/components/submit-button";
 import { EDITABLE_QUOTE_STATUSES } from "@/lib/quotations";
 import { ControlStrip } from "./_components/control-strip";
 import { KeepFresh } from "@/components/keep-fresh";
 import { pendingQtyOf } from "@/lib/orders";
-import { CardLink, EmptyState, buttonClass, cx } from "@/components/ui";
+import { CardLink, EmptyState, Flash, buttonClass, cx } from "@/components/ui";
 import { BarChart, Metric, MetricStrip, ResponsiveTable, SectionCard, StatusPill, type Column } from "@/components/patterns";
 
 export const dynamic = "force-dynamic";
@@ -167,8 +173,9 @@ async function monthlySeries(db: DB, today: string) {
   return months.map((m) => ({ month: m, quoted: qm.get(m) ?? 0, sales: sm.get(m) ?? 0 }));
 }
 
-export default async function Dashboard() {
+export default async function Dashboard({ searchParams }: { searchParams: Promise<{ ok?: string; err?: string }> }) {
   const user = await requireUser("dashboard");
+  const sp = await searchParams;
   const db = await getDb();
   const today = todayIST();
   const role: Role = user.role;
@@ -222,6 +229,11 @@ export default async function Dashboard() {
     show.amc ? amcKpi(db, today) : none,
   ]);
   const sf = canRead(user, "surveys") || show.boqWork || show.boqPrice ? await surveyFlowKpis(db, user) : null;
+  // 17 Dec: each person's own priorities come first on Home (tasks, follow-ups, visits, dues, approvals, their alerts)
+  const [mine, taskPeople] = await Promise.all([
+    myPriorities(db, user, today),
+    canGiveTasks(role) ? taskAssignees(db, user.id) : Promise.resolve([]),
+  ]);
   const vk = show.visits ? await visitKpis(db, user, today) : null;
   const hoursSaved = n(saved[0]?.m) / 60;
   const firstName = user.name.split(" ")[0];
@@ -355,7 +367,10 @@ export default async function Dashboard() {
   const waiting = (show.approval && approvals ? approvals : 0) + (show.followups && qk ? qk.fuOverdue + qk.fuToday : 0)
     + (show.amc && amc ? amc.overdue : 0) + (show.deliveries && pd ? pd.overdue : 0)
     + (sf ? (show.surveyApprove ? sf.toApprove : 0) + (show.boqWork ? sf.readyForBoq + sf.boqToApprove : 0) + (show.boqPrice ? sf.toPrice : 0) : 0);
-  const summary = attention.length === 0
+  const urgent = mine.items.filter((m) => { const b = bucketOf(m.due, today); return b === "overdue" || b === "today"; }).length;
+  const summary = mine.total > 0
+    ? `${mine.total} thing${mine.total === 1 ? "" : "s"} on your list${urgent ? `, ${urgent} due today or overdue` : ""}. Start at the top.`
+    : attention.length === 0
     ? waiting > 0
       ? `${waiting} item${waiting === 1 ? "" : "s"} waiting on your list today. Start with the tiles below.`
       : "Nothing urgent today, nice and calm."
@@ -363,7 +378,7 @@ export default async function Dashboard() {
       ? `${critical} critical item${critical === 1 ? "" : "s"} first, then the rest of your list below.`
       : `${attention.length} item${attention.length === 1 ? "" : "s"} could use your attention today.`;
 
-  const nothingAtAll = groups.length === 0 && !show.chart && attention.length === 0 && lines.length === 0 && refills.length === 0 && recent.length === 0;
+  const nothingAtAll = mine.total === 0 && groups.length === 0 && !show.chart && attention.length === 0 && lines.length === 0 && refills.length === 0 && recent.length === 0;
 
   return (
     <div className="space-y-6">
@@ -394,6 +409,11 @@ export default async function Dashboard() {
                 <BarChart3 className="icon-sm" aria-hidden /> Today&apos;s report
               </Link>
             )}
+            {canRead(user, "billing") && (role === "accounts" || role === "admin") && (
+              <Link href={`${DASHBOARD_PATH}?view=accounts&period=today`} data-help="home-end-of-day" className={buttonClass("secondary", "lg", "border-transparent text-brand-700 dark:text-brand-300")}>
+                <Scale className="icon-sm" aria-hidden /> End of day dues
+              </Link>
+            )}
             {viewsFor(user).length > 0 && (
               <Link href={DASHBOARD_PATH} data-help="home-role-dashboard" className={buttonClass("ghost", "lg", "bg-white/15 text-white ring-1 ring-inset ring-white/25 hover:bg-white/25 hover:text-white")}>
                 <LayoutDashboard className="icon-sm" aria-hidden /> {dashboardButtonLabel(role)}
@@ -405,6 +425,45 @@ export default async function Dashboard() {
           </div>
         </div>
       </section>
+
+      <Flash ok={sp.ok} err={sp.err} />
+      <div data-help="home-priorities"><SectionCard title="Your priorities" icon={ListTodo} count={mine.total} flush
+        description="Overdue first, then today, then tasks and items with no date, then what is coming up"
+        actions={<CardLink href="/tasks">{canGiveTasks(role) ? "Team tasks" : "My tasks"}</CardLink>}
+        empty={mine.items.length === 0 && "Nothing waiting on you right now. Nice work."}>
+        <ul className="divide-y divide-line">
+          {mine.items.map((p) => {
+            const b = bucketOf(p.due, today);
+            return (
+              <li key={p.key} className="flex min-h-14 items-start gap-3 px-4 py-3 sm:px-5">
+                <span className={cx("mt-0.5 shrink-0 rounded-full px-2 py-0.5 text-caption font-medium",
+                  p.task ? "bg-brand-50 text-brand-700 dark:bg-brand-900/40 dark:text-brand-200" : "bg-muted text-ink-soft")}>{p.kind}</span>
+                <span className="min-w-0 flex-1">
+                  <Link href={p.href} className="block text-sm font-medium text-ink hover:underline">{p.title}</Link>
+                  {p.sub && <span className="block truncate text-caption text-ink-soft">{p.sub}</span>}
+                </span>
+                <span className={cx("shrink-0 text-right text-caption", b === "overdue" ? "font-medium text-danger" : b === "today" ? "font-medium text-warning" : "text-ink-soft")}>
+                  {p.due ? describeDue(p.due, today) : p.task ? "No due date" : ""}
+                </span>
+                {p.taskId && (
+                  <form action={completeTaskAction.bind(null, p.taskId)} className="shrink-0">
+                    <input type="hidden" name="back" value="/" />
+                    <SubmitButton size="sm" variant="secondary" pendingText="Saving…" aria-label={`Mark done: ${p.title}`}><CheckCircle2 className="icon-sm" aria-hidden /> Done</SubmitButton>
+                  </form>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+        {mine.total > mine.items.length && <p className="border-t border-line px-4 py-2 text-caption text-ink-soft sm:px-5">{mine.total - mine.items.length} more below in the tiles and alerts.</p>}
+      </SectionCard></div>
+
+      {canGiveTasks(role) && (
+        <div data-help="home-give-task"><SectionCard title="Give a task" icon={ListTodo} description="Pick the person, write the note and save. The due date is optional."
+          actions={<CardLink href="/tasks">Open tasks and who has them</CardLink>}>
+          <GiveTaskForm people={taskPeople} back="/" today={today} compact />
+        </SectionCard></div>
+      )}
 
       {/* Role-based summary */}
       {groups.map((g) => (

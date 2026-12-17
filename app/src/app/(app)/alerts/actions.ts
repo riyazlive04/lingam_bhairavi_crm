@@ -12,6 +12,7 @@ import { canRead } from "@/lib/rbac";
 import { addDays, todayIST } from "@/lib/format";
 import { alertScope } from "@/lib/agents/scope";
 import type { SessionUser } from "@/lib/session";
+import { notifyTasksDone } from "@/lib/team-tasks";
 
 async function actor(): Promise<SessionUser> {
   const u = await getSession();
@@ -48,6 +49,7 @@ export async function markAlertDoneAction(rawId: unknown, form: FormData) {
       .where(and(eq(alerts.id, id), alertScope(user))).returning({ id: alerts.id });
     if (!r.length) throw new Error("Alert not found");
     await audit(db, user.id, "update", "alert", id, { status: "done" });
+    await notifyTasksDone(db, user, [id]); // a team task: tell the owner who gave it
     target = backTo(form, "ok", "Marked done");
   } catch (e) {
     target = backTo(form, "err", e instanceof z.ZodError ? "Invalid request" : publicError(e, "Invalid request"));
@@ -103,6 +105,7 @@ export async function bulkDoneAction(form: FormData) {
     const r = await db.update(alerts).set({ status: "done", resolvedAt: new Date(), snoozedUntil: null })
       .where(and(inArray(alerts.id, ids), inArray(alerts.status, ["open", "snoozed"]), alertScope(user))).returning({ id: alerts.id });
     await audit(db, user.id, "update", "alert", null, { bulk: "done", ids: r.map((x) => x.id) });
+    await notifyTasksDone(db, user, r.map((x) => x.id));
     target = backTo(form, "ok", `${r.length} alert${r.length === 1 ? "" : "s"} marked done`);
   } catch (e) {
     target = backTo(form, "err", e instanceof z.ZodError ? e.issues[0]?.message ?? "Invalid request" : "Could not update alerts");
