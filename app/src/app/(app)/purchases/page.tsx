@@ -125,8 +125,8 @@ export default async function PurchasesPage({ searchParams }: { searchParams: Pr
           {rates && <div data-help="pi-metric-outstanding"><Metric label="Outstanding payable" value={moneyShort(summary.outstanding)} href={href({ status: "unpaid", page: undefined })} /></div>}
           {rates && <div data-help="pi-metric-overdue"><Metric label="Overdue" value={moneyShort(summary.overdue)} tone={summary.overdue > 0.5 ? "bad" : "default"} href={href({ status: "overdue", page: undefined })} /></div>}
           {rates
-            ? <Metric label="Purchases this month" value={moneyShort(summary.month)} />
-            : <Metric label="Bills posted this month" value={summary.monthCount} hint="Goods received into stock or site" />}
+            ? <Metric href={href({ status: "posted", from: `${today.slice(0, 7)}-01`, to: undefined, page: undefined })} label="Purchases this month" value={moneyShort(summary.month)} />
+            : <Metric href={href({ status: "posted", from: `${today.slice(0, 7)}-01`, to: undefined, page: undefined })} label="Bills posted this month" value={summary.monthCount} hint="Goods received into stock or site" />}
           <div data-help="pi-metric-drafts"><Metric label="Drafts to post" value={summary.drafts} tone={summary.drafts > 0 ? "warn" : "default"} href={href({ status: "draft", page: undefined })} hint="Prices update only after posting" /></div>
         </MetricStrip>
       }

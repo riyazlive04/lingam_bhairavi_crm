@@ -71,8 +71,8 @@ export default async function LostReviewPage({ searchParams }: { searchParams: P
       ]} />}
       stats={
         <MetricStrip className="lg:grid-cols-3">
-          <Metric label="Waiting for a call" value={counts.pending} tone={counts.pending ? "warn" : "good"} hint={counts.oldestDays != null ? `Oldest ${counts.oldestDays} days` : "Nothing waiting"} />
-          <Metric label="Verified (90 days)" value={counts.verified} tone="good" />
+          <Metric href={"/leads/lost-review"} label="Waiting for a call" value={counts.pending} tone={counts.pending ? "warn" : "good"} hint={counts.oldestDays != null ? `Oldest ${counts.oldestDays} days` : "Nothing waiting"} />
+          <Metric href={"/leads/lost-review?tab=done"} label="Verified (90 days)" value={counts.verified} tone="good" />
           <Metric label="Exceptions (90 days)" value={counts.exception} tone={counts.exception ? "bad" : "default"} hint="The owner reviews these" href="/leads/lost-review?tab=done" />
         </MetricStrip>
       }

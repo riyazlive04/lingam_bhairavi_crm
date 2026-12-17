@@ -100,12 +100,12 @@ export default async function ServiceCallsPage({ searchParams }: { searchParams:
       notices={<Flash ok={sp.ok} err={sp.err} />}
       stats={
         <div data-help="sc-metrics"><MetricStrip>
-          <Metric label="Open calls" value={open.length} icon={Wrench} hint={mineFirst ? `${mine} assigned to you` : undefined} />
-          <div data-help="sc-metric-past-sla"><Metric label="Past SLA" value={breached} icon={AlertTriangle} tone={breached ? "bad" : "good"} hint={breached ? "Needs attention now" : "All within time"} /></div>
-          <Metric label="Resolved in 30 days" value={resolved30.length} icon={CheckCircle2} hint={resolved30.length ? `${metSla} within SLA` : undefined} />
+          <Metric href="/service-calls#calls-open" label="Open calls" value={open.length} icon={Wrench} hint={mineFirst ? `${mine} assigned to you` : undefined} />
+          <div data-help="sc-metric-past-sla"><Metric href="/service-calls#calls-open" label="Past SLA" value={breached} icon={AlertTriangle} tone={breached ? "bad" : "good"} hint={breached ? "Needs attention now" : "All within time"} /></div>
+          <Metric href="/service-calls#calls-resolved" label="Resolved in 30 days" value={resolved30.length} icon={CheckCircle2} hint={resolved30.length ? `${metSla} within SLA` : undefined} />
           {acc.money
-            ? <Metric label="Chargeable (30 days)" value={money0(resolved30.filter((r) => r.chargeable).reduce((s, r) => s + Number(r.chargeAmount), 0))} hint="To invoice" />
-            : <Metric label="Unassigned" value={open.filter((r) => !r.engineerId).length} tone={open.some((r) => !r.engineerId) ? "warn" : "default"} />}
+            ? <Metric href="/service-calls#calls-resolved" label="Chargeable (30 days)" value={money0(resolved30.filter((r) => r.chargeable).reduce((s, r) => s + Number(r.chargeAmount), 0))} hint="To invoice" />
+            : <Metric href="/service-calls#calls-open" label="Unassigned" value={open.filter((r) => !r.engineerId).length} tone={open.some((r) => !r.engineerId) ? "warn" : "default"} />}
         </MetricStrip></div>
       }
       filters={
@@ -142,7 +142,7 @@ export default async function ServiceCallsPage({ searchParams }: { searchParams:
         {COLUMNS.map((col) => {
           const list = sorted(rows.filter((r) => (col.statuses as readonly string[]).includes(r.status)), col.key === "resolved");
           return (
-            <div key={col.key} data-help={`sc-column-${col.key.replace("_", "-")}`} className="self-start"><SectionCard title={col.title} count={list.length} icon={col.icon} flush empty={list.length === 0 && col.empty}>
+            <div key={col.key} data-help={`sc-column-${col.key.replace("_", "-")}`} className="self-start"><SectionCard id={`calls-${col.key}`} title={col.title} count={list.length} icon={col.icon} flush empty={list.length === 0 && col.empty}>
               <ul className="space-y-3 bg-muted/40 p-3">
                 {list.map((r) => {
                   const isMine = r.engineerId === user.id;

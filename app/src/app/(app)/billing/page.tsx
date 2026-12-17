@@ -2,7 +2,7 @@ import { CalendarClock, Download, HandCoins, Plus, Truck } from "lucide-react";
 import { getActiveCompany } from "@/lib/active-company";
 import { getDb } from "@/db";
 import { requireUser } from "@/lib/auth";
-import { canWrite } from "@/lib/rbac";
+import { canWrite, hrefIfReadable } from "@/lib/rbac";
 import { addDays, fmtDate, money, moneyShort, todayIST } from "@/lib/format";
 import { customerOutstanding, openPurchaseInvoices, paymentTotals, sumAgeing, vendorOutstanding } from "@/lib/billing";
 import { CardLink, Flash, LinkButton, PageHeader, buttonClass } from "@/components/ui";
@@ -61,7 +61,7 @@ export default async function BillingOverview({ searchParams }: { searchParams: 
             <Metric label="Net receivable" value={moneyShort(rt.netDue)} href="/billing/receivables"
               hint={rt.creditNotes + rt.advances > 0 ? `Invoices ${moneyShort(rt.outstanding)} less ${moneyShort(rt.creditNotes + rt.advances)} credits and advances` : `${recv.length} customer${recv.length === 1 ? "" : "s"}`} />
             <div data-help="billing-metric-overdue"><Metric label="Overdue" value={moneyShort(rt.overdue)} tone={rt.overdue > 0 ? "bad" : "good"} hint="Past the due date" href="/billing/invoices?overdue=1" /></div>
-            <Metric label="Over 90 days" value={moneyShort(rt.d90p)} tone={rt.d90p > 0 ? "bad" : "default"} hint="Follow up by phone" />
+            <Metric href={"/billing/receivables"} label="Over 90 days" value={moneyShort(rt.d90p)} tone={rt.d90p > 0 ? "bad" : "default"} hint="Follow up by phone" />
             <Metric label="Collected this month" value={moneyShort(month.in.total)} tone="good" hint={`${month.in.count} receipt${month.in.count === 1 ? "" : "s"} since ${fmtDate(monthStart)}`} href="/billing/payments?direction=in" />
           </MetricStrip>
         </div>
@@ -78,8 +78,8 @@ export default async function BillingOverview({ searchParams }: { searchParams: 
           <MetricStrip>
             <Metric label="Net payable" value={moneyShort(pt.netDue)} href="/billing/payables"
               hint={pt.debitNotes > 0 ? `Bills ${moneyShort(pt.outstanding)} less ${moneyShort(pt.debitNotes)} debit notes` : `${pay.length} vendor${pay.length === 1 ? "" : "s"}`} />
-            <Metric label="Overdue" value={moneyShort(pt.overdue)} tone={pt.overdue > 0 ? "warn" : "good"} hint={`${overduePI} invoice${overduePI === 1 ? "" : "s"}`} />
-            <Metric label="Due in the next 7 days" value={moneyShort(dueSoon.reduce((s, p) => s + p.outstanding, 0))} hint={`${dueSoon.length} invoice${dueSoon.length === 1 ? "" : "s"}`} />
+            <Metric href={hrefIfReadable(user, "/purchases?status=overdue") ?? "/billing/payables"} label="Overdue" value={moneyShort(pt.overdue)} tone={pt.overdue > 0 ? "warn" : "good"} hint={`${overduePI} invoice${overduePI === 1 ? "" : "s"}`} />
+            <Metric href={"/billing/payables"} label="Due in the next 7 days" value={moneyShort(dueSoon.reduce((s, p) => s + p.outstanding, 0))} hint={`${dueSoon.length} invoice${dueSoon.length === 1 ? "" : "s"}`} />
             <Metric label="Paid this month" value={moneyShort(month.out.total)} hint={`${month.out.count} payment${month.out.count === 1 ? "" : "s"}`} href="/billing/payments?direction=out" />
           </MetricStrip>
         </div>

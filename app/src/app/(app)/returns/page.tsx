@@ -80,11 +80,11 @@ export default async function ReturnsPage({ searchParams }: { searchParams: Prom
         primaryAction={write && <LinkButton href="/returns/vendor/new" data-help="return-vendor-new"><Plus className="icon-sm" aria-hidden /> Return to vendor</LinkButton>}
         stats={
           <MetricStrip className="lg:grid-cols-3">
-            <Metric label="Debit notes posted" value={posted.length} hint={money_ ? moneyShort(posted.reduce((s, x) => s + Number(x.r.total), 0)) : undefined} />
+            <Metric href={"/returns?tab=vendor&status=posted"} label="Debit notes posted" value={posted.length} hint={money_ ? moneyShort(posted.reduce((s, x) => s + Number(x.r.total), 0)) : undefined} />
             {money_
-              ? <Metric label="Not yet adjusted" value={moneyShort(unadjusted)} tone={unadjusted > 0 ? "warn" : "default"} hint="Reduces what we owe the vendor" />
-              : <Metric label="Debit notes listed" value={rows.length} hint="Drafts and posted" />}
-            <Metric label="Drafts" value={rows.length - posted.length} hint="Not posted yet" />
+              ? <Metric href={"/returns?tab=vendor&status=posted"} label="Not yet adjusted" value={moneyShort(unadjusted)} tone={unadjusted > 0 ? "warn" : "default"} hint="Reduces what we owe the vendor" />
+              : <Metric href={"/returns?tab=vendor"} label="Debit notes listed" value={rows.length} hint="Drafts and posted" />}
+            <Metric href={"/returns?tab=vendor&status=draft"} label="Drafts" value={rows.length - posted.length} hint="Not posted yet" />
           </MetricStrip>
         }
         tabs={tabs}
@@ -142,11 +142,11 @@ export default async function ReturnsPage({ searchParams }: { searchParams: Prom
       primaryAction={write && <LinkButton href="/returns/new" data-help="return-new"><Plus className="icon-sm" aria-hidden /> Customer return</LinkButton>}
       stats={
         <MetricStrip className="lg:grid-cols-3">
-          <Metric label="Credit notes posted" value={posted.length} hint={money_ ? moneyShort(posted.reduce((s, x) => s + Number(x.r.total), 0)) : undefined} />
+          <Metric href={"/returns?status=posted"} label="Credit notes posted" value={posted.length} hint={money_ ? moneyShort(posted.reduce((s, x) => s + Number(x.r.total), 0)) : undefined} />
           {money_
-            ? <Metric label="Not yet adjusted" value={moneyShort(unadjusted)} tone={unadjusted > 0 ? "warn" : "default"} hint="Reduces what customers owe" />
-            : <Metric label="Credit notes listed" value={rows.length} hint="Drafts and posted" />}
-          <Metric label="Drafts" value={rows.length - posted.length} hint="Goods not received back yet" />
+            ? <Metric href={"/returns?status=posted"} label="Not yet adjusted" value={moneyShort(unadjusted)} tone={unadjusted > 0 ? "warn" : "default"} hint="Reduces what customers owe" />
+            : <Metric href={"/returns"} label="Credit notes listed" value={rows.length} hint="Drafts and posted" />}
+          <Metric href={"/returns?status=draft"} label="Drafts" value={rows.length - posted.length} hint="Goods not received back yet" />
         </MetricStrip>
       }
       tabs={tabs}

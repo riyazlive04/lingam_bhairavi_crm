@@ -83,8 +83,8 @@ export default async function GstReportsPage({ searchParams }: { searchParams: P
       <MetricStrip>
         <Metric label="With GST: invoiced" value={money(t.with.total)} hint={`${t.with.count} tax invoice${t.with.count === 1 ? "" : "s"}, GST ${money(t.with.gst)}`} href={qs({ gst: "with" })} />
         <Metric label="Without GST: billed" value={money(t.without.total)} hint={`${t.without.count} bill${t.without.count === 1 ? "" : "s"} of supply`} href={qs({ gst: "without" })} />
-        <Metric label="Received against these" value={money(t.all.received)} tone="good" />
-        <Metric label="Still outstanding" value={money(t.all.outstanding)} tone={t.all.outstanding > 0 ? "warn" : "default"} />
+        <Metric href={qs({ view: "payments" })} label="Received against these" value={money(t.all.received)} tone="good" />
+        <Metric href={qs({ view: "receivables" })} label="Still outstanding" value={money(t.all.outstanding)} tone={t.all.outstanding > 0 ? "warn" : "default"} />
       </MetricStrip>
     );
     const cols: Column<RegisterInvoice>[] = [
@@ -117,8 +117,8 @@ export default async function GstReportsPage({ searchParams }: { searchParams: P
       <MetricStrip>
         <Metric label="Due on GST bills" value={money(r.totals.with)} href={qs({ gst: "with" })} />
         <Metric label="Due on bills without GST" value={money(r.totals.without)} href={qs({ gst: "without" })} />
-        <Metric label="Total due" value={money(r.totals.total)} />
-        <Metric label="Overdue" value={money(r.totals.overdue)} tone={r.totals.overdue > 0 ? "bad" : "default"} />
+        <Metric href={"/billing/receivables"} label="Total due" value={money(r.totals.total)} />
+        <Metric href={`/billing/invoices?overdue=1${gst ? `&gst=${gst}` : ""}`} label="Overdue" value={money(r.totals.overdue)} tone={r.totals.overdue > 0 ? "bad" : "default"} />
       </MetricStrip>
     );
     const cols: Column<ReceivableSplitRow>[] = [
@@ -155,8 +155,8 @@ export default async function GstReportsPage({ searchParams }: { searchParams: P
       <MetricStrip>
         <Metric label={RECEIPT_KIND_LABEL.with} value={money(p.byKind.with)} tone="good" href={qs({ gst: "with" })} />
         <Metric label={RECEIPT_KIND_LABEL.without} value={money(p.byKind.without)} tone="good" href={qs({ gst: "without" })} />
-        <Metric label={RECEIPT_KIND_LABEL.advance} value={money(p.byKind.advance)} hint={gst ? "Not shown when filtering by GST" : undefined} />
-        <Metric label="Total received" value={money(p.total)} hint={`${p.count} receipt${p.count === 1 ? "" : "s"}, ${rangeLabel}`} />
+        <Metric href={"/billing/advances"} label={RECEIPT_KIND_LABEL.advance} value={money(p.byKind.advance)} hint={gst ? "Not shown when filtering by GST" : undefined} />
+        <Metric href={`/billing/payments?direction=in&from=${from}&to=${to}${gst ? `&gst=${gst}` : ""}`} label="Total received" value={money(p.total)} hint={`${p.count} receipt${p.count === 1 ? "" : "s"}, ${rangeLabel}`} />
       </MetricStrip>
     );
     const rows = p.byMode;
@@ -182,10 +182,10 @@ export default async function GstReportsPage({ searchParams }: { searchParams: P
     const sum = (k: keyof Omit<MonthRow, "month">) => months.reduce((s, m) => s + m[k], 0);
     stats = (
       <MetricStrip>
-        <Metric label="Sales with GST" value={money(sum("gstTotal"))} hint={`GST collected ${money(sum("gstTax"))}`} />
-        <Metric label="Sales without GST" value={money(sum("noGstTotal"))} />
-        <Metric label="Received in the period" value={money(sum("receivedWith") + sum("receivedWithout") + sum("receivedAdvance"))} tone="good" />
-        <Metric label="Still due on these sales" value={money(sum("outstanding"))} tone={sum("outstanding") > 0 ? "warn" : "default"} />
+        <Metric href={qs({ view: "register", gst: "with" })} label="Sales with GST" value={money(sum("gstTotal"))} hint={`GST collected ${money(sum("gstTax"))}`} />
+        <Metric href={qs({ view: "register", gst: "without" })} label="Sales without GST" value={money(sum("noGstTotal"))} />
+        <Metric href={qs({ view: "payments" })} label="Received in the period" value={money(sum("receivedWith") + sum("receivedWithout") + sum("receivedAdvance"))} tone="good" />
+        <Metric href={qs({ view: "receivables" })} label="Still due on these sales" value={money(sum("outstanding"))} tone={sum("outstanding") > 0 ? "warn" : "default"} />
       </MetricStrip>
     );
     body = (

@@ -4,7 +4,7 @@ import {
 } from "lucide-react";
 import { getDb } from "@/db";
 import { requireUser } from "@/lib/auth";
-import { canRead, canReadTechBoq, type Module } from "@/lib/rbac";
+import { canRead, canReadTechBoq, type Module, hrefIfReadable } from "@/lib/rbac";
 import { AGEING_LABELS } from "@/lib/billing";
 import { describeDue } from "@/lib/agents/rules";
 import { fmtDate, money0, moneyShort, pct, todayIST } from "@/lib/format";
@@ -108,11 +108,11 @@ function AccountsView({ user, data: r, today, label }: { user: SessionUser; data
     <>
       <SectionCard title="Money" icon={Landmark} description={`Raised, collected and paid ${when}`} dataHelp="role-dash-acc-money">
         <MetricStrip>
-          <Metric label="Invoices raised" value={money0(r.invoiced.value)} hint={s(r.invoiced.count, "invoice")} href="/billing/invoices" />
-          <Metric label="Collected" value={money0(r.received.value)} tone={r.received.value ? "good" : "default"} hint={s(r.received.count, "receipt")} href="/billing/payments" />
-          <Metric label="Paid out" value={money0(r.paidOut.value)} hint={`${s(r.paidOut.count, "vendor payment")} · bills booked ${moneyShort(r.bills.value)} (${r.bills.count})`} href="/billing/payables" />
+          <Metric label="Invoices raised" value={money0(r.invoiced.value)} hint={s(r.invoiced.count, "invoice")} href={hrefIfReadable(user, "/billing/invoices")} />
+          <Metric label="Collected" value={money0(r.received.value)} tone={r.received.value ? "good" : "default"} hint={s(r.received.count, "receipt")} href={hrefIfReadable(user, "/billing/payments")} />
+          <Metric label="Paid out" value={money0(r.paidOut.value)} hint={`${s(r.paidOut.count, "vendor payment")} · bills booked ${moneyShort(r.bills.value)} (${r.bills.count})`} href={hrefIfReadable(user, "/billing/payables")} />
           {showExp && <Metric label="Expenses to approve" value={r.expensesPending.count} hint={r.expensesPending.count ? `${money0(r.expensesPending.value)} waiting` : "Nothing waiting"}
-            tone={r.expensesPending.count ? "warn" : "good"} href="/expenses?status=pending" />}
+            tone={r.expensesPending.count ? "warn" : "good"} href={hrefIfReadable(user, "/expenses?status=pending")} />}
         </MetricStrip>
       </SectionCard>
 
@@ -120,11 +120,11 @@ function AccountsView({ user, data: r, today, label }: { user: SessionUser; data
         actions={<span className="flex gap-3 print:hidden" data-help="role-dash-acc-excel"><a href="/billing/export/receivables" className="rounded-md text-xs font-semibold text-brand-700 hover:underline dark:text-brand-300">Receivables Excel</a><a href="/billing/export/payables" className="rounded-md text-xs font-semibold text-brand-700 hover:underline dark:text-brand-300">Payables Excel</a></span>}>
         <MetricStrip>
           <Metric label="Receivables" value={moneyShort(r.receivable.netDue)} hint={`Overdue ${moneyShort(r.receivable.overdue)} · due in 7 days ${moneyShort(r.receivable.dueNext7)}`}
-            tone={r.receivable.overdue ? "bad" : "good"} href="/billing/receivables" />
+            tone={r.receivable.overdue ? "bad" : "good"} href={hrefIfReadable(user, "/billing/receivables")} />
           <Metric label="Payables" value={moneyShort(r.payable.netDue)} hint={`Overdue ${moneyShort(r.payable.overdue)} · due in 7 days ${moneyShort(r.payable.dueNext7)}`}
-            tone={r.payable.overdue ? "warn" : "default"} href="/billing/payables" />
-          <Metric label="Invoices due this week" value={r.dueThisWeek.count} hint={r.dueThisWeek.count ? `${money0(r.dueThisWeek.value)} to come in` : "None falling due"} />
-          <Metric label="Cancellation requests" value={r.cancelRequests.length} hint={r.cancelRequests.length ? "Waiting for the owner" : "None waiting"} tone={r.cancelRequests.length ? "warn" : "good"} href="/alerts" />
+            tone={r.payable.overdue ? "warn" : "default"} href={hrefIfReadable(user, "/billing/payables")} />
+          <Metric href={linkIf(user, "billing", "/billing/receivables")} label="Invoices due this week" value={r.dueThisWeek.count} hint={r.dueThisWeek.count ? `${money0(r.dueThisWeek.value)} to come in` : "None falling due"} />
+          <Metric label="Cancellation requests" value={r.cancelRequests.length} hint={r.cancelRequests.length ? "Waiting for the owner" : "None waiting"} tone={r.cancelRequests.length ? "warn" : "good"} href={hrefIfReadable(user, "/alerts")} />
         </MetricStrip>
         <div className="mt-4 overflow-x-auto">
           <table className="w-full min-w-[32rem] text-sm">
@@ -170,9 +170,9 @@ function SalesView({ user, data: r, today }: { user: SessionUser; data: Awaited<
         <MetricStrip>
           <Metric label="Due today" value={dueToday} hint={`${s(r.leads.dueToday, "lead")} · ${s(r.quotes.fuToday, "quotation")}`} tone={dueToday ? "warn" : "good"} href={linkIf(user, "followups", "/follow-ups")} />
           <Metric label="Overdue" value={overdue} hint={`${s(r.leads.overdue, "lead")} · ${s(r.quotes.fuOverdue, "quotation")}`} tone={overdue ? "bad" : "good"} href={linkIf(user, "followups", "/follow-ups")} />
-          {showLeads && <Metric label="New leads" value={r.leads.created} hint={`${r.leads.open} open in all`} href="/leads" />}
+          {showLeads && <Metric label="New leads" value={r.leads.created} hint={`${r.leads.open} open in all`} href={hrefIfReadable(user, "/leads")} />}
           {showQuotes && <Metric label="Waiting for approval" value={r.quotes.awaitingApproval} hint={r.quotes.awaitingApproval ? "Quotes with the owner" : "Nothing waiting"}
-            tone={r.quotes.awaitingApproval ? "warn" : "good"} href="/quotations?approval=pending" />}
+            tone={r.quotes.awaitingApproval ? "warn" : "good"} href={hrefIfReadable(user, "/quotations?approval=pending")} />}
         </MetricStrip>
         <div className="mt-4">
           <MiniList title="Calls to make" empty="No follow-up is due. Nice work."
@@ -183,10 +183,10 @@ function SalesView({ user, data: r, today }: { user: SessionUser; data: Awaited<
       {showQuotes && (
         <SectionCard title="Quotations" icon={BarChart3} description="Sent, won and lost in the period" dataHelp="role-dash-sales-quotes">
           <MetricStrip>
-            <Metric label="Quotes sent" value={r.quotes.sent} hint={moneyShort(r.quotes.sentValue)} href="/quotations" />
-            <Metric label="Won" value={r.quotes.won} hint={moneyShort(r.quotes.wonValue)} tone={r.quotes.won ? "good" : "default"} href="/quotations?status=won" />
-            <Metric label="Lost" value={r.quotes.lost} hint={moneyShort(r.quotes.lostValue)} tone={r.quotes.lost ? "warn" : "default"} href="/quotations?status=lost" />
-            <Metric label="Conversion" value={pct(r.quotes.conversion, 0)} hint={r.quotes.conversion == null ? "No quotes decided in the period" : "Won out of won and lost"}
+            <Metric label="Quotes sent" value={r.quotes.sent} hint={moneyShort(r.quotes.sentValue)} href={hrefIfReadable(user, "/quotations")} />
+            <Metric label="Won" value={r.quotes.won} hint={moneyShort(r.quotes.wonValue)} tone={r.quotes.won ? "good" : "default"} href={hrefIfReadable(user, "/quotations?status=won")} />
+            <Metric label="Lost" value={r.quotes.lost} hint={moneyShort(r.quotes.lostValue)} tone={r.quotes.lost ? "warn" : "default"} href={hrefIfReadable(user, "/quotations?status=lost")} />
+            <Metric href={"/quotations?status=won"} label="Conversion" value={pct(r.quotes.conversion, 0)} hint={r.quotes.conversion == null ? "No quotes decided in the period" : "Won out of won and lost"}
               tone={r.quotes.conversion == null ? "default" : r.quotes.conversion >= 30 ? "good" : "warn"} />
           </MetricStrip>
           <div className="mt-4 grid gap-4 lg:grid-cols-2">
@@ -201,8 +201,8 @@ function SalesView({ user, data: r, today }: { user: SessionUser; data: Awaited<
       {showQuotes && (
         <SectionCard title="Pipeline" icon={TrendingUp} description="Live figures, not limited to the period" dataHelp="role-dash-sales-pipeline">
           <MetricStrip>
-            <Metric label="Open quotes" value={moneyShort(r.quotes.pipeline)} hint={`${s(r.quotes.pipelineCount, "quote")} sent or in negotiation`} href="/quotations?status=sent" />
-            {showLeads && <Metric label="Open leads" value={r.leads.open} hint={r.leads.won ? `${s(r.leads.won, "lead")} won in the period` : "New, contacted, quoted or negotiating"} href="/leads" />}
+            <Metric label="Open quotes" value={moneyShort(r.quotes.pipeline)} hint={`${s(r.quotes.pipelineCount, "quote")} sent or in negotiation`} href={hrefIfReadable(user, "/quotations?status=sent")} />
+            {showLeads && <Metric label="Open leads" value={r.leads.open} hint={r.leads.won ? `${s(r.leads.won, "lead")} won in the period` : "New, contacted, quoted or negotiating"} href={hrefIfReadable(user, "/leads")} />}
           </MetricStrip>
         </SectionCard>
       )}
@@ -219,10 +219,10 @@ function EngineerView({ user, data: r, today }: { user: SessionUser; data: Await
       {showSurveys && (
         <SectionCard title="Site visits" icon={MapPinned} dataHelp="role-dash-eng-visits">
           <MetricStrip>
-            <Metric label="Today" value={r.visits.today} tone={r.visits.today ? "warn" : "good"} hint={r.visits.today ? "Planned for today" : "None planned"} href="/site-visits" />
-            <Metric label="Overdue" value={r.visits.overdue} tone={r.visits.overdue ? "bad" : "good"} hint="Date passed, not marked visited" href="/site-visits" />
-            <Metric label="Coming up" value={r.visits.upcoming} hint="Scheduled after today" href="/site-visits" />
-            <Metric label="Visited" value={r.visits.done} hint="Marked visited in the period" tone={r.visits.done ? "good" : "default"} />
+            <Metric label="Today" value={r.visits.today} tone={r.visits.today ? "warn" : "good"} hint={r.visits.today ? "Planned for today" : "None planned"} href={hrefIfReadable(user, "/site-visits")} />
+            <Metric label="Overdue" value={r.visits.overdue} tone={r.visits.overdue ? "bad" : "good"} hint="Date passed, not marked visited" href={hrefIfReadable(user, "/site-visits")} />
+            <Metric label="Coming up" value={r.visits.upcoming} hint="Scheduled after today" href={hrefIfReadable(user, "/site-visits")} />
+            <Metric href={"/site-visits"} label="Visited" value={r.visits.done} hint="Marked visited in the period" tone={r.visits.done ? "good" : "default"} />
           </MetricStrip>
           <div className="mt-4">
             <MiniList title="Visits to make (next 7 days and overdue)" empty="No visits scheduled in the next 7 days."
@@ -238,10 +238,10 @@ function EngineerView({ user, data: r, today }: { user: SessionUser; data: Await
       {(showSurveys || showBoq) && (
         <SectionCard title="Surveys and technical BOQs" icon={ClipboardList} dataHelp="role-dash-eng-boq">
           <MetricStrip>
-            {showSurveys && <Metric label="Surveys to finish" value={r.surveys.drafts} hint="Drafts not yet sent to the owner" tone={r.surveys.drafts ? "warn" : "good"} href="/site-surveys?status=draft" />}
-            {showSurveys && <Metric label="With the owner" value={r.surveys.withOwner} hint="Sent for approval" href="/site-surveys?status=recommended" />}
+            {showSurveys && <Metric label="Surveys to finish" value={r.surveys.drafts} hint="Drafts not yet sent to the owner" tone={r.surveys.drafts ? "warn" : "good"} href={hrefIfReadable(user, "/site-surveys?status=draft")} />}
+            {showSurveys && <Metric label="With the owner" value={r.surveys.withOwner} hint="Sent for approval" href={hrefIfReadable(user, "/site-surveys?status=recommended")} />}
             {showSurveys && <Metric label="Ready for a BOQ" value={r.surveys.readyForBoq} hint="Owner approved, no BOQ yet" tone={r.surveys.readyForBoq ? "warn" : "good"} href={showBoq ? "/tech-boq" : undefined} />}
-            {showBoq && <Metric label="BOQs to build or fix" value={r.boqs.toBuild + r.boqs.toFix} hint={`${r.boqs.toBuild} to confirm · ${r.boqs.toFix} sent back`} tone={r.boqs.toFix ? "bad" : r.boqs.toBuild ? "warn" : "good"} href="/tech-boq" />}
+            {showBoq && <Metric label="BOQs to build or fix" value={r.boqs.toBuild + r.boqs.toFix} hint={`${r.boqs.toBuild} to confirm · ${r.boqs.toFix} sent back`} tone={r.boqs.toFix ? "bad" : r.boqs.toBuild ? "warn" : "good"} href={hrefIfReadable(user, "/tech-boq")} />}
           </MetricStrip>
           <div className="mt-4 grid gap-4 lg:grid-cols-2">
             {showSurveys && <MiniList title="Surveys waiting on you" empty="No survey is waiting."

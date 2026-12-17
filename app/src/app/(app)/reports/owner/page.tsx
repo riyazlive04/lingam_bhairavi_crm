@@ -66,9 +66,9 @@ export default async function OwnerReportPage({ searchParams }: { searchParams: 
       <div className="space-y-4">
         <SectionCard title="Money" icon={Landmark} description={`Invoiced, collected and spent, ${label.toLowerCase().startsWith("today") ? "today" : label}`} dataHelp="owner-money">
           <MetricStrip>
-            <Metric label="Invoiced" value={money0(r.invoiced.value)} hint={`${r.invoiced.count} invoice${r.invoiced.count === 1 ? "" : "s"}`} href={link("billing", "/billing/invoices")} />
-            <Metric label="Collected" value={money0(r.received.value)} tone={r.received.value ? "good" : "default"} hint={`${r.received.count} receipt${r.received.count === 1 ? "" : "s"}`} href={link("billing", "/billing/payments")} />
-            <Metric label="Paid to vendors" value={money0(r.paidOut.value)} hint={`${r.paidOut.count} payment${r.paidOut.count === 1 ? "" : "s"} · bills booked ${moneyShort(r.bills.value)}`} href={link("billing", "/billing/payables")} />
+            <Metric label="Invoiced" value={money0(r.invoiced.value)} hint={`${r.invoiced.count} invoice${r.invoiced.count === 1 ? "" : "s"}`} href={link("billing", `/billing/invoices?from=${from}&to=${to}`)} />
+            <Metric label="Collected" value={money0(r.received.value)} tone={r.received.value ? "good" : "default"} hint={`${r.received.count} receipt${r.received.count === 1 ? "" : "s"}`} href={link("billing", `/billing/payments?direction=in&from=${from}&to=${to}`)} />
+            <Metric label="Paid to vendors" value={money0(r.paidOut.value)} hint={`${r.paidOut.count} payment${r.paidOut.count === 1 ? "" : "s"} · bills booked ${moneyShort(r.bills.value)}`} href={link("billing", `/billing/payments?direction=out&from=${from}&to=${to}`)} />
             <Metric label="Expenses" value={money0(r.expenses.value)} hint={r.expenses.pending ? `${r.expenses.pending} waiting for approval` : `${r.expenses.count} entr${r.expenses.count === 1 ? "y" : "ies"}`}
               tone={r.expenses.pending ? "warn" : "default"} href={link("expenses", "/expenses")} />
           </MetricStrip>
@@ -78,7 +78,7 @@ export default async function OwnerReportPage({ searchParams }: { searchParams: 
         <SectionCard title="Sales" icon={BarChart3} dataHelp="owner-sales">
           <MetricStrip>
             <Metric label="Quotes sent" value={r.quotes.sent} hint={moneyShort(r.quotes.sentValue)} href={link("quotations", "/quotations")} />
-            <Metric label="Won" value={r.quotes.won} hint={moneyShort(r.quotes.wonValue)} tone={r.quotes.won ? "good" : "default"} />
+            <Metric label="Won" value={r.quotes.won} hint={moneyShort(r.quotes.wonValue)} tone={r.quotes.won ? "good" : "default"} href={link("quotations", "/quotations?status=won")} />
             <Metric label="Lost" value={r.quotes.lost} hint={moneyShort(r.quotes.lostValue)} tone={r.quotes.lost ? "warn" : "default"} href={link("reports", `/reports?tab=losses`)} />
             <Metric label="Orders booked" value={r.orders.count} hint={moneyShort(r.orders.value)} href={link("orders", "/orders")} />
           </MetricStrip>
@@ -110,7 +110,8 @@ export default async function OwnerReportPage({ searchParams }: { searchParams: 
             <Metric label="Open quotes" value={moneyShort(r.position.pipeline)} hint={`${r.position.pipelineCount} sent or in negotiation`} href={link("quotations", "/quotations")} />
             <Metric label="Needs you" value={r.quotes.awaitingApproval + r.visits.missed + r.leads.followOverdue}
               hint={`${r.quotes.awaitingApproval} quote approvals · ${r.leads.followOverdue} late follow-ups · ${r.visits.missed} missed visits`}
-              tone={r.quotes.awaitingApproval + r.visits.missed + r.leads.followOverdue ? "warn" : "good"} />
+              tone={r.quotes.awaitingApproval + r.visits.missed + r.leads.followOverdue ? "warn" : "good"}
+              href={r.quotes.awaitingApproval || !r.leads.followOverdue ? link("quotations", "/quotations?approval=pending") : link("leads", "/leads?due=overdue")} />
           </MetricStrip>
           {r.position.topDebtors.length > 0 && (
             <div className="mt-4"><MiniList title="Largest amounts to collect" rows={r.position.topDebtors.map((d) => ({ key: d.id, href: link("billing", `/billing/receivables/${d.id}`), main: d.name, sub: d.overdue ? `Overdue ${money0(d.overdue)}` : "Not overdue", value: d.netDue }))} /></div>

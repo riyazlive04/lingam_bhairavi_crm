@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   ACCESS, canApproveExpenses, canRead, canSeeBuyingCost, canSeeSellingValues, canSeeVendorRates, canVerifyLost, canWrite,
-  discountTierFor, moduleForPath, type Module,
+  discountTierFor, hrefIfReadable, moduleForPath, type Module,
 } from "@/lib/rbac";
 import { ROLES as ROLE_LABELS, type Role } from "@/lib/constants";
 
@@ -127,5 +127,26 @@ describe("moduleForPath", () => {
     expect(moduleForPath("/purchases")).toBe("purchases");
     expect(moduleForPath("/purchasesX")).toBeNull();
     expect(moduleForPath("/unknown")).toBeNull();
+  });
+});
+
+describe("hrefIfReadable (clickable summary cards)", () => {
+  it("keeps the link only when the user can read the target module", () => {
+    expect(hrefIfReadable("accounts", "/billing/invoices?overdue=1")).toBe("/billing/invoices?overdue=1");
+    expect(hrefIfReadable("store", "/billing/invoices?overdue=1")).toBeUndefined();
+    expect(hrefIfReadable("sales", "/settings/users")).toBeUndefined();
+    expect(hrefIfReadable("admin", "/settings/users")).toBe("/settings/users");
+  });
+  it("reads the module from the path only, ignoring query and hash", () => {
+    expect(hrefIfReadable("engineer", "/security#findings")).toBeUndefined();
+    expect(hrefIfReadable("admin", "/integrations/tally#tally-recon")).toBe("/integrations/tally#tally-recon");
+  });
+  it("respects per-user overrides", () => {
+    expect(hrefIfReadable({ role: "accounts", access: { billing: { read: false } } }, "/billing")).toBeUndefined();
+    expect(hrefIfReadable({ role: "store", access: { billing: { read: true } } }, "/billing/receivables")).toBe("/billing/receivables");
+  });
+  it("leaves pages outside the module map alone (they check access themselves)", () => {
+    expect(hrefIfReadable("engineer", "/tech-boq")).toBe("/tech-boq");
+    expect(hrefIfReadable(null, "/customers")).toBeUndefined();
   });
 });

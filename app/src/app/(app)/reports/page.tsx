@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { BarChart3, Download, Table2 } from "lucide-react";
 import { getDb } from "@/db";
 import { requireUser } from "@/lib/auth";
-import { canRead, canSeeBuyingCost } from "@/lib/rbac";
+import { canRead, canSeeBuyingCost, hrefIfReadable } from "@/lib/rbac";
 import { searchString } from "@/lib/url";
 import { PROJECT_STATUSES, SYSTEMS } from "@/lib/constants";
 import { fmtDate, money0, moneyShort, pct, qty, todayIST } from "@/lib/format";
@@ -56,13 +56,15 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   const company = await getActiveCompany(user); // v7: reports are per company
   const exportHref = `/reports/export?${searchString({ tab: p.tab, fy: p.fy, q: p.q, kind: p.kind, sort: p.sort, status: p.status, system: p.system, flagged: p.flagged })}`;
 
+  /** Summary cards link out only where this user can read the target. */
+  const to: LinkTo = (href) => hrefIfReadable(user, href);
   let view: TabView;
-  if (p.tab === "pnl") view = pnlView(await monthlyPnl(db, { ...p.range!, company }), p, today);
-  else if (p.tab === "orders") view = ordersView(await orderProfitability(db, { from: p.range?.from, to: p.range?.to, q: p.q, kind: p.kind, sort: p.sort, company }), p, today, canRead(user, "orders"));
-  else if (p.tab === "projects") view = projectsView(await projectProfitability(db, { status: p.status, company }), p);
+  if (p.tab === "pnl") view = pnlView(await monthlyPnl(db, { ...p.range!, company }), p, today, to);
+  else if (p.tab === "orders") view = ordersView(await orderProfitability(db, { from: p.range?.from, to: p.range?.to, q: p.q, kind: p.kind, sort: p.sort, company }), p, today, canRead(user, "orders"), to);
+  else if (p.tab === "projects") view = projectsView(await projectProfitability(db, { status: p.status, company }), p, to);
   else if (p.tab === "customers") view = customersView(await customerProfitability(db, { q: p.q, company }), p, canRead(user, "customers"));
-  else if (p.tab === "quoted") view = quotedView(await quotedVsActual(db, { q: p.q, company }), p, canRead(user, "quotations"));
-  else if (p.tab === "losses") view = lossesView(await lossReport(db, p.range), p, today, canRead(user, "quotations"), canRead(user, "leads"));
+  else if (p.tab === "quoted") view = quotedView(await quotedVsActual(db, { q: p.q, company }), p, canRead(user, "quotations"), to);
+  else if (p.tab === "losses") view = lossesView(await lossReport(db, p.range), p, today, canRead(user, "quotations"), canRead(user, "leads"), to);
   else view = itemsView(await itemMargins(db, { q: p.q, system: p.system, today, onlyFlagged: p.flagged }), p);
 
   return (
@@ -101,6 +103,11 @@ function PeriodSelect({ p, today, all }: { p: ReportParams; today: string; all?:
   );
 }
 
+/** Returns the href when the current user may open it, else undefined (card stays plain). */
+type LinkTo = (href: string) => string | undefined;
+/** Invoice list for a report period (all time when there is no range). */
+const invoicesFor = (p: ReportParams) => (p.range ? `/billing/invoices?from=${p.range.from}&to=${p.range.to}` : "/billing/invoices");
+
 const clearHref = (tab: ReportTab) => (tab === "pnl" ? "/reports" : `/reports?tab=${tab}`);
 
 function Footnote({ children }: { children: ReactNode }) {
@@ -108,7 +115,7 @@ function Footnote({ children }: { children: ReactNode }) {
 }
 
 // ------------------------------------------------------------------------------------------------ a) monthly P&L
-function pnlView(report: PnlReport, p: ReportParams, today: string): TabView {
+function pnlView(report: PnlReport, p: ReportParams, today: string, to: LinkTo): TabView {
   const { months, total } = report;
   const current = months.find((m) => m.month === today.slice(0, 7));
   type M = (typeof months)[number];
@@ -127,13 +134,13 @@ function pnlView(report: PnlReport, p: ReportParams, today: string): TabView {
   return {
     stats: (
       <MetricStrip>
-        <Metric label={`Sales, ${periodLabel(p.fy).toLowerCase()}`} value={moneyShort(total.sales)} hint="Invoiced less credit notes, before GST" />
-        <Metric label="Gross profit" value={moneyShort(total.grossProfit)} hint={`${pct(total.grossMarginPct)} of sales`} tone={total.grossProfit < 0 ? "bad" : "good"} />
-        <Metric label="Net profit" value={moneyShort(total.netProfit)} hint={`After ${moneyShort(total.expenses)} expenses · ${pct(total.netMarginPct)}`} tone={total.netProfit < 0 ? "bad" : "good"} />
+        <Metric href={to(invoicesFor(p))} label={`Sales, ${periodLabel(p.fy).toLowerCase()}`} value={moneyShort(total.sales)} hint="Invoiced less credit notes, before GST" />
+        <Metric href={`/reports?tab=orders&fy=${p.fy}&sort=profit_desc`} label="Gross profit" value={moneyShort(total.grossProfit)} hint={`${pct(total.grossMarginPct)} of sales`} tone={total.grossProfit < 0 ? "bad" : "good"} />
+        <Metric href={to("/expenses?status=approved")} label="Net profit" value={moneyShort(total.netProfit)} hint={`After ${moneyShort(total.expenses)} expenses · ${pct(total.netMarginPct)}`} tone={total.netProfit < 0 ? "bad" : "good"} />
         {current ? (
-          <Metric label="This month so far" value={moneyShort(current.netProfit)} hint={`Net profit on ${moneyShort(current.sales)} sales`} tone={current.netProfit < 0 ? "bad" : "default"} />
+          <Metric href={to("/billing/invoices?period=month")} label="This month so far" value={moneyShort(current.netProfit)} hint={`Net profit on ${moneyShort(current.sales)} sales`} tone={current.netProfit < 0 ? "bad" : "default"} />
         ) : (
-          <Metric label="Cost of goods" value={moneyShort(total.cogs)} hint="Delivered and issued to sites" />
+          <Metric href={`/reports?tab=items`} label="Cost of goods" value={moneyShort(total.cogs)} hint="Delivered and issued to sites" />
         )}
       </MetricStrip>
     ),
@@ -183,7 +190,7 @@ function pnlView(report: PnlReport, p: ReportParams, today: string): TabView {
 }
 
 // ------------------------------------------------------------------------------------------------ b) orders
-function ordersView(rows: OrderPnl[], p: ReportParams, today: string, canOrders: boolean): TabView {
+function ordersView(rows: OrderPnl[], p: ReportParams, today: string, canOrders: boolean, to: LinkTo): TabView {
   const t = rows.reduce((a, r) => ({ revenue: a.revenue + r.revenue, cost: a.cost + r.cost, profit: a.profit + r.grossProfit }), { revenue: 0, cost: 0, profit: 0 });
   const losing = rows.filter((r) => r.revenue > 0 && r.grossProfit < 0).length;
   const active = [p.q, p.kind, p.fy !== "all" ? p.fy : undefined, p.sort !== "margin_asc" ? p.sort : undefined].filter(Boolean).length;
@@ -213,8 +220,8 @@ function ordersView(rows: OrderPnl[], p: ReportParams, today: string, canOrders:
     stats: (
       <MetricStrip>
         <Metric label="Orders" value={qty(rows.length)} hint={periodLabel(p.fy)} />
-        <Metric label="Revenue" value={moneyShort(t.revenue)} hint="Invoiced less credit notes" />
-        <Metric label="Gross profit" value={moneyShort(t.profit)} hint={t.revenue ? `${pct((t.profit / t.revenue) * 100)} margin` : undefined} tone={t.profit < 0 ? "bad" : "good"} />
+        <Metric href={to(invoicesFor(p))} label="Revenue" value={moneyShort(t.revenue)} hint="Invoiced less credit notes" />
+        <Metric href={`/reports?tab=orders&fy=${p.fy}&sort=profit_desc`} label="Gross profit" value={moneyShort(t.profit)} hint={t.revenue ? `${pct((t.profit / t.revenue) * 100)} margin` : undefined} tone={t.profit < 0 ? "bad" : "good"} />
         <Metric label="Orders losing money" value={qty(losing)} tone={losing ? "bad" : "good"} hint="Billed, but cost more than revenue" />
       </MetricStrip>
     ),
@@ -248,7 +255,7 @@ function ordersView(rows: OrderPnl[], p: ReportParams, today: string, canOrders:
 }
 
 // ------------------------------------------------------------------------------------------------ c) projects
-function projectsView(rows: ProjectProfit[], p: ReportParams): TabView {
+function projectsView(rows: ProjectProfit[], p: ReportParams, to: LinkTo): TabView {
   const t = rows.reduce((a, r) => ({ cv: a.cv + r.contractValue, cost: a.cost + r.actualCost, inv: a.inv + r.invoiced, rec: a.rec + r.received }), { cv: 0, cost: 0, inv: 0, rec: 0 });
   const cols: Column<ProjectProfit>[] = [
     { key: "project", header: "Project", card: "title",
@@ -272,10 +279,10 @@ function projectsView(rows: ProjectProfit[], p: ReportParams): TabView {
   return {
     stats: (
       <MetricStrip>
-        <Metric label="Contract value" value={moneyShort(t.cv)} hint={`${rows.length} project${rows.length === 1 ? "" : "s"}`} />
-        <Metric label="Actual cost" value={moneyShort(t.cost)} hint="Materials and approved expenses" />
+        <Metric href={to(`/projects${p.status ? `?status=${p.status}` : ""}`)} label="Contract value" value={moneyShort(t.cv)} hint={`${rows.length} project${rows.length === 1 ? "" : "s"}`} />
+        <Metric href={to(`/projects${p.status ? `?status=${p.status}` : ""}`)} label="Actual cost" value={moneyShort(t.cost)} hint="Materials and approved expenses" />
         <Metric label="Margin on contract" value={moneyShort(t.cv - t.cost)} tone={t.cv - t.cost < 0 ? "bad" : "good"} hint={t.cv ? `${pct(((t.cv - t.cost) / t.cv) * 100)}` : undefined} />
-        <Metric label="Invoiced and received" value={moneyShort(t.inv)} hint={`${moneyShort(t.rec)} received`} />
+        <Metric href={to("/billing/invoices")} label="Invoiced and received" value={moneyShort(t.inv)} hint={`${moneyShort(t.rec)} received`} />
       </MetricStrip>
     ),
     filters: (
@@ -392,7 +399,7 @@ function itemsView(rows: ItemMargin[], p: ReportParams): TabView {
 }
 
 // ------------------------------------------------------------------------------------------------ f) quoted margin vs actual margin
-function quotedView(rows: QuotedVsActualRow[], p: ReportParams, canQuotes: boolean): TabView {
+function quotedView(rows: QuotedVsActualRow[], p: ReportParams, canQuotes: boolean, to: LinkTo): TabView {
   const booked = rows.filter((r) => r.gapPts != null);
   const behind = booked.filter((r) => (r.gapPts ?? 0) < 0).length;
   const est = booked.reduce((a, r) => ({ quoted: a.quoted + r.estimate.quoted, profit: a.profit + r.estimate.profit }), { quoted: 0, profit: 0 });
@@ -425,7 +432,7 @@ function quotedView(rows: QuotedVsActualRow[], p: ReportParams, canQuotes: boole
   return {
     stats: (
       <MetricStrip>
-        <Metric label="Won jobs" value={qty(rows.length)} hint={`${booked.length} with costs or billing booked`} />
+        <Metric href={to("/quotations?status=won")} label="Won jobs" value={qty(rows.length)} hint={`${booked.length} with costs or billing booked`} />
         <Metric label="Estimated margin" value={pct(estPct)} hint="What the quotations promised" />
         <Metric label="Actual margin" value={booked.length ? pct(actPct) : "-"} hint="What those jobs made so far" tone={booked.length && actPct < estPct ? "warn" : "default"} />
         <Metric label="Jobs below estimate" value={qty(behind)} tone={behind ? "bad" : "good"} hint="Actual margin under the quoted margin" />
@@ -450,7 +457,7 @@ function quotedView(rows: QuotedVsActualRow[], p: ReportParams, canQuotes: boole
 }
 
 // ------------------------------------------------------------------------------------------------ g) lost business (REQ-077)
-function lossesView({ rows, summary }: { rows: LossRow[]; summary: LossSummary }, p: ReportParams, today: string, canQuotes: boolean, canLeads: boolean): TabView {
+function lossesView({ rows, summary }: { rows: LossRow[]; summary: LossSummary }, p: ReportParams, today: string, canQuotes: boolean, canLeads: boolean, to: LinkTo): TabView {
   const top = [...summary.byCategory].sort((a, b) => b.value - a.value)[0];
   const legacy = rows.filter((r) => r.legacy).length;
   const cols: Column<LossRow>[] = [
@@ -488,8 +495,8 @@ function lossesView({ rows, summary }: { rows: LossRow[]; summary: LossSummary }
   return {
     stats: (
       <MetricStrip>
-        <Metric label="Lost" value={qty(summary.count)} hint="Quotations and leads" />
-        <Metric label="Value lost" value={money0(summary.value)} hint="Quoted value, or the lead's estimate" tone={summary.value ? "warn" : "default"} />
+        <Metric href={to("/quotations?status=lost") ?? to("/leads?status=lost")} label="Lost" value={qty(summary.count)} hint="Quotations and leads" />
+        <Metric href={to("/quotations?status=lost") ?? to("/leads?status=lost")} label="Value lost" value={money0(summary.value)} hint="Quoted value, or the lead's estimate" tone={summary.value ? "warn" : "default"} />
         <Metric label="Biggest reason" value={top && top.value > 0 ? top.label : "-"} hint={top && top.value > 0 ? money0(top.value) : undefined} />
       </MetricStrip>
     ),

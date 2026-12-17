@@ -4,7 +4,7 @@ import { Plus, Upload } from "lucide-react";
 import { getDb } from "@/db";
 import { purchaseInvoices, vendorItems, vendors } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
-import { canWrite } from "@/lib/rbac";
+import { canWrite, hrefIfReadable } from "@/lib/rbac";
 import { SYSTEMS } from "@/lib/constants";
 import { fmtDate, money, moneyShort } from "@/lib/format";
 import { vendorOutstanding } from "@/lib/purchasing";
@@ -105,9 +105,9 @@ export default async function VendorsPage({ searchParams }: { searchParams: Prom
       stats={
         <MetricStrip>
           <Metric label="Vendors" value={list.length} />
-          <div data-help="vendor-metric-due"><Metric label="Bills due" value={moneyShort(totalPayable)} tone={totalPayable > 0 ? "warn" : "default"} /></div>
-          <Metric label="Net due" value={moneyShort(totalNet)} hint="After debit notes" />
-          <Metric label="Vendors with dues" value={withDues} />
+          <div data-help="vendor-metric-due"><Metric href={hrefIfReadable(user, "/purchases?status=unpaid")} label="Bills due" value={moneyShort(totalPayable)} tone={totalPayable > 0 ? "warn" : "default"} /></div>
+          <Metric href={hrefIfReadable(user, "/billing/payables")} label="Net due" value={moneyShort(totalNet)} hint="After debit notes" />
+          <Metric href={hrefIfReadable(user, "/billing/payables")} label="Vendors with dues" value={withDues} />
         </MetricStrip>
       }
       filters={

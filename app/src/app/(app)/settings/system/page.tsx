@@ -4,6 +4,7 @@ import { Database, Settings2 } from "lucide-react";
 import { getDb, isDemoDatabase } from "@/db";
 import { agentRuns, customers, emailOutbox, items, projects, quotations, users } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
+import { hrefIfReadable } from "@/lib/rbac";
 import { smtpConfigured } from "@/lib/email";
 import { aiReviewConfigured } from "@/lib/ai-review";
 import { fmtDateTime } from "@/lib/format";
@@ -17,7 +18,7 @@ function Check({ ok, yes, no }: { ok: boolean; yes: string; no: string }) {
 }
 
 export default async function SystemPage({ searchParams }: { searchParams: Promise<{ ok?: string; err?: string }> }) {
-  await requireUser("settings");
+  const user = await requireUser("settings");
   const sp = await searchParams;
   const db = await getDb();
   const demo = isDemoDatabase();
@@ -68,12 +69,12 @@ export default async function SystemPage({ searchParams }: { searchParams: Promi
         </SectionCard></div>
         <div data-help="system-data"><SectionCard title="Data" icon={Database} description="Record counts in this database.">
           <MetricStrip className="lg:grid-cols-3">
-            <Metric label="Users" value={nUsers} />
-            <Metric label="Customers" value={nCustomers} />
-            <Metric label="Items" value={nItems} />
-            <Metric label="Quotations" value={nQuotes} />
-            <Metric label="Projects" value={nProjects} />
-            <Metric label="Emails in outbox" value={nEmails} />
+            <Metric label="Users" value={nUsers} href={hrefIfReadable(user, "/settings/users")} />
+            <Metric label="Customers" value={nCustomers} href={hrefIfReadable(user, "/customers")} />
+            <Metric label="Items" value={nItems} href={hrefIfReadable(user, "/items")} />
+            <Metric label="Quotations" value={nQuotes} href={hrefIfReadable(user, "/quotations")} />
+            <Metric label="Projects" value={nProjects} href={hrefIfReadable(user, "/projects")} />
+            <Metric label="Emails in outbox" value={nEmails} href={hrefIfReadable(user, "/emails")} />
           </MetricStrip>
         </SectionCard></div>
       </div>

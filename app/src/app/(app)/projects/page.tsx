@@ -5,7 +5,7 @@ import { Plus } from "lucide-react";
 import { getDb } from "@/db";
 import { customers, projects, users } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
-import { canSeeBuyingCost, canWrite } from "@/lib/rbac";
+import { canSeeBuyingCost, canWrite, hrefIfReadable } from "@/lib/rbac";
 import { PROJECT_STATUSES } from "@/lib/constants";
 import { projectCostSummary } from "@/lib/costing";
 import { fmtDate, money0, moneyShort, pct } from "@/lib/format";
@@ -55,6 +55,8 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
   ]);
 
   const costs = new Map((await projectCostSummary(db, rows.map((r) => r.id))).map((c) => [c.projectId, c]));
+  /** Totals cards open the per-project profitability report (contract, cost, invoiced, received) when the user can read reports. */
+  const reportHref = hrefIfReadable(user, "/reports?tab=projects");
   const live = rows.filter((r) => r.status === "active" || r.status === "planning" || r.status === "on_hold");
   const tot = live.reduce(
     (a, r) => {
@@ -138,10 +140,10 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
       notices={<Flash ok={sp.ok} err={sp.err} />}
       stats={full && (
         <div data-help="projects-totals"><MetricStrip>
-          <Metric label="Live contract value" value={moneyShort(tot.contract)} hint={`${live.length} live project${live.length === 1 ? "" : "s"}`} />
-          <Metric label="Spent so far" value={moneyShort(tot.cost)} hint="Materials and approved expenses" />
-          <Metric label="Invoiced (excl. GST)" value={moneyShort(tot.invoiced)} />
-          <Metric label="Received" value={moneyShort(tot.received)} hint={`Net due ${moneyShort(tot.due)} (incl. GST)`} tone={tot.due > 0.5 ? "warn" : "default"} />
+          <Metric href={reportHref} label="Live contract value" value={moneyShort(tot.contract)} hint={`${live.length} live project${live.length === 1 ? "" : "s"}`} />
+          <Metric href={reportHref} label="Spent so far" value={moneyShort(tot.cost)} hint="Materials and approved expenses" />
+          <Metric href={reportHref} label="Invoiced (excl. GST)" value={moneyShort(tot.invoiced)} />
+          <Metric href={reportHref} label="Received" value={moneyShort(tot.received)} hint={`Net due ${moneyShort(tot.due)} (incl. GST)`} tone={tot.due > 0.5 ? "warn" : "default"} />
         </MetricStrip></div>
       )}
       filters={
