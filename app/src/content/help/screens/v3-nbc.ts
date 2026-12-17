@@ -125,6 +125,50 @@ export const nbcHelpScreens: HelpScreen[] = [
         ],
         tips: ["A system without a standard BOQ gets one line to measure, so nothing is missed."],
       },
+      {
+        id: "site-surveys-layout-print",
+        title: "Print the layout drawing on a drawing sheet",
+        summary: "Print a marked-up building layout on an A3 or A4 drawing sheet with the legend and the customer's details.",
+        roles: ["admin", "sales", "engineer"],
+        captureAs: "engineer",
+        capturePath: "{first:/site-surveys|/site-surveys/\\d+}",
+        steps: [
+          { target: "survey-file-add", text: "Add the marked-up layout as a photo, or as a PNG or JPEG export of the drawing.", action: { kind: "click" } },
+          { target: "survey-files", text: "Each photo or image shows a Print layout button.", action: { kind: "look" } },
+          { target: "survey-file-layout", text: "Click Print layout. The drawing sheet opens with the customer, project and survey filled in.", action: { kind: "click" } },
+        ],
+        tips: [
+          "A PDF cannot go on the sheet. Take a photo of the drawing, or export the page as PNG, and add that.",
+          "The legend and the standard notes are the same on every sheet. The owner changes them in Settings > Documents.",
+        ],
+      },
+    ],
+  },
+  {
+    route: "/site-surveys/[id]/files/[fileId]/layout",
+    title: "Layout drawing sheet",
+    intro: "The survey layout on an engineering drawing sheet, with the legend, notes and title block. Only the sheet is printed.",
+    topics: [
+      {
+        id: "site-surveys-layout-sheet",
+        title: "Set up and print the layout sheet",
+        summary: "Pick the paper, turn the drawing if needed, check the title block and print.",
+        roles: ["admin", "sales", "engineer"],
+        captureAs: "engineer",
+        capturePath: "{first:/site-surveys|/site-surveys/\\d+}",
+        steps: [
+          { target: "layout-paper", text: "Pick A3 (the standard drawing sheet) or A4.", action: { kind: "click" } },
+          { target: "layout-rotate", text: "Turn the drawing left or right until it reads the right way up.", action: { kind: "click" } },
+          { target: "layout-fields", text: "Open Title block for this print to change the drawing title, number, scale, revision, date and names.", action: { kind: "click" } },
+          { target: "layout-notes", text: "Type any notes for this print only, one per line.", action: { kind: "type", text: "Hydrant line to be laid underground" } },
+          { target: "layout-print", text: "Click Print or save PDF.", action: { kind: "click" } },
+        ],
+        tips: [
+          "Your choices are kept in the page address, so a saved link prints the same sheet again.",
+          "Drawn by is the engineer who made the survey. Approved by is the owner once the survey is approved.",
+          "In the print window, keep the paper size the same as the sheet and the scale at 100%.",
+        ],
+      },
     ],
   },
   {
