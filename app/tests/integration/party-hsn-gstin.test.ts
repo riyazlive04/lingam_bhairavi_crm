@@ -168,9 +168,9 @@ describe("GST lookup", () => {
 
   it("the owner saves the key from Settings: sealed, last 4 shown, never in the audit log; others cannot", async () => {
     as("accounts");
-    await expect(saveGstLookup({}, fd({ enabled: "on", provider: "gstinapi", apiKey: "gak_secret9876" }))).rejects.toThrow(/permission/);
+    await expect(saveGstLookup({ seq: 0 }, fd({ enabled: "on", provider: "gstinapi", apiKey: "gak_secret9876" }))).rejects.toThrow(/permission/);
     as("admin");
-    const url = await redirectOf(saveGstLookup({}, fd({ enabled: "on", provider: "gstinapi", apiKey: "gak_secret9876" })));
+    const url = await redirectOf(saveGstLookup({ seq: 0 }, fd({ enabled: "on", provider: "gstinapi", apiKey: "gak_secret9876" })));
     expect(url).toContain("ok=Saved. Typing a GSTIN now fills the name and address");
     const [row] = await t.db.select().from(settings).where(eq(settings.key, GST_LOOKUP_KEY));
     expect(JSON.stringify(row.value)).not.toContain("gak_secret9876");
@@ -287,7 +287,7 @@ describe("HSN and Mode/Terms of payment on a tax invoice", () => {
   });
 
   it("the print shows the line's HSN, else the item's, and the saved terms", async () => {
-    const Page = (await import("@/app/(app)/billing/invoices/[id]/print/page")).default as unknown as (p: unknown) => Promise<ReactElement>;
+    const Page = (await import("@/app/(app)/billing/invoices/[id]/print/page")).default as unknown as (p: Record<string, unknown>) => Promise<ReactElement>;
     const html = renderToStaticMarkup(await resolveTree(createElement(Page, { params: Promise.resolve({ id: String(invoiceId) }), searchParams: Promise.resolve({}) })) as ReactElement);
     for (const h of ["84249000", "8481", "84819090", "73069090"]) expect(html, h).toContain(`>${h}<`);
     expect(html).not.toContain(">7306<");
