@@ -1,3 +1,4 @@
+import Link from "@/components/link";
 import type { Metadata } from "next";
 import { printTitle } from "@/lib/print-title";
 import type { ReactNode } from "react";
@@ -32,7 +33,11 @@ const pctTxt = (r: number) => `${Number.isInteger(r) ? r : r.toFixed(2).replace(
  * boxes on the right, the item table with tax and round off rows, amount in words, the HSN/SAC tax summary, bank
  * details, declaration and signatures. All company details come from the invoice's own company profile.
  */
-export default async function InvoicePrintPage({ params }: { params: Promise<{ id: string }> }) {
+/** GST rule 48: a tax invoice is issued in triplicate */
+const INVOICE_COPIES = ["Original", "Duplicate", "Triplicate"];
+
+export default async function InvoicePrintPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ copies?: string }> }) {
+  const one = (await searchParams).copies === "1";
   await requireUser("billing", "invoices");
   const { id } = await params;
   const invoiceId = Number(id);
@@ -117,6 +122,12 @@ export default async function InvoicePrintPage({ params }: { params: Promise<{ i
       title={noGst ? "Bill of Supply" : "Tax Invoice"}
       watermark={inv.status === "cancelled" ? "Cancelled" : undefined}
       toolbar={{ backHref: `/billing/invoices/${inv.id}`, backLabel: `Back to ${inv.number}` }}
+      copies={one ? [INVOICE_COPIES[0]] : INVOICE_COPIES}
+      screenControls={
+        <Link href={one ? `/billing/invoices/${inv.id}/print` : `/billing/invoices/${inv.id}/print?copies=1`} className="text-sm font-medium text-brand-700 hover:underline dark:text-brand-300" data-help="inv-print-copies">
+          {one ? "Print all 3 copies" : "Print the original only"}
+        </Link>
+      }
     >
       {/* Seller, consignee and buyer (left) beside the voucher boxes (right) */}
       <table className="pf-box" data-help="inv-print-header">

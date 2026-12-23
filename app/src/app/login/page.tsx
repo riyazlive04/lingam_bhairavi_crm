@@ -8,8 +8,34 @@ import { SubmitButton } from "@/components/submit-button";
 import { Callout } from "@/components/patterns";
 import { isDemoDatabase } from "@/db";
 
-export const metadata = { title: "Sign in" };
 export const dynamic = "force-dynamic";
+
+/**
+ * Title of the page a shared link points to. A link pasted in Teams, WhatsApp or email is fetched without a session,
+ * lands here, and the app shows this page's title as the link text: so name the screen, never "Sign in".
+ */
+const LINK_TITLES: [RegExp, string][] = [
+  [/^\/customers\/new/, "New customer"], [/^\/customers/, "Customers"],
+  [/^\/vendors\/new/, "New vendor"], [/^\/vendors/, "Vendors"],
+  [/^\/items\/new/, "New item"], [/^\/items/, "Item & price master"],
+  [/^\/boq-templates\/new/, "New BOQ template"], [/^\/boq-templates/, "BOQ templates"], [/^\/boq-import/, "Import BOQ"],
+  [/^\/quotations\/new/, "New quotation"], [/^\/quotations/, "Quotations"],
+  [/^\/purchase-orders\/new/, "New purchase order"], [/^\/purchase-orders/, "Purchase orders"],
+  [/^\/orders\/new/, "New customer order"], [/^\/orders/, "Orders & delivery"],
+  [/^\/purchases/, "Purchase invoices"], [/^\/billing\/payables/, "Vendor outstanding"],
+  [/^\/billing\/receivables/, "Customer outstanding"], [/^\/billing/, "Billing"],
+  [/^\/leads/, "Leads"], [/^\/site-surveys/, "Site survey & NBC"], [/^\/site-visits/, "Site visits"],
+  [/^\/follow-ups/, "Follow-ups"], [/^\/stock/, "Stock"], [/^\/amc/, "AMC"], [/^\/service-calls/, "Service calls"],
+  [/^\/projects/, "Projects"], [/^\/reports/, "Reports"], [/^\/settings\/imports/, "Import masters"],
+  [/^\/integrations\/tally/, "Tally sync"], [/^\/settings/, "Settings"],
+];
+
+export async function generateMetadata({ searchParams }: { searchParams: Promise<{ next?: string }> }) {
+  const next = (await searchParams).next ?? "";
+  const hit = LINK_TITLES.find(([re]) => re.test(next));
+  // absolute: "Linga Bhairavi CRM" alone rather than the layout's "%s · Linga Bhairavi CRM" template
+  return hit ? { title: hit[1] } : { title: { absolute: "Linga Bhairavi CRM" } };
+}
 
 const DEMO = [
   ["admin@lbe.demo", "Owner / Admin"], ["sales@lbe.demo", "Sales"], ["purchase@lbe.demo", "Purchase"],
