@@ -33,7 +33,7 @@ const pctTxt = (r: number) => `${Number.isInteger(r) ? r : r.toFixed(2).replace(
  * details, declaration and signatures. All company details come from the invoice's own company profile.
  */
 /** GST rule 48: a tax invoice is issued in triplicate */
-const INVOICE_COPIES = ["ORIGINAL FOR RECIPIENT", "DUPLICATE FOR TRANSPORTER", "TRIPLICATE FOR SUPPLIER"];
+const INVOICE_COPIES = ["Original", "Duplicate", "Triplicate"];
 
 export default async function InvoicePrintPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ copies?: string }> }) {
   const one = (await searchParams).copies === "1";
@@ -124,7 +124,7 @@ export default async function InvoicePrintPage({ params, searchParams }: { param
       copies={one ? [INVOICE_COPIES[0]] : INVOICE_COPIES}
       screenControls={
         <Link href={one ? `/billing/invoices/${inv.id}/print` : `/billing/invoices/${inv.id}/print?copies=1`} className="text-sm font-medium text-brand-700 hover:underline dark:text-brand-300" data-help="inv-print-copies">
-          {one ? "Print all 3 copies (Original, Duplicate, Triplicate)" : "Print the original only"}
+          {one ? "Print all 3 copies" : "Print the original only"}
         </Link>
       }
     >

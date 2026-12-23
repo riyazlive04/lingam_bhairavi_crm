@@ -17,7 +17,7 @@ import { PrintFooterLogo } from "./print-footer";
 /** Screen toolbar plus one A4 sheet in the given format; only the sheet prints. */
 export function PrintFormat({ variant, title, watermark, toolbar, screenControls, copies, children }: {
   variant: "inv" | "po" | "q" | "cb" | "tr";
-  /** one sheet per label, each on its own page, the label at the top right ("ORIGINAL FOR RECIPIENT", ...) */
+  /** one sheet per label, each on its own page, the label at the top right ("Original", "Duplicate", "Triplicate") */
   copies?: string[];
   /** printed centred above the sheet content ("Tax Invoice", "Purchase Order") */
   title?: ReactNode;
