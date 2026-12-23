@@ -5,7 +5,7 @@ import { SYSTEMS, type SystemKey } from "@/lib/constants";
 import { getDb } from "@/db";
 import { boqTemplates, customers, quotations, users } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
-import { canSeeBuyingCost, canWrite } from "@/lib/rbac";
+import { canEditItemHsn, canSeeBuyingCost, canWrite } from "@/lib/rbac";
 import { canSeeQuote } from "@/lib/record-scope";
 import { todayIST } from "@/lib/format";
 import { getPricingSettings, parseApprovalStatus } from "@/lib/pricing";
@@ -87,6 +87,7 @@ export default async function EditQuotationPage({ params, searchParams }: { para
       }
     >
       <QuoteEditor
+        canSaveToItem={canEditItemHsn(user)}
         action={saveQuotation}
         back={`/quotations/${id}/edit`}
         header={{

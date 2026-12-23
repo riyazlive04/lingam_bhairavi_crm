@@ -9,12 +9,15 @@ import { addDays, fmtDate, money, qty as fmtQty, round2 } from "@/lib/format";
 import { allocateLandedCost } from "@/lib/landed-cost";
 import { TallyDuplicateGuard } from "@/components/tally-duplicate-guard";
 import { checkPurchaseTallyDuplicates } from "../tally-check-actions";
+import { PartyPicker } from "@/components/party-picker";
 
 export type PFVendor = { id: number; name: string; paymentTermsDays: number };
 export type PFProject = { id: number; code: string; name: string };
 export type PFItem = {
   id: number; code: string; name: string; size: string | null; make: string | null; uom: string; gstRate: number;
   latestRate: number | null; latestDate: string | null; latestVendor: string | null;
+  /** v9: HSN/SAC in the item master (PO lines start with it) */
+  hsn?: string | null;
 };
 export type PFLine = {
   itemId: number; description: string; qty: number; rate: number; gstRate: number;
@@ -31,7 +34,7 @@ export type PFInitial = {
 
 const JUMP_PCT = 5;
 
-export function PurchaseForm({ action, vendors, projects, items, vendorRates, initial, editing, invoiceId, po }: {
+export function PurchaseForm({ action, vendors, projects, items, vendorRates, initial, editing, invoiceId, po, canCreateVendor = false, lookup = false }: {
   action: (fd: FormData) => Promise<void>;
   vendors: PFVendor[];
   projects: PFProject[];
@@ -44,6 +47,10 @@ export function PurchaseForm({ action, vendors, projects, items, vendorRates, in
   invoiceId?: number;
   /** bill raised against this vendor PO: vendor is fixed and lines keep their PO link */
   po?: { id: number; number: string } | null;
+  /** v9: "+ New supplier" next to the vendor list (people who may add vendors) */
+  canCreateVendor?: boolean;
+  /** v9: the GST lookup service is ready */
+  lookup?: boolean;
 }) {
   const [vendorId, setVendorId] = useState<string>(initial.vendorId ? String(initial.vendorId) : "");
   const [invoiceDate, setInvoiceDate] = useState(initial.invoiceDate);
@@ -61,10 +68,13 @@ export function PurchaseForm({ action, vendors, projects, items, vendorRates, in
   });
 
   const itemById = useMemo(() => new Map(items.map((i) => [i.id, i])), [items]);
-  const vendor = vendors.find((v) => String(v.id) === vendorId);
+  // v9: suppliers added with "+ New supplier" on this page
+  const [addedVendors, setAddedVendors] = useState<PFVendor[]>([]);
+  const allVendors = useMemo(() => [...vendors, ...addedVendors.filter((a) => !vendors.some((v) => v.id === a.id))], [vendors, addedVendors]);
+  const vendor = allVendors.find((v) => String(v.id) === vendorId);
 
-  const recomputeDue = (vid: string, date: string) => {
-    const v = vendors.find((x) => String(x.id) === vid);
+  const recomputeDue = (vid: string, date: string, list: PFVendor[] = allVendors) => {
+    const v = list.find((x) => String(x.id) === vid);
     if (!dueTouched && v && /^\d{4}-\d{2}-\d{2}$/.test(date)) setDueDate(addDays(date, v.paymentTermsDays));
   };
 
@@ -118,14 +128,20 @@ export function PurchaseForm({ action, vendors, projects, items, vendorRates, in
         </Callout>
       )}
       <FormSection title="Supplier bill" description="As printed on the vendor's invoice." columns={3}>
-        <Field label="Vendor" required className="sm:col-span-2">
+        <div className="min-w-0 sm:col-span-2">
           {po && <input type="hidden" name="vendorId" value={vendorId} />}
-          <Select data-help="pi-vendor-select" name={po ? undefined : "vendorId"} required value={vendorId} disabled={!!po} title={po ? "Fixed by the purchase order" : undefined}
-            onChange={(e) => { setVendorId(e.target.value); recomputeDue(e.target.value, invoiceDate); }}>
-            <option value="" disabled>Choose vendor…</option>
-            {vendors.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
-          </Select>
-        </Field>
+          <PartyPicker
+            kind="vendor" label="Vendor" name={po ? undefined : "vendorId"} required value={vendorId} disabled={!!po} dataHelp="pi-vendor-select" placeholder="Choose vendor…"
+            options={vendors.map((v) => ({ id: v.id, label: v.name, days: v.paymentTermsDays }))} optionLabel="name"
+            hint={po ? "Fixed by the purchase order" : undefined} canCreate={canCreateVendor} lookup={lookup} via="purchase_invoice"
+            onChange={(v) => { setVendorId(v); recomputeDue(v, invoiceDate); }}
+            onCreated={(p) => {
+              const nv: PFVendor = { id: p.id, name: p.name, paymentTermsDays: p.paymentTermsDays };
+              setAddedVendors((a) => [...a, nv]);
+              recomputeDue(String(p.id), invoiceDate, [...allVendors, nv]);
+            }}
+          />
+        </div>
         <Field label="Supplier invoice no." required>
           <Input name="invoiceNo" data-help="pi-invoice-no" required maxLength={60} defaultValue={initial.invoiceNo} />
         </Field>

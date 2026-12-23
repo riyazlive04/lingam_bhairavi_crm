@@ -5,7 +5,7 @@ import { History, LineChart, Pencil, Tag, Users, Warehouse } from "lucide-react"
 import { getDb } from "@/db";
 import { customers, items, priceHistory, purchaseInvoices, quotationLines, quotations, vendorItems, vendors } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
-import { canRead, canSeeBuyingCost, canSeeSellingValues, canSeeVendorRates, canWrite } from "@/lib/rbac";
+import { canEditItemHsn, canRead, canSeeBuyingCost, canSeeSellingValues, canSeeVendorRates, canWrite } from "@/lib/rbac";
 import { SYSTEMS } from "@/lib/constants";
 import { fmtDate, marginPct, money, money0, pct, qty, todayIST } from "@/lib/format";
 import {
@@ -13,7 +13,7 @@ import {
   suggestedSupplyRate, vendorComparison, yearSummary,
 } from "@/lib/items";
 import { stockPositions } from "@/lib/stock";
-import { Field, Flash, Input, LinkButton, cx } from "@/components/ui";
+import { Field, Flash, Input, LinkButton, Select, cx } from "@/components/ui";
 import {
   DetailPage, KeyValueGrid, MetaChip, Metric, MetricStrip, ResponsiveTable, SectionCard, StatusPill, SummaryRows, Tabs, activeTab,
   type Column, type TabItem,
@@ -21,7 +21,7 @@ import {
 import { SubmitButton } from "@/components/submit-button";
 import { PriceChart } from "../_components/price-chart";
 import { PriceCategoryCard } from "../_components/price-category-card"; // v5 price controls
-import { updateListPrice } from "../actions";
+import { updateItemTax, updateListPrice } from "../actions";
 
 export const metadata = { title: "Item" };
 
@@ -44,6 +44,8 @@ export default async function ItemDetailPage({ params, searchParams }: { params:
   // markup % and margins are our profit: admin and accounts only (purchase sees vendor rates, not margins)
   const seeMarkup = canSeeBuyingCost(user.role);
   const write = canWrite(user, "items");
+  // v9: Accounts may change the HSN and GST % (and nothing else); admins too
+  const hsnEdit = canEditItemHsn(user);
   // only render links the viewer can open (avoid landing on /forbidden)
   const can = {
     stock: canRead(user, "stock"), vendors: canRead(user, "vendors"), purchases: canRead(user, "purchases"),
@@ -301,6 +303,23 @@ export default async function ItemDetailPage({ params, searchParams }: { params:
               { label: "Description", value: it.description, wide: true },
             ]} />
           </SectionCard>
+          {hsnEdit && (
+            <SectionCard title="HSN and GST" description={write ? "A quick change of the HSN/SAC and GST rate. Everything else is under Edit item." : "You can change the HSN/SAC and GST rate of this item. The other details stay as they are."}>
+              <form action={updateItemTax} className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end" data-help="item-hsn-edit">
+                <input type="hidden" name="id" value={it.id} />
+                <input type="hidden" name="back" value={`/items/${it.id}`} />
+                <Field label="HSN/SAC" hint="4 to 8 digits, for example 8424 or 998719">
+                  <Input name="hsn" defaultValue={it.hsn ?? ""} inputMode="numeric" maxLength={8} pattern="[0-9]{4,8}" autoComplete="off" className="font-mono" data-help="item-hsn-input" />
+                </Field>
+                <Field label="GST %">
+                  <Select name="gstRate" defaultValue={String(Number(it.gstRate))}>
+                    {[...new Set([0, 5, 12, 18, 28, Number(it.gstRate)])].sort((a, b) => a - b).map((g) => <option key={g} value={g}>{g}%</option>)}
+                  </Select>
+                </Field>
+                <SubmitButton pendingText="Saving…" data-help="item-hsn-save">Save HSN and GST</SubmitButton>
+              </form>
+            </SectionCard>
+          )}
         </>
       )}
 

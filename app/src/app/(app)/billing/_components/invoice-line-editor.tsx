@@ -5,10 +5,11 @@ import { Button, cx } from "@/components/ui";
 import { LineItemsTable, MoneySummary, li } from "@/components/patterns";
 import { money, qty as fmtQty, round2, todayIST } from "@/lib/format";
 import { NextRefillField, isExtinguisherLine, refillDateToPost, useFormInvoiceDate } from "./next-refill";
+import { HsnCell, hsnFromItem, hsnPayload, type HsnFields } from "@/components/hsn-cell";
 
 /** ext: the item refills or supplies fire extinguishers (lines get an optional next refill date) */
-export type InvPickItem = { id: number; code: string; name: string; uom: string; rate: number; gstRate: number; ext?: boolean };
-export type InvEditorLine = {
+export type InvPickItem = { id: number; code: string; name: string; uom: string; rate: number; gstRate: number; ext?: boolean; hsn?: string | null };
+export type InvEditorLine = HsnFields & {
   orderLineId: number | null;
   itemId: number | null;
   description: string;
@@ -32,8 +33,10 @@ export type InvDocType = "tax_invoice" | "bill_of_supply";
  * Invoice line editor with live GST totals. Posts JSON in hidden input "lines" and the bill type in "docType".
  * Without GST (bill of supply) hides the GST column and sends every line at 0%; switching back restores each line's rate.
  */
-export function InvoiceLineEditor({ items, initial, initialDocType = "tax_invoice", lockDocType = false, invoiceDate }: {
+export function InvoiceLineEditor({ items, initial, initialDocType = "tax_invoice", lockDocType = false, invoiceDate, canSaveToItem = false }: {
   items: InvPickItem[]; initial: InvEditorLine[]; initialDocType?: InvDocType;
+  /** the user may edit HSN on items: item lines with a changed HSN get "Also save to the item master" */
+  canSaveToItem?: boolean;
   /** starting invoice date; the editor then follows the form's invoiceDate input */
   invoiceDate?: string;
   /** editing an issued bill: the type (and so the number series) cannot change */
@@ -53,8 +56,9 @@ export function InvoiceLineEditor({ items, initial, initialDocType = "tax_invoic
 
   const pickText = (idx: number, text: string) => {
     const it = byLabel.get(text);
-    if (it) set(idx, { itemId: it.id, description: it.name, uom: it.uom, rate: it.rate || lines[idx].rate, gstRate: it.gstRate });
-    else set(idx, { itemId: null, description: text });
+    const was = lines[idx];
+    if (it) set(idx, { itemId: it.id, description: it.name, uom: it.uom, rate: it.rate || was.rate, gstRate: it.gstRate, ...(it.id !== was.itemId ? hsnFromItem(it.hsn) : {}) });
+    else set(idx, { itemId: null, description: text, ...(was.itemId && was.hsnSource !== "typed" ? { hsn: "", hsnSource: null, hsnNote: null, hsnToItem: null } : {}) });
   };
 
   const valid = lines.filter((l) => l.description.trim() && l.qty > 0);
@@ -88,12 +92,14 @@ export function InvoiceLineEditor({ items, initial, initialDocType = "tax_invoic
       <input type="hidden" name="lines" value={JSON.stringify(valid.map((l) => ({
         orderLineId: l.orderLineId, itemId: l.itemId, description: l.description.trim(), qty: l.qty, rate: l.rate || 0, gstRate: noGst ? 0 : l.gstRate,
         nextRefillDate: isExt(l) ? refillDateToPost(l.nextRefillDate) : null,
+        ...hsnPayload(l, !!l.itemId, l.itemId ? byId.get(l.itemId)?.hsn : null, canSaveToItem),
       })))} />
-      <div data-help="inv-lines"><LineItemsTable minWidth={820} caption="Invoice lines">
+      <div data-help="inv-lines"><LineItemsTable minWidth={940} caption="Invoice lines">
         <thead>
           <tr>
             <th className="w-10">#</th>
             <th>Description</th>
+            <th className="w-32">HSN/SAC</th>
             <th className={cx(li.num, "w-28")}>Qty</th>
             <th className={cx(li.num, "w-32")}>Rate (₹)</th>
             {!noGst && <th className={cx(li.num, "w-24")}>GST %</th>}
@@ -121,6 +127,9 @@ export function InvoiceLineEditor({ items, initial, initialDocType = "tax_invoic
                   {isExt(l) && <NextRefillField value={l.nextRefillDate} invoiceDate={invDate} line={idx + 1} help={idx === lines.findIndex(isExt)} onChange={(v) => set(idx, { nextRefillDate: v })} />}
                 </td>
                 <td>
+                  <HsnCell line={l} onChange={(p) => set(idx, p)} description={l.description} hasItem={!!l.itemId} itemHsn={it?.hsn} canSaveToItem={canSaveToItem} />
+                </td>
+                <td>
                   <input className={li.numInput} type="number" inputMode="decimal" step="any" min={0} max={l.maxQty} value={Number.isFinite(l.qty) ? l.qty : ""}
                     aria-label={`Quantity in ${l.uom}, line ${idx + 1}`} aria-invalid={tooMuch || undefined} onChange={(e) => set(idx, { qty: e.target.value === "" ? NaN : Number(e.target.value) })} />
                   <span className={cx("mt-0.5 block px-2 text-right text-caption", tooMuch ? "text-danger" : "text-ink-faint")} role={tooMuch ? "alert" : undefined}>
@@ -146,7 +155,7 @@ export function InvoiceLineEditor({ items, initial, initialDocType = "tax_invoic
             );
           })}
           {lines.length === 0 && (
-            <tr><td colSpan={noGst ? 6 : 7} className="py-6 text-center text-ink-soft">No lines yet. Add a line to invoice.</td></tr>
+            <tr><td colSpan={noGst ? 7 : 8} className="py-6 text-center text-ink-soft">No lines yet. Add a line to invoice.</td></tr>
           )}
         </tbody>
       </LineItemsTable></div>

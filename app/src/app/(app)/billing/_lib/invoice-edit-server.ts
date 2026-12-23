@@ -8,7 +8,9 @@ import { invoiceStatusFor } from "@/lib/billing";
 import { creditedQtyByOrderLine } from "@/lib/returns";
 import { invoiceEditBlocker, priceInvoice, type InvoiceEditProposal } from "@/lib/invoice-edit";
 import { invoiceEditKey, ownerApprovalOpen } from "@/lib/owner-approvals";
-import { round2 } from "@/lib/format";
+import { daysBetween, round2 } from "@/lib/format";
+import { cleanTerms, termsFromDays } from "@/lib/payment-terms";
+import { lineHsn } from "@/lib/hsn";
 import type { Tx } from "@/lib/orders";
 import { applyInvoiceRefills, refillSafely, undoInvoiceRefills } from "@/lib/refill-invoice";
 
@@ -35,10 +37,16 @@ export async function currentProposal(db: DB | Tx, invoiceId: number): Promise<(
   const [inv] = await db.select().from(salesInvoices).where(eq(salesInvoices.id, invoiceId));
   if (!inv) return null;
   const lines = await db.select().from(salesInvoiceLines).where(eq(salesInvoiceLines.invoiceId, invoiceId)).orderBy(salesInvoiceLines.id);
+  // v9: a line saved without an HSN shows (and prints) its item's, so that is what an edit compares with
+  const itemIds = [...new Set(lines.map((l) => l.itemId).filter((v): v is number => v != null))];
+  const itemHsn = new Map((itemIds.length ? await db.select({ id: items.id, hsn: items.hsn }).from(items).where(inArray(items.id, itemIds)) : []).map((i) => [i.id, i.hsn]));
   return {
     invoiceDate: inv.invoiceDate, dueDate: inv.dueDate, notes: inv.notes, total: Number(inv.total), docType: inv.docType, orderId: inv.orderId, number: inv.number,
+    // v9: invoices saved before the field have the credit days as their terms (what the print shows)
+    paymentTerms: inv.paymentTerms ?? termsFromDays(Math.max(0, daysBetween(inv.invoiceDate, inv.dueDate))),
     lines: lines.map((l) => ({
       orderLineId: l.orderLineId, itemId: l.itemId, description: l.description, qty: Number(l.qty), rate: Number(l.rate), gstRate: Number(l.gstRate), nextRefillDate: l.nextRefillDate ?? null,
+      hsn: lineHsn(l.hsn, l.itemId ? itemHsn.get(l.itemId) : null) || null,
     })),
   };
 }
@@ -105,7 +113,7 @@ export async function applyInvoiceEdit(tx: Tx, invoiceId: number, p: InvoiceEdit
   await tx.delete(salesInvoiceLines).where(eq(salesInvoiceLines.invoiceId, invoiceId));
   await tx.insert(salesInvoiceLines).values(priced.lines.map((l) => ({
     invoiceId, orderLineId: l.orderLineId, itemId: l.itemId, description: l.description, qty: l.qty, rate: l.rate, gstRate: l.gstRate, amount: l.amount,
-    unit: unitOf.get(`${l.itemId ?? ""}|${l.description}`) ?? null, nextRefillDate: l.nextRefillDate ?? null,
+    unit: unitOf.get(`${l.itemId ?? ""}|${l.description}`) ?? null, nextRefillDate: l.nextRefillDate ?? null, hsn: l.hsn ?? null,
   })));
   // sale price history follows the edited lines (rule 6), and each item's last sale rate is worked out again
   await tx.delete(priceHistory).where(and(eq(priceHistory.refType, "sales_invoice"), eq(priceHistory.refId, invoiceId)));
@@ -121,6 +129,7 @@ export async function applyInvoiceEdit(tx: Tx, invoiceId: number, p: InvoiceEdit
   }
   await tx.update(salesInvoices).set({
     invoiceDate: p.invoiceDate, dueDate: p.dueDate, notes: p.notes, subtotal: priced.subtotal, taxAmount: priced.taxAmount, total: priced.total,
+    ...(p.paymentTerms !== undefined ? { paymentTerms: cleanTerms(p.paymentTerms) } : {}),
     status: invoiceStatusFor(priced.total, Number(inv.paidAmount), inv.status),
   }).where(eq(salesInvoices.id, invoiceId));
   // the refill tracker follows the edited lines and date: what the invoice did is taken back, then applied again

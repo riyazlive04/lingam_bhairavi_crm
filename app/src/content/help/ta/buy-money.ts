@@ -592,7 +592,7 @@ export const taBuyMoney: HelpTranslations = {
       "summary": "Vendor விவரங்களை அவருடைய Invoice-ல் print ஆனபடியே போடுங்கள்.",
       "steps": [
         "Vendor பெயரை அவருடைய Invoice-ல் உள்ளபடியே டைப் செய்யுங்கள்.",
-        "அவருடைய GSTIN-ஐ போடுங்கள், உதாரணமாக 33ABCDE1234F1Z5.",
+        "அவருடைய GSTIN-ஐ போடுங்கள், உதாரணமாக 33ABCDE1234F1Z7.",
         "Credit days போடுங்கள். Bill due date-கள் இதை வைத்தே வரும்.",
         "அவர் சப்ளை செய்யும் System-களை Tick செய்யுங்கள்.",
         "“Create vendor”-ஐ கிளிக் செய்யுங்கள்."
@@ -924,7 +924,7 @@ export const taBuyMoney: HelpTranslations = {
       "steps": [
         "இது இந்த Financial year-இல் Open ஆகும். வேறு காலத்தை தேர்ந்தெடுங்கள், அல்லது From, To தேதி டைப் செய்யுங்கள்.",
         "இரண்டு பக்கமும், அல்லது GST உள்ள Bill-கள் மட்டும், அல்லது GST இல்லாத Bill-கள் மட்டும் காட்டலாம்.",
-        "“Download Excel” நான்கு Report-களையும் ஒரே File-ல் தனித்தனி Sheet-களாக தரும்."
+        "“Download Excel” ஐந்து Report-களையும் ஒரே File-ல் தனித்தனி Sheet-களாக தரும்."
       ]
     },
     "billing-invoices-overdue": {
@@ -1319,6 +1319,92 @@ export const taBuyMoney: HelpTranslations = {
         "“Related” அந்த E-mail எதைப் பற்றியது என்று காட்டும்.",
         "அதை Open செய்ய Link-ஐ கிளிக் செய்யுங்கள்.",
         "Customer பணம் கொடுத்திருந்தால் அங்கே Payment-ஐ பதிவு செய்யுங்கள்."
+      ]
+    },
+    "invoices-new-customer": {
+      "title": "Invoice போடும்போதே புதிய Customer சேர்க்க",
+      "summary": "Invoice page-இலிருந்தே Customer-ஐ சேர்க்கலாம். Invoice-ல் டைப் செய்தது அப்படியே இருக்கும்.",
+      "steps": [
+        "Customer பட்டியலுக்கு அருகில் உள்ள “New customer”-ஐ கிளிக் செய்யுங்கள்.",
+        "பெயர், GSTIN, Phone, Address டைப் செய்யுங்கள். GSTIN-இலிருந்து State தானாக நிரம்பும்.",
+        "“Add customer” கிளிக் செய்யுங்கள். புதிய Customer இந்த Invoice-க்கு தேர்ந்தெடுக்கப்படும்."
+      ],
+      "tips": [
+        "இதே பட்டன் Cash bill-லும் New customer order-லும் உள்ளது.",
+        "பட்டன் தெரியவில்லையா? Customer சேர்க்க அனுமதி உள்ளவரிடம் சேர்க்கச் சொல்லுங்கள்."
+      ]
+    },
+    "invoices-line-hsn": {
+      "title": "ஒவ்வொரு Line-ன் HSN code-ஐ சரிபார்க்க",
+      "summary": "Item lines-க்கு HSN, Item master-இலிருந்து வரும். மற்ற Lines-க்கு ஒரு பரிந்துரை வரும், அதை மாற்றலாம்.",
+      "steps": [
+        "ஒரு Item-ஐ தேர்ந்தெடுங்கள் அல்லது Description டைப் செய்யுங்கள்.",
+        "HSN/SAC தானாக நிரம்பும். தவறாக இருந்தால் அதன் மேல் டைப் செய்யுங்கள்.",
+        "Item line-ல் Code-ஐ மாற்றினீர்களா? அதை Item-லேயே வைத்துக்கொள்ள “Also save to the item master” tick செய்தபடியே விடுங்கள்."
+      ],
+      "tips": [
+        "Line-ல் உள்ள HSN, Invoice-ல் print ஆகும், GST reports-ன் HSN summary-யிலும் சேரும்."
+      ]
+    },
+    "invoices-payment-terms": {
+      "title": "பணம் செலுத்தும் முறை அல்லது Terms-ஐ தேர்ந்தெடுக்க",
+      "summary": "Customer எப்படி பணம் கொடுக்கிறார் என்று தேர்ந்தெடுங்கள், அல்லது உங்கள் சொந்த Terms-ஐ டைப் செய்யுங்கள்.",
+      "steps": [
+        "பட்டியலில் இருந்து தேர்ந்தெடுங்கள். இது Customer-ன் Credit days உடன் தொடங்கும்.",
+        "உங்கள் சொந்த Terms டைப் செய்ய “Other” தேர்ந்தெடுங்கள்.",
+        "நாட்கள் எண்ணிக்கையை தேர்ந்தெடுத்தால், நீங்கள் Due date டைப் செய்யாத வரை, Invoice date-இலிருந்து Due date அமையும்."
+      ],
+      "tips": [
+        "Terms, Invoice-ல் print ஆகும். Invoice போட்ட பிறகு மாற்ற “Edit invoice” பயன்படுத்துங்கள்."
+      ]
+    },
+    "purchase-orders-new-supplier": {
+      "title": "PO போடும்போதே புதிய Supplier சேர்க்க",
+      "summary": "PO page-இலிருந்தே Supplier-ஐ சேர்க்கலாம். PO-ல் டைப் செய்தது அப்படியே இருக்கும்.",
+      "steps": [
+        "Vendor பட்டியலுக்கு அருகில் உள்ள “New supplier”-ஐ கிளிக் செய்யுங்கள்.",
+        "பெயர், GSTIN, Phone, Address டைப் செய்யுங்கள்.",
+        "“Add supplier” கிளிக் செய்யுங்கள். புதிய Supplier இந்த PO-க்கு தேர்ந்தெடுக்கப்படும்."
+      ],
+      "tips": [
+        "இதே பட்டன் Purchase invoice form-லும் உள்ளது.",
+        "Owner மட்டுமே Supplier சேர்க்க முடியும். மற்றவர்களுக்கு Owner-இடம் கேட்கச் சொல்லும் குறிப்பு தெரியும்."
+      ]
+    },
+    "items-missing-hsn": {
+      "title": "இல்லாத HSN code-களை நிரப்ப",
+      "summary": "HSN இல்லாத Item-களை பட்டியலிட்டு, ஒவ்வொரு Row-லும் Code சேர்க்கவும்.",
+      "steps": [
+        "“Missing HSN” கிளிக் செய்யுங்கள். எத்தனை Item-களுக்கு Code இல்லை என்று எண் காட்டும்.",
+        "ஒரு Row-ல் HSN டைப் செய்து “Save” கிளிக் செய்யுங்கள்.",
+        "Code வந்தவுடன் அந்த Item பட்டியலில் இருந்து போய்விடும்."
+      ],
+      "tips": [
+        "Accounts ஒரு Item-ன் HSN, GST % மட்டுமே மாற்ற முடியும். மற்ற எல்லாவற்றையும் Owner மாற்றலாம்."
+      ]
+    },
+    "items-hsn-gst-edit": {
+      "title": "ஒரு Item-ன் HSN அல்லது GST % மாற்ற",
+      "summary": "Invoice, Quotation-கள் Item-இலிருந்து எடுக்கும் HSN code அல்லது GST rate-ஐ திருத்துங்கள்.",
+      "steps": [
+        "Item page-ல் “HSN and GST” பகுதியை பாருங்கள்.",
+        "HSN code-ஐ டைப் செய்யுங்கள், 4 முதல் 8 இலக்கங்கள்.",
+        "“Save HSN and GST” கிளிக் செய்யுங்கள்."
+      ],
+      "tips": [
+        "புதிய Invoice, Quotation, PO-கள் புதிய Code-ஐ எடுக்கும். ஏற்கனவே போட்ட Bill-கள் சேமித்த Code-ஐயே வைத்திருக்கும்."
+      ]
+    },
+    "billing-gst-hsn-summary": {
+      "title": "HSN code வாரியாக Sales பார்க்க",
+      "summary": "GSTR-1 கேட்பது போல, ஒவ்வொரு HSN code-க்கும் Taxable value, Quantity, GST.",
+      "steps": [
+        "“HSN summary” திறங்கள்.",
+        "ஒவ்வொரு Row-ம் ஒரு HSN code, GST rate, அதன் IGST அல்லது CGST, SGST உடன்.",
+        "“Download Excel”-ல் HSN summary தனி Sheet ஆக இருக்கும்."
+      ],
+      "tips": [
+        "HSN இல்லாத Lines கடைசியில் காட்டப்படும். Item master-ல் “Missing HSN” மூலம் Item-க்கு Code நிரப்புங்கள்."
       ]
     }
   }

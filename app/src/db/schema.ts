@@ -293,6 +293,8 @@ export const quotationLines = pgTable("quotation_lines", {
   lineFloor: doublePrecision("line_floor"),
   /** v5: price category used for this line (snapshot of items.category_id, or chosen on a manual line) */
   categoryId: integer("category_id"),
+  /** v9 (0027): HSN/SAC printed for this line (from the item, typed, or suggested); blank falls back to the item's HSN */
+  hsn: varchar("hsn", { length: 12 }),
 });
 
 /**
@@ -524,6 +526,8 @@ export const purchaseOrderLines = pgTable("purchase_order_lines", {
   amount: doublePrecision("amount").notNull(),
   /** customer PO line this was bought for (optional) */
   salesOrderLineId: integer("sales_order_line_id"),
+  /** v9 (0027): HSN/SAC printed for this line; blank falls back to the item's HSN */
+  hsn: varchar("hsn", { length: 12 }),
 });
 
 /** Goods sent back to a vendor (debit note). Posting moves stock out and reduces what we owe. */
@@ -676,6 +680,8 @@ export const salesInvoices = pgTable("sales_invoices", {
   createdBy: integer("created_by"),
   /** v9 (0026): salesperson credited with this invoice (optional; defaults from the order). Tally imports stay blank */
   salespersonId: integer("salesperson_id"),
+  /** v9 (0027): "Mode/Terms of Payment" printed on the invoice, chosen on the form; null = the credit days, as before */
+  paymentTerms: varchar("payment_terms", { length: 120 }),
   createdAt: ts(),
 }, (t) => [
   uniqueIndex("si_number_uq").on(t.number),
@@ -697,6 +703,8 @@ export const salesInvoiceLines = pgTable("sales_invoice_lines", {
   unit: varchar("unit", { length: 20 }),
   /** v8 (0025): next refill date of the extinguishers on this line (refill or new); null = invoice date + 12 months */
   nextRefillDate: date("next_refill_date"),
+  /** v9 (0027): HSN/SAC of this line (from the item, typed, or suggested). Prints, GST reports and Tally use it first, then the item's HSN */
+  hsn: varchar("hsn", { length: 12 }),
 });
 
 export const payments = pgTable("payments", {
@@ -1457,3 +1465,20 @@ export const proformaInvoiceLines = pgTable("proforma_invoice_lines", {
   gstRate: doublePrecision("gst_rate").default(18).notNull(),
   amount: doublePrecision("amount").notNull(),
 }, (t) => [index("pil_proforma_idx").on(t.proformaId, t.sortOrder)]);
+
+/**
+ * v9 (0027): GSTIN lookups through the GST lookup service (Settings, System). A row with result "found" is the cache
+ * for that GSTIN for 30 days; every live call is a row, so the rows also give the per-user rate limit. Never holds the key.
+ */
+export const gstLookups = pgTable("gst_lookups", {
+  id: serial("id").primaryKey(),
+  gstin: varchar("gstin", { length: 15 }).notNull(),
+  userId: integer("user_id"),
+  /** lib/gst-lookup-core GST_PROVIDERS key */
+  provider: varchar("provider", { length: 20 }).notNull(),
+  /** found | not_found | error */
+  result: varchar("result", { length: 20 }).notNull(),
+  /** the taxpayer details shown to the user (GstTaxpayer), when found */
+  data: jsonb("data"),
+  at: timestamp("at", { withTimezone: true }).defaultNow().notNull(),
+}, (t) => [index("gst_lookups_gstin_idx").on(t.gstin, t.at), index("gst_lookups_user_idx").on(t.userId, t.at)]);

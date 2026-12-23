@@ -20,7 +20,7 @@ import { InvoiceEditError, applyInvoiceEdit, currentProposal, invoiceEditBlocker
 import { priceInvoice, summariseInvoiceEdit, type InvoiceEditProposal } from "@/lib/invoice-edit";
 import { flushOutbox, queueEmail, smtpConfigured } from "@/lib/email";
 import { PAYMENT_MODES } from "@/lib/constants";
-import { addDays, fmtDate, round2, todayIST } from "@/lib/format";
+import { fmtDate, round2, todayIST } from "@/lib/format";
 import { billingSchedule } from "@/lib/amc";
 import { refreshNextBillingDate } from "@/lib/amc-billing";
 import { nextNumber } from "@/lib/sequence";
@@ -34,6 +34,9 @@ import type { Tx } from "@/lib/orders";
 import { applyInvoiceRefills, auditInvoiceRefills, refillSafely, undoInvoiceRefills } from "@/lib/refill-invoice";
 import { SalespersonError, formSalesperson, salespersonFromOrder } from "@/lib/salesperson-server";
 import { diffFields } from "@/lib/audit-diff";
+import { hsnToItemField, lineHsnField, saveHsnToItems, type HsnToItem } from "@/lib/hsn-server";
+import { PAYMENT_TERMS_MAX, cleanTerms, dueDateFor } from "@/lib/payment-terms";
+import type { SessionUser } from "@/lib/session";
 
 class UserError extends Error {}
 function errMsg(e: unknown): string {
@@ -65,7 +68,15 @@ const invLine = z.object({
   gstRate: z.number().min(0).max(28, "GST rate looks wrong"),
   /** extinguisher lines: optional next refill date (blank = invoice date + 12 months) */
   nextRefillDate: z.preprocess((v) => (v === "" || v == null ? null : v), isoDate.nullable()).optional(),
+  /** v9: HSN/SAC on the line, and the "Also save to the item master" tick */
+  hsn: lineHsnField,
+  hsnToItem: hsnToItemField,
 });
+/** v9: the "Also save to the item master" ticks; never fails the bill that was just saved. */
+async function hsnToItems(db: DB, user: SessionUser, lines: HsnToItem[], via: { type: string; id: number; number?: string | null }): Promise<number> {
+  try { return await saveHsnToItems(db, user, lines, via); } catch (e) { console.error("[hsn] item master update failed", e); return 0; }
+}
+const hsnSavedNote = (n: number) => (n ? `. HSN saved to ${n} item${n === 1 ? "" : "s"} in the item master` : "");
 /** A next refill date on a line must come after the bill date. */
 function checkRefillDates(lines: { nextRefillDate?: string | null; description: string }[], invoiceDate: string) {
   const bad = lines.find((l) => l.nextRefillDate && l.nextRefillDate <= invoiceDate);
@@ -85,6 +96,8 @@ const invHeader = z.object({
   amcPeriod: optId,
   /** v6: tax_invoice (with GST) or bill_of_supply (without GST) */
   docType: z.preprocess((v) => (v === "" || v == null ? "tax_invoice" : v), z.enum(INVOICE_DOC_TYPES, { message: "Choose With GST or Without GST" })),
+  /** v9: "Mode/Terms of payment" as printed */
+  paymentTerms: optText(PAYMENT_TERMS_MAX),
 });
 
 export async function createInvoice(form: FormData) {
@@ -100,7 +113,8 @@ export async function createInvoice(form: FormData) {
     const db = await getDb();
     const [cust] = await db.select().from(customers).where(eq(customers.id, h.customerId));
     if (!cust) throw new UserError("Customer not found");
-    const dueDate = h.dueDate ?? addDays(h.invoiceDate, Number(cust.paymentTermsDays ?? 30));
+    // v9: a typed due date, else an "N days" choice of terms, else the customer's credit days
+    const dueDate = dueDateFor({ invoiceDate: h.invoiceDate, typedDue: h.dueDate, terms: h.paymentTerms, creditDays: Number(cust.paymentTermsDays ?? 30) });
     if (dueDate < h.invoiceDate) throw new UserError("Due date cannot be before the invoice date");
     checkRefillDates(lines, h.invoiceDate);
 
@@ -191,11 +205,11 @@ export async function createInvoice(form: FormData) {
       const [inv] = await tx.insert(salesInvoices).values({
         company, number, customerId: h.customerId, orderId: h.orderId ?? null, projectId, invoiceDate: h.invoiceDate, dueDate,
         subtotal, taxAmount, total, paidAmount: 0, status: "issued", notes: h.notes, createdBy: user.id, docType: h.docType,
-        amcContractId: h.amcId ?? null, amcPeriodIndex: h.amcId ? h.amcPeriod ?? null : null, salespersonId,
+        amcContractId: h.amcId ?? null, amcPeriodIndex: h.amcId ? h.amcPeriod ?? null : null, salespersonId, paymentTerms: cleanTerms(h.paymentTerms),
       }).returning({ id: salesInvoices.id });
       await tx.insert(salesInvoiceLines).values(priced.map((l) => ({
         invoiceId: inv.id, orderLineId: l.orderLineId, itemId: l.itemId, description: l.description, qty: l.qty, rate: l.rate, gstRate: l.gstRate, amount: l.amount,
-        nextRefillDate: l.nextRefillDate ?? null,
+        nextRefillDate: l.nextRefillDate ?? null, hsn: l.hsn ?? null,
       })));
       for (const [olId, q] of perLine) {
         await tx.update(salesOrderLines).set({ invoicedQty: sql`${salesOrderLines.invoicedQty} + ${q}` }).where(eq(salesOrderLines.id, olId));
@@ -219,13 +233,15 @@ export async function createInvoice(form: FormData) {
     });
     await audit(db, user.id, "create", "sales_invoice", res.id, { number: res.number, docType: h.docType, total: res.total, orderId: h.orderId, salespersonId, lines: lines.length, amcId: h.amcId, amcPeriod: h.amcPeriod, serviceCallId: h.serviceCallId, tallyDuplicateConfirmed: res.tallyDuplicateConfirmed, ...(st.early ? { earlyInvoice: st.early } : {}) });
     await auditInvoiceRefills(db, user.id, res.id, res.refill);
+    const hsnSaved = await hsnToItems(db, user, lines, { type: "sales_invoice", id: res.id, number: res.number });
+    if (hsnSaved) revalidatePath("/items");
     if (res.refill?.changes.length) revalidatePath("/refills");
     if (h.serviceCallId) revalidatePath(`/service-calls/${h.serviceCallId}`);
     if (h.amcId) revalidatePath(`/amc/${h.amcId}`);
     revalidatePath("/billing");
     revalidatePath("/billing/invoices");
     if (h.orderId) revalidatePath(`/orders/${h.orderId}`);
-    target = withMsg(`/billing/invoices/${res.id}`, "ok", `${h.docType === "bill_of_supply" ? "Bill of supply" : "Invoice"} ${res.number} issued`);
+    target = withMsg(`/billing/invoices/${res.id}`, "ok", `${h.docType === "bill_of_supply" ? "Bill of supply" : "Invoice"} ${res.number} issued${hsnSavedNote(hsnSaved)}`);
   } catch (e) {
     const keep = new URLSearchParams();
     for (const k of ["orderId", "customerId", "amcId", "amcPeriod", "serviceCallId"]) { const v = form.get(k); if (v && (k !== "customerId" || !orderIdRaw)) keep.set(k, String(v)); }
@@ -476,6 +492,7 @@ const editHeader = z.object({
   invoiceDate: isoDate,
   dueDate: isoDate,
   notes: optText(4000),
+  paymentTerms: optText(PAYMENT_TERMS_MAX),
   reason: z.preprocess((v) => (typeof v === "string" ? v.trim() : ""), z.string().max(500)),
 });
 
@@ -494,7 +511,11 @@ export async function saveInvoiceEdit(form: FormData) {
   try {
     const h = editHeader.parse(Object.fromEntries(form));
     const lines = z.array(invLine).min(1, "Keep at least one line. To remove the whole invoice, cancel it").parse(JSON.parse(String(form.get("lines") ?? "[]")));
-    const proposal: InvoiceEditProposal = { invoiceDate: h.invoiceDate, dueDate: h.dueDate, notes: h.notes ?? null, lines };
+    const proposal: InvoiceEditProposal = {
+      invoiceDate: h.invoiceDate, dueDate: h.dueDate, notes: h.notes ?? null,
+      ...(form.has("paymentTerms") ? { paymentTerms: cleanTerms(h.paymentTerms) } : {}),
+      lines: lines.map(({ hsnToItem: _tick, ...l }) => { void _tick; return { ...l, hsn: l.hsn ?? null }; }),
+    };
     if (h.dueDate < h.invoiceDate) throw new UserError("Due date cannot be before the invoice date");
     checkRefillDates(lines, h.invoiceDate);
     const db = await getDb();
@@ -506,10 +527,13 @@ export async function saveInvoiceEdit(form: FormData) {
     const changes = summariseInvoiceEdit(before, after);
     // v9: the salesperson is not a GST or money field, so it is saved straight away (audited), without the owner
     const spSaved = await saveInvoiceSalesperson(db, user.id, h.invoiceId, form);
-    if (!changes.length && spSaved) {
+    // v9: the item master ticks are an item change, not an invoice change, so they are saved now for anyone allowed
+    const hsnSaved = await hsnToItems(db, user, lines, { type: "sales_invoice", id: h.invoiceId, number: before.number });
+    if (hsnSaved) revalidatePath("/items");
+    if (!changes.length && (spSaved || hsnSaved)) {
       revalidatePath(`/billing/invoices/${h.invoiceId}`);
       revalidatePath("/billing/invoices");
-      target = withMsg(`/billing/invoices/${h.invoiceId}`, "ok", "Salesperson saved");
+      target = withMsg(`/billing/invoices/${h.invoiceId}`, "ok", spSaved ? `Salesperson saved${hsnSavedNote(hsnSaved)}` : hsnSavedNote(hsnSaved).slice(2));
     } else if (!changes.length) throw new UserError("Nothing was changed");
     else if (user.role === "admin") {
       const res = await db.transaction((tx) => applyInvoiceEdit(tx as Tx, h.invoiceId, proposal, user.id));
@@ -517,7 +541,7 @@ export async function saveInvoiceEdit(form: FormData) {
       await auditInvoiceRefills(db, user.id, h.invoiceId, res.refill?.applied ?? null, res.refill?.undo);
       await closeOwnerApproval(db, invoiceEditKey(h.invoiceId));
       revalidateEdited(h.invoiceId, res);
-      target = withMsg(`/billing/invoices/${h.invoiceId}`, "ok", `Invoice ${res.number} updated`);
+      target = withMsg(`/billing/invoices/${h.invoiceId}`, "ok", `Invoice ${res.number} updated${hsnSavedNote(hsnSaved)}`);
     } else {
       if (h.reason.length < 5) throw new UserError("Say why the invoice needs to change (at least a few words)");
       if (await ownerApprovalOpen(db, invoiceEditKey(h.invoiceId))) throw new UserError("A change to this invoice is already waiting for the owner");
@@ -528,7 +552,7 @@ export async function saveInvoiceEdit(form: FormData) {
         link: `/billing/invoices/${h.invoiceId}`, entityType: "sales_invoice", entityId: h.invoiceId,
       });
       revalidatePath(`/billing/invoices/${h.invoiceId}`);
-      target = withMsg(`/billing/invoices/${h.invoiceId}`, "ok", "Change sent to the owner for approval");
+      target = withMsg(`/billing/invoices/${h.invoiceId}`, "ok", `Change sent to the owner for approval${hsnSavedNote(hsnSaved)}`);
     }
   } catch (e) {
     target = withMsg(invoiceId ? `/billing/invoices/${invoiceId}/edit` : "/billing/invoices", "err", errMsg(e));

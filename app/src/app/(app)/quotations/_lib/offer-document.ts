@@ -12,6 +12,7 @@ import { customers, items, quotationAmcOptions, quotationLines, quotationOptionL
 import { computeQuoteTotals } from "@/lib/pricing";
 import { getCompanySettings } from "@/lib/quotations";
 import { cleanSections } from "@/lib/quote-options";
+import { lineHsn } from "@/lib/hsn";
 import {
   customerContactLine, getOfferTemplateOverrides, offerTemplate, parseOfferType, parseTechBoqStatus, refillTotals, resolveBrand,
   resolveOfferTerms, toCustomerLine, type CustomerLine, type OfferTemplate, type OfferType, type TechBoqStatus,
@@ -72,7 +73,8 @@ export async function loadOfferDocument(db: DB, id: number): Promise<OfferDocume
   const template = offerTemplate(offerType, overrides);
   const itemIds = [...new Set(rawLines.map((l) => l.itemId).filter((v): v is number => v != null))];
   const hsnOf = new Map((itemIds.length ? await db.select({ id: items.id, hsn: items.hsn }).from(items).where(inArray(items.id, itemIds)) : []).map((r) => [r.id, r.hsn]));
-  const lines = rawLines.filter((l) => l.qty > 0).map((l) => ({ ...toCustomerLine(l), hsn: (l.itemId != null ? hsnOf.get(l.itemId) : null) ?? null }));
+  // v9: the line's HSN, else the item's
+  const lines = rawLines.filter((l) => l.qty > 0).map((l) => ({ ...toCustomerLine(l), hsn: lineHsn(l.hsn, l.itemId != null ? hsnOf.get(l.itemId) : null) || null }));
   const t = computeQuoteTotals(lines, q.discountPct, q.gstPct);
   const refillRows = refill.map((r) => ({
     id: r.id, extinguisherType: r.extinguisherType, capacity: r.capacity, qty: r.qty, refillRate: r.refillRate, hptRate: r.hptRate,

@@ -1783,6 +1783,25 @@ export const projectsServiceAdminScreens: HelpScreen[] = [
           "Only the last 4 characters of the key are ever shown again. Untick Read scans and photos to pause it.",
         ],
       },
+      {
+        id: "settings-gst-lookup",
+        title: "Fill names and addresses from a GSTIN",
+        summary: "Add a GST lookup key so a typed GSTIN brings in the registered name and address, as in Tally.",
+        roles: ADMIN,
+        captureAs: "admin",
+        capturePath: "/settings/system",
+        steps: [
+          click("settings-tab-system", "Open System."),
+          look("system-gst-lookup-provider", "Pick the service you signed up with."),
+          look("system-gst-lookup-key", "Paste the API key from that service."),
+          click("system-gst-lookup-test", "Click Test key to check it."),
+          click("system-gst-lookup-save", "Tick Look up GSTIN details and click Save."),
+        ],
+        tips: [
+          "The service charges for each lookup. A GSTIN looked up once is kept for 30 days and not charged again.",
+          "Only the last 4 characters of the key are ever shown again. If a lookup fails, the customer or supplier still saves.",
+        ],
+      },
     ],
   },
   {

@@ -3,7 +3,8 @@ import { asc, eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { customers, items } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
-import { canWrite } from "@/lib/rbac";
+import { canEditItemHsn, canWrite } from "@/lib/rbac";
+import { gstLookupReady } from "@/lib/gst-lookup";
 import { todayIST } from "@/lib/format";
 import { isExtinguisherItem } from "@/lib/refill-invoice-match";
 import { PAYMENT_MODES } from "@/lib/constants";
@@ -26,12 +27,13 @@ export default async function NewCashBillPage({ searchParams }: { searchParams: 
   const sp = await searchParams;
   const db = await getDb();
   const [itemRows, custRows, salespeople] = await Promise.all([
-    db.select({ id: items.id, code: items.code, name: items.name, uom: items.uom, system: items.system, groupName: items.groupName, size: items.size, make: items.make, lastSaleRate: items.lastSaleRate, listPrice: items.listPrice })
+    db.select({ id: items.id, code: items.code, name: items.name, uom: items.uom, system: items.system, groupName: items.groupName, size: items.size, make: items.make, lastSaleRate: items.lastSaleRate, listPrice: items.listPrice, hsn: items.hsn })
       .from(items).where(eq(items.active, true)).orderBy(asc(items.code)),
     db.select({ id: customers.id, name: customers.name, phone: customers.phone }).from(customers).where(eq(customers.active, true)).orderBy(asc(customers.name)),
     salespersonOptions(db),
   ]);
-  const pick: CashPickItem[] = itemRows.map((i) => ({ id: i.id, code: i.code, name: i.name, uom: i.uom, rate: Number(i.lastSaleRate ?? i.listPrice ?? 0), ext: isExtinguisherItem(i) }));
+  const lookup = await gstLookupReady(db);
+  const pick: CashPickItem[] = itemRows.map((i) => ({ id: i.id, code: i.code, name: i.name, uom: i.uom, rate: Number(i.lastSaleRate ?? i.listPrice ?? 0), ext: isExtinguisherItem(i), hsn: i.hsn }));
 
   return (
     <FormPage title="New cash bill" width="wide"
@@ -44,7 +46,8 @@ export default async function NewCashBillPage({ searchParams }: { searchParams: 
             <Field label="Bill date" required><Input type="date" name="invoiceDate" required defaultValue={todayIST()} data-help="cb-date" /></Field>
             <SalespersonSelect options={salespeople} value={null} />
           </div>
-          <CashBillEditor customers={custRows.filter((c) => c.name !== WALK_IN_CUSTOMER)} items={pick} paymentModes={PAYMENT_MODES} initialCustomerId={Number(sp.customerId) || undefined} />
+          <CashBillEditor customers={custRows.filter((c) => c.name !== WALK_IN_CUSTOMER)} items={pick} paymentModes={PAYMENT_MODES} initialCustomerId={Number(sp.customerId) || undefined}
+            canCreateCustomer={canWrite(user, "customers")} lookup={lookup} canSaveToItem={canEditItemHsn(user)} />
         </FormSection>
         <FormFooter cancelHref="/billing/invoices" note="The bill counts in receivables, payments and reports like any bill without GST.">
           <SubmitButton data-help="cb-issue" pendingText="Issuing…">Issue cash bill</SubmitButton>

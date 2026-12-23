@@ -4,6 +4,7 @@ import { getDb } from "@/db";
 import { purchaseInvoiceLines, purchaseInvoices, purchaseOrders } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
 import { canWrite } from "@/lib/rbac";
+import { gstLookupReady } from "@/lib/gst-lookup";
 import { Flash } from "@/components/ui";
 import { FormPage } from "@/components/patterns";
 import { PurchaseForm } from "../../_components/purchase-form";
@@ -33,6 +34,7 @@ export default async function EditPurchasePage({ params, searchParams }: { param
       eyebrow="Purchase invoice" title={`Edit draft ${inv.invoiceNo}`} back={{ href: `/purchases/${inv.id}`, label: inv.invoiceNo }}
       notices={sp.err ? <Flash err={sp.err} /> : undefined}>
       <PurchaseForm
+        canCreateVendor={canWrite(user, "vendors")} lookup={await gstLookupReady(db)}
         editing
         invoiceId={inv.id}
         action={updatePurchase.bind(null, inv.id)}

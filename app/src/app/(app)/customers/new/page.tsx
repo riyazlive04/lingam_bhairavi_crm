@@ -7,15 +7,17 @@ import { CustomerForm } from "../_components/customer-form";
 import { createCustomer } from "../actions";
 import { getDb } from "@/db";
 import { getCustomerDefaults } from "@/lib/document-settings";
+import { gstLookupReady } from "@/lib/gst-lookup";
 
 export default async function NewCustomerPage({ searchParams }: { searchParams: Promise<{ err?: string }> }) {
   const user = await requireUser("customers");
   if (!canWrite(user, "customers")) redirect("/forbidden");
   const sp = await searchParams;
-  const { creditLimit } = await getCustomerDefaults(await getDb());
+  const db = await getDb();
+  const { creditLimit } = await getCustomerDefaults(db);
   return (
     <FormPage title="New customer" back={{ href: "/customers", label: "Customers" }} notices={<Flash err={sp.err} />}>
-      <CustomerForm action={createCustomer} cancelHref="/customers" defaultCreditLimit={creditLimit} canSetCreditLimit={user.role === "admin"} />
+      <CustomerForm action={createCustomer} cancelHref="/customers" defaultCreditLimit={creditLimit} canSetCreditLimit={user.role === "admin"} lookup={await gstLookupReady(db)} />
     </FormPage>
   );
 }

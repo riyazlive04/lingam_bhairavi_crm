@@ -312,6 +312,8 @@ export type DocLine = {
   rate: number;
   amount: number;
   gstRate: number;
+  /** v9: HSN/SAC saved on the line (sales lines); shown in the narration. Tally takes a stock item's HSN from the item master */
+  hsn?: string | null;
 };
 
 export type TradeDoc = {
@@ -357,7 +359,7 @@ const fmtQty = (n: number) => String(r2(n));
 /** Narration that lists the items, for accounting invoice mode (Tally narrations are kept short). */
 export function itemsNarration(lines: DocLine[], max = 900): string {
   const parts = lines.filter((l) => Number(l.qty) !== 0).map((l) =>
-    `${fmtQty(l.qty)} ${l.uom || "Nos"} ${l.description.replace(/\s+/g, " ").trim()} @ ${tallyAmount(l.rate)} = ${tallyAmount(l.amount)}`);
+    `${fmtQty(l.qty)} ${l.uom || "Nos"} ${l.description.replace(/\s+/g, " ").trim()}${l.hsn ? ` (HSN ${l.hsn})` : ""} @ ${tallyAmount(l.rate)} = ${tallyAmount(l.amount)}`);
   let out = parts.length ? `Items: ${parts.join("; ")}` : "";
   if (out.length > max) out = `${out.slice(0, max - 3).trimEnd()}...`;
   return out;

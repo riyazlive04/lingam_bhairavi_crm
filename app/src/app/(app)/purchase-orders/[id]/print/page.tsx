@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { printTitle } from "@/lib/print-title";
 import { notFound, redirect } from "next/navigation";
 import { parseCompany } from "@/lib/companies";
-import { asc, eq } from "drizzle-orm";
+import { asc, eq, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { items, projects, purchaseOrderLines, purchaseOrders, vendors } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
@@ -40,7 +40,7 @@ export default async function PrintPurchaseOrderPage({ params }: { params: Promi
   const { po, vendor } = row;
   const key = parseCompany(po.company); // v7: the PO's own company
   const [lines, company, branding] = await Promise.all([
-    db.select({ l: purchaseOrderLines, name: items.name, size: items.size, make: items.make, uom: items.uom, hsn: items.hsn })
+    db.select({ l: purchaseOrderLines, name: items.name, size: items.size, make: items.make, uom: items.uom, hsn: sql<string | null>`coalesce(nullif(${purchaseOrderLines.hsn}, ''), ${items.hsn})` }) // v9: the line HSN, else the item's
       .from(purchaseOrderLines).innerJoin(items, eq(items.id, purchaseOrderLines.itemId))
       .where(eq(purchaseOrderLines.poId, id)).orderBy(asc(purchaseOrderLines.sortOrder), asc(purchaseOrderLines.id)),
     getPrintCompany(db, key),

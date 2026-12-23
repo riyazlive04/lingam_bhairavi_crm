@@ -22,6 +22,8 @@ import { normalizeUom } from "@/lib/units";
 import type { Tx } from "@/lib/orders";
 import { applyInvoiceRefills, auditInvoiceRefills, refillSafely } from "@/lib/refill-invoice";
 import { SalespersonError, formSalesperson } from "@/lib/salesperson-server";
+import { hsnToItemField, lineHsnField, saveHsnToItems } from "@/lib/hsn-server";
+import { PAYMENT_TERMS_MAX, cleanTerms } from "@/lib/payment-terms";
 
 class UserError extends Error {}
 function errMsg(e: unknown): string {
@@ -41,6 +43,9 @@ const Line = z.object({
   rate: z.number().min(0, "Cost cannot be negative").max(1e9),
   /** extinguisher lines: optional next refill date (blank = bill date + 12 months) */
   nextRefillDate: z.preprocess((v) => (v === "" || v == null ? null : v), z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Invalid next refill date").nullable()).optional(),
+  /** v9: HSN/SAC on the line, and the "Also save to the item master" tick */
+  hsn: lineHsnField,
+  hsnToItem: hsnToItemField,
 });
 const Header = z.object({
   customerMode: z.enum(["existing", "walk_in"]).default("walk_in"),
@@ -51,6 +56,8 @@ const Header = z.object({
   paidNow: z.preprocess((v) => v === "on" || v === "1", z.boolean()),
   mode: z.preprocess((v) => (v === "" || v == null ? "cash" : v), z.enum(PAYMENT_MODES)),
   reference: optText(80),
+  /** v9: "Mode/Terms of payment" */
+  paymentTerms: optText(PAYMENT_TERMS_MAX),
 });
 
 function parseLines(form: FormData) {
@@ -129,10 +136,11 @@ export async function createCashBill(form: FormData) {
         docType: "bill_of_supply", billFormat: CASH_BILL_FORMAT, createdBy: user.id, salespersonId,
         walkInName: h.customerMode === "walk_in" ? h.walkInName ?? null : null,
         walkInPhone: h.customerMode === "walk_in" ? h.walkInPhone ?? null : null,
+        paymentTerms: cleanTerms(h.paymentTerms),
       }).returning({ id: salesInvoices.id });
       await tx.insert(salesInvoiceLines).values(priced.lines.map((l) => ({
         invoiceId: inv.id, itemId: l.itemId, description: l.description, qty: l.qty, rate: l.rate, gstRate: 0, amount: l.amount, unit: l.unit,
-        nextRefillDate: l.nextRefillDate ?? null,
+        nextRefillDate: l.nextRefillDate ?? null, hsn: l.hsn ?? null,
       })));
       // rule 6: sale price history and each item's last sale rate
       for (const l of priced.lines) {
@@ -158,6 +166,9 @@ export async function createCashBill(form: FormData) {
       walkIn: h.customerMode === "walk_in", tallyDuplicateConfirmed: res.tallyDuplicateConfirmed, salespersonId,
     });
     await auditInvoiceRefills(db, user.id, res.id, res.refill);
+    // v9: the "Also save to the item master" ticks (never fails the bill)
+    const hsnSaved = await saveHsnToItems(db, user, lines, { type: "sales_invoice", id: res.id, number: res.number }).catch((e) => { console.error("[hsn] item master update failed", e); return 0; });
+    if (hsnSaved) revalidatePath("/items");
     if (res.paymentId) await audit(db, user.id, "create", "payment", res.paymentId, { direction: "in", invoiceId: res.id, amount: priced.total, mode: h.mode, status: "paid", cashBill: true });
     revalidatePath("/billing", "layout");
     if (res.refill?.changes.length) revalidatePath("/refills");

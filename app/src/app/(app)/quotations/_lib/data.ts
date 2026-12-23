@@ -26,6 +26,8 @@ export type CatalogItem = PickerItem & {
   volatile: boolean;
   /** the item's long description (items.description), added under the name on a new quote line, printed in full */
   longDescription: string | null;
+  /** v9: HSN/SAC in the item master (a new line starts with it) */
+  hsn: string | null;
 };
 
 /** Active items for pickers. Cost fields are stripped unless `withCost`. */
@@ -48,6 +50,7 @@ export async function loadCatalog(db: DB, opts: { withCost: boolean; markupPct: 
       costSource: snap.costSource,
       volatile: r.volatilePrice,
       longDescription: r.description?.trim() || null,
+      hsn: r.hsn,
     };
   });
 }

@@ -10,11 +10,14 @@ import { aiReviewConfigured } from "@/lib/ai-review";
 import { fmtDateTime } from "@/lib/format";
 import { docReaderStatus } from "@/lib/doc-reader";
 import { canWrite } from "@/lib/rbac";
-import { Field, Flash, Input } from "@/components/ui";
+import { Field, Flash, Input, Select } from "@/components/ui";
 import { Callout, FormFooter, FormSection, KeyValueGrid, Metric, MetricStrip, SectionCard, StatusPill, statusLabel } from "@/components/patterns";
 import { SubmitButton } from "@/components/submit-button";
 import { SettingsForm } from "../_components/settings-form";
 import { saveDocReader, testDocReader } from "../doc-reader-actions";
+import { saveGstLookup, testGstLookup } from "../gst-lookup-actions";
+import { gstLookupStatus } from "@/lib/gst-lookup";
+import { GST_PROVIDERS, GST_PROVIDER_KEYS } from "@/lib/gst-lookup-core";
 
 export const metadata = { title: "System" };
 
@@ -35,6 +38,7 @@ export default async function SystemPage({ searchParams }: { searchParams: Promi
   const ai = aiReviewConfigured();
   const reader = await docReaderStatus(db);
   const readerOn = reader.enabled && reader.keyReadable;
+  const gst = await gstLookupStatus(db);
   const canEdit = canWrite(user, "settings");
 
   const cnt = (rows: { n: number }[]) => Number(rows[0]?.n ?? 0);
@@ -69,6 +73,10 @@ export default async function SystemPage({ searchParams }: { searchParams: Promi
                 label: "Document reading (scans and photos)",
                 value: <Check ok={readerOn} yes="On, scans and photos can be read" no={reader.hasKey && !reader.enabled ? "Switched off" : "Not set up. Text PDFs still work"} />,
               },
+              {
+                label: "GST lookup (name and address from a GSTIN)",
+                value: <Check ok={gst.ready} yes={`On, using ${GST_PROVIDERS[gst.provider].label}`} no={gst.hasKey && !gst.enabled ? "Switched off" : "Not set up. The state and PAN are still filled from the GSTIN"} />,
+              },
               { label: "Environment", value: deployEnvironment() },
               {
                 label: "Last agent run",
@@ -80,6 +88,7 @@ export default async function SystemPage({ searchParams }: { searchParams: Promi
           />
         </SectionCard></div>
         {canEdit && <DocReaderCard status={reader} />}
+        {canEdit && <GstLookupCard status={gst} />}
         <div data-help="system-data"><SectionCard title="Data" icon={Database} description="Record counts in this database.">
           <MetricStrip className="lg:grid-cols-3">
             <Metric label="Users" value={nUsers} href={hrefIfReadable(user, "/settings/users")} />
@@ -92,6 +101,57 @@ export default async function SystemPage({ searchParams }: { searchParams: Promi
         </SectionCard></div>
       </div>
     </>
+  );
+}
+
+type GstStatus = Awaited<ReturnType<typeof gstLookupStatus>>;
+
+/** Admin card: the GST lookup service that fills a customer's or supplier's name and address from the GSTIN. */
+function GstLookupCard({ status }: { status: GstStatus }) {
+  const keyHint = !status.hasKey ? "No key saved yet."
+    : status.keyReadable ? `Saved key ends in ${status.hint.replace(/^\W+/, "")}. Leave blank to keep it, or type a new key to replace it.`
+    : "A key is saved but cannot be read any more (the server's secret changed). Type the key again.";
+  const lnk = "font-medium text-brand-700 underline-offset-2 hover:underline dark:text-brand-300";
+  return (
+    <SettingsForm action={saveGstLookup} id="gst-lookup" data-help="system-gst-lookup" className="scroll-mt-24 space-y-4">
+      <FormSection title="GST lookup (name and address from a GSTIN)"
+        description="When someone types a GSTIN on a customer or supplier, the legal name, trade name, address and status are fetched from the GST records, like Tally does.">
+        <Callout tone="info" title="How it works" className="sm:col-span-2">
+          <p>The GSTIN is sent from this server to the service you pick; the key stays on the server. Each GSTIN is looked up once and kept for 30 days, so the same GSTIN again costs nothing. Without a key the state and PAN are still filled from the GSTIN, and saving never waits for the lookup.</p>
+          <ul className="mt-2 list-disc space-y-1 pl-5">
+            {GST_PROVIDER_KEYS.map((k) => (
+              <li key={k}>
+                <span className="font-medium">{GST_PROVIDERS[k].label}</span>: {GST_PROVIDERS[k].price}{" "}
+                <a href={GST_PROVIDERS[k].signupUrl} target="_blank" rel="noopener noreferrer" className={lnk}>Sign up</a>{" "}
+                <a href={GST_PROVIDERS[k].pricingUrl} target="_blank" rel="noopener noreferrer" className={lnk}>Prices</a>
+              </li>
+            ))}
+          </ul>
+        </Callout>
+        <label className="inline-flex items-center gap-2 text-sm text-ink sm:col-span-2" data-help="system-gst-lookup-enabled">
+          <input type="checkbox" name="enabled" defaultChecked={status.enabled} className="icon-sm accent-brand-600" /> Look up GSTIN details
+        </label>
+        <Field label="Service">
+          <Select name="provider" defaultValue={status.provider} data-help="system-gst-lookup-provider">
+            {GST_PROVIDER_KEYS.map((k) => <option key={k} value={k}>{GST_PROVIDERS[k].label}</option>)}
+          </Select>
+        </Field>
+        <Field label="API key" hint={`${keyHint} ${GST_PROVIDERS[status.provider].keyHint}.`}>
+          <Input data-help="system-gst-lookup-key" name="apiKey" type="password" autoComplete="off" spellCheck={false} maxLength={200}
+            placeholder={status.keyReadable ? status.hint : "Paste the API key"} className="font-mono" />
+        </Field>
+        {status.hasKey && (
+          <label className="inline-flex items-center gap-2 text-sm text-ink sm:col-span-2">
+            <input type="checkbox" name="removeKey" className="icon-sm accent-brand-600" /> Remove the saved key
+          </label>
+        )}
+      </FormSection>
+      <FormFooter note={status.updatedAt ? `Last changed ${fmtDateTime(status.updatedAt)}.` : undefined}>
+        <SubmitButton variant="secondary" formAction={testGstLookup} formNoValidate pendingText="Testing…" data-help="system-gst-lookup-test"
+          title="Checks the key typed above, or the saved key. gstinapi.in checks it free; other services look up the company's own GSTIN once">Test key</SubmitButton>
+        <SubmitButton data-help="system-gst-lookup-save" pendingText="Saving…">Save</SubmitButton>
+      </FormFooter>
+    </SettingsForm>
   );
 }
 

@@ -5,7 +5,8 @@ import { requireUser } from "@/lib/auth";
 import { audit } from "@/lib/audit";
 import { AGEING_LABELS, getCompany, gstFilterDocType, outstandingOf } from "@/lib/billing";
 import { fmtDate, todayIST } from "@/lib/format";
-import { RECEIPT_KIND_LABEL, loadOpenInvoices, loadReceipts, loadRegister, monthlySummary, paymentsSplit, receivablesSplit, registerTotals, sideOf } from "@/lib/gst-reports";
+import { RECEIPT_KIND_LABEL, hsnSummary, loadHsnLines, loadOpenInvoices, loadReceipts, loadRegister, monthlySummary, paymentsSplit, receivablesSplit, registerTotals, sideOf } from "@/lib/gst-reports";
+import { getPrintCompany } from "@/lib/print-company";
 import { isDate } from "../../invoices/_lib/filters";
 
 export const dynamic = "force-dynamic";
@@ -25,7 +26,7 @@ function sheet(wb: ExcelJS.Workbook, name: string, cols: Partial<ExcelJS.Column>
 const money = (header: string, key: string, width = 16): Partial<ExcelJS.Column> => ({ header, key, width, style: { numFmt: INR } });
 const bold = (r: ExcelJS.Row) => { r.font = { bold: true }; };
 
-/** GET /billing/export/gst-reports?from&to&gst: the four GST reports as one workbook (sales register, receivables split, payments received, monthly summary). */
+/** GET /billing/export/gst-reports?from&to&gst: the GST reports as one workbook (sales register, receivables split, payments received, monthly summary, HSN summary). */
 export async function GET(req: Request) {
   const user = await requireUser("billing", "gst");
   const sp = new URL(req.url).searchParams;
@@ -37,8 +38,9 @@ export async function GET(req: Request) {
   const docType = gstFilterDocType(gst);
   const db = await getDb();
   const co = await getActiveCompany(user); // v7: active company
-  const [register, open, receipts, company] = await Promise.all([
+  const [register, open, receipts, company, hsnLines] = await Promise.all([
     loadRegister(db, { from, to, docType, company: co }), loadOpenInvoices(db, docType, co), loadReceipts(db, { from, to, docType, company: co }), getCompany(db, co),
+    getPrintCompany(db, co).then((c) => loadHsnLines(db, { from, to, docType, company: co }, c.state || "Tamil Nadu")),
   ]);
 
   const wb = new ExcelJS.Workbook();
@@ -94,6 +96,16 @@ export async function GET(req: Request) {
   ]);
   for (const m of monthlySummary(register, receipts))
     s4.addRow({ m: m.month, gt: m.gstTaxable, tax: m.gstTax, gtot: m.gstTotal, ng: m.noGstTotal, rw: m.receivedWith, rwo: m.receivedWithout, ra: m.receivedAdvance, out: m.outstanding });
+
+  // 5. v9: HSN summary (the line's HSN, else the item's)
+  const hs = hsnSummary(hsnLines);
+  const s5 = sheet(wb, "HSN summary", [
+    { header: "HSN/SAC", key: "hsn", width: 14 }, { header: "GST %", key: "rate", width: 8 }, { header: "Bills", key: "bills", width: 8 }, { header: "Quantity", key: "qty", width: 12 },
+    money("Taxable value", "taxable"), money("IGST", "igst", 14), money("CGST", "cgst", 14), money("SGST", "sgst", 14), money("Total value", "total"),
+  ]);
+  for (const r of hs.rows) s5.addRow({ hsn: r.hsn || "No HSN", rate: r.gstRate, bills: r.invoices, qty: r.qty, taxable: r.taxable, igst: r.igst, cgst: r.cgst, sgst: r.sgst, total: r.total });
+  bold(s5.addRow({ hsn: "Total", taxable: hs.totals.taxable, igst: hs.totals.igst, cgst: hs.totals.cgst, sgst: hs.totals.sgst, total: hs.totals.total }));
+  if (hs.noHsn.lines) s5.addRow({ hsn: `${hs.noHsn.lines} line${hs.noHsn.lines === 1 ? "" : "s"} on ${hs.noHsn.invoices} bill${hs.noHsn.invoices === 1 ? "" : "s"} have no HSN. Add it to the items before filing.` });
 
   await audit(db, user.id, "export", "gst_reports", null, { from, to, gst: gst ?? null, invoices: register.length, receipts: receipts.length });
   const buf = await wb.xlsx.writeBuffer();

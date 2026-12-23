@@ -4,16 +4,19 @@ import { SubmitButton } from "@/components/submit-button";
 import type { customers } from "@/db/schema";
 import { GST_STATE_CODES } from "@/lib/tally/xml";
 import { gstState } from "@/lib/print-company";
+import { GstinFormField } from "@/components/gstin-field";
 
 type Customer = typeof customers.$inferSelect;
 export const CUSTOMER_TYPES = { customer: "Customer", consultant: "Consultant", builder: "Builder" } as const;
 
-export function CustomerForm({ action, customer, cancelHref, defaultCreditLimit = 0, canSetCreditLimit = false }: {
+export function CustomerForm({ action, customer, cancelHref, defaultCreditLimit = 0, canSetCreditLimit = false, lookup = false }: {
   action: (fd: FormData) => Promise<void>; customer?: Customer; cancelHref: string;
   /** new customers: the owner's default (Settings › Customers), used when the field is left blank */
   defaultCreditLimit?: number;
   /** only the owner sets credit limits; others see the limit read-only (the server ignores it from them too) */
   canSetCreditLimit?: boolean;
+  /** v9: the GST lookup service is ready (fills the name and address from the GSTIN) */
+  lookup?: boolean;
 }) {
   const limitText = (n: number) => (n > 0 ? `₹${n.toLocaleString("en-IN")}` : "No limit");
   return (
@@ -28,7 +31,7 @@ export function CustomerForm({ action, customer, cancelHref, defaultCreditLimit 
         <Field label="Contact person"><Input name="contactPerson" maxLength={120} defaultValue={customer?.contactPerson ?? ""} /></Field>
         <Field label="Phone"><Input name="phone" type="tel" maxLength={30} defaultValue={customer?.phone ?? ""} data-help="customer-phone" /></Field>
         <Field label="Email" hint="Used for quotations and payment reminders"><Input name="email" type="email" maxLength={160} defaultValue={customer?.email ?? ""} data-help="customer-email" /></Field>
-        <Field label="GSTIN"><Input name="gstin" maxLength={15} defaultValue={customer?.gstin ?? ""} autoCapitalize="characters" data-help="customer-gstin" /></Field>
+        <GstinFormField name="gstin" defaultValue={customer?.gstin} lookup={lookup} dataHelp="customer-gstin" fill={{ name: "name", address: "address", city: "city", state: "state" }} />
         <Field label="City"><Input name="city" maxLength={80} defaultValue={customer?.city ?? ""} /></Field>
         <Field label="State" hint="Decides CGST + SGST (Tamil Nadu) or IGST (other states) on invoices. When a GSTIN is entered, its state is used.">
           <Select name="state" defaultValue={gstState(customer?.gstin, customer?.state ?? "Tamil Nadu").name || "Tamil Nadu"} data-help="customer-state">

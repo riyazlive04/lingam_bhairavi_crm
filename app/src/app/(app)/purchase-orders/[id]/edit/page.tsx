@@ -3,8 +3,9 @@ import { asc, eq, inArray } from "drizzle-orm";
 import { getDb } from "@/db";
 import { purchaseOrderLines, purchaseOrders, salesOrderLines } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
-import { canWrite } from "@/lib/rbac";
+import { canEditItemHsn, canWrite } from "@/lib/rbac";
 import { qty } from "@/lib/format";
+import { gstLookupReady } from "@/lib/gst-lookup";
 import { Flash } from "@/components/ui";
 import { FormPage } from "@/components/patterns";
 import { PurchaseOrderForm } from "../../_components/po-form";
@@ -43,6 +44,7 @@ export default async function EditPurchaseOrderPage({ params, searchParams }: { 
         salesOrders={data.salesOrders}
         items={data.items}
         vendorRates={data.vendorRates}
+        canSaveToItem={canEditItemHsn(user)} canCreateVendor={canWrite(user, "vendors")} lookup={await gstLookupReady(db)}
         initial={{
           vendorId: po.vendorId, poDate: po.poDate, expectedDate: po.expectedDate ?? "", salesOrderId: po.salesOrderId, projectId: po.projectId,
           terms: po.terms ?? "", notes: po.notes ?? "",
@@ -51,6 +53,8 @@ export default async function EditPurchaseOrderPage({ params, searchParams }: { 
             return {
               key: `l${l.id}`, itemId: l.itemId, description: l.description ?? "", qty: l.qty, rate: l.rate, gstRate: l.gstRate,
               salesOrderLineId: l.salesOrderLineId, rateTouched: true,
+              // v9: the saved HSN (a line saved without one starts from the item's)
+              ...(l.hsn ? { hsn: l.hsn, hsnSource: "typed" as const } : {}),
               soInfo: s ? `${qty(s.qty)} ordered by customer, ${qty(s.deliveredQty)} delivered` : undefined,
             };
           }),

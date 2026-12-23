@@ -92,11 +92,19 @@ describe("migration 0008_v5_pricing_controls", () => {
     expect(m.sql).toMatch(/ADD COLUMN "next_refill_date"/);
     expect(m.sql).not.toMatch(/\bDROP\b|\bRENAME\b|ALTER COLUMN/i);
   });
-  it("0026_v9_salesperson only adds columns and indexes and is the last migration", () => {
+  it("0026_v9_salesperson only adds columns and indexes", () => {
     const m = MIGRATIONS.find((x) => x.name === "0026_v9_salesperson.sql")!;
     expect(m.sql).toMatch(/ADD COLUMN IF NOT EXISTS "salesperson_id"/);
     expect(m.sql).not.toMatch(/\bDROP\b|\bRENAME\b|ALTER COLUMN|\bUPDATE\b|\bDELETE\b/i);
-    expect(MIGRATIONS[MIGRATIONS.length - 1].name).toBe("0026_v9_salesperson.sql");
+  });
+  it("0027_v9_party_hsn_gstin only adds columns, a table and indexes and is the last migration", () => {
+    const m = MIGRATIONS.find((x) => x.name === "0027_v9_party_hsn_gstin.sql")!;
+    expect(m).toBeTruthy();
+    for (const t of ["sales_invoice_lines", "quotation_lines", "purchase_order_lines"]) expect(m.sql).toContain(`ALTER TABLE "${t}" ADD COLUMN IF NOT EXISTS "hsn" varchar(12)`);
+    expect(m.sql).toMatch(/ADD COLUMN IF NOT EXISTS "payment_terms" varchar\(120\)/);
+    expect(m.sql).toMatch(/CREATE TABLE IF NOT EXISTS "gst_lookups"/);
+    expect(m.sql).not.toMatch(/\bDROP\b|\bRENAME\b|ALTER COLUMN|\bUPDATE\b|\bDELETE\b/i);
+    expect(MIGRATIONS[MIGRATIONS.length - 1].name).toBe("0027_v9_party_hsn_gstin.sql");
   });
 });
 

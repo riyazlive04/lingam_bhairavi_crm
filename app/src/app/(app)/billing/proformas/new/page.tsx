@@ -2,7 +2,9 @@ import { asc, eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { customers, items, salesOrderLines, salesOrders } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
-import { canWriteArea } from "@/lib/rbac";
+import { canEditItemHsn, canWriteArea } from "@/lib/rbac";
+import { prefillHsn } from "@/lib/hsn-server";
+import { HsnFormField } from "@/components/hsn-cell";
 import { addDays, fmtDate, money, qty, round2, todayIST } from "@/lib/format";
 import { EmptyState, Field, Flash, Input, LinkButton, Select, Textarea } from "@/components/ui";
 import { Callout, FormFooter, FormPage, FormSection, KeyValueGrid, LineItemsTable } from "@/components/patterns";
@@ -41,6 +43,9 @@ export default async function NewProformaPage({ searchParams }: { searchParams: 
     .where(eq(salesOrderLines.orderId, o.id)).orderBy(asc(salesOrderLines.sortOrder), asc(salesOrderLines.id)))
     .filter((r) => r.l.deliveryStatus !== "cancelled");
   const today = todayIST();
+  // v9: each line's HSN: the item's, else the same description used before, else the usual code (editable)
+  const pre = await prefillHsn(db, lines.map(({ l }) => ({ itemId: l.itemId, description: l.description })));
+  const hsnEdit = canEditItemHsn(user);
   const defaultSalesperson = await salespersonFromOrder(db, order.o.id); // v9: from the order
   const salespeople = await salespersonOptions(db, defaultSalesperson);
   const orderValue = round2(lines.reduce((s, r) => s + Number(r.l.qty) * Number(r.l.rate), 0));
@@ -83,16 +88,19 @@ export default async function NewProformaPage({ searchParams }: { searchParams: 
 
           <FormSection title="Lines from the order" columns={1} description="Untick a line to leave it out. Quantity, rate and GST rate can be changed for this proforma only.">
             <div data-help="pi-lines">
-              <LineItemsTable minWidth={760} caption="Proforma lines">
+              <LineItemsTable minWidth={820} caption="Proforma lines">
                 <thead>
-                  <tr><th className="w-10">Use</th><th>Description</th><th className="w-24">HSN</th><th className="w-28 text-right">Quantity</th><th className="w-32 text-right">Rate (₹)</th><th className="w-24 text-right">GST %</th></tr>
+                  <tr><th className="w-10">Use</th><th>Description</th><th className="w-32">HSN/SAC</th><th className="w-28 text-right">Quantity</th><th className="w-32 text-right">Rate (₹)</th><th className="w-24 text-right">GST %</th></tr>
                 </thead>
                 <tbody>
-                  {lines.map(({ l, gstRate, hsn }) => (
+                  {lines.map(({ l, gstRate, hsn }, i) => (
                     <tr key={l.id}>
                       <td><input type="checkbox" name={`take_${l.id}`} defaultChecked aria-label={`Use ${l.description}`} className="h-4 w-4" /></td>
                       <td className="whitespace-normal">{l.description}<div className="text-caption text-ink-soft">Ordered {qty(l.qty)} {l.uom}</div></td>
-                      <td className="text-ink-soft">{hsn || "-"}</td>
+                      <td>
+                        <HsnFormField name={`hsn_${l.id}`} tickName={`hsnItem_${l.id}`} defaultValue={pre[i]?.hsn} source={pre[i]?.source} note={pre[i]?.note}
+                          hasItem={l.itemId != null} itemHsn={hsn} canSaveToItem={hsnEdit} />
+                      </td>
                       <td><Input type="number" name={`qty_${l.id}`} defaultValue={Number(l.qty)} min="0" max={Number(l.qty)} step="any" className="text-right" aria-label="Quantity" /></td>
                       <td><Input type="number" name={`rate_${l.id}`} defaultValue={Number(l.rate)} min="0" step="0.01" className="text-right" aria-label="Rate" /></td>
                       <td><Input type="number" name={`gst_${l.id}`} defaultValue={gstRate == null ? 18 : Number(gstRate)} min="0" max="28" step="0.01" className="text-right" aria-label="GST rate" /></td>

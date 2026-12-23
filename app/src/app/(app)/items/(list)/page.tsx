@@ -5,7 +5,9 @@ import { Download, Plus, Upload } from "lucide-react";
 import { getDb } from "@/db";
 import { items, vendors } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
-import { canSeeBuyingCost, canSeeSellingValues, canSeeVendorRates, canWrite } from "@/lib/rbac";
+import { canEditItemHsn, canSeeBuyingCost, canSeeSellingValues, canSeeVendorRates, canWrite } from "@/lib/rbac";
+import { updateItemTax } from "../actions";
+import { SubmitButton } from "@/components/submit-button";
 import { SYSTEMS } from "@/lib/constants";
 import { fmtDate, money, money0, pct, todayIST, addDays } from "@/lib/format";
 import { NB_SIZES, STALE_DAYS_DEFAULT, STALE_DAYS_VOLATILE, isPriceStale, latestCostOf, normaliseNB, priceAgeDays, suggestedSupplyRate } from "@/lib/items";
@@ -22,7 +24,10 @@ const PAGE_SIZE = 100;
 /** Non-NB items listed under the size matrix (the item list has the rest). */
 const OTHERS_LIMIT = 40;
 
-type SP = { q?: string; system?: string; group?: string; make?: string; stale?: string; view?: string; basis?: string; page?: string; ok?: string; err?: string };
+type SP = { q?: string; system?: string; group?: string; make?: string; stale?: string; hsn?: string; view?: string; basis?: string; page?: string; ok?: string; err?: string };
+
+/** v9: an item with no HSN (blank or spaces) */
+const noHsn = sql`coalesce(trim(${items.hsn}), '') = ''`;
 
 const itemsHref = (params: QueryParams) => withParams("/items", params);
 
@@ -37,6 +42,8 @@ export default async function ItemsPage({ searchParams }: { searchParams: Promis
   const seeSell = canSeeSellingValues(user.role);
   const seeMarkup = canSeeBuyingCost(user.role);
   const write = canWrite(user, "items");
+  const hsnEdit = canEditItemHsn(user); // v9: Accounts may fill in HSN and GST %
+  const missingHsn = sp.hsn === "missing";
   const today = todayIST();
   // the price matrix shows prices only, so roles that may see neither cost nor selling rates get the list
   const view = sp.view === "matrix" && (seeCost || seeSell) ? "matrix" : "list";
@@ -53,17 +60,19 @@ export default async function ItemsPage({ searchParams }: { searchParams: Promis
   if (sp.stale === "1") {
     conds.push(sql`(${items.lastPurchaseDate} is null or (${items.volatilePrice} and ${items.lastPurchaseDate} < ${addDays(today, -STALE_DAYS_VOLATILE)}) or (not ${items.volatilePrice} and ${items.lastPurchaseDate} < ${addDays(today, -STALE_DAYS_DEFAULT)}))`);
   }
+  if (missingHsn) conds.push(noHsn);
   const where = and(...conds);
 
   const groupConds = system ? eq(items.system, system) : undefined;
-  const [groups, makes] = await Promise.all([
+  const [groups, makes, [{ n: missingCount }]] = await Promise.all([
     db.selectDistinct({ g: items.groupName }).from(items).where(and(eq(items.active, true), groupConds)).orderBy(asc(items.groupName)),
     db.selectDistinct({ m: items.make }).from(items).where(and(eq(items.active, true), groupConds, sql`${items.make} is not null`)).orderBy(asc(items.make)),
+    db.select({ n: count() }).from(items).where(and(eq(items.active, true), noHsn)),
   ]);
 
-  const base = { q: sp.q, system, group: sp.group, make: sp.make, stale: sp.stale };
+  const base = { q: sp.q, system, group: sp.group, make: sp.make, stale: sp.stale, hsn: missingHsn ? "missing" : undefined };
   const activeFilters = [sp.q?.trim(), system, sp.group, sp.make].filter(Boolean).length;
-  const clearHref = itemsHref({ view: view === "matrix" ? "matrix" : undefined, stale: view === "list" ? sp.stale : undefined });
+  const clearHref = itemsHref({ view: view === "matrix" ? "matrix" : undefined, stale: view === "list" ? sp.stale : undefined, hsn: view === "list" && missingHsn ? "missing" : undefined });
 
   const tabs = (
     <Tabs label="Item views" active={view} items={[
@@ -79,8 +88,14 @@ export default async function ItemsPage({ searchParams }: { searchParams: Promis
           { label: "Stale prices only", href: itemsHref({ ...base, stale: "1" }), active: sp.stale === "1" },
         ]} /></div>
       )}
+      {view === "list" && (
+        <div data-help="item-missing-hsn"><FilterPills label="Filter by HSN" items={[
+          { label: "Any HSN", href: itemsHref({ ...base, hsn: undefined }), active: !missingHsn },
+          { label: `Missing HSN (${Number(missingCount)})`, href: itemsHref({ ...base, hsn: "missing" }), active: missingHsn },
+        ]} /></div>
+      )}
       <div data-help="item-search"><ListFilters q={sp.q} placeholder="Search code, name, size, make" clearHref={clearHref} activeCount={activeFilters}
-        hidden={{ view: view === "matrix" ? "matrix" : undefined, stale: view === "list" ? sp.stale : undefined, basis: view === "matrix" ? sp.basis : undefined }}>
+        hidden={{ view: view === "matrix" ? "matrix" : undefined, stale: view === "list" ? sp.stale : undefined, hsn: view === "list" && missingHsn ? "missing" : undefined, basis: view === "matrix" ? sp.basis : undefined }}>
         <Select name="system" defaultValue={system} aria-label="System">
           <option value="">All systems</option>
           {Object.entries(SYSTEMS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
@@ -146,6 +161,18 @@ export default async function ItemsPage({ searchParams }: { searchParams: Promis
     { key: "size", header: "Size", nowrap: true, cell: ({ it }) => it.size ?? "-" },
     { key: "make", header: "Make", priority: 3, cell: ({ it }) => it.make ?? "-" },
     { key: "uom", header: "UOM", priority: 3, cell: ({ it }) => it.uom },
+    // v9: with Missing HSN on, people who may edit HSN fill it in row by row
+    missingHsn && hsnEdit
+      ? { key: "hsn", header: "HSN/SAC", card: "badge" as const, cell: ({ it }: Row) => (
+        <form action={updateItemTax} className="relative z-[1] flex items-center gap-1.5" data-help="item-hsn-inline">
+          <input type="hidden" name="id" value={it.id} />
+          <input type="hidden" name="back" value={itemsHref({ ...base, page: page > 1 ? page : undefined })} />
+          <input name="hsn" required inputMode="numeric" maxLength={8} pattern="[0-9]{4,8}" placeholder="HSN" autoComplete="off" aria-label={`HSN for ${it.code}`}
+            className="h-8 w-24 rounded-md border border-line bg-surface px-2 font-mono text-xs text-ink outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20" />
+          <SubmitButton size="sm" variant="secondary" pendingText="Saving…">Save</SubmitButton>
+        </form>
+      ) }
+      : { key: "hsn", header: "HSN", priority: 3 as const, nowrap: true, cell: ({ it }: Row) => (it.hsn ? <span className="font-mono text-xs">{it.hsn}</span> : <span className="text-ink-faint">-</span>) },
     ...(seeCost ? [
       { key: "cost", header: <span data-help="item-col-cost">Latest cost</span>, label: "Latest cost", align: "right" as const, nowrap: true, cell: ({ it }: Row) => money(latestCostOf(it).rate) },
       { key: "source", header: "Source", priority: 3 as const, className: "text-caption",
@@ -175,7 +202,7 @@ export default async function ItemsPage({ searchParams }: { searchParams: Promis
       {...header}
       isEmpty={rows.length === 0}
       empty={
-        <ListEmpty filtered={activeFilters > 0 || sp.stale === "1"} noun="items" clearHref="/items"
+        <ListEmpty filtered={activeFilters > 0 || sp.stale === "1" || missingHsn} noun="items" clearHref="/items"
           action={write && <LinkButton href="/items/new"><Plus className="icon-sm" aria-hidden /> Add the first item</LinkButton>}>
           Add items to the master so quotations and purchase invoices can pick them up.
         </ListEmpty>

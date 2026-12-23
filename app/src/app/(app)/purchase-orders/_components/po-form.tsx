@@ -12,10 +12,12 @@ import { useKeepOnError } from "@/components/form-restore";
 import { Callout, FormFooter, FormSection, LineItemsTable, MoneySummary, li } from "@/components/patterns";
 import { fmtDate, money, qty as fmtQty, round2 } from "@/lib/format";
 import type { PFItem, PFProject } from "../../purchases/_components/purchase-form";
+import { PartyPicker } from "@/components/party-picker";
+import { HsnCell, hsnFromItem, hsnPayload, type HsnFields } from "@/components/hsn-cell";
 
 export type POFVendor = { id: number; name: string };
 export type POFSalesOrder = { id: number; number: string; customerName: string; projectId: number | null; customerPoNumber: string | null };
-export type POFLine = {
+export type POFLine = HsnFields & {
   key: string;
   itemId: number;
   description: string;
@@ -49,7 +51,7 @@ function buyRate(vendorRates: VendorRates, vendorId: string, it: PFItem | undefi
   return it.latestRate != null ? round2(it.latestRate) : 0;
 }
 
-export function PurchaseOrderForm({ action, id, vendors, projects, salesOrders, items, vendorRates, initial }: {
+export function PurchaseOrderForm({ action, id, vendors, projects, salesOrders, items, vendorRates, initial, canSaveToItem = false, canCreateVendor = false, lookup = false }: {
   action: (fd: FormData) => Promise<void>;
   id?: number;
   vendors: POFVendor[];
@@ -58,13 +60,23 @@ export function PurchaseOrderForm({ action, id, vendors, projects, salesOrders, 
   items: PFItem[];
   vendorRates: VendorRates;
   initial: POFInitial;
+  /** v9: the user may edit HSN on items ("Also save to the item master") */
+  canSaveToItem?: boolean;
+  /** v9: "+ New supplier" next to the vendor list (people who may add vendors) */
+  canCreateVendor?: boolean;
+  /** v9: the GST lookup service is ready */
+  lookup?: boolean;
 }) {
   const [vendorId, setVendorId] = useState(initial.vendorId ? String(initial.vendorId) : "");
   const [poDate, setPoDate] = useState(initial.poDate);
   const [salesOrderId, setSalesOrderId] = useState(initial.salesOrderId ? String(initial.salesOrderId) : "");
   const [projectId, setProjectId] = useState(initial.projectId ? String(initial.projectId) : "");
   const [lines, setLines] = useState<POFLine[]>(() =>
-    initial.lines.map((l) => (l.rate > 0 || l.rateTouched ? l : { ...l, rate: buyRate(vendorRates, initial.vendorId ? String(initial.vendorId) : "", items.find((i) => i.id === l.itemId)) })));
+    initial.lines.map((l) => {
+      const it = items.find((i) => i.id === l.itemId);
+      const withHsn = l.hsn === undefined ? { ...l, ...hsnFromItem(it?.hsn) } : l; // v9: a line starts with its item's HSN
+      return withHsn.rate > 0 || withHsn.rateTouched ? withHsn : { ...withHsn, rate: buyRate(vendorRates, initial.vendorId ? String(initial.vendorId) : "", it) };
+    }));
   const [search, setSearch] = useState("");
   // A refused save (?err=) brings the PO back as it was typed (form-restore.tsx).
   useKeepOnError("vendor-po", { vendorId, poDate, salesOrderId, projectId, lines }, (s) => {
@@ -93,7 +105,7 @@ export function PurchaseOrderForm({ action, id, vendors, projects, salesOrders, 
     if (so?.projectId && !projectId) setProjectId(String(so.projectId));
   }
   const addItem = (it: PFItem) => {
-    setLines((ls) => [...ls, { key: newKey(), itemId: it.id, description: "", qty: 1, rate: buyRate(vendorRates, vendorId, it), gstRate: it.gstRate, salesOrderLineId: null }]);
+    setLines((ls) => [...ls, { key: newKey(), itemId: it.id, description: "", qty: 1, rate: buyRate(vendorRates, vendorId, it), gstRate: it.gstRate, salesOrderLineId: null, ...hsnFromItem(it.hsn) }]);
     setSearch("");
   };
   const update = (key: string, patch: Partial<POFLine>) => setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l)));
@@ -112,6 +124,7 @@ export function PurchaseOrderForm({ action, id, vendors, projects, salesOrders, 
   const zeroRate = valid.filter((l) => !(l.rate > 0)).length;
   const payload = JSON.stringify(valid.map((l) => ({
     itemId: l.itemId, description: l.description, qty: l.qty, rate: l.rate, gstRate: l.gstRate, salesOrderLineId: l.salesOrderLineId,
+    ...hsnPayload(l, true, itemById.get(l.itemId)?.hsn, canSaveToItem),
   })));
 
   return (
@@ -121,12 +134,11 @@ export function PurchaseOrderForm({ action, id, vendors, projects, salesOrders, 
       {soLinked && <input type="hidden" name="salesOrderId" value={salesOrderId} />}
 
       <FormSection title="Vendor and dates" description="Who you are buying from and when the material is due." columns={3}>
-        <Field label="Vendor" required className="sm:col-span-2" hint="Rates default to this vendor's last price, else the latest cost">
-          <Select name="vendorId" required data-help="po-vendor-select" value={vendorId} onChange={(e) => changeVendor(e.target.value)}>
-            <option value="" disabled>Choose vendor…</option>
-            {vendors.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
-          </Select>
-        </Field>
+        <PartyPicker
+          kind="vendor" label="Vendor" name="vendorId" required dataHelp="po-vendor-select" value={vendorId} onChange={changeVendor} placeholder="Choose vendor…"
+          options={vendors.map((v) => ({ id: v.id, label: v.name }))} optionLabel="name" className="sm:col-span-2"
+          hint="Rates default to this vendor's last price, else the latest cost" canCreate={canCreateVendor} lookup={lookup} via="purchase_order"
+        />
         <Field label="PO date" required>
           <Input name="poDate" type="date" required value={poDate} onChange={(e) => setPoDate(e.target.value)} />
         </Field>
@@ -181,10 +193,10 @@ export function PurchaseOrderForm({ action, id, vendors, projects, salesOrders, 
         {lines.length === 0 ? (
           <p data-help="po-lines" className="rounded-lg border border-dashed border-line p-6 text-center text-sm text-ink-soft">No lines yet. Search above to add items, or start from a customer order with Create vendor PO.</p>
         ) : (
-          <div data-help="po-lines"><LineItemsTable minWidth={960} caption="Purchase order lines">
+          <div data-help="po-lines"><LineItemsTable minWidth={1080} caption="Purchase order lines">
             <thead>
               <tr>
-                <th>#</th><th>Item</th><th>Description or spec</th><th className={li.num}>Qty</th><th className={li.num}>Rate (₹)</th><th className={li.num}>GST %</th><th className={li.num}>Amount</th>
+                <th>#</th><th>Item</th><th>Description or spec</th><th className="w-32">HSN/SAC</th><th className={li.num}>Qty</th><th className={li.num}>Rate (₹)</th><th className={li.num}>GST %</th><th className={li.num}>Amount</th>
                 <th><span className="sr-only">Remove</span></th>
               </tr>
             </thead>
@@ -207,6 +219,9 @@ export function PurchaseOrderForm({ action, id, vendors, projects, salesOrders, 
                     <td className="min-w-48">
                       <input className={li.input} value={l.description} maxLength={500} aria-label={`Description for line ${i + 1}`} placeholder="Optional"
                         onChange={(e) => update(l.key, { description: e.target.value })} />
+                    </td>
+                    <td className="w-32">
+                      <HsnCell line={l} onChange={(p) => update(l.key, p)} description={it?.name ?? l.description} hasItem itemHsn={it?.hsn} canSaveToItem={canSaveToItem} />
                     </td>
                     <td className="w-28">
                       <input className={li.numInput} type="number" min={0} step="any" inputMode="decimal" value={l.qty === 0 ? "" : l.qty} placeholder="0"

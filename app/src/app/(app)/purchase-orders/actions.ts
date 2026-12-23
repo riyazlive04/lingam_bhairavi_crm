@@ -16,6 +16,7 @@ import { nextNumber } from "@/lib/sequence";
 import { computePoTotals, markSoLinesOrdered, poLineAmount, revertSoLinesOrdered } from "@/lib/purchase-orders";
 import { AttachmentError } from "@/lib/attachments";
 import { addPoFile, deletePoFile } from "./_lib/files";
+import { hsnToItemField, lineHsnField, saveHsnToItems } from "@/lib/hsn-server";
 
 class PoError extends Error {}
 
@@ -31,6 +32,9 @@ const lineSchema = z.object({
   rate: z.coerce.number().min(0, "Rate cannot be negative").max(1e9),
   gstRate: z.coerce.number().min(0).max(28),
   salesOrderLineId: z.coerce.number().int().positive().nullish().transform((v) => v ?? null),
+  /** v9: HSN/SAC on the line, and the "Also save to the item master" tick */
+  hsn: lineHsnField,
+  hsnToItem: hsnToItemField,
 });
 const headerSchema = z.object({
   id: optId,
@@ -115,7 +119,7 @@ export async function savePurchaseOrder(fd: FormData) {
     const totals = computePoTotals(lines);
     const rows = (poId: number) => lines.map((l, i) => ({
       poId, sortOrder: i + 1, itemId: l.itemId, description: l.description, qty: l.qty, rate: round2(l.rate), gstRate: l.gstRate,
-      amount: poLineAmount(l), salesOrderLineId: l.salesOrderLineId,
+      amount: poLineAmount(l), salesOrderLineId: l.salesOrderLineId, hsn: l.hsn ?? null,
     }));
     const header = {
       vendorId: h.vendorId, salesOrderId: h.salesOrderId, projectId: h.projectId, poDate: h.poDate, expectedDate: h.expectedDate,
@@ -148,11 +152,15 @@ export async function savePurchaseOrder(fd: FormData) {
       });
       await audit(db, user.id, "create", "purchase_order", id, { number, vendorId: h.vendorId, salesOrderId: h.salesOrderId, total: totals.total, status: send ? "sent" : "draft", soLinesOrdered: marked });
     }
+    // v9: the "Also save to the item master" ticks (never fails the PO that was just saved)
+    const hsnSaved = await saveHsnToItems(db, user, lines, { type: "purchase_order", id, number }).catch((e) => { console.error("[hsn] item master update failed", e); return 0; });
+    if (hsnSaved) revalidatePath("/items");
     revalidatePo(id, h.salesOrderId);
     const okMsg = send
       ? `${number} saved and marked as sent${marked ? `. ${marked} customer order line${marked === 1 ? " is" : "s are"} now shown as ordered` : ""}`
       : `${number} saved as draft. Mark it sent once it has gone to the vendor`;
-    target = `/purchase-orders/${id}?ok=` + encodeURIComponent(okMsg);
+    const hsnNote = hsnSaved ? `. HSN saved to ${hsnSaved} item${hsnSaved === 1 ? "" : "s"} in the item master` : "";
+    target = `/purchase-orders/${id}?ok=` + encodeURIComponent(okMsg + hsnNote);
   } catch (e) {
     if (!(e instanceof PoError) && !(e instanceof z.ZodError)) console.error("savePurchaseOrder", e);
     const so = Number(fd.get("salesOrderId")) || null;

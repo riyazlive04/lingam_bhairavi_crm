@@ -5,10 +5,13 @@ import { Button, Field, Input, Select, cx } from "@/components/ui";
 import { LineItemsTable, MoneySummary, li } from "@/components/patterns";
 import { money, round2, todayIST } from "@/lib/format";
 import { NextRefillField, isExtinguisherLine, refillDateToPost, useFormInvoiceDate } from "./next-refill";
+import { PartyPicker } from "@/components/party-picker";
+import { HsnCell, hsnFromItem, hsnPayload, type HsnFields } from "@/components/hsn-cell";
+import { PaymentTermsField } from "./payment-terms-field";
 
 /** ext: the item refills or supplies fire extinguishers (lines get an optional next refill date) */
-export type CashPickItem = { id: number; code: string; name: string; uom: string; rate: number; ext?: boolean };
-type Line = { itemId: number | null; description: string; qty: number; unit: string; rate: number; nextRefillDate?: string };
+export type CashPickItem = { id: number; code: string; name: string; uom: string; rate: number; ext?: boolean; hsn?: string | null };
+type Line = HsnFields & { itemId: number | null; description: string; qty: number; unit: string; rate: number; nextRefillDate?: string };
 
 const label = (i: CashPickItem) => `${i.code} · ${i.name}`;
 const blank = (): Line => ({ itemId: null, description: "", qty: 1, unit: "Nos", rate: 0 });
@@ -17,11 +20,17 @@ const blank = (): Line => ({ itemId: null, description: "", qty: 1, unit: "Nos",
  * Who the cash bill is to (a customer from the master, or a walk-in buyer's typed name and phone) and its lines
  * (item master or free text, quantity, unit, cost). Posts "customerMode", "lines" (JSON) and the usual fields.
  */
-export function CashBillEditor({ customers, items, paymentModes, initialCustomerId }: {
+export function CashBillEditor({ customers, items, paymentModes, initialCustomerId, canCreateCustomer = false, lookup = false, canSaveToItem = false }: {
   customers: { id: number; name: string; phone: string | null }[];
   items: CashPickItem[];
   paymentModes: readonly string[];
   initialCustomerId?: number;
+  /** v9: "+ New customer" next to the customer list (people who may add customers) */
+  canCreateCustomer?: boolean;
+  /** v9: the GST lookup service is ready */
+  lookup?: boolean;
+  /** v9: the user may edit HSN on items */
+  canSaveToItem?: boolean;
 }) {
   const listId = useId();
   const unitList = useId();
@@ -33,8 +42,9 @@ export function CashBillEditor({ customers, items, paymentModes, initialCustomer
   const set = (idx: number, patch: Partial<Line>) => setLines((ls) => ls.map((l, i) => (i === idx ? { ...l, ...patch } : l)));
   const pickText = (idx: number, text: string) => {
     const it = byLabel.get(text);
-    if (it) set(idx, { itemId: it.id, description: it.name, unit: it.uom || "Nos", rate: it.rate || lines[idx].rate });
-    else set(idx, { itemId: null, description: text });
+    const was = lines[idx];
+    if (it) set(idx, { itemId: it.id, description: it.name, unit: it.uom || "Nos", rate: it.rate || was.rate, ...(it.id !== was.itemId ? hsnFromItem(it.hsn) : {}) });
+    else set(idx, { itemId: null, description: text, ...(was.itemId && was.hsnSource !== "typed" ? { hsn: "", hsnSource: null, hsnNote: null, hsnToItem: null } : {}) });
   };
   const isExt = (l: Line) => isExtinguisherLine(l, l.itemId ? items.find((i) => i.id === l.itemId)?.ext : undefined);
   const valid = lines.filter((l) => l.description.trim() && l.qty > 0);
@@ -46,6 +56,7 @@ export function CashBillEditor({ customers, items, paymentModes, initialCustomer
       <input type="hidden" name="lines" value={JSON.stringify(valid.map((l) => ({
         itemId: l.itemId, description: l.description.trim(), qty: l.qty, unit: l.unit.trim() || "Nos", rate: l.rate || 0,
         nextRefillDate: isExt(l) ? refillDateToPost(l.nextRefillDate) : null,
+        ...hsnPayload(l, !!l.itemId, l.itemId ? items.find((i) => i.id === l.itemId)?.hsn : null, canSaveToItem),
       })))} />
 
       <fieldset className="rounded-xl border border-line p-3" data-help="cb-customer-mode">
@@ -65,23 +76,23 @@ export function CashBillEditor({ customers, items, paymentModes, initialCustomer
               <Field label="Contact no."><Input name="walkInPhone" maxLength={30} inputMode="tel" placeholder="For example: 98765 43210" data-help="cb-walkin-phone" /></Field>
             </>
           ) : (
-            <Field label="Customer" required className="sm:col-span-2">
-              <Select name="customerId" required defaultValue={initialCustomerId ? String(initialCustomerId) : ""} data-help="cb-customer">
-                <option value="" disabled>Select customer</option>
-                {customers.map((c) => <option key={c.id} value={c.id}>{c.name}{c.phone ? ` (${c.phone})` : ""}</option>)}
-              </Select>
-            </Field>
+            <PartyPicker
+              kind="customer" label="Customer" name="customerId" required defaultValue={initialCustomerId ?? ""} placeholder="Select customer" dataHelp="cb-customer"
+              options={customers.map((c) => ({ id: c.id, label: `${c.name}${c.phone ? ` (${c.phone})` : ""}` }))} optionLabel="phone"
+              canCreate={canCreateCustomer} lookup={lookup} via="cash_bill" className="sm:col-span-2"
+            />
           )}
         </div>
       </fieldset>
 
       <datalist id={listId}>{items.map((i) => <option key={i.id} value={label(i)} />)}</datalist>
       <datalist id={unitList}>{["Nos", "Set", "Kg", "Ltr", "Job", "Lot", "Mtr", "Pair"].map((u) => <option key={u} value={u} />)}</datalist>
-      <div data-help="cb-lines"><LineItemsTable minWidth={720} caption="Cash bill lines">
+      <div data-help="cb-lines"><LineItemsTable minWidth={840} caption="Cash bill lines">
         <thead>
           <tr>
             <th className="w-10">#</th>
             <th>Product / service</th>
+            <th className="w-32">HSN/SAC</th>
             <th className={cx(li.num, "w-24")}>Quantity</th>
             <th className="w-24">Unit</th>
             <th className={cx(li.num, "w-32")}>Cost (₹)</th>
@@ -99,6 +110,9 @@ export function CashBillEditor({ customers, items, paymentModes, initialCustomer
                   <input className={li.input} list={listId} value={it ? label(it) : l.description} aria-label={`Product or service, line ${idx + 1}`}
                     onChange={(e) => pickText(idx, e.target.value)} placeholder="Item code or name, or type, for example ABC 6 kg refilling" />
                   {isExt(l) && <NextRefillField value={l.nextRefillDate} invoiceDate={invDate} line={idx + 1} help={idx === lines.findIndex(isExt)} onChange={(v) => set(idx, { nextRefillDate: v })} />}
+                </td>
+                <td>
+                  <HsnCell line={l} onChange={(p) => set(idx, p)} description={l.description} hasItem={!!l.itemId} itemHsn={it?.hsn} canSaveToItem={canSaveToItem} />
                 </td>
                 <td>
                   <input className={li.numInput} type="number" inputMode="decimal" step="any" min={0} value={Number.isFinite(l.qty) ? l.qty : ""}
@@ -120,7 +134,7 @@ export function CashBillEditor({ customers, items, paymentModes, initialCustomer
               </tr>
             );
           })}
-          {lines.length === 0 && <tr><td colSpan={7} className="py-6 text-center text-ink-soft">No lines yet. Add a line.</td></tr>}
+          {lines.length === 0 && <tr><td colSpan={8} className="py-6 text-center text-ink-soft">No lines yet. Add a line.</td></tr>}
         </tbody>
       </LineItemsTable></div>
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
@@ -134,6 +148,7 @@ export function CashBillEditor({ customers, items, paymentModes, initialCustomer
 
       <fieldset className="rounded-xl border border-line p-3" data-help="cb-paid-now">
         <legend className="px-1 text-sm font-semibold text-ink">Payment</legend>
+        <PaymentTermsField defaultValue="Cash" dueHint={false} className="mb-3 sm:max-w-sm" />
         <label className="flex items-start gap-2 text-sm text-ink">
           <input type="checkbox" name="paidNow" checked={paidNow} onChange={(e) => setPaidNow(e.target.checked)} className="mt-1 icon-sm accent-brand-600" />
           <span>

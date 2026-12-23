@@ -6,7 +6,11 @@ import { amcContracts, customers, items, projects, salesOrderLines, salesOrders,
 import { billingSchedule, nextBillablePeriod } from "@/lib/amc";
 import { amcPeriodInvoices } from "@/lib/amc-billing";
 import { requireUser } from "@/lib/auth";
-import { canWrite } from "@/lib/rbac";
+import { canEditItemHsn, canWrite } from "@/lib/rbac";
+import { prefillHsn } from "@/lib/hsn-server";
+import { gstLookupReady } from "@/lib/gst-lookup";
+import { PartyPicker } from "@/components/party-picker";
+import { PaymentTermsField } from "../../_components/payment-terms-field";
 import { addDays, fmtDate, fmtDateTime, qty, round2, todayIST } from "@/lib/format";
 import { isExtinguisherItem } from "@/lib/refill-invoice-match";
 import { Field, Flash, Input, LinkButton, Select, Textarea } from "@/components/ui";
@@ -32,9 +36,9 @@ export default async function NewInvoicePage({ searchParams }: { searchParams: P
   const db = await getDb();
   const today = todayIST();
 
-  const itemRows = await db.select({ id: items.id, code: items.code, name: items.name, uom: items.uom, system: items.system, groupName: items.groupName, size: items.size, make: items.make, gstRate: items.gstRate, lastSaleRate: items.lastSaleRate, listPrice: items.listPrice })
+  const itemRows = await db.select({ id: items.id, code: items.code, name: items.name, uom: items.uom, system: items.system, groupName: items.groupName, size: items.size, make: items.make, gstRate: items.gstRate, lastSaleRate: items.lastSaleRate, listPrice: items.listPrice, hsn: items.hsn })
     .from(items).where(eq(items.active, true)).orderBy(asc(items.code));
-  const pick: InvPickItem[] = itemRows.map((i) => ({ id: i.id, code: i.code, name: i.name, uom: i.uom, gstRate: Number(i.gstRate), rate: Number(i.lastSaleRate ?? i.listPrice ?? 0), ext: isExtinguisherItem(i) }));
+  const pick: InvPickItem[] = itemRows.map((i) => ({ id: i.id, code: i.code, name: i.name, uom: i.uom, gstRate: Number(i.gstRate), rate: Number(i.lastSaleRate ?? i.listPrice ?? 0), ext: isExtinguisherItem(i), hsn: i.hsn }));
   const gstOf = new Map(itemRows.map((i) => [i.id, Number(i.gstRate)]));
 
   const orderId = Number(sp.orderId) || undefined;
@@ -114,6 +118,13 @@ export default async function NewInvoicePage({ searchParams }: { searchParams: P
     }
   }
 
+  // v9: HSN for lines made here (order, AMC, service call): the item's, else the same description used before, else the usual code
+  if (initial.length) {
+    const pre = await prefillHsn(db, initial.map((l) => ({ itemId: l.itemId, description: l.description })));
+    initial = initial.map((l, i) => ({ ...l, hsn: pre[i]?.hsn ?? "", hsnSource: pre[i]?.source ?? null, hsnNote: pre[i]?.note ?? null }));
+  }
+  const lookup = await gstLookupReady(db);
+
   const [custList, projList] = order ? [[], []] : await Promise.all([
     db.select({ id: customers.id, name: customers.name, terms: customers.paymentTermsDays }).from(customers).where(eq(customers.active, true)).orderBy(asc(customers.name)),
     db.select({ id: projects.id, code: projects.code, name: projects.name }).from(projects).where(and(ne(projects.status, "closed"), eq(projects.company, company))).orderBy(desc(projects.id)).limit(300),
@@ -187,12 +198,11 @@ export default async function NewInvoicePage({ searchParams }: { searchParams: P
             </div>
           ) : (
             <>
-              <Field label="Customer" required>
-                <Select name="customerId" data-help="inv-customer" required defaultValue={presetCustomer ? String(presetCustomer) : ""}>
-                  <option value="" disabled>Select customer</option>
-                  {custList.map((c) => <option key={c.id} value={c.id}>{c.name} ({c.terms} days credit)</option>)}
-                </Select>
-              </Field>
+              <PartyPicker
+                kind="customer" label="Customer" name="customerId" dataHelp="inv-customer" required defaultValue={presetCustomer ?? ""} placeholder="Select customer"
+                options={custList.map((c) => ({ id: c.id, label: `${c.name} (${c.terms} days credit)`, days: c.terms }))} optionLabel="credit"
+                canCreate={canWrite(user, "customers")} lookup={lookup} via="invoice"
+              />
               <Field label="Project">
                 <Select name="projectId" defaultValue="">
                   <option value="">None</option>
@@ -202,9 +212,13 @@ export default async function NewInvoicePage({ searchParams }: { searchParams: P
             </>
           )}
           <Field label="Invoice date" required><Input type="date" name="invoiceDate" data-help="inv-date" required defaultValue={today} /></Field>
-          <Field label="Due date" hint={order ? `Leave blank for ${order.c.paymentTermsDays} days credit (${fmtDate(addDays(today, order.c.paymentTermsDays))})` : "Leave blank to use the customer's credit days"}>
+          <Field label="Due date" hint={order ? `Leave blank for ${order.c.paymentTermsDays} days credit (${fmtDate(addDays(today, order.c.paymentTermsDays))}), or the days picked in terms of payment` : "Leave blank to use the days picked in terms of payment, or the customer's credit days"}>
             <Input type="date" name="dueDate" data-help="inv-due-date" />
           </Field>
+          <PaymentTermsField
+            defaultDays={order ? order.c.paymentTermsDays : custList.find((c) => c.id === presetCustomer)?.terms ?? 30}
+            followCustomer={order ? undefined : "customerId"}
+          />
           <SalespersonSelect options={salespeople} value={defaultSalesperson} />
           <Field label="Notes and terms" className="sm:col-span-2">
             <Textarea name="notes" maxLength={4000} defaultValue={order?.o.customerPoNumber ? `Against your PO ${order.o.customerPoNumber}${order.o.customerPoDate ? ` dated ${fmtDate(order.o.customerPoDate)}` : ""}` : ""} />
@@ -213,7 +227,7 @@ export default async function NewInvoicePage({ searchParams }: { searchParams: P
         <FormSection title="Lines" columns={1}
           description={order && initial.length > 0 ? "Goods default to delivered (less returns) minus already invoiced (less credit notes). Erection, labour and service lines are billed with the goods once the order is fully delivered." : undefined}>
           {order && initial.length === 0 && <Callout tone="info">All order lines are fully invoiced. You can still add extra lines, such as transport.</Callout>}
-          <InvoiceLineEditor items={pick} initial={initial} invoiceDate={today} initialDocType={sp.type === "without_gst" ? "bill_of_supply" : "tax_invoice"} />
+          <InvoiceLineEditor items={pick} initial={initial} invoiceDate={today} initialDocType={sp.type === "without_gst" ? "bill_of_supply" : "tax_invoice"} canSaveToItem={canEditItemHsn(user)} />
         </FormSection>
         <FormFooter cancelHref={order ? `/orders/${order.o.id}` : "/billing/invoices"} note="Issuing updates price history and the order's invoiced quantities.">
           <SubmitButton data-help="inv-issue" pendingText="Issuing…" confirm={early

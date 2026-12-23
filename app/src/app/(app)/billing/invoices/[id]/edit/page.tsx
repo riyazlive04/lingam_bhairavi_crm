@@ -4,7 +4,10 @@ import { getDb } from "@/db";
 import { customers, items, salesInvoiceLines, salesInvoices, salesOrderLines } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
 import { canWriteArea } from "@/lib/rbac";
-import { qty, round2 } from "@/lib/format";
+import { daysBetween, qty, round2 } from "@/lib/format";
+import { canEditItemHsn } from "@/lib/rbac";
+import { lineHsn } from "@/lib/hsn";
+import { PaymentTermsField } from "../../../_components/payment-terms-field";
 import { isExtinguisherItem } from "@/lib/refill-invoice-match";
 import { creditedQtyByOrderLine } from "@/lib/returns";
 import { Field, Flash, Input, LinkButton, Textarea } from "@/components/ui";
@@ -36,10 +39,11 @@ export default async function EditInvoicePage({ params, searchParams }: { params
   const [blocker, waiting, salespeople] = await Promise.all([invoiceEditBlockerFor(db, invoiceId), pendingEditRequest(db, invoiceId), salespersonOptions(db, inv.salespersonId)]);
 
   const lines = await db.select().from(salesInvoiceLines).where(eq(salesInvoiceLines.invoiceId, invoiceId)).orderBy(asc(salesInvoiceLines.id));
-  const itemRows = await db.select({ id: items.id, code: items.code, name: items.name, uom: items.uom, system: items.system, groupName: items.groupName, size: items.size, make: items.make, gstRate: items.gstRate, lastSaleRate: items.lastSaleRate, listPrice: items.listPrice })
+  const itemRows = await db.select({ id: items.id, code: items.code, name: items.name, uom: items.uom, system: items.system, groupName: items.groupName, size: items.size, make: items.make, gstRate: items.gstRate, lastSaleRate: items.lastSaleRate, listPrice: items.listPrice, hsn: items.hsn })
     .from(items).where(eq(items.active, true)).orderBy(asc(items.code));
-  const pick: InvPickItem[] = itemRows.map((i) => ({ id: i.id, code: i.code, name: i.name, uom: i.uom, gstRate: Number(i.gstRate), rate: Number(i.lastSaleRate ?? i.listPrice ?? 0), ext: isExtinguisherItem(i) }));
+  const pick: InvPickItem[] = itemRows.map((i) => ({ id: i.id, code: i.code, name: i.name, uom: i.uom, gstRate: Number(i.gstRate), rate: Number(i.lastSaleRate ?? i.listPrice ?? 0), ext: isExtinguisherItem(i), hsn: i.hsn }));
   const uomOf = new Map(itemRows.map((i) => [i.id, i.uom]));
+  const hsnOf = new Map(itemRows.map((i) => [i.id, i.hsn]));
   const olIds = lines.map((l) => l.orderLineId).filter((v): v is number => v != null);
   const ols = olIds.length ? await db.select().from(salesOrderLines).where(inArray(salesOrderLines.id, olIds)) : [];
   const olMap = new Map(ols.map((l) => [l.id, l]));
@@ -49,7 +53,10 @@ export default async function EditInvoicePage({ params, searchParams }: { params
   const initial: InvEditorLine[] = lines.map((l) => {
     const ol = l.orderLineId ? olMap.get(l.orderLineId) : undefined;
     const room = ol ? round2(Number(ol.qty) + (credited.get(ol.id) ?? 0) - Number(ol.invoicedQty) + (mine.get(ol.id) ?? 0)) : undefined;
+    // v9: the line's saved HSN, else its item's (what the print shows)
+    const hsn = lineHsn(l.hsn, l.itemId ? hsnOf.get(l.itemId) : null);
     return {
+      hsn, hsnSource: hsn ? (l.hsn ? "typed" : "item") : null,
       orderLineId: l.orderLineId, itemId: l.itemId, description: l.description, uom: ol?.uom ?? (l.itemId ? uomOf.get(l.itemId) ?? "Nos" : "Nos"),
       qty: Number(l.qty), rate: Number(l.rate), gstRate: Number(l.gstRate), maxQty: room, nextRefillDate: l.nextRefillDate ?? undefined,
       info: ol ? `Ordered ${qty(ol.qty)} · delivered ${qty(ol.deliveredQty)} · up to ${qty(room ?? 0)} ${ol.uom} on this invoice` : undefined,
@@ -68,14 +75,15 @@ export default async function EditInvoicePage({ params, searchParams }: { params
       ) : (
         <form action={saveInvoiceEdit} className="space-y-4" data-help="inv-edit-form">
           <input type="hidden" name="invoiceId" value={inv.id} />
-          <FormSection title="Dates and notes">
+          <FormSection title="Dates, terms and notes">
             <Field label="Invoice date" required><Input type="date" name="invoiceDate" required defaultValue={inv.invoiceDate} /></Field>
             <Field label="Due date" required><Input type="date" name="dueDate" required defaultValue={inv.dueDate} /></Field>
+            <PaymentTermsField defaultValue={inv.paymentTerms} defaultDays={Math.max(0, daysBetween(inv.invoiceDate, inv.dueDate))} fillDueDate />
             <SalespersonSelect options={salespeople} value={inv.salespersonId} hint="Optional. Saved straight away, the owner does not need to approve it" />
             <Field label="Notes and terms" className="sm:col-span-2"><Textarea name="notes" maxLength={4000} defaultValue={inv.notes ?? ""} /></Field>
           </FormSection>
           <FormSection title="Lines" columns={1} description="Change quantities, rates or GST, add or remove lines. Order lines cannot go beyond what was ordered.">
-            <InvoiceLineEditor items={pick} initial={initial} invoiceDate={inv.invoiceDate} initialDocType={inv.docType === "bill_of_supply" ? "bill_of_supply" : "tax_invoice"} lockDocType />
+            <InvoiceLineEditor items={pick} initial={initial} invoiceDate={inv.invoiceDate} initialDocType={inv.docType === "bill_of_supply" ? "bill_of_supply" : "tax_invoice"} lockDocType canSaveToItem={canEditItemHsn(user)} />
           </FormSection>
           <FormSection title="Why" columns={1}>
             <Field label="Reason for the change" required={!isOwner} hint={isOwner ? "Optional for the owner, kept in the history." : "The owner sees this with your name and decides."}>

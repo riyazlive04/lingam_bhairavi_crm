@@ -1283,6 +1283,21 @@ export const taProjectsServiceAdmin: HelpTranslations = {
         "அந்த நபரை தேர்ந்தெடுங்கள்.",
         "அவருடைய சமீபத்திய actions முதலில் காட்டப்படும்."
       ]
+    },
+    "settings-gst-lookup": {
+      "title": "GSTIN-இலிருந்து பெயர், Address நிரப்ப",
+      "summary": "GST lookup key சேர்த்தால், Tally போல, டைப் செய்த GSTIN பதிவு செய்த பெயரையும் Address-ஐயும் கொண்டுவரும்.",
+      "steps": [
+        "“System” திறங்கள்.",
+        "நீங்கள் Sign up செய்த Service-ஐ தேர்ந்தெடுங்கள்.",
+        "அந்த Service-இலிருந்து கிடைத்த API key-ஐ paste செய்யுங்கள்.",
+        "சரிபார்க்க “Test key” கிளிக் செய்யுங்கள்.",
+        "“Look up GSTIN details” tick செய்து “Save” கிளிக் செய்யுங்கள்."
+      ],
+      "tips": [
+        "ஒவ்வொரு Lookup-க்கும் Service கட்டணம் வசூலிக்கும். ஒருமுறை பார்த்த GSTIN 30 நாட்கள் வைக்கப்படும், மீண்டும் கட்டணம் இல்லை.",
+        "Key-ன் கடைசி 4 எழுத்துகள் மட்டுமே மீண்டும் காட்டப்படும். Lookup தோல்வியடைந்தாலும் Customer அல்லது Supplier சேமிக்கப்படும்."
+      ]
     }
   }
 };

@@ -7,10 +7,11 @@ import { and, eq, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db";
 import { items, priceHistory } from "@/db/schema";
-import { requireWrite } from "@/lib/auth";
+import { getSession, requireWrite } from "@/lib/auth";
 import { audit } from "@/lib/audit";
 import { SYSTEMS, type Role } from "@/lib/constants";
-import { canSeeBuyingCost } from "@/lib/rbac";
+import { canEditItemHsn, canSeeBuyingCost } from "@/lib/rbac";
+import { hsnProblem, normalizeHsn } from "@/lib/hsn";
 import { fmtDate, round2, todayIST } from "@/lib/format";
 import { recordLatestCost } from "@/lib/items";
 import { loadMatchItems } from "@/lib/boq-link";
@@ -133,4 +134,64 @@ export async function findSimilarItems(input: { name: string; size?: string; mak
   const list = await loadMatchItems(db);
   return similarItems({ name, size: input.size?.slice(0, 40) || null, make: input.make?.slice(0, 80) || null }, list, input.excludeId)
     .map((s) => ({ id: s.item.id, code: s.item.code, name: s.item.name, size: s.item.size, make: s.item.make, reason: s.reason }));
+}
+
+// ---------------------------------------------------------------- v9: HSN and GST % only (Accounts)
+// Accounts keeps the HSN and GST rate of items up to date without editing anything else on the item
+// (rbac canEditItemHsn). Admins can use it too; the full item form stays admin only.
+
+/** Like requireWrite, for the HSN and GST % edit: signed in, password set, and allowed by canEditItemHsn. */
+async function requireItemTaxEditor() {
+  const u = await getSession();
+  if (!u) throw new Error("Not signed in");
+  if (u.mustChangePassword) throw new Error("Set a new password first");
+  if (!canEditItemHsn(u)) throw new Error("You do not have permission for this action");
+  return u;
+}
+
+/** Fields of the full item form: refused here, so this action cannot change anything but HSN and GST %. */
+const OTHER_ITEM_FIELDS = ["code", "name", "system", "groupName", "size", "make", "uom", "markupPct", "erectionRate", "reorderLevel", "description", "listPrice", "active", "volatilePrice"] as const;
+
+const itemTaxSchema = z.object({
+  id: z.coerce.number().int().positive("Item not found"),
+  hsn: z.preprocess((v) => normalizeHsn(typeof v === "string" ? v : ""), z.string().refine((v) => !hsnProblem(v), { message: "HSN/SAC is 4 to 8 digits, for example 8424 or 998719" })),
+  gstRate: z.preprocess((v) => (v === "" || v == null ? undefined : v), z.coerce.number().min(0, "GST % cannot be negative").max(28, "GST % is at most 28").optional()),
+});
+/** Only back to an items page. */
+const itemsBack = (v: FormDataEntryValue | null, id: number) => {
+  const s = typeof v === "string" ? v : "";
+  return /^\/items(\/\d+)?(\?[\w=&%.-]*)?$/.test(s) ? s : `/items/${id}`;
+};
+
+/** Saves an item's HSN (and GST % when sent). Audited with before and after. */
+export async function updateItemTax(fd: FormData) {
+  const user = await requireItemTaxEditor();
+  const id = Number(fd.get("id")) || 0;
+  const back = itemsBack(fd.get("back"), id);
+  const sep = back.includes("?") ? "&" : "?";
+  let target: string;
+  try {
+    const extra = OTHER_ITEM_FIELDS.filter((k) => fd.has(k));
+    if (extra.length) throw new Error("Only the HSN and GST % can be changed here. Use Edit item for the rest");
+    const p = itemTaxSchema.parse({ id: fd.get("id"), hsn: fd.get("hsn") ?? "", gstRate: fd.has("gstRate") ? fd.get("gstRate") : undefined });
+    const db = await getDb();
+    const [it] = await db.select({ id: items.id, code: items.code, hsn: items.hsn, gstRate: items.gstRate }).from(items).where(eq(items.id, p.id));
+    if (!it) throw new Error("Item not found");
+    const next = { hsn: p.hsn || null, ...(p.gstRate !== undefined ? { gstRate: p.gstRate } : {}) };
+    const changes: Record<string, [unknown, unknown]> = {};
+    if ((it.hsn ?? null) !== next.hsn) changes.hsn = [it.hsn ?? null, next.hsn];
+    if (next.gstRate !== undefined && Number(it.gstRate) !== next.gstRate) changes.gstRate = [Number(it.gstRate), next.gstRate];
+    if (!Object.keys(changes).length) {
+      target = `${back}${sep}ok=` + encodeURIComponent(`Nothing changed on ${it.code}`);
+    } else {
+      await db.update(items).set(next).where(eq(items.id, it.id));
+      await audit(db, user.id, "update", "item", it.id, { code: it.code, via: "hsn_gst_edit" }, changes);
+      target = `${back}${sep}ok=` + encodeURIComponent(`${it.code}: ${changes.hsn ? `HSN ${next.hsn ?? "cleared"}` : ""}${changes.hsn && changes.gstRate ? ", " : ""}${changes.gstRate ? `GST ${next.gstRate}%` : ""} saved`);
+    }
+  } catch (e) {
+    target = `${back}${sep}err=` + encodeURIComponent(e instanceof z.ZodError ? firstErr(e) : publicError(e, "Could not save the HSN"));
+  }
+  revalidatePath("/items");
+  if (id) revalidatePath(`/items/${id}`);
+  redirect(target);
 }

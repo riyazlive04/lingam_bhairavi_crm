@@ -21,7 +21,8 @@ import { cleanSections, replacedGroupName, unappliedDiscount } from "@/lib/quote
 import { lumpSumQty, normalizeUom } from "@/lib/units";
 import { requireWrite } from "@/lib/auth";
 import { audit } from "@/lib/audit";
-import { getCustomerDefaults } from "@/lib/document-settings";
+import { PartyError, createCustomerRecord } from "@/lib/parties";
+import { hsnToItemField, lineHsnField, saveHsnToItems } from "@/lib/hsn-server";
 import { SYSTEMS } from "@/lib/constants";
 import { queueEmail } from "@/lib/email";
 import { addDays, money, round2, todayIST } from "@/lib/format";
@@ -62,7 +63,7 @@ function errMsg(e: unknown) {
     return i ? `${i.path.length ? i.path.join(".") + ": " : ""}${i.message}` : "Invalid input";
   }
   if (e instanceof SyntaxError) return "Invalid line data";
-  return publicError(e, "Something went wrong", [SalespersonError]);
+  return publicError(e, "Something went wrong", [SalespersonError, PartyError]);
 }
 /** Only same-app relative paths are allowed as redirect targets. */
 function safeBack(v: FormDataEntryValue | null, fallback: string) {
@@ -151,12 +152,11 @@ export async function startQuotation(form: FormData) {
     if (!seeMarkup || p.markupPct === undefined) p.markupPct = (await getPricingSettings(db)).defaultMarkupPct;
     let customerId = typeof p.customerId === "number" ? p.customerId : null;
     if (p.newName) {
-      const [c] = await db.insert(customers).values({
-        name: p.newName, phone: p.newPhone, email: p.newEmail || null, city: p.newCity, type: "customer",
-        creditLimit: (await getCustomerDefaults(db)).creditLimit, // owner's default for new customers
-      }).returning({ id: customers.id });
+      // the same rules as the Customers screen (lib/parties): unique name, owner's default credit limit, audit
+      const c = await createCustomerRecord(db, user, {
+        name: p.newName, phone: p.newPhone ?? "", email: p.newEmail ?? "", city: p.newCity ?? "", type: "customer", paymentTermsDays: 30, creditLimit: "",
+      }, { via: "quotation" });
       customerId = c.id;
-      await audit(db, user.id, "create", "customer", c.id, { name: p.newName, via: "quotation" });
       revalidatePath("/customers");
     }
     if (!customerId) throw new Error("Choose a customer or enter a new customer name");
@@ -209,6 +209,9 @@ const lineSchema = z.object({
   remarks: optText(1000),
   /** "Use latest price" was clicked: take a fresh cost snapshot (rule 10) instead of keeping the saved one */
   repriced: z.boolean().nullish(),
+  /** v9: HSN/SAC on the line, and the "Also save to the item master" tick */
+  hsn: lineHsnField,
+  hsnToItem: hsnToItemField,
 });
 
 const saveSchema = z.object({
@@ -310,6 +313,7 @@ export async function saveQuotation(form: FormData) {
         uom: l.uom, costRate, costDate, costVendorId, costSource, supplyRate: round2(l.supplyRate), erectionRate: round2(l.erectionRate), remarks: l.remarks,
         specToConfirm: prev?.specToConfirm ?? false, // v5: kept from the saved line (flagged on the Offer and annexures tab)
         categoryId: prev?.itemId == null && l.itemId == null ? prev?.categoryId ?? null : null,
+        hsn: l.hsn ?? null, // v9
       };
     }));
     // v6: option lines take their cost snapshot now (item cost, or the typed cost on a free-text line)
@@ -409,6 +413,9 @@ export async function saveQuotation(form: FormData) {
     }
     if (!id && needs) approvalNote = ". This quotation needs approval before it can be sent";
     if (autoTier) await recordAutoDiscount(db, user.id, qid, h.discountPct, autoTier, "Discount entered in the quotation editor");
+    // v9: the "Also save to the item master" ticks (never fails the quotation that was just saved)
+    const hsnSaved = await saveHsnToItems(db, user, lines, { type: "quotation", id: qid }).catch((e) => { console.error("[hsn] item master update failed", e); return 0; });
+    if (hsnSaved) { revalidatePath("/items"); approvalNote += `. HSN saved to ${hsnSaved} item${hsnSaved === 1 ? "" : "s"} in the item master`; }
     revalidateQuote(qid);
     const skipped = all.length - lines.length;
     const optNote = optionRows.length ? ` and ${optionRows.length} alternative option line${optionRows.length === 1 ? "" : "s"}` : "";
@@ -649,7 +656,7 @@ async function copyQuotation(userId: number, srcId: number, mode: "revise" | "du
         quotationId: n.id, sortOrder: l.sortOrder, boqRef: l.boqRef, section: l.section, itemId: l.itemId, description: l.description,
         qty: l.qty, uom: l.uom, costRate: l.costRate, costDate: l.costDate, costVendorId: l.costVendorId, costSource: l.costSource,
         supplyRate: l.supplyRate, erectionRate: l.erectionRate, remarks: l.remarks, lineFloor: l.lineFloor, categoryId: l.categoryId,
-        specToConfirm: l.specToConfirm,
+        specToConfirm: l.specToConfirm, hsn: l.hsn,
       })));
     }
     // v6: alternative options travel with the copy

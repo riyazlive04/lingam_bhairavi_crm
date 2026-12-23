@@ -293,6 +293,11 @@ export function presetTicks(key: string): Partial<Record<Module, { read: boolean
 }
 export const roleOf = (who: Who): Role | undefined => (!who ? undefined : typeof who === "string" ? who : who.role);
 export const canApproveExpenses = (role: Role | undefined) => role === "admin" || role === "accounts";
+/**
+ * v9 (owner, 23 Dec 2026): HSN code and GST % on the item master. Anyone who writes items, and Accounts (who fill
+ * the HSN codes for GST) even without items write. Accounts change only these two fields (items/actions updateItemTax).
+ */
+export const canEditItemHsn = (who: Who) => canWrite(who, "items") || (roleOf(who) === "accounts" && canRead(who, "items"));
 
 /**
  * Cost visibility (v5, Quotation Reference Pack). Three separate questions:

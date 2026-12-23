@@ -13,6 +13,8 @@ import { nextNumber } from "@/lib/sequence";
 import { getPrintCompany } from "@/lib/print-company";
 import { BILL_MODES, advanceAmount, advanceDescription, isIntraState, priceProforma } from "@/lib/proforma";
 import { SalespersonError, formSalesperson, salespersonFromOrder } from "@/lib/salesperson-server";
+import { hsnProblem, normalizeHsn } from "@/lib/hsn";
+import { saveHsnToItems } from "@/lib/hsn-server";
 
 class UserError extends Error {}
 function errMsg(e: unknown): string {
@@ -60,7 +62,7 @@ export async function createProforma(form: FormData) {
       const ols = await tx.select({ l: salesOrderLines, hsn: items.hsn, itemUom: items.uom }).from(salesOrderLines)
         .leftJoin(items, eq(items.id, salesOrderLines.itemId))
         .where(eq(salesOrderLines.orderId, o.id)).orderBy(asc(salesOrderLines.sortOrder), asc(salesOrderLines.id));
-      const picked: { orderLineId: number; itemId: number | null; description: string; hsn: string | null; unit: string; qty: number; rate: number; gstRate: number }[] = [];
+      const picked: { orderLineId: number; itemId: number | null; description: string; hsn: string | null; unit: string; qty: number; rate: number; gstRate: number; hsnToItem: boolean }[] = [];
       for (const { l, hsn } of ols) {
         if (l.deliveryStatus === "cancelled" || form.get(`take_${l.id}`) !== "on") continue;
         const q = num(form.get(`qty_${l.id}`)), r = num(form.get(`rate_${l.id}`)), g = num(form.get(`gst_${l.id}`));
@@ -69,7 +71,15 @@ export async function createProforma(form: FormData) {
         if (q > Number(l.qty) + 1e-6) throw new UserError(`${name}: the order has only ${l.qty} ${l.uom}`);
         if (!Number.isFinite(r) || r < 0) throw new UserError(`${name}: the rate cannot be empty or negative`);
         if (!Number.isFinite(g) || g < 0 || g > 28) throw new UserError(`${name}: the GST rate looks wrong`);
-        picked.push({ orderLineId: l.id, itemId: l.itemId, description: l.description, hsn: hsn ?? null, unit: l.uom, qty: q, rate: round2(r), gstRate: g });
+        // v9: the HSN typed on the form (blank: the item's)
+        const typed = form.get(`hsn_${l.id}`);
+        const lineHsnValue = typeof typed === "string" ? normalizeHsn(typed) : "";
+        const bad = hsnProblem(lineHsnValue);
+        if (bad) throw new UserError(`${name}: ${bad}`);
+        picked.push({
+          orderLineId: l.id, itemId: l.itemId, description: l.description, hsn: lineHsnValue || normalizeHsn(hsn) || null, unit: l.uom, qty: q, rate: round2(r), gstRate: g,
+          hsnToItem: form.get(`hsnItem_${l.id}`) === "1",
+        });
       }
       if (!picked.length) throw new UserError("Tick at least one order line");
       const priced = priceProforma(picked);
@@ -91,12 +101,15 @@ export async function createProforma(form: FormData) {
         proformaId: p.id, sortOrder: i + 1, orderLineId: l.orderLineId, itemId: l.itemId, description: l.description, hsn: l.hsn,
         qty: l.qty, unit: l.unit, rate: l.rate, gstRate: l.gstRate, amount: l.amount,
       })));
-      return { id: p.id, number, total: priced.total, advance, orderNumber: o.number };
+      return { id: p.id, number, total: priced.total, advance, orderNumber: o.number, picked };
     });
+    // v9: the "Also save to the item master" ticks (never fails the proforma that was just raised)
+    const hsnSaved = await saveHsnToItems(db, user, res.picked, { type: "proforma_invoice", id: res.id, number: res.number }).catch((e) => { console.error("[hsn] item master update failed", e); return 0; });
+    if (hsnSaved) revalidatePath("/items");
     await audit(db, user.id, "create", "proforma_invoice", res.id, { number: res.number, orderId: h.orderId, salespersonId, billMode: h.billMode, billPct: h.billPct, advanceGst: h.advanceGst, total: res.total, advanceAmount: res.advance });
     revalidatePath("/billing/proformas");
     revalidatePath(`/orders/${h.orderId}`);
-    target = withMsg(`/billing/proformas/${res.id}`, "ok", `Proforma invoice ${res.number} raised for order ${res.orderNumber}`);
+    target = withMsg(`/billing/proformas/${res.id}`, "ok", `Proforma invoice ${res.number} raised for order ${res.orderNumber}${hsnSaved ? `. HSN saved to ${hsnSaved} item${hsnSaved === 1 ? "" : "s"} in the item master` : ""}`);
   } catch (e) {
     target = withMsg(rawOrder ? `/billing/proformas/new?orderId=${rawOrder}` : "/billing/proformas", "err", errMsg(e));
   }

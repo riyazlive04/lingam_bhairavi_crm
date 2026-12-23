@@ -4,11 +4,12 @@ import { Download } from "lucide-react";
 import { getDb } from "@/db";
 import { requireUser } from "@/lib/auth";
 import { AGEING_LABELS, gstFilterDocType } from "@/lib/billing";
-import { fmtDate, money, todayIST } from "@/lib/format";
+import { fmtDate, money, qty as fmtQty, todayIST } from "@/lib/format";
 import {
-  RECEIPT_KIND_LABEL, loadOpenInvoices, loadReceipts, loadRegister, monthlySummary, paymentsSplit, receivablesSplit, registerTotals, sideOf,
-  type MonthRow, type RegisterInvoice, type ReceivableSplitRow,
+  RECEIPT_KIND_LABEL, hsnSummary, loadHsnLines, loadOpenInvoices, loadReceipts, loadRegister, monthlySummary, paymentsSplit, receivablesSplit, registerTotals, sideOf,
+  type HsnLine, type HsnSummaryRow, type MonthRow, type RegisterInvoice, type ReceivableSplitRow,
 } from "@/lib/gst-reports";
+import { getPrintCompany } from "@/lib/print-company";
 import { Input, buttonClass } from "@/components/ui";
 import {
   FilterPills, ListFilters, ListPage, Metric, MetricStrip, ResponsiveTable, SectionCard, StatusPill, Tabs, type Column, type FilterPillItem,
@@ -18,7 +19,7 @@ import { PERIODS, isDate, periodRange, type PeriodKey } from "../invoices/_lib/f
 
 export const metadata = { title: "GST reports" };
 
-const VIEWS = { register: "Sales register", receivables: "Receivables split", payments: "Payments received", monthly: "Monthly summary" } as const;
+const VIEWS = { register: "Sales register", receivables: "Receivables split", payments: "Payments received", monthly: "Monthly summary", hsn: "HSN summary" } as const;
 type View = keyof typeof VIEWS;
 type SP = { view?: string; gst?: string; from?: string; to?: string; period?: string };
 
@@ -56,10 +57,12 @@ export default async function GstReportsPage({ searchParams }: { searchParams: P
   const db = await getDb();
   const filter = { from, to, docType, company };
   // Each view loads only what it shows
-  const [register, open, receipts] = await Promise.all([
+  const [register, open, receipts, hsnLines] = await Promise.all([
     view === "register" || view === "monthly" ? loadRegister(db, filter) : Promise.resolve([] as RegisterInvoice[]),
     view === "receivables" ? loadOpenInvoices(db, docType, company) : Promise.resolve([] as RegisterInvoice[]),
     view === "payments" || view === "monthly" ? loadReceipts(db, filter) : Promise.resolve([]),
+    // v9: the line's HSN, else the item's
+    view === "hsn" ? getPrintCompany(db, company).then((c) => loadHsnLines(db, filter, c.state || "Tamil Nadu")) : Promise.resolve([] as HsnLine[]),
   ]);
 
   const noDates = { period: undefined, from: undefined, to: undefined };
@@ -205,6 +208,41 @@ export default async function GstReportsPage({ searchParams }: { searchParams: P
           footerRows={[{ label: "Total", labelAlign: "right", labelClassName: "font-semibold", cells: {
             gstTaxable: money(sum("gstTaxable")), gstTax: money(sum("gstTax")), gstTotal: money(sum("gstTotal")), noGst: money(sum("noGstTotal")),
             recv: { value: money(sum("receivedWith") + sum("receivedWithout") + sum("receivedAdvance")), className: "font-semibold" }, out: money(sum("outstanding")),
+          } }]} />
+      </SectionCard>
+    );
+  }
+
+  if (view === "hsn") {
+    const h = hsnSummary(hsnLines);
+    stats = (
+      <MetricStrip>
+        <Metric label="Taxable value" value={money(h.totals.taxable)} hint={`${h.totals.invoices} bill${h.totals.invoices === 1 ? "" : "s"}, ${h.rows.filter((r) => r.hsn).length} HSN/SAC codes`} />
+        <Metric label="GST" value={money(h.totals.tax)} hint={`IGST ${money(h.totals.igst)}, CGST ${money(h.totals.cgst)}, SGST ${money(h.totals.sgst)}`} />
+        <Metric label="Total value" value={money(h.totals.total)} />
+        <Metric label="Lines without HSN" value={h.noHsn.lines} tone={h.noHsn.lines ? "warn" : "good"}
+          hint={h.noHsn.lines ? `${money(h.noHsn.taxable)} on ${h.noHsn.invoices} bill${h.noHsn.invoices === 1 ? "" : "s"}. Add the HSN to the items` : "Every line has an HSN/SAC"}
+          href={h.noHsn.lines ? "/items?hsn=missing" : undefined} />
+      </MetricStrip>
+    );
+    const cols: Column<HsnSummaryRow>[] = [
+      { key: "hsn", header: "HSN/SAC", card: "title", nowrap: true, cell: (r) => (r.hsn ? <span className="font-mono">{r.hsn}</span> : <span className="text-warning">No HSN</span>) },
+      { key: "rate", header: "GST %", align: "right", card: "badge", cell: (r) => `${r.gstRate}%` },
+      { key: "bills", header: "Bills", align: "right", priority: 3, cell: (r) => r.invoices },
+      { key: "qty", header: "Quantity", align: "right", priority: 3, cell: (r) => fmtQty(r.qty) },
+      { key: "taxable", header: "Taxable value", align: "right", nowrap: true, cell: (r) => money(r.taxable) },
+      { key: "igst", header: "IGST", align: "right", nowrap: true, cell: (r) => (r.igst ? money(r.igst) : "-") },
+      { key: "cgst", header: "CGST", align: "right", nowrap: true, cell: (r) => (r.cgst ? money(r.cgst) : "-") },
+      { key: "sgst", header: "SGST", align: "right", nowrap: true, cell: (r) => (r.sgst ? money(r.sgst) : "-") },
+      { key: "total", header: "Total value", align: "right", card: "amount", nowrap: true, cell: (r) => <span className="font-medium">{money(r.total)}</span> },
+    ];
+    body = (
+      <SectionCard title={`HSN summary, ${rangeLabel}`} count={h.rows.length} flush={h.rows.length > 0} dataHelp="gst-hsn"
+        description="Sales by HSN/SAC and GST rate, for the HSN table of GSTR-1. Each line uses the HSN saved on it, else its item's. Cancelled bills are left out."
+        empty={h.rows.length === 0 && "No bills in this period."}>
+        <ResponsiveTable flush rows={h.rows} columns={cols} rowKey={(r) => `${r.hsn}|${r.gstRate}`} caption="HSN summary"
+          footerRows={[{ label: "Total", labelAlign: "right", labelClassName: "font-semibold", cells: {
+            taxable: money(h.totals.taxable), igst: money(h.totals.igst), cgst: money(h.totals.cgst), sgst: money(h.totals.sgst), total: { value: money(h.totals.total), className: "font-semibold" },
           } }]} />
       </SectionCard>
     );

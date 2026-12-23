@@ -3,12 +3,13 @@ import { printTitle } from "@/lib/print-title";
 import type { ReactNode } from "react";
 import { notFound } from "next/navigation";
 import { parseCompany } from "@/lib/companies";
-import { asc, desc, eq } from "drizzle-orm";
+import { asc, desc, eq, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { customers, deliveries, items, projects, salesInvoiceLines, salesInvoices, salesOrders } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
 import { daysBetween, qty, round2 } from "@/lib/format";
 import { amountInWords } from "@/lib/billing";
+import { printedTerms } from "@/lib/payment-terms";
 import { getFormatBranding } from "@/lib/document-settings";
 import { getPrintCompany, gstState, inrWords, panFromGstin, phones, upiPayUrl } from "@/lib/print-company";
 import { invoiceVerifyLink } from "@/lib/invoice-verify";
@@ -52,7 +53,7 @@ export default async function InvoicePrintPage({ params }: { params: Promise<{ i
   const [company, branding, lines, dcs] = await Promise.all([
     getPrintCompany(db, key),
     getFormatBranding(db, key),
-    db.select({ l: salesInvoiceLines, name: items.name, hsn: items.hsn, uom: items.uom }).from(salesInvoiceLines)
+    db.select({ l: salesInvoiceLines, name: items.name, hsn: sql<string | null>`coalesce(nullif(${salesInvoiceLines.hsn}, ''), ${items.hsn})`, uom: items.uom }).from(salesInvoiceLines) // v9: the line's HSN, else the item's
       .leftJoin(items, eq(items.id, salesInvoiceLines.itemId)).where(eq(salesInvoiceLines.invoiceId, invoiceId)).orderBy(asc(salesInvoiceLines.id)),
     inv.orderId
       ? db.select({ number: deliveries.number, date: deliveries.date, vehicleNo: deliveries.vehicleNo }).from(deliveries)
@@ -141,7 +142,7 @@ export default async function InvoicePrintPage({ params }: { params: Promise<{ i
           </tr>
           <tr>
             <td>{box("Delivery Note", dcNos)}</td>
-            <td>{box("Mode/Terms of Payment", termDays ? `${termDays} Days` : "Immediate")}</td>
+            <td>{box("Mode/Terms of Payment", printedTerms(inv.paymentTerms, termDays))}</td>
           </tr>
           <tr>
             <td>{box("Reference No. & Date.", `${inv.number} dt. ${tallyDate(inv.invoiceDate)}`)}</td>

@@ -2,7 +2,7 @@
 import { publicError } from "@/lib/errors";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { and, eq, ne, sql } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db";
 import { items, vendorItems, vendors } from "@/db/schema";
@@ -11,9 +11,9 @@ import { audit } from "@/lib/audit";
 import { SYSTEMS } from "@/lib/constants";
 import { round2, todayIST } from "@/lib/format";
 import { recordLatestCost } from "@/lib/items";
-import { firstErr, formObj, partyBase } from "./_components/party-schema";
+import { firstErr, formObj } from "./_components/party-schema";
+import { PartyError, assertGstin, assertUniqueVendorName, createVendorRecord, vendorSchema } from "@/lib/parties";
 
-const vendorSchema = z.object({ ...partyBase });
 const systemKeys = Object.keys(SYSTEMS);
 
 function parse(fd: FormData) {
@@ -29,13 +29,11 @@ export async function createVendor(fd: FormData) {
   const db = await getDb();
   let target: string;
   try {
-    const dup = await db.select({ id: vendors.id }).from(vendors).where(sql`lower(${vendors.name}) = lower(${p.data.name})`);
-    if (dup.length) throw new Error(`A vendor named “${p.data.name}” already exists`);
-    const [v] = await db.insert(vendors).values({ ...p.data, systems }).returning({ id: vendors.id });
-    await audit(db, user.id, "create", "vendor", v.id, { name: p.data.name });
+    // same rules as the "+ New supplier" panels (lib/parties): unique name, GSTIN check, audit
+    const v = await createVendorRecord(db, user, formObj(fd), systems);
     target = `/vendors/${v.id}?ok=` + encodeURIComponent("Vendor created");
   } catch (e) {
-    target = "/vendors/new?err=" + encodeURIComponent(publicError(e, "Could not create vendor"));
+    target = "/vendors/new?err=" + encodeURIComponent(publicError(e, "Could not create vendor", [PartyError]));
   }
   revalidatePath("/vendors");
   redirect(target);
@@ -49,14 +47,16 @@ export async function updateVendor(id: number, fd: FormData) {
   let target: string;
   try {
     // Same rule as create: Tally matches ledgers by name, so two vendors may not share one.
-    const dup = await db.select({ id: vendors.id }).from(vendors).where(and(sql`lower(${vendors.name}) = lower(${p.data.name})`, ne(vendors.id, id)));
-    if (dup.length) throw new Error(`A vendor named “${p.data.name}” already exists`);
+    await assertUniqueVendorName(db, p.data.name, id);
+    const [before] = await db.select({ gstin: vendors.gstin }).from(vendors).where(eq(vendors.id, id));
+    if (!before) throw new Error("Vendor not found");
+    assertGstin(p.data.gstin, before.gstin);
     const r = await db.update(vendors).set({ ...p.data, systems, active: fd.get("active") === "on" }).where(eq(vendors.id, id)).returning({ id: vendors.id });
     if (!r.length) throw new Error("Vendor not found");
     await audit(db, user.id, "update", "vendor", id, { ...p.data, systems });
     target = `/vendors/${id}?ok=` + encodeURIComponent("Vendor updated");
   } catch (e) {
-    target = `/vendors/${id}/edit?err=` + encodeURIComponent(publicError(e, "Could not update vendor"));
+    target = `/vendors/${id}/edit?err=` + encodeURIComponent(publicError(e, "Could not update vendor", [PartyError]));
   }
   revalidatePath("/vendors");
   redirect(target);

@@ -4,6 +4,7 @@ import { getDb } from "@/db";
 import { vendors } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
 import { canWrite } from "@/lib/rbac";
+import { gstLookupReady } from "@/lib/gst-lookup";
 import { Flash } from "@/components/ui";
 import { FormPage } from "@/components/patterns";
 import { VendorForm } from "../../_components/vendor-form";
@@ -24,7 +25,7 @@ export default async function EditVendorPage({ params, searchParams }: { params:
   return (
     <FormPage width="narrow" eyebrow="Vendor" title={`Edit ${v.name}`} back={{ href: `/vendors/${v.id}`, label: v.name }}
       notices={sp.err ? <Flash err={sp.err} /> : undefined}>
-      <VendorForm action={updateVendor.bind(null, v.id)} vendor={v} cancelHref={`/vendors/${v.id}`} />
+      <VendorForm action={updateVendor.bind(null, v.id)} vendor={v} cancelHref={`/vendors/${v.id}`} lookup={await gstLookupReady(db)} />
     </FormPage>
   );
 }

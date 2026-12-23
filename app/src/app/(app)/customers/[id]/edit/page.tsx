@@ -4,6 +4,7 @@ import { getDb } from "@/db";
 import { customers } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
 import { canWrite } from "@/lib/rbac";
+import { gstLookupReady } from "@/lib/gst-lookup";
 import { Flash } from "@/components/ui";
 import { FormPage } from "@/components/patterns";
 import { CustomerForm } from "../../_components/customer-form";
@@ -21,7 +22,7 @@ export default async function EditCustomerPage({ params, searchParams }: { param
   if (!c) notFound();
   return (
     <FormPage title={`Edit ${c.name}`} eyebrow="Customer" back={{ href: `/customers/${c.id}`, label: c.name }} notices={<Flash err={sp.err} />}>
-      <CustomerForm action={updateCustomer.bind(null, c.id)} customer={c} cancelHref={`/customers/${c.id}`} canSetCreditLimit={user.role === "admin"} />
+      <CustomerForm action={updateCustomer.bind(null, c.id)} customer={c} cancelHref={`/customers/${c.id}`} canSetCreditLimit={user.role === "admin"} lookup={await gstLookupReady(db)} />
     </FormPage>
   );
 }

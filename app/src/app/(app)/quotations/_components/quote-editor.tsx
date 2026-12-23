@@ -22,8 +22,9 @@ import { CostMeta } from "./cost-meta";
 import { ItemPicker } from "./item-picker";
 import type { CatalogItem, CustomerPrice } from "../_lib/data";
 import { loadTemplateLines } from "../template-lines-actions";
+import { HsnCell, hsnFromItem, hsnPayload, type HsnFields } from "@/components/hsn-cell";
 
-export type GridLine = {
+export type GridLine = HsnFields & {
   key: string;
   lineId: number | null;
   section: string;
@@ -89,7 +90,7 @@ const plural = (k: number, one: string, many: string) => (k === 1 ? one : many);
 
 export function QuoteEditor({
   action, header, initialLines, catalog, showCost, minMarginPct, back, canChangeMarkup, today, approvalMode = "below_margin", noApprovalBelow = 0, cancelHref, customerPrices = {},
-  templates = [], salespeople,
+  templates = [], salespeople, canSaveToItem = false,
 }: {
   action: (f: FormData) => Promise<void>;
   header: QuoteHeader;
@@ -111,8 +112,15 @@ export function QuoteEditor({
   templates?: { id: number; name: string; group: string }[];
   /** v9: people for the optional Salesperson select (not shown when left out) */
   salespeople?: SalespersonChoice[];
+  /** v9: the user may edit HSN on items ("Also save to the item master") */
+  canSaveToItem?: boolean;
 }) {
-  const [lines, setLines] = useState<GridLine[]>(initialLines);
+  // v9: an item line without its own HSN starts from the item's
+  const withItemHsn = (ls: GridLine[]) => {
+    const hsnOf = new Map(catalog.map((c) => [c.id, c.hsn]));
+    return ls.map((l) => (l.hsn === undefined && l.itemId != null ? { ...l, ...hsnFromItem(hsnOf.get(l.itemId)) } : l));
+  };
+  const [lines, setLines] = useState<GridLine[]>(() => withItemHsn(initialLines));
   const [tmplId, setTmplId] = useState<number | null>(header.templateId);
   const [tmplName, setTmplName] = useState<string | null>(header.templateName ?? null);
   const [pickTmpl, setPickTmpl] = useState("");
@@ -127,7 +135,7 @@ export function QuoteEditor({
       const r = await loadTemplateLines(id, markup);
       if ("error" in r) { setTmplMsg(r.error); return; }
       const stamp = Date.now();
-      setLines((ls) => [...(dropEmpty ? ls.filter((l) => l.qty > 0) : ls), ...r.lines.map((l) => ({ ...l, key: `${l.key}-${stamp}` }))]);
+      setLines((ls) => [...(dropEmpty ? ls.filter((l) => l.qty > 0) : ls), ...withItemHsn(r.lines.map((l) => ({ ...l, key: `${l.key}-${stamp}` })))]);
       setTmplId(id); setTmplName(r.name); setPickTmpl("");
       setTmplMsg(`${r.lines.length} line${r.lines.length === 1 ? "" : "s"} added from ${r.name}${dropEmpty ? ". Lines with no quantity were removed first" : ""}.`);
     });
@@ -252,6 +260,7 @@ export function QuoteEditor({
       description: [[c.name, c.make ? `(Make: ${c.make})` : ""].filter(Boolean).join(" "), c.longDescription].filter(Boolean).join("\n"), uom: c.uom, qty: 1,
       costRate: c.cost, supplyRate: c.cost != null ? priceFor(c.cost, markup) : c.supply, erectionRate: c.erectionRate, remarks: "", manual: false,
       costDate: c.costDate, costVendorName: c.costVendorName, costSource: c.costSource, volatile: c.volatile, repriced: true,
+      ...hsnFromItem(c.hsn),
     }]);
     setOnlyQty(false);
   }
@@ -281,11 +290,12 @@ export function QuoteEditor({
     lineId: l.lineId, section: l.section || null, boqRef: l.boqRef || null, itemId: l.itemId, description: l.description,
     uom: l.uom || "Nos", qty: l.qty, supplyRate: l.supplyRate, erectionRate: l.erectionRate,
     costRate: l.itemId == null && showCost ? l.costRate ?? 0 : null, remarks: l.remarks || null, repriced: l.repriced ? true : undefined,
+    ...hsnPayload(l, l.itemId != null, l.itemId != null ? catalogById.get(l.itemId)?.hsn : null, canSaveToItem),
   })));
   const optionsPayload = JSON.stringify(Object.entries(optionMap).filter(([sec]) => sections.includes(sec))
     .map(([section, replacesSection]) => ({ section, replacesSection: replacesSection && !isOpt(replacesSection) ? replacesSection : null })));
   const lumpPayload = JSON.stringify(lumpSecs.filter((x) => sections.includes(x)));
-  const colCount = showCost ? 12 : 10;
+  const colCount = showCost ? 13 : 11;
   const lineLabel = (l: GridLine) => l.boqRef || l.description.slice(0, 40) || "new line";
 
   /** Small facts under a description: item code, cost source, last sale, warnings, "Use latest price". */
@@ -472,6 +482,7 @@ export function QuoteEditor({
                 <tr>
                   <th className="w-20">BOQ ref</th>
                   <th className="min-w-72">Description</th>
+                  <th className="w-28">HSN/SAC</th>
                   <th className={cx(li.num, "w-24")} data-help="quote-qty-header">Qty</th>
                   <th className="w-16">UOM</th>
                   <th className={cx(li.num, "w-28")} data-help="quote-supply-rate-header">Supply rate</th>
@@ -528,6 +539,9 @@ export function QuoteEditor({
                               <div className="px-2">{lineMeta(l, warn)}</div>
                             </td>
                             <td>
+                              <HsnCell line={l} onChange={(p) => update(l.key, p)} description={l.description} hasItem={l.itemId != null} itemHsn={c?.hsn} canSaveToItem={canSaveToItem} suggest={active} />
+                            </td>
+                            <td>
                               <input aria-label={`Quantity for ${lineLabel(l)}`} data-help={l.key === firstVisibleKey ? "quote-qty-cell" : undefined} type="number" min={0} step="any" inputMode="decimal"
                                 className={cx(li.numInput, active && "font-semibold text-brand-700 dark:text-brand-300")}
                                 value={l.qty === 0 ? "" : l.qty} placeholder="0"
@@ -575,7 +589,7 @@ export function QuoteEditor({
               </tbody>
               <tfoot>
                 <tr>
-                  <td colSpan={5} className="text-right">Totals</td>
+                  <td colSpan={6} className="text-right">Totals</td>
                   <td className={li.num}>{money(totals.supply)}</td>
                   <td />
                   <td className={li.num}>{money(totals.erection)}</td>
@@ -640,6 +654,10 @@ export function QuoteEditor({
                               <input type="number" min={0} step="0.01" inputMode="decimal" className={cx(inputClass, "h-9.5 text-right tabular-nums")}
                                 value={l.erectionRate} onChange={(e) => update(l.key, { erectionRate: n(e.target.value) })} />
                             </label>
+                            <div className="min-w-0">
+                              <span className="mb-0.5 block text-caption text-ink-soft">HSN/SAC</span>
+                              <HsnCell line={l} onChange={(p) => update(l.key, p)} description={l.description} hasItem={l.itemId != null} itemHsn={c?.hsn} canSaveToItem={canSaveToItem} suggest={false} inputClassName="h-9.5" />
+                            </div>
                             {showCost && l.itemId == null && (
                               <label className="min-w-0">
                                 <span className="mb-0.5 block text-caption text-ink-soft">Cost rate</span>

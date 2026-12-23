@@ -2,7 +2,8 @@ import { redirect } from "next/navigation";
 import { getActiveCompany } from "@/lib/active-company";
 import { getDb } from "@/db";
 import { requireUser } from "@/lib/auth";
-import { canRead, canWrite } from "@/lib/rbac";
+import { canEditItemHsn, canRead, canWrite } from "@/lib/rbac";
+import { gstLookupReady } from "@/lib/gst-lookup";
 import { addDays, qty, todayIST } from "@/lib/format";
 import { getPoTerms, soPrefill } from "@/lib/purchase-orders";
 import { parsePrefillLines } from "@/lib/advisor-core";
@@ -80,6 +81,7 @@ export default async function NewPurchaseOrderPage({ searchParams }: { searchPar
         salesOrders={data.salesOrders}
         items={data.items}
         vendorRates={data.vendorRates}
+        canSaveToItem={canEditItemHsn(user)} canCreateVendor={canWrite(user, "vendors")} lookup={await gstLookupReady(db)}
         initial={{
           vendorId: vendor?.id ?? null, poDate: today, expectedDate: addDays(today, 7), salesOrderId: so?.id ?? linked?.so.id ?? null,
           projectId: so?.projectId ?? linked?.so.projectId ?? (Number(sp.project) || null), terms, notes: "", lines,

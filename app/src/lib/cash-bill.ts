@@ -49,7 +49,7 @@ export const isCashBill = (inv: { billFormat?: string | null }) => inv.billForma
 export type CashBillLine = { itemId: number | null; description: string; qty: number; unit: string; rate: number; nextRefillDate?: string | null };
 
 /** Amount per line (qty x rate, 2 decimals), total quantity and bill total. No GST on a cash bill. */
-export function priceCashBill(lines: CashBillLine[]) {
+export function priceCashBill<L extends CashBillLine>(lines: L[]) {
   const priced = lines.map((l) => ({ ...l, rate: round2(l.rate), amount: round2(l.qty * round2(l.rate)) }));
   return {
     lines: priced,

@@ -7,7 +7,7 @@ import { boqTemplates, customers, leads, users } from "@/db/schema";
 import { lastSalespersonOfCustomer, salespersonOptions } from "@/lib/salesperson-server";
 import { isSalespersonRole } from "@/lib/salesperson";
 import { requireUser } from "@/lib/auth";
-import { canSeeBuyingCost, canWrite } from "@/lib/rbac";
+import { canEditItemHsn, canSeeBuyingCost, canWrite } from "@/lib/rbac";
 import { SYSTEMS, type SystemKey } from "@/lib/constants";
 import { addDays, todayIST } from "@/lib/format";
 import { getPricingSettings } from "@/lib/pricing";
@@ -101,6 +101,7 @@ export default async function NewQuotationPage({ searchParams }: { searchParams:
         notices={<Flash err={sp.err} />}
       >
         <QuoteEditor
+          canSaveToItem={canEditItemHsn(user)}
           action={saveQuotation}
           back={back}
           header={{

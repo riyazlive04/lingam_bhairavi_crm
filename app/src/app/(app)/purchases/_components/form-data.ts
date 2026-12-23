@@ -22,7 +22,7 @@ export async function purchaseFormData(db: DB, includeItemIds: number[] = [], co
     const c = latestCostOf(it);
     return {
       id: it.id, code: it.code, name: it.name, size: it.size, make: it.make, uom: it.uom, gstRate: it.gstRate,
-      latestRate: c.rate, latestDate: c.date, latestVendor: c.source === "purchase" ? vendorName : null,
+      latestRate: c.rate, latestDate: c.date, latestVendor: c.source === "purchase" ? vendorName : null, hsn: it.hsn,
     };
   });
   const vendorRates: Record<string, Record<string, { rate: number | null; date: string | null }>> = {};

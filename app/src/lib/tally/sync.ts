@@ -535,19 +535,25 @@ async function pushAll(ctx: Ctx) {
   const nameCount = new Map<string, number>();
   for (const i of itemRows) nameCount.set(lc(i.name), (nameCount.get(lc(i.name)) ?? 0) + 1);
   const itemById = new Map(itemRows.map((i) => [i.id, { ...i, tallyName: (nameCount.get(lc(i.name)) ?? 0) > 1 ? `${i.name} (${i.code})` : i.name }]));
+  // v9: an item with no HSN in the item master goes to Tally with the HSN typed on its newest sales line
+  const lineHsnOfItem = new Map<number, string>();
+  for (const l of sLines) if (l.itemId && l.hsn) lineHsnOfItem.set(l.itemId, l.hsn);
 
   if (P.stockItems) {
     for (const i of itemById.values()) {
       const prev = ctx.links.get(linkKey("item", i.id))?.tallyName;
       await pushOne(ctx, {
         entityType: "item", entityId: i.id, label: i.name, report: "All Masters", tallyName: i.tallyName, countKey: "stock items",
-        build: (a) => stockItemXml({ name: i.tallyName, previousName: prev && prev !== i.tallyName ? prev : null, uom: i.uom, hsn: i.hsn, gstRate: i.gstRate }, a),
+        build: (a) => stockItemXml({ name: i.tallyName, previousName: prev && prev !== i.tallyName ? prev : null, uom: i.uom, hsn: i.hsn || lineHsnOfItem.get(i.id) || null, gstRate: i.gstRate }, a),
       });
     }
   }
-  const docLine = (l: { itemId: number | null; description?: string | null; qty: number; rate: number; amount: number; gstRate: number }): DocLine => {
+  const docLine = (l: { itemId: number | null; description?: string | null; qty: number; rate: number; amount: number; gstRate: number; hsn?: string | null }): DocLine => {
     const it = l.itemId ? itemById.get(l.itemId) : undefined;
-    return { item: it?.tallyName ?? null, description: l.description || it?.name || "Item", qty: Number(l.qty), uom: it?.uom ?? "Nos", rate: Number(l.rate), amount: Number(l.amount), gstRate: Number(l.gstRate) };
+    return {
+      item: it?.tallyName ?? null, description: l.description || it?.name || "Item", qty: Number(l.qty), uom: it?.uom ?? "Nos", rate: Number(l.rate), amount: Number(l.amount), gstRate: Number(l.gstRate),
+      hsn: l.hsn || null, // v9: sales lines
+    };
   };
   const group = <T extends { [k: string]: unknown }>(rows: T[], key: keyof T) => {
     const m = new Map<number, T[]>();

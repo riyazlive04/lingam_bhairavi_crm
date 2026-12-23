@@ -11,6 +11,7 @@ import { invoiceExtinguisherLines, invoiceRefillSummary, isPulledFromTally } fro
 import { RefillTrackerCard } from "../_components/refill-tracker-card";
 import { PAYMENT_MODES } from "@/lib/constants";
 import { daysBetween, fmtDate, fmtDateTime, money, qty, round2, todayIST } from "@/lib/format";
+import { printedTerms } from "@/lib/payment-terms";
 import { OPEN_INVOICE_STATUSES, customerAdvances, outstandingOf, receiptNumber } from "@/lib/billing";
 import { isCashBill } from "@/lib/cash-bill";
 import { getPrintCompany } from "@/lib/print-company";
@@ -309,6 +310,7 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
             ...(inv.walkInName ? [{ label: "Walk-in buyer", value: [inv.walkInName, inv.walkInPhone].filter(Boolean).join(", ") }] : []),
             { label: "Invoice date", value: fmtDate(inv.invoiceDate) },
             { label: "Due date", value: fmtDate(inv.dueDate) },
+            { label: "Mode/Terms of payment", value: printedTerms(inv.paymentTerms, Math.max(0, daysBetween(inv.invoiceDate, inv.dueDate))) },
             { label: "Customer GSTIN", value: c.gstin },
             ...(inv.docType === "bill_of_supply" ? [] : [
               { label: "Place of supply", value: placeOfSupply(c, sellerState) },

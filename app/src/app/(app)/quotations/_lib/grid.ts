@@ -100,6 +100,8 @@ export async function quotationGridLines(db: DB, q: { id: number; templateId: nu
     costVendorName: l.costVendorId != null ? names.get(l.costVendorId) ?? null : null,
     costSource: parseCostSource(l.costSource) ?? (l.itemId == null ? "manual" : null),
     volatile: l.itemId != null ? savedItems.get(l.itemId)?.volatilePrice ?? false : false,
+    // v9: the saved HSN; a line saved without one starts from its item's (the editor fills it)
+    ...(l.hsn ? { hsn: l.hsn, hsnSource: "typed" as const } : {}),
   }));
   if (!q.templateId) return savedLines;
   const tmpl = await templateGridLines(db, q.templateId, q.markupPct, showCost);
