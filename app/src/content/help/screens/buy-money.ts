@@ -1061,22 +1061,8 @@ export const buyMoneyScreens: HelpScreen[] = [
         steps: [
           { target: "gst-period", text: "It opens on this financial year. Pick another period, or type From and To dates.", action: { kind: "click" } },
           { target: "gst-filter", text: "Show both sides, only bills with GST, or only bills without GST.", action: { kind: "click" } },
-          { target: "gst-export", text: "Download Excel gives all five reports as sheets in one file.", action: { kind: "look" } },
+          { target: "gst-export", text: "Download Excel gives all four reports as sheets in one file.", action: { kind: "look" } },
         ],
-      },
-      {
-        id: "billing-gst-hsn-summary",
-        title: "See sales by HSN code",
-        summary: "Taxable value, quantity and GST for each HSN code, as GSTR-1 asks.",
-        roles: ["admin", "accounts"],
-        captureAs: "accounts",
-        capturePath: "/billing/gst-reports",
-        steps: [
-          { target: "gst-view-hsn", text: "Open HSN summary.", action: { kind: "click" } },
-          { target: "gst-hsn", text: "Each row is one HSN code and GST rate, with IGST or CGST and SGST.", action: { kind: "look" }, path: "/billing/gst-reports?view=hsn" },
-          { target: "gst-export", text: "Download Excel has the HSN summary as its own sheet.", action: { kind: "look" }, path: "/billing/gst-reports?view=hsn" },
-        ],
-        tips: ["Lines with no HSN are shown last. Fill the code on the item with Missing HSN in the item master."],
       },
       {
         id: "billing-invoices-overdue",
@@ -1215,7 +1201,7 @@ export const buyMoneyScreens: HelpScreen[] = [
           { target: "line-hsn", text: "The HSN/SAC fills in. Type over it if it is wrong.", action: { kind: "look" } },
           { target: null, text: "Changed the code on an item line? Leave Also save to the item master ticked to keep it on the item.", action: { kind: "look" } },
         ],
-        tips: ["The HSN on the line prints on the invoice and goes into the HSN summary in GST reports."],
+        tips: ["The HSN on the line prints on the invoice."],
       },
       {
         id: "invoices-payment-terms",

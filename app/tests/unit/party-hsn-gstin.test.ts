@@ -1,6 +1,6 @@
 /**
  * v9 pure parts: GSTIN check character, state and PAN; HSN keywords, history match and the item master tick;
- * the GST lookup adapters with a mocked fetch; Mode/Terms of payment; the GST report HSN summary; HSN in the Tally
+ * the GST lookup adapters with a mocked fetch; Mode/Terms of payment; HSN in the Tally
  * narration.
  */
 import { describe, expect, it, vi } from "vitest";
@@ -11,7 +11,6 @@ import {
 import { GST_ADAPTERS, isoDateOf, taxpayerAddress, taxpayerName } from "@/lib/gst-lookup-core";
 import { callProvider, testGstLookupKey } from "@/lib/gst-lookup";
 import { cleanTerms, daysFromTerms, dueDateFor, isListedTerms, printedTerms, termsFromDays } from "@/lib/payment-terms";
-import { hsnSummary } from "@/lib/gst-reports";
 import { itemsNarration } from "@/lib/tally/xml";
 
 const VALID = ["33BOAPS0323D1ZM", "33AAACK6751B1ZZ", "29ABHCS0797B1Z5"];
@@ -250,25 +249,6 @@ describe("Mode/Terms of payment", () => {
   });
 });
 
-describe("GST report HSN summary", () => {
-  it("groups by HSN and rate, splits IGST from CGST and SGST, and puts lines with no HSN last", () => {
-    const s = hsnSummary([
-      { invoiceId: 1, hsn: "8424", qty: 2, amount: 1000, gstRate: 18, interState: false },
-      { invoiceId: 2, hsn: "8424", qty: 1, amount: 500, gstRate: 18, interState: true },
-      { invoiceId: 2, hsn: "998719", qty: 3, amount: 300, gstRate: 18, interState: true },
-      { invoiceId: 3, hsn: null, qty: 1, amount: 200, gstRate: 12, interState: false },
-      { invoiceId: 3, hsn: "8424", qty: 1, amount: 100, gstRate: 12, interState: false },
-    ]);
-    expect(s.rows.map((r) => [r.hsn, r.gstRate])).toEqual([["8424", 12], ["8424", 18], ["998719", 18], ["", 12]]);
-    const r = s.rows[1];
-    expect(r).toMatchObject({ invoices: 2, lines: 2, qty: 3, taxable: 1500, cgst: 90, sgst: 90, igst: 90, tax: 270, total: 1770 });
-    expect(s.rows[2]).toMatchObject({ igst: 54, cgst: 0, sgst: 0 });
-    expect(s.noHsn).toEqual({ lines: 1, invoices: 1, taxable: 200 });
-    expect(s.totals).toMatchObject({ invoices: 3, lines: 5, taxable: 2100 });
-    expect(s.totals.tax).toBe(round(270 + 54 + 24 + 12));
-  });
-});
-
 describe("Tally narration", () => {
   it("lists the line HSN when the line has one", () => {
     const n = itemsNarration([
@@ -280,5 +260,3 @@ describe("Tally narration", () => {
     expect(n).not.toContain("Transport (HSN");
   });
 });
-
-function round(n: number) { return Math.round(n * 100) / 100; }

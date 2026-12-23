@@ -924,7 +924,7 @@ export const taBuyMoney: HelpTranslations = {
       "steps": [
         "இது இந்த Financial year-இல் Open ஆகும். வேறு காலத்தை தேர்ந்தெடுங்கள், அல்லது From, To தேதி டைப் செய்யுங்கள்.",
         "இரண்டு பக்கமும், அல்லது GST உள்ள Bill-கள் மட்டும், அல்லது GST இல்லாத Bill-கள் மட்டும் காட்டலாம்.",
-        "“Download Excel” ஐந்து Report-களையும் ஒரே File-ல் தனித்தனி Sheet-களாக தரும்."
+        "“Download Excel” நான்கு Report-களையும் ஒரே File-ல் தனித்தனி Sheet-களாக தரும்."
       ]
     },
     "billing-invoices-overdue": {
@@ -1343,7 +1343,7 @@ export const taBuyMoney: HelpTranslations = {
         "Item line-ல் Code-ஐ மாற்றினீர்களா? அதை Item-லேயே வைத்துக்கொள்ள “Also save to the item master” tick செய்தபடியே விடுங்கள்."
       ],
       "tips": [
-        "Line-ல் உள்ள HSN, Invoice-ல் print ஆகும், GST reports-ன் HSN summary-யிலும் சேரும்."
+        "Line-ல் உள்ள HSN, Invoice-ல் print ஆகும்."
       ]
     },
     "invoices-payment-terms": {
@@ -1393,18 +1393,6 @@ export const taBuyMoney: HelpTranslations = {
       ],
       "tips": [
         "புதிய Invoice, Quotation, PO-கள் புதிய Code-ஐ எடுக்கும். ஏற்கனவே போட்ட Bill-கள் சேமித்த Code-ஐயே வைத்திருக்கும்."
-      ]
-    },
-    "billing-gst-hsn-summary": {
-      "title": "HSN code வாரியாக Sales பார்க்க",
-      "summary": "GSTR-1 கேட்பது போல, ஒவ்வொரு HSN code-க்கும் Taxable value, Quantity, GST.",
-      "steps": [
-        "“HSN summary” திறங்கள்.",
-        "ஒவ்வொரு Row-ம் ஒரு HSN code, GST rate, அதன் IGST அல்லது CGST, SGST உடன்.",
-        "“Download Excel”-ல் HSN summary தனி Sheet ஆக இருக்கும்."
-      ],
-      "tips": [
-        "HSN இல்லாத Lines கடைசியில் காட்டப்படும். Item master-ல் “Missing HSN” மூலம் Item-க்கு Code நிரப்புங்கள்."
       ]
     }
   }

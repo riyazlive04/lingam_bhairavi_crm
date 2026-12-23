@@ -8,9 +8,7 @@ import type { CompanyKey } from "./companies";
 import "server-only";
 import { and, asc, eq, gte, inArray, lte, ne, type SQL } from "drizzle-orm";
 import type { DB } from "@/db";
-import { customers, items, payments, salesInvoiceLines, salesInvoices } from "@/db/schema";
-import { lineHsn, normalizeHsn } from "./hsn";
-import { isInterState } from "./tally/xml";
+import { customers, payments, salesInvoices } from "@/db/schema";
 import { AGEING_LABELS, OPEN_INVOICE_STATUSES, ageingBucket, outstandingOf, type Ageing, type InvoiceDocType } from "./billing";
 import { daysBetween, round2 } from "./format";
 
@@ -181,74 +179,4 @@ export async function loadReceipts(db: DB, f: GstReportFilter): Promise<ReceiptR
     .where(and(...w, ne(payments.amount, 0))).orderBy(asc(payments.date), asc(payments.id));
   const keep = f.docType ? rows.filter((r) => r.salesInvoiceId && (r.docType ?? "tax_invoice") === f.docType) : rows;
   return keep.map((r) => ({ id: r.id, date: r.date, amount: Number(r.amount), mode: r.mode, isAdvance: !!r.isAdvance, salesInvoiceId: r.salesInvoiceId, docType: r.docType }));
-}
-
-// ---------------------------------------------------------------- v9: HSN summary (as in GSTR-1, table 12)
-
-/** One sales line for the HSN summary: the line's HSN, else its item's (lib/hsn lineHsn). */
-export type HsnLine = { invoiceId: number; hsn: string | null; qty: number; amount: number; gstRate: number; interState: boolean };
-export type HsnSummaryRow = { hsn: string; gstRate: number; invoices: number; lines: number; qty: number; taxable: number; cgst: number; sgst: number; igst: number; tax: number; total: number };
-export type HsnSummary = {
-  rows: HsnSummaryRow[];
-  totals: Omit<HsnSummaryRow, "hsn" | "gstRate">;
-  /** lines with no HSN on the line or the item (fix them before filing) */
-  noHsn: { lines: number; invoices: number; taxable: number };
-};
-
-/**
- * Sales by HSN/SAC and GST rate: taxable value and CGST, SGST and IGST. Lines without an HSN are grouped under ""
- * (shown last) and counted in noHsn. Tax is split per line (inter state: IGST; within the state: CGST and SGST halves).
- */
-export function hsnSummary(lines: HsnLine[]): HsnSummary {
-  const by = new Map<string, HsnSummaryRow & { inv: Set<number> }>();
-  const missing = new Set<number>();
-  let missingLines = 0, missingTaxable = 0;
-  for (const l of lines) {
-    const hsn = normalizeHsn(l.hsn);
-    const taxable = Number(l.amount) || 0;
-    const tax = (taxable * (Number(l.gstRate) || 0)) / 100;
-    const k = `${hsn}|${Number(l.gstRate) || 0}`;
-    const cur = by.get(k) ?? { hsn, gstRate: Number(l.gstRate) || 0, invoices: 0, lines: 0, qty: 0, taxable: 0, cgst: 0, sgst: 0, igst: 0, tax: 0, total: 0, inv: new Set<number>() };
-    cur.lines++;
-    cur.inv.add(l.invoiceId);
-    cur.qty += Number(l.qty) || 0;
-    cur.taxable += taxable;
-    if (l.interState) cur.igst += tax;
-    else { cur.cgst += tax / 2; cur.sgst += tax / 2; }
-    by.set(k, cur);
-    if (!hsn) { missingLines++; missing.add(l.invoiceId); missingTaxable += taxable; }
-  }
-  const rows: HsnSummaryRow[] = [...by.values()].map(({ inv, ...r }) => {
-    const taxable = round2(r.taxable), cgst = round2(r.cgst), igst = round2(r.igst);
-    const tax = round2(r.cgst + r.sgst + r.igst);
-    const sgst = round2(tax - cgst - igst); // the halves always add up to the tax
-    return { ...r, invoices: inv.size, qty: round2(r.qty), taxable, cgst, sgst, igst, tax, total: round2(taxable + tax) };
-  }).sort((a, b) => (!a.hsn ? 1 : 0) - (!b.hsn ? 1 : 0) || a.hsn.localeCompare(b.hsn) || a.gstRate - b.gstRate);
-  const sum = (k: "qty" | "taxable" | "cgst" | "sgst" | "igst" | "tax" | "total") => round2(rows.reduce((s, r) => s + r[k], 0));
-  return {
-    rows,
-    totals: { invoices: new Set(lines.map((l) => l.invoiceId)).size, lines: lines.length, qty: sum("qty"), taxable: sum("taxable"), cgst: sum("cgst"), sgst: sum("sgst"), igst: sum("igst"), tax: sum("tax"), total: sum("total") },
-    noHsn: { lines: missingLines, invoices: missing.size, taxable: round2(missingTaxable) },
-  };
-}
-
-/** Lines of the bills dated in the range (cancelled bills left out), for hsnSummary. `sellerState` decides IGST. */
-export async function loadHsnLines(db: DB, f: GstReportFilter, sellerState: string): Promise<HsnLine[]> {
-  const w: SQL[] = [ne(salesInvoices.status, "cancelled")];
-  if (f.from) w.push(gte(salesInvoices.invoiceDate, f.from));
-  if (f.to) w.push(lte(salesInvoices.invoiceDate, f.to));
-  if (f.docType) w.push(eq(salesInvoices.docType, f.docType));
-  if (f.company) w.push(eq(salesInvoices.company, f.company));
-  const rows = await db.select({
-    invoiceId: salesInvoiceLines.invoiceId, lineHsn: salesInvoiceLines.hsn, itemHsn: items.hsn, qty: salesInvoiceLines.qty, amount: salesInvoiceLines.amount,
-    gstRate: salesInvoiceLines.gstRate, gstin: customers.gstin, state: customers.state,
-  }).from(salesInvoiceLines)
-    .innerJoin(salesInvoices, eq(salesInvoices.id, salesInvoiceLines.invoiceId))
-    .leftJoin(items, eq(items.id, salesInvoiceLines.itemId))
-    .leftJoin(customers, eq(customers.id, salesInvoices.customerId))
-    .where(and(...w)).orderBy(asc(salesInvoiceLines.invoiceId), asc(salesInvoiceLines.id));
-  return rows.map((r) => ({
-    invoiceId: r.invoiceId, hsn: lineHsn(r.lineHsn, r.itemHsn) || null, qty: Number(r.qty), amount: Number(r.amount), gstRate: Number(r.gstRate),
-    interState: isInterState(sellerState, { gstin: r.gstin, state: r.state }),
-  }));
 }

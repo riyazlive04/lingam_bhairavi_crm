@@ -4,8 +4,6 @@ import { getDb } from "@/db";
 import { customers, items, projects, quotationLines, quotations, salesOrders } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
 import { canCreateOrders, canWrite } from "@/lib/rbac";
-import { gstLookupReady } from "@/lib/gst-lookup";
-import { PartyPicker } from "@/components/party-picker";
 import { canSeeQuote, quoteScope } from "@/lib/record-scope";
 import { fmtDate, money0, round2, todayIST } from "@/lib/format";
 import { Field, Flash, Input, LinkButton, Select, Textarea } from "@/components/ui";
@@ -111,11 +109,12 @@ export default async function NewOrderPage({ searchParams }: { searchParams: Pro
         <form action={createOrder} className="space-y-4">
           {quote && <input type="hidden" name="quotationId" value={quote.id} />}
           <FormSection title="Customer and PO" description="As printed on the customer's purchase order.">
-            <PartyPicker
-              kind="customer" label="Customer" name="customerId" required defaultValue={quote?.customerId ?? ""} placeholder="Select customer" dataHelp="order-customer"
-              options={custList.map((c) => ({ id: c.id, label: `${c.name}${c.city ? ` (${c.city})` : ""}` }))}
-              canCreate={canWrite(user, "customers")} lookup={await gstLookupReady(db)} via="order"
-            />
+            <Field label="Customer" required>
+              <Select name="customerId" required defaultValue={quote ? String(quote.customerId) : ""} data-help="order-customer">
+                <option value="" disabled>Select customer</option>
+                {custList.map((c) => <option key={c.id} value={c.id}>{c.name}{c.city ? ` (${c.city})` : ""}</option>)}
+              </Select>
+            </Field>
             <Field label="Project" hint="Link to the project cost centre, if any">
               <Select name="projectId" defaultValue={quoteProject ? String(quoteProject.id) : ""}>
                 <option value="">None</option>

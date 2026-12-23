@@ -4,7 +4,6 @@ import { redirect } from "next/navigation";
 import { getDb } from "@/db";
 import { requireUser } from "@/lib/auth";
 import { canWrite } from "@/lib/rbac";
-import { gstLookupReady } from "@/lib/gst-lookup";
 import { addDays, qty, todayIST } from "@/lib/format";
 import { PO_STATUS_LABEL, RECEIVABLE_PO_STATUSES, invoicePrefillFromPo, isPoStatus } from "@/lib/purchase-orders";
 import { Flash } from "@/components/ui";
@@ -55,7 +54,6 @@ export default async function NewPurchasePage({ searchParams }: { searchParams: 
       back={prefill ? { href: `/purchase-orders/${prefill.po.id}`, label: prefill.po.number } : { href: "/purchases", label: "Purchase invoices" }}
       notices={sp.err ? <Flash err={sp.err} /> : undefined}>
       <PurchaseForm
-        canCreateVendor={canWrite(user, "vendors")} lookup={await gstLookupReady(db)}
         action={createPurchase}
         vendors={data.vendors.filter((v) => v.active || v.id === vendor?.id)}
         projects={data.projects}

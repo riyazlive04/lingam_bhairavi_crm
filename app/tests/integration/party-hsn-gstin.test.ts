@@ -1,7 +1,7 @@
 /**
  * v9 on PGlite with the real server actions: "+ New customer" and "+ New supplier" (same rules as the masters,
  * duplicate name, GSTIN check, audit, permission), the GST lookup (no key, cache, rate limit, failures that never
- * block saving, key never stored in plain text), HSN on invoice lines (saved, printed, in the GST report HSN summary,
+ * block saving, key never stored in plain text), HSN on invoice lines (saved, printed,
  * "Also save to the item master"), Mode/Terms of payment, and the accounts role editing only HSN and GST %.
  */
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
@@ -16,7 +16,6 @@ import { addDays, todayIST } from "@/lib/format";
 import { getCustomerDefaults } from "@/lib/document-settings";
 import { GST_LOOKUP_KEY, NO_KEY_MESSAGE, RATE_PER_MINUTE, gstLookupStatus, lookupGstin, saveGstLookupConfig } from "@/lib/gst-lookup";
 import { prefillHsn, saveHsnToItems, suggestHsnMany } from "@/lib/hsn-server";
-import { hsnSummary, loadHsnLines } from "@/lib/gst-reports";
 import { freshSeededDb, type TestDb } from "./helpers";
 
 let t: TestDb;
@@ -292,15 +291,6 @@ describe("HSN and Mode/Terms of payment on a tax invoice", () => {
     for (const h of ["84249000", "8481", "84819090", "73069090"]) expect(html, h).toContain(`>${h}<`);
     expect(html).not.toContain(">7306<");
     expect(html).toContain("45 days");
-  });
-
-  it("the GST report HSN summary uses the line HSN, then the item's", async () => {
-    const lines = (await loadHsnLines(t.db, { from: today, to: today }, "Tamil Nadu")).filter((l) => l.invoiceId === invoiceId);
-    expect(lines.map((l) => l.hsn)).toEqual(["84249000", "8481", "84819090", "73069090"]);
-    expect(lines.every((l) => !l.interState)).toBe(true);
-    const s = hsnSummary(lines);
-    expect(s.rows.find((r) => r.hsn === "8481")).toMatchObject({ taxable: 3000, cgst: 270, sgst: 270, igst: 0 });
-    expect(s.noHsn.lines).toBe(0);
   });
 
   it("suggests from the item, then from earlier lines, then from keywords", async () => {
