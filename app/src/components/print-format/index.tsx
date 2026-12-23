@@ -15,8 +15,10 @@ import { emails } from "@/lib/print-company";
 import { PrintFooterLogo } from "./print-footer";
 
 /** Screen toolbar plus one A4 sheet in the given format; only the sheet prints. */
-export function PrintFormat({ variant, title, watermark, toolbar, screenControls, children }: {
+export function PrintFormat({ variant, title, watermark, toolbar, screenControls, copies, children }: {
   variant: "inv" | "po" | "q" | "cb" | "tr";
+  /** one sheet per label, each on its own page, the label at the top right ("ORIGINAL FOR RECIPIENT", ...) */
+  copies?: string[];
   /** printed centred above the sheet content ("Tax Invoice", "Purchase Order") */
   title?: ReactNode;
   watermark?: string;
@@ -28,13 +30,16 @@ export function PrintFormat({ variant, title, watermark, toolbar, screenControls
     <>
       <DocToolbar toolbar={toolbar} screenControls={screenControls} />
       <div className="pf-scroll">
-        <article className={`pf-sheet pf-${variant}`} data-print-format={variant}>
-          {watermark && <div className="pf-watermark" aria-hidden><span>{watermark}</span></div>}
-          {title && <h1 className="pf-title">{title}</h1>}
-          {watermark && <p className="pf-title" style={{ fontSize: "9pt", letterSpacing: "0.2em" }}>{watermark.toUpperCase()}</p>}
-          {children}
-          {variant === "q" && <PrintFooterLogo />}
-        </article>
+        {(copies?.length ? copies : [null]).map((copy, i) => (
+          <article key={copy ?? "one"} className={`pf-sheet pf-${variant}${i > 0 ? " pf-copy-next" : ""}`} data-print-format={variant}>
+            {copy && <p className="pf-copy">{copy}</p>}
+            {watermark && <div className="pf-watermark" aria-hidden><span>{watermark}</span></div>}
+            {title && <h1 className="pf-title">{title}</h1>}
+            {watermark && <p className="pf-title" style={{ fontSize: "9pt", letterSpacing: "0.2em" }}>{watermark.toUpperCase()}</p>}
+            {children}
+            {variant === "q" && <PrintFooterLogo />}
+          </article>
+        ))}
       </div>
     </>
   );
