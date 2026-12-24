@@ -501,7 +501,7 @@ form:has([data-opt-remove-checked][data-pending]) tr:has(input[type="checkbox"]:
 .pf-inv { font-size: 8.5pt; line-height: 1.25; }
 .pf-inv .pf-title { font-size: 11pt; }
 .pf-inv .pf-box { border: 0.75pt solid #000; }
-.pf-inv td, .pf-inv th { border: 0.75pt solid #000; padding: 0.6mm 1.2mm; }
+.pf-inv td, .pf-inv th { border: 0.75pt solid #000; padding: 0.45mm 1.2mm; }
 .pf-inv .lbl { font-size: 8pt; }
 .pf-inv .val { font-weight: 700; min-height: 3.6mm; }
 .pf-inv .kv td { border: 0; padding: 0; }
@@ -516,7 +516,7 @@ form:has([data-opt-remove-checked][data-pending]) tr:has(input[type="checkbox"]:
 .pf-inv .hsn tbody tr.tot td { border-top: 0.75pt solid #000; font-weight: 700; }
 .pf-inv .open { border: 0; }
 .pf-inv .open > tbody > tr > td { border-top: 0; }
-.pf-inv .foot { text-align: center; font-size: 8pt; margin-top: 1.5mm; }
+.pf-inv .foot { text-align: center; font-size: 8pt; margin-top: 0.8mm; }
 .pf-inv .seller { display: flex; gap: 2.5mm; align-items: flex-start; }
 .pf-inv .seller-logo { flex: none; width: 34mm; height: 22mm; object-fit: contain; object-position: left top; }
 

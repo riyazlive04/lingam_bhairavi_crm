@@ -102,13 +102,14 @@ export default async function InvoicePrintPage({ params, searchParams }: { param
   const termDays = inv.dueDate && inv.invoiceDate ? Math.max(0, daysBetween(inv.invoiceDate, inv.dueDate)) : c.paymentTermsDays;
   const dcNos = dcs.map((d) => d.number).join(", ");
   const vehicle = dcs.find((d) => d.vehicleNo)?.vehicleNo ?? "";
-  const pad = Math.max(0, 8 - lines.length - taxRows.length - (roundOff ? 1 : 0));
+  // a little blank space under short invoices, but never so much that the bank details and signature spill onto a second page
+  const pad = Math.max(0, 4 - lines.length - taxRows.length - (roundOff ? 1 : 0));
 
   // QR: UPI "Scan to pay" when the company has a UPI ID, else the public check of this invoice, else none
   const pay = upiPayUrl(company.upiId, company.name, Number(inv.total));
   const verifyLink = pay ? "" : await invoiceVerifyLink(inv.id);
   const hasQr = !!pay || !!verifyLink;
-  const qr = <PayQr upiId={company.upiId} payee={company.name} amount={Number(inv.total)} verifyUrl={verifyLink} size="24mm" />;
+  const qr = <PayQr upiId={company.upiId} payee={company.name} amount={Number(inv.total)} verifyUrl={verifyLink} size="22mm" />;
 
   const box = (label: string, value: ReactNode) => (<><div className="lbl">{label}</div><div className="val">{value || " "}</div></>);
   const kv = (rows: [string, ReactNode][]) => (
@@ -253,7 +254,7 @@ export default async function InvoicePrintPage({ params, searchParams }: { param
             </tr>
           )}
           {pad > 0 && (
-            <tr className="pad"><td style={{ height: `${pad * 5}mm` }} /><td /><td /><td />{!noGst && <td />}<td /><td /><td /></tr>
+            <tr className="pad"><td style={{ height: `${pad * 4}mm` }} /><td /><td /><td />{!noGst && <td />}<td /><td /><td /></tr>
           )}
           <tr className="tot">
             <td /><td className="r">Total</td><td />
@@ -334,12 +335,12 @@ export default async function InvoicePrintPage({ params, searchParams }: { param
               <tr><td colSpan={2} style={{ border: 0 }}>Tax Amount (in words) : <span className="b">{inrWords(amountInWords(taxTotal))}</span></td></tr>
             )}
             <tr>
-              <td style={{ border: 0, verticalAlign: "bottom", paddingTop: "3mm" }}>
+              <td style={{ border: 0, verticalAlign: "bottom", paddingTop: "1.5mm" }}>
                 {inv.notes && <div className="pre" style={{ marginBottom: "2mm" }}><span className="b">Remarks:</span> {inv.notes}</div>}
                 <div style={{ textDecoration: "underline" }}>Declaration</div>
                 <div>{noGst ? "No GST is charged on this bill of supply. " : ""}{company.declaration}</div>
               </td>
-              <td style={{ border: 0, paddingTop: "3mm" }}>
+              <td style={{ border: 0, paddingTop: "1.5mm" }}>
                 <div>Company&apos;s Bank Details</div>
                 <table className="kv">
                   <colgroup><col style={{ width: "31mm" }} /><col /></colgroup>
@@ -358,10 +359,10 @@ export default async function InvoicePrintPage({ params, searchParams }: { param
           <colgroup><col style={{ width: "50%" }} /><col style={{ width: "50%" }} /></colgroup>
           <tbody>
             <tr>
-              <td style={{ height: "20mm" }}>Customer&apos;s Seal and Signature</td>
+              <td style={{ height: "16mm" }}>Customer&apos;s Seal and Signature</td>
               <td>
                 <div className="r b">for {company.name.toUpperCase()}</div>
-                <SignatureImages signatory={branding.signatory} height="12mm" />
+                <SignatureImages signatory={branding.signatory} height="10mm" />
                 <div className="r">{branding.signatory.name ? `${branding.signatory.name}, ` : ""}Authorised Signatory</div>
               </td>
             </tr>
