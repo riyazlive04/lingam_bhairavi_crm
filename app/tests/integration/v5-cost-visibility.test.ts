@@ -97,14 +97,21 @@ describe("migration 0008_v5_pricing_controls", () => {
     expect(m.sql).toMatch(/ADD COLUMN IF NOT EXISTS "salesperson_id"/);
     expect(m.sql).not.toMatch(/\bDROP\b|\bRENAME\b|ALTER COLUMN|\bUPDATE\b|\bDELETE\b/i);
   });
-  it("0027_v9_party_hsn_gstin only adds columns, a table and indexes and is the last migration", () => {
+  it("0027_v9_party_hsn_gstin only adds columns, a table and indexes", () => {
     const m = MIGRATIONS.find((x) => x.name === "0027_v9_party_hsn_gstin.sql")!;
     expect(m).toBeTruthy();
     for (const t of ["sales_invoice_lines", "quotation_lines", "purchase_order_lines"]) expect(m.sql).toContain(`ALTER TABLE "${t}" ADD COLUMN IF NOT EXISTS "hsn" varchar(12)`);
     expect(m.sql).toMatch(/ADD COLUMN IF NOT EXISTS "payment_terms" varchar\(120\)/);
     expect(m.sql).toMatch(/CREATE TABLE IF NOT EXISTS "gst_lookups"/);
     expect(m.sql).not.toMatch(/\bDROP\b|\bRENAME\b|ALTER COLUMN|\bUPDATE\b|\bDELETE\b/i);
-    expect(MIGRATIONS[MIGRATIONS.length - 1].name).toBe("0027_v9_party_hsn_gstin.sql");
+  });
+  it("0028_v9_lead_type only adds the nullable lead type and lead of columns and is the last migration", () => {
+    const m = MIGRATIONS.find((x) => x.name === "0028_v9_lead_type.sql")!;
+    expect(m).toBeTruthy();
+    expect(m.sql).toContain('ALTER TABLE "leads" ADD COLUMN IF NOT EXISTS "lead_type" varchar(12)');
+    expect(m.sql).toContain('ALTER TABLE "leads" ADD COLUMN IF NOT EXISTS "lead_of_id" integer');
+    expect(m.sql).not.toMatch(/\bDROP\b|\bRENAME\b|ALTER COLUMN|\bUPDATE\b|\bDELETE\b|NOT NULL/i);
+    expect(MIGRATIONS[MIGRATIONS.length - 1].name).toBe("0028_v9_lead_type.sql");
   });
 });
 

@@ -1797,6 +1797,21 @@ export const buyMoneyScreens: HelpScreen[] = [
         ],
       },
       {
+        id: "reports-leads-by-employee",
+        title: "See leads added by each employee",
+        summary: "Introductions and enquiries per person, by whose lead it is and by who added it, and every lead with its Lead of.",
+        roles: ["admin", "accounts"],
+        captureAs: "accounts",
+        capturePath: "/reports?tab=leads",
+        steps: [
+          { target: "reports-tab-leads", text: "Open Leads by employee.", action: { kind: "click" } },
+          { target: "reports-stats", text: "Leads added in the period, split into introductions (we approached them first) and enquiries (they came to us).", action: { kind: "look" }, path: "/reports?tab=leads" },
+          { target: "reports-leads", text: "By Lead of shows whose leads they are; By who added them shows who saved them. Below is every lead with its date, type, Lead of, who added it and where it stands now.", action: { kind: "look" }, path: "/reports?tab=leads" },
+          { target: "reports-export", text: "Download Excel gives both tables.", action: { kind: "look" }, path: "/reports?tab=leads" },
+        ],
+        tips: ["Leads saved before this choice existed show as Not set. Edit the lead to pick Introduction or Enquiry."],
+      },
+      {
         id: "reports-sales-by-group",
         title: "See sales by item group",
         summary: "Sales, quantity, cost and margin for each item group, and the items inside a group.",

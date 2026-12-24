@@ -5,7 +5,7 @@ import { leads } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
 import { canWrite } from "@/lib/rbac";
 import { canSeeLead } from "@/lib/record-scope";
-import { LEAD_INTERESTS, LEAD_SOURCES, type LeadInterest, type LeadSource } from "@/lib/leads";
+import { LEAD_INTERESTS, LEAD_SOURCES, type LeadInterest, type LeadSource, LEAD_TYPES, type LeadType } from "@/lib/leads";
 import { EmptyState, Flash, LinkButton } from "@/components/ui";
 import { FormPage } from "@/components/patterns";
 import { LeadForm } from "../../_components/lead-form";
@@ -33,7 +33,8 @@ export default async function EditLeadPage({ params, searchParams }: { params: P
       <LeadForm
         action={updateLead}
         initial={{
-          id: l.id, name: l.name, company: l.company ?? "", phone: l.phone ?? "", email: l.email ?? "", city: l.city ?? "",
+          id: l.id, leadType: (LEAD_TYPES as readonly string[]).includes(l.leadType ?? "") ? (l.leadType as LeadType) : "",
+          leadOfId: opts.staff.some((u) => u.id === l.leadOfId) ? l.leadOfId! : "", name: l.name, company: l.company ?? "", phone: l.phone ?? "", email: l.email ?? "", city: l.city ?? "",
           source: (LEAD_SOURCES as readonly string[]).includes(l.source) ? (l.source as LeadSource) : "other",
           branch: l.branch ?? "",
           interest: (LEAD_INTERESTS as readonly string[]).includes(l.interest) ? (l.interest as LeadInterest) : "product",
@@ -43,6 +44,7 @@ export default async function EditLeadPage({ params, searchParams }: { params: P
         customers={opts.customers}
         openLeads={opts.openLeads}
         owners={opts.owners}
+        staff={opts.staff}
         selfId={user.id}
         cancelHref={`/leads/${l.id}`}
         submitLabel="Save changes"

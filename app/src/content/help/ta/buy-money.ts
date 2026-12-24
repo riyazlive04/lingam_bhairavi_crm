@@ -1229,6 +1229,19 @@ export const taBuyMoney: HelpTranslations = {
         "Not set என்பது Salesperson இல்லாத எல்லாவற்றையும் காட்டும், உதாரணமாக Tally-இலிருந்து வந்த Bill-கள்."
       ]
     },
+    "reports-leads-by-employee": {
+      "title": "ஒவ்வொரு ஊழியரும் சேர்த்த Lead-களை பார்க்க",
+      "summary": "ஒவ்வொருவரும் எத்தனை Introduction, Enquiry சேர்த்தார், அவை இப்போது எந்த நிலையில் உள்ளன, யார் சேர்த்தார் என்று ஒவ்வொரு Lead-உம்.",
+      "steps": [
+        "“Leads by employee”-ஐ Open செய்யுங்கள்.",
+        "இந்த Period-இல் சேர்த்த Lead-கள்: Introduction (நாம் முதலில் அணுகியது), Enquiry (அவர்கள் நம்மிடம் வந்தது) என பிரித்து.",
+        "“By Lead of” யாருடைய Lead என்று காட்டும்; “By who added them” யார் Save செய்தார் என்று காட்டும். அதன் கீழ் ஒவ்வொரு Lead-உம் தேதி, வகை, Lead of, யார் சேர்த்தார், இப்போதைய நிலையுடன்.",
+        "Download Excel இரண்டு Table-களையும் தரும்."
+      ],
+      "tips": [
+        "இந்த தேர்வு வருவதற்கு முன் சேர்த்த Lead-கள் Not set என்று காட்டும். Lead-ஐ Edit செய்து Introduction அல்லது Enquiry தேர்ந்தெடுங்கள்."
+      ]
+    },
     "reports-sales-by-group": {
       "title": "Item group வாரியாக விற்பனையை பார்க்க",
       "summary": "ஒவ்வொரு Item group-க்கும் விற்பனை, அளவு, Cost, Margin மற்றும் அந்த Group-இல் உள்ள Item-கள்.",

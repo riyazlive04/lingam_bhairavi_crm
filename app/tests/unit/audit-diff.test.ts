@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { changeValue, diffFields, fieldLabel, hasChanges, parseChanges, visibleChanges } from "@/lib/audit-diff";
+import { changeValue, diffFields, fieldLabel, hasChanges, parseChanges, readableChanges, visibleChanges } from "@/lib/audit-diff";
 
 describe("diffFields", () => {
   type Q = { discountPct: number; projectName: string | null; validUntil: string | null; markupPct: number };
@@ -39,6 +39,14 @@ describe("reading and showing changes", () => {
   it("labels and values read naturally", () => {
     expect(fieldLabel("lostVerificationStatus")).toBe("Lost verification status");
     expect(fieldLabel("discountPct")).toBe("Discount pct");
+    expect(fieldLabel("leadOfId")).toBe("Lead of");
+    expect(fieldLabel("ownerId")).toBe("Owner");
+  });
+  it("shows names for person fields and labels for lead type", () => {
+    const names = new Map([[4, "Mahalakshmi"], [2, "Priya"]]);
+    expect(readableChanges({ leadOfId: [4, 2], ownerId: [null, 9], leadType: ["introduction", "enquiry"], city: ["Hosur", "Krishnagiri"] }, names)).toEqual({
+      leadOfId: ["Mahalakshmi", "Priya"], ownerId: [null, "User 9"], leadType: ["Introduction", "Enquiry"], city: ["Hosur", "Krishnagiri"],
+    });
     expect(changeValue(null)).toBe("(empty)");
     expect(changeValue(2.456)).toBe("2.46");
     expect(changeValue(true)).toBe("Yes");

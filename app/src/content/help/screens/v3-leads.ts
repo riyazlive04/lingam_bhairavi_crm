@@ -51,7 +51,7 @@ export const leadsHelpScreens: HelpScreen[] = [
   {
     route: "/leads/new",
     title: "New lead",
-    intro: "A quick form for the counter or the phone. Name and a phone number are enough to start.",
+    intro: "A quick form for the counter or the phone. Pick Introduction or Enquiry and whose lead it is (Lead of), then a name and a phone number are enough to start.",
     topics: [
       {
         id: "leads-capture-walk-in",
@@ -62,6 +62,8 @@ export const leadsHelpScreens: HelpScreen[] = [
         capturePath: "/leads",
         steps: [
           { target: "leads-new", text: "Click New lead.", action: { kind: "click" } },
+          { target: "lead-form-type", text: "Click Enquiry: the customer walked in, so they came to us first. Pick Introduction when we approached them first.", action: { kind: "click" }, path: "/leads/new" },
+          { target: "lead-form-lead-of", text: "In Lead of, pick whose lead this is, for example yourself.", action: { kind: "click" }, path: "/leads/new" },
           { target: "lead-form-name", text: "Type the customer's name.", action: { kind: "type", text: "Karthikeyan R" }, path: "/leads/new" },
           { target: "lead-form-phone", text: "Type the phone number. You are warned if it matches a customer or an open lead.", action: { kind: "type", text: "98420 11457" }, path: "/leads/new" },
           { target: "lead-form-source", text: "Walk-in is already picked. Change it if they called or found you on Google.", action: { kind: "click" }, path: "/leads/new" },
@@ -79,6 +81,8 @@ export const leadsHelpScreens: HelpScreen[] = [
         captureAs: "sales",
         capturePath: "/leads/new?source=branch",
         steps: [
+          { target: "lead-form-type", text: "Click Enquiry: the client asked the branch to call back.", action: { kind: "click" } },
+          { target: "lead-form-lead-of", text: "In Lead of, pick whose lead this is.", action: { kind: "click" } },
           { target: "lead-form-source", text: "Branch enquiry is picked and Chennai is filled in.", action: { kind: "look" } },
           { target: "lead-form-name", text: "Type the client's name.", action: { kind: "type", text: "Revathi S" } },
           { target: "lead-form-phone", text: "Type the number to call back.", action: { kind: "type", text: "98844 12763" } },

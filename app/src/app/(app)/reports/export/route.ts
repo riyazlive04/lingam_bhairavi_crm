@@ -10,6 +10,8 @@ import {
 } from "@/lib/reports";
 import { quotedVsActual } from "@/lib/estimate-data";
 import { lossReport } from "@/lib/loss-report";
+import { leadTypeReport } from "@/lib/lead-type-report";
+import { leadSourceLabel, leadStatusLabel, leadTypeLabel } from "@/lib/leads";
 import { LOST_CATEGORY_LABEL } from "@/lib/lost-reasons";
 import { REPORT_TABS, expenseRange, parseReportParams, periodLabel, type ReportSP } from "../_lib/params";
 import { expensesByTarget } from "@/lib/expense-targets-server";
@@ -145,6 +147,24 @@ export async function GET(req: Request) {
       summary.byMonth.map((m) => [monthLabel(m.month), m.count, m.value]), ["Total", summary.count, summary.value]);
     sheet("By salesperson", "Losses by salesperson", [{ header: "Salesperson", width: 24 }, { header: "Lost" }, { header: "Value lost", fmt: "inr", width: 16 }],
       summary.bySalesperson.map((s) => [s.name, s.count, s.value]), ["Total", summary.count, summary.value]);
+  } else if (p.tab === "leads") {
+    const { rows, byEmployee, byLeadOf, totals } = await leadTypeReport(db, p.range, { person: typeof spv === "number" ? spv : undefined });
+    const counts = (e: typeof totals) => [e.introductions, e.enquiries, e.notSet, e.total, e.won, e.lost, e.open];
+    const statHead = (who: string) => [
+      { header: who, width: 26 }, { header: "Introductions" }, { header: "Enquiries" }, { header: "Not set" }, { header: "Total leads" },
+      { header: "Won" }, { header: "Lost" }, { header: "Open" },
+    ];
+    sheet("By Lead of", `Leads by whose lead it is: introductions and enquiries, ${periodLabel(p.fy)}${spName}`, statHead("Lead of"),
+      byLeadOf.map((e) => [e.name, ...counts(e)]), ["Total", ...counts(totals)]);
+    sheet("By who added", `Leads by who added them: introductions and enquiries, ${periodLabel(p.fy)}${spName}`, [
+      { header: "Added by", width: 26 }, { header: "Introductions" }, { header: "Enquiries" }, { header: "Not set" }, { header: "Total leads" },
+      { header: "Won" }, { header: "Lost" }, { header: "Open" },
+    ], byEmployee.map((e) => [e.name, ...counts(e)]), ["Total", ...counts(totals)]);
+    sheet("Leads", `Leads added, ${periodLabel(p.fy)}${spName}`, [
+      { header: "Number", width: 22 }, { header: "Added on", width: 12 }, { header: "Type", width: 14 }, { header: "Lead of", width: 22 }, { header: "Added by", width: 22 },
+      { header: "Name", width: 30 }, { header: "Company", width: 30 }, { header: "Source", width: 18 }, { header: "Status", width: 14 },
+      { header: "Owner", width: 20 }, { header: "Est. value", fmt: "inr", width: 16 },
+    ], rows.map((r) => [r.number, r.date, leadTypeLabel(r.leadType), r.leadOf ?? "Not set", r.addedBy, r.name, r.company ?? "", leadSourceLabel(r.source), leadStatusLabel(r.status), r.owner ?? "", r.estValue]));
   } else if (p.tab === "groups") {
     const r = expenseRange(p);
     const { groups, total } = await salesByItemGroup(db, { ...r, company, salesperson: spv, customerId: p.customerId });

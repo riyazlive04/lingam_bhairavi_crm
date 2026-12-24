@@ -55,8 +55,26 @@ export function visibleChanges(c: AuditChanges | null, showCost: boolean): Audit
   return Object.keys(out).length ? out : null;
 }
 
+/** Fields that hold a user id: the history shows the person's name instead of the number. */
+export const PERSON_FIELDS: Record<string, string> = { ownerId: "Owner", leadOfId: "Lead of", salespersonId: "Salesperson" };
+/** Coded values shown with their label in the history. */
+const VALUE_LABELS: Record<string, Record<string, string>> = { leadType: { introduction: "Introduction", enquiry: "Enquiry" } };
+
+/** Puts names and labels in place of user ids and codes, using the given id to name lookup. */
+export function readableChanges(c: AuditChanges | null, names: ReadonlyMap<number, string>): AuditChanges | null {
+  if (!c) return null;
+  const out: AuditChanges = {};
+  for (const [k, [b, a]] of Object.entries(c)) {
+    const fix = (v: unknown) => (PERSON_FIELDS[k] && typeof v === "number" ? names.get(v) ?? `User ${v}`
+      : VALUE_LABELS[k] && typeof v === "string" ? VALUE_LABELS[k][v] ?? v : v);
+    out[k] = [fix(b), fix(a)];
+  }
+  return out;
+}
+
 /** "discountPct" → "Discount pct", "lostVerificationStatus" → "Lost verification status". */
 export function fieldLabel(k: string): string {
+  if (PERSON_FIELDS[k]) return PERSON_FIELDS[k];
   const s = k.replace(/_/g, " ").replace(/([a-z0-9])([A-Z])/g, "$1 $2").toLowerCase().trim();
   return s.charAt(0).toUpperCase() + s.slice(1);
 }

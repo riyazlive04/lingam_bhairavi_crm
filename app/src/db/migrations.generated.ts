@@ -107,5 +107,9 @@ export const MIGRATIONS: { name: string; sql: string }[] = [
   {
     "name": "0027_v9_party_hsn_gstin.sql",
     "sql": "ALTER TABLE \"sales_invoice_lines\" ADD COLUMN IF NOT EXISTS \"hsn\" varchar(12);--> statement-breakpoint\nALTER TABLE \"quotation_lines\" ADD COLUMN IF NOT EXISTS \"hsn\" varchar(12);--> statement-breakpoint\nALTER TABLE \"purchase_order_lines\" ADD COLUMN IF NOT EXISTS \"hsn\" varchar(12);--> statement-breakpoint\nALTER TABLE \"sales_invoices\" ADD COLUMN IF NOT EXISTS \"payment_terms\" varchar(120);--> statement-breakpoint\nCREATE TABLE IF NOT EXISTS \"gst_lookups\" (\n\t\"id\" serial PRIMARY KEY NOT NULL,\n\t\"gstin\" varchar(15) NOT NULL,\n\t\"user_id\" integer,\n\t\"provider\" varchar(20) NOT NULL,\n\t\"result\" varchar(20) NOT NULL,\n\t\"data\" jsonb,\n\t\"at\" timestamp with time zone DEFAULT now() NOT NULL\n);--> statement-breakpoint\nCREATE INDEX IF NOT EXISTS \"gst_lookups_gstin_idx\" ON \"gst_lookups\" USING btree (\"gstin\",\"at\");--> statement-breakpoint\nCREATE INDEX IF NOT EXISTS \"gst_lookups_user_idx\" ON \"gst_lookups\" USING btree (\"user_id\",\"at\");\n"
+  },
+  {
+    "name": "0028_v9_lead_type.sql",
+    "sql": "ALTER TABLE \"leads\" ADD COLUMN IF NOT EXISTS \"lead_type\" varchar(12);--> statement-breakpoint\nALTER TABLE \"leads\" ADD COLUMN IF NOT EXISTS \"lead_of_id\" integer;\n"
   }
 ];
