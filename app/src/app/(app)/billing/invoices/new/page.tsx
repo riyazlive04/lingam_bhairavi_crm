@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { getActiveCompany } from "@/lib/active-company";
-import { and, asc, desc, eq, ne } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, ne, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { amcContracts, customers, items, projects, salesOrderLines, salesOrders, serviceCalls } from "@/db/schema";
 import { billingSchedule, nextBillablePeriod } from "@/lib/amc";
@@ -11,6 +11,7 @@ import { prefillHsn } from "@/lib/hsn-server";
 import { gstLookupReady } from "@/lib/gst-lookup";
 import { PartyPicker } from "@/components/party-picker";
 import { PaymentTermsField } from "../../_components/payment-terms-field";
+import { CustomerOpenOrders, type OpenOrder } from "../../_components/customer-open-orders";
 import { addDays, fmtDate, fmtDateTime, qty, round2, todayIST } from "@/lib/format";
 import { isExtinguisherItem } from "@/lib/refill-invoice-match";
 import { Field, Flash, Input, LinkButton, Select, Textarea } from "@/components/ui";
@@ -125,6 +126,15 @@ export default async function NewInvoicePage({ searchParams }: { searchParams: P
   }
   const lookup = await gstLookupReady(db);
 
+  // manual invoice: orders (this company) with something still to invoice, so picking their customer points at "Invoice this order"
+  const openOrders: OpenOrder[] = order ? [] : (await db.select({
+    id: salesOrders.id, customerId: salesOrders.customerId, number: salesOrders.number, orderDate: salesOrders.orderDate,
+    customerPoNumber: salesOrders.customerPoNumber, total: salesOrders.total, status: salesOrders.status,
+  }).from(salesOrders)
+    .where(and(eq(salesOrders.company, company), inArray(salesOrders.status, ["open", "partial", "delivered"]), sql`exists (
+      select 1 from ${salesOrderLines} l where l.order_id = ${salesOrders.id} and l.delivery_status <> 'cancelled' and l.qty > l.invoiced_qty + 0.000001)`))
+    .orderBy(desc(salesOrders.orderDate), desc(salesOrders.id))).map((o) => ({ ...o, orderDate: String(o.orderDate), total: Number(o.total) }));
+
   const [custList, projList] = order ? [[], []] : await Promise.all([
     db.select({ id: customers.id, name: customers.name, terms: customers.paymentTermsDays }).from(customers).where(eq(customers.active, true)).orderBy(asc(customers.name)),
     db.select({ id: projects.id, code: projects.code, name: projects.name }).from(projects).where(and(ne(projects.status, "closed"), eq(projects.company, company))).orderBy(desc(projects.id)).limit(300),
@@ -203,6 +213,7 @@ export default async function NewInvoicePage({ searchParams }: { searchParams: P
                 options={custList.map((c) => ({ id: c.id, label: `${c.name} (${c.terms} days credit)`, days: c.terms }))} optionLabel="credit"
                 canCreate={canWrite(user, "customers")} lookup={lookup} via="invoice"
               />
+              <CustomerOpenOrders orders={openOrders} initialCustomer={presetCustomer} />
               <Field label="Project">
                 <Select name="projectId" defaultValue="">
                   <option value="">None</option>
