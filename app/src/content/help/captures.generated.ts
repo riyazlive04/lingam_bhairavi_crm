@@ -4492,31 +4492,49 @@ export const HELP_CAPTURES: Record<string, HelpCapture> = {
         "src": "/help/leads-capture-branch/0.webp",
         "box": {
           "x": 301,
-          "y": 381,
-          "w": 307,
-          "h": 38
+          "y": 303,
+          "w": 630,
+          "h": 56
         }
       },
       {
         "src": "/help/leads-capture-branch/1.webp",
         "box": {
           "x": 301,
-          "y": 329,
-          "w": 307,
+          "y": 381,
+          "w": 630,
           "h": 38
         }
       },
       {
         "src": "/help/leads-capture-branch/2.webp",
         "box": {
-          "x": 624,
-          "y": 329,
+          "x": 301,
+          "y": 381,
           "w": 307,
           "h": 38
         }
       },
       {
         "src": "/help/leads-capture-branch/3.webp",
+        "box": {
+          "x": 301,
+          "y": 381,
+          "w": 307,
+          "h": 38
+        }
+      },
+      {
+        "src": "/help/leads-capture-branch/4.webp",
+        "box": {
+          "x": 624,
+          "y": 381,
+          "w": 307,
+          "h": 38
+        }
+      },
+      {
+        "src": "/help/leads-capture-branch/5.webp",
         "box": {
           "x": 624,
           "y": 623,
@@ -4525,7 +4543,7 @@ export const HELP_CAPTURES: Record<string, HelpCapture> = {
         }
       },
       {
-        "src": "/help/leads-capture-branch/3.webp",
+        "src": "/help/leads-capture-branch/5.webp",
         "box": {
           "x": 835,
           "y": 719,
@@ -4553,17 +4571,17 @@ export const HELP_CAPTURES: Record<string, HelpCapture> = {
         "src": "/help/leads-capture-walk-in/1.webp",
         "box": {
           "x": 301,
-          "y": 329,
-          "w": 307,
-          "h": 38
+          "y": 303,
+          "w": 630,
+          "h": 56
         }
       },
       {
         "src": "/help/leads-capture-walk-in/2.webp",
         "box": {
-          "x": 624,
-          "y": 329,
-          "w": 307,
+          "x": 301,
+          "y": 381,
+          "w": 630,
           "h": 38
         }
       },
@@ -4579,6 +4597,24 @@ export const HELP_CAPTURES: Record<string, HelpCapture> = {
       {
         "src": "/help/leads-capture-walk-in/4.webp",
         "box": {
+          "x": 624,
+          "y": 381,
+          "w": 307,
+          "h": 38
+        }
+      },
+      {
+        "src": "/help/leads-capture-walk-in/5.webp",
+        "box": {
+          "x": 301,
+          "y": 381,
+          "w": 307,
+          "h": 38
+        }
+      },
+      {
+        "src": "/help/leads-capture-walk-in/6.webp",
+        "box": {
           "x": 301,
           "y": 350,
           "w": 630,
@@ -4586,7 +4622,7 @@ export const HELP_CAPTURES: Record<string, HelpCapture> = {
         }
       },
       {
-        "src": "/help/leads-capture-walk-in/5.webp",
+        "src": "/help/leads-capture-walk-in/7.webp",
         "box": {
           "x": 301,
           "y": 352,
@@ -4595,7 +4631,7 @@ export const HELP_CAPTURES: Record<string, HelpCapture> = {
         }
       },
       {
-        "src": "/help/leads-capture-walk-in/6.webp",
+        "src": "/help/leads-capture-walk-in/8.webp",
         "box": {
           "x": 835,
           "y": 727,
@@ -8699,6 +8735,49 @@ export const HELP_CAPTURES: Record<string, HelpCapture> = {
       {
         "src": "/help/reports-items-below-cost/2.webp",
         "box": null
+      }
+    ]
+  },
+  "reports-leads-by-employee": {
+    "topicId": "reports-leads-by-employee",
+    "width": 1280,
+    "height": 800,
+    "frames": [
+      {
+        "src": "/help/reports-leads-by-employee/0.webp",
+        "box": {
+          "x": 1106,
+          "y": 206,
+          "w": 122,
+          "h": 20
+        }
+      },
+      {
+        "src": "/help/reports-leads-by-employee/1.webp",
+        "box": {
+          "x": 280,
+          "y": 253,
+          "w": 976,
+          "h": 112
+        }
+      },
+      {
+        "src": "/help/reports-leads-by-employee/2.webp",
+        "box": {
+          "x": 280,
+          "y": 0,
+          "w": 976,
+          "h": 800
+        }
+      },
+      {
+        "src": "/help/reports-leads-by-employee/3.webp",
+        "box": {
+          "x": 977,
+          "y": 97,
+          "w": 156,
+          "h": 38
+        }
       }
     ]
   },

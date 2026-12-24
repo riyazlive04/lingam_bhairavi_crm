@@ -24,9 +24,15 @@ describe("WebhookLeadInput", () => {
     expect(d.source).toBe("website");
     expect(d.interest).toBe("product");
   });
+  it("treats an outside lead as an enquiry unless told otherwise", () => {
+    expect(WebhookLeadInput.parse({ name: "Ravi", phone: "98400 12345" }).leadType).toBe("enquiry");
+    expect(WebhookLeadInput.parse({ name: "Ravi", phone: "98400 12345", leadType: "introduction" }).leadType).toBe("introduction");
+    expect(() => WebhookLeadInput.parse({ name: "Ravi", phone: "98400 12345", leadType: "cold" })).toThrow(z.ZodError);
+  });
   it("drops owner, customer and follow-up fields an outside system must not set", () => {
-    const d = WebhookLeadInput.parse({ name: "Ravi", phone: "9840012345", ownerId: 1, customerId: 2, nextFollowUpDate: "2026-12-10" });
+    const d = WebhookLeadInput.parse({ name: "Ravi", phone: "9840012345", ownerId: 1, customerId: 2, nextFollowUpDate: "2026-12-10", leadOfId: 3 });
     expect(d).not.toHaveProperty("ownerId");
+    expect(d).not.toHaveProperty("leadOfId");
     expect(d).not.toHaveProperty("customerId");
     expect(d).not.toHaveProperty("nextFollowUpDate");
   });

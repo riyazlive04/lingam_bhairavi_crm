@@ -1031,6 +1031,10 @@ export const leads = pgTable("leads", {
   city: varchar("city", { length: 80 }),
   /** walk_in | phone | google | website | referral | existing_client | branch | cold_call | other */
   source: varchar("source", { length: 20 }).notNull(),
+  /** v9 (0028): introduction (we approached them: a new lead) | enquiry (they came to us first). Null on older leads. */
+  leadType: varchar("lead_type", { length: 12 }),
+  /** v9 (0028): whose lead this is (any staff member: the owner, admin, accounts...). Picked when the lead is made. Null on older leads. */
+  leadOfId: integer("lead_of_id"),
   /** e.g. "Chennai" when the enquiry came through a branch */
   branch: varchar("branch", { length: 60 }),
   /** product | service | project */

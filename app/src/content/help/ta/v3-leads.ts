@@ -9,7 +9,7 @@ export const taLeads: HelpTranslations = {
     },
     "/leads/new": {
       "title": "New lead",
-      "intro": "Counter-லோ Phone-லோ வேகமாக நிரப்பும் form. தொடங்க பெயரும் ஒரு Phone number-ம் போதும்."
+      "intro": "Counter-லோ Phone-லோ வேகமாக நிரப்பும் form. Introduction அல்லது Enquiry, இது யாருடைய Lead (Lead of) என்று தேர்ந்தெடுத்த பின், தொடங்க பெயரும் ஒரு Phone number-ம் போதும்."
     },
     "/leads/[id]": {
       "title": "Lead",
@@ -46,6 +46,8 @@ export const taLeads: HelpTranslations = {
       "summary": "Customer பெயர், Phone, அவருக்கு என்ன தேவை என்பதை ஒரு நிமிடத்துக்குள் Save செய்யுங்கள்.",
       "steps": [
         "“New lead” கிளிக் செய்யுங்கள்.",
+        "“Enquiry” கிளிக் செய்யுங்கள்: Customer நேரில் வந்தார், அதாவது அவர் முதலில் நம்மை அணுகினார். நாம் முதலில் அவரை அணுகியிருந்தால் “Introduction” தேர்ந்தெடுங்கள்.",
+        "“Lead of”-இல் இது யாருடைய Lead என்று தேர்ந்தெடுங்கள், உதாரணமாக நீங்களே.",
         "Customer பெயரை டைப் செய்யுங்கள்.",
         "Phone number டைப் செய்யுங்கள். அது ஏற்கனவே உள்ள Customer அல்லது open Lead-உடன் ஒத்துப் போனால் எச்சரிக்கை வரும்.",
         "“Walk-in” ஏற்கனவே தேர்ந்தெடுக்கப்பட்டிருக்கும். அவர் Phone செய்தாரா அல்லது Google-ல் கண்டுபிடித்தாரா என்றால் அதை மாற்றுங்கள்.",
@@ -61,6 +63,8 @@ export const taLeads: HelpTranslations = {
       "title": "Chennai branch-ல் இருந்து வந்த call back request-ஐ பதிவு செய்யுங்கள்",
       "summary": "ஒரு client call செய்தார் என்று branch சொன்னால், அதை Follow-up தேதியுடன் branch enquiry-ஆக பதிவு செய்யுங்கள்.",
       "steps": [
+        "“Enquiry” கிளிக் செய்யுங்கள்: Client தான் branch-இடம் திரும்ப call செய்யச் சொன்னார்.",
+        "“Lead of”-இல் இது யாருடைய Lead என்று தேர்ந்தெடுங்கள்.",
         "“Branch enquiry” தேர்ந்தெடுக்கப்பட்டு Chennai நிரப்பப்பட்டிருக்கும்.",
         "Client பெயரை டைப் செய்யுங்கள்.",
         "திரும்ப call செய்ய வேண்டிய number-ஐ டைப் செய்யுங்கள்.",

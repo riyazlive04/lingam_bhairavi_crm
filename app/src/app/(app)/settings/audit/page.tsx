@@ -6,7 +6,7 @@ import { fmtDateTime } from "@/lib/format";
 import { Flash, Input, Select } from "@/components/ui";
 import { ListEmpty, ListFilters, ResponsiveTable, StatusPill, type Column, type StatusSemantic } from "@/components/patterns";
 import { AuditChangeList } from "@/components/record-history"; // v5 field-level diffs
-import { parseChanges } from "@/lib/audit-diff";
+import { parseChanges, readableChanges } from "@/lib/audit-diff";
 
 export const metadata = { title: "Audit log" };
 
@@ -52,6 +52,7 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
   ]);
   const activeCount = [sp.entity, Number(sp.userId) ? sp.userId : "", Number(sp.entityId) ? sp.entityId : ""].filter(Boolean).length;
 
+  const names = new Map(userList.map((u) => [u.id, u.name])); // person fields in a diff show the name
   type Row = (typeof rows)[number];
   const columns: Column<Row>[] = [
     {
@@ -71,7 +72,7 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
     { key: "action", header: "Action", card: "badge", cell: (r) => <StatusPill semantic={ACTION_SEMANTIC[r.action] ?? "neutral"} label={label(r.action)} /> },
     { key: "at", header: "When", card: "subtitle", nowrap: true, className: "text-ink-soft", cell: (r) => fmtDateTime(r.at) },
     { key: "user", header: "User", cell: (r) => r.userName ?? <span className="text-ink-faint">System</span> },
-    { key: "changes", header: "Changes", className: "max-w-sm whitespace-normal", cell: (r) => <AuditChangeList changes={parseChanges(r.changes)} /> },
+    { key: "changes", header: "Changes", className: "max-w-sm whitespace-normal", cell: (r) => <AuditChangeList changes={readableChanges(parseChanges(r.changes), names)} /> },
     {
       key: "details", header: "Details", className: "max-w-md whitespace-normal",
       cell: (r) => {

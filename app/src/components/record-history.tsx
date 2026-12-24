@@ -2,11 +2,11 @@
  * v5 audit diffs on screen: AuditChangeList renders audit_log.changes ("Discount pct: 2 → 4"), RecordHistory is a
  * self-loading "Change history" card for one record. Cost fields are dropped for roles without buying-cost access.
  */
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, inArray } from "drizzle-orm";
 import { History } from "lucide-react";
 import type { DB } from "@/db";
 import { auditLog, users } from "@/db/schema";
-import { changeValue, fieldLabel, parseChanges, visibleChanges, type AuditChanges } from "@/lib/audit-diff";
+import { PERSON_FIELDS, changeValue, fieldLabel, parseChanges, readableChanges, visibleChanges, type AuditChanges } from "@/lib/audit-diff";
 import { fmtDateTime } from "@/lib/format";
 import { SectionCard, StatusTimeline } from "@/components/patterns";
 
@@ -41,6 +41,9 @@ export async function RecordHistory({ db, entityType, entityId, showCost, limit 
     .filter((r) => r.diff)
     .slice(0, limit);
   if (!items.length) return null;
+  // names for person fields (Owner, Lead of, Salesperson) instead of user ids
+  const ids = [...new Set(items.flatMap((r) => Object.entries(r.diff!).filter(([k]) => PERSON_FIELDS[k]).flatMap(([, pair]) => pair)).filter((v): v is number => typeof v === "number"))];
+  const names = new Map(ids.length ? (await db.select({ id: users.id, name: users.name }).from(users).where(inArray(users.id, ids))).map((u) => [u.id, u.name]) : []);
   return (
     <SectionCard title="Change history" icon={History} count={items.length} description="Who changed what, with the old and new values.">
       <StatusTimeline items={items.map((r) => ({
@@ -49,7 +52,7 @@ export async function RecordHistory({ db, entityType, entityId, showCost, limit 
         at: fmtDateTime(r.at),
         by: r.userName ?? "System",
         semantic: "info" as const,
-        body: <AuditChangeList changes={r.diff} />,
+        body: <AuditChangeList changes={readableChanges(r.diff, names)} />,
       }))} />
     </SectionCard>
   );

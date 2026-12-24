@@ -10,6 +10,7 @@ export const REPORT_TABS = {
   items: "Item margins",
   quoted: "Quoted vs actual",
   losses: "Lost business",
+  leads: "Leads by employee",
   expenses: "Expenses by cost",
   salespeople: "By salesperson",
   groups: "Sales by item group",
@@ -27,7 +28,7 @@ export type ReportSP = {
 };
 
 /** Tabs that can be filtered by salesperson. */
-export const SALESPERSON_TABS: readonly ReportTab[] = ["pnl", "orders", "losses", "expenses", "salespeople", "groups"];
+export const SALESPERSON_TABS: readonly ReportTab[] = ["pnl", "orders", "losses", "leads", "expenses", "salespeople", "groups"];
 
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
 

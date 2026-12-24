@@ -166,6 +166,9 @@ export async function seedLeadsDemo(db: DB): Promise<void> {
     const number = await nextNumber(db, "lead", addDays(today, -Math.floor(d.createdDaysAgo)));
     const [row] = await db.insert(leads).values({
       number, name: d.name, company: d.company ?? null, phone: d.phone ?? null, email: d.email ?? null, city: d.city,
+      // demo: outbound sources are introductions (we approached them), the rest are enquiries
+      leadOfId: owner ?? ids.sales,
+      leadType: d.source === "cold_call" || d.source === "referral" || d.source === "existing_client" ? "introduction" : "enquiry",
       source: d.source, branch: d.branch ?? null, interest: d.interest, requirement: d.requirement, estValue: d.estValue, status: d.status,
       ownerId: owner, nextFollowUpDate: closed || d.next == null ? null : addDays(today, d.next),
       customerId: custId, quotationId, projectId, lostReason: d.lostReason ?? null, lostCategory: guessLostCategory(d.lostReason), createdBy: owner ?? ids.sales,

@@ -1,5 +1,6 @@
 import Link from "@/components/link";
 import { asc, desc, eq } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import { CalendarClock, Inbox, Plus, Target, TrendingUp } from "lucide-react";
 import { getDb } from "@/db";
 import { customers, leads, users } from "@/db/schema";
@@ -10,7 +11,7 @@ import { lostVerificationCounts } from "@/lib/control-metrics";
 import { addDays, daysBetween, fmtDate, moneyShort, money0, pct, todayIST } from "@/lib/format";
 import {
   conversionRate, followUpState, isFollowUpDue, LEAD_INTEREST_LABEL, LEAD_SOURCES, LEAD_SOURCE_LABEL, LEAD_STATUSES, LEAD_STATUS_LABEL,
-  LEAD_STATUS_SEMANTIC, leadSourceLabel, pipelineSummary, statsBySource, type LeadInterest, type LeadStatus,
+  LEAD_STATUS_SEMANTIC, LEAD_TYPES, LEAD_TYPE_LABEL, leadSourceLabel, leadTypeLabel, pipelineSummary, statsBySource, type LeadInterest, type LeadStatus,
 } from "@/lib/leads";
 import { qs as toQs } from "@/lib/url";
 import { Badge, Flash, LinkButton, Select, cx } from "@/components/ui";
@@ -18,11 +19,11 @@ import {
   FilterPills, ListEmpty, ListFilters, ListPage, Metric, MetricStrip, Pagination, ResponsiveTable, SectionCard, StatusPill, Tabs,
   activeTab, type Column, type FilterPillItem,
 } from "@/components/patterns";
-import { leadOwners } from "./_lib/data";
+import { leadOfOptions, leadOwners } from "./_lib/data";
 
 export const metadata = { title: "Leads" };
 
-type SP = { tab?: string; status?: string; source?: string; owner?: string; due?: string; q?: string; page?: string; ok?: string; err?: string };
+type SP = { tab?: string; status?: string; source?: string; type?: string; leadOf?: string; owner?: string; due?: string; q?: string; page?: string; ok?: string; err?: string };
 const DUE_FILTERS: Record<string, string> = { due: "Due today or overdue", overdue: "Overdue", week: "Next 7 days", none: "No follow-up date" };
 const PAGE_SIZE = 50;
 const PIPELINE_CARDS = 25;
@@ -35,20 +36,23 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
   const today = todayIST();
   const view = activeTab(sp.tab, ["list", "pipeline"] as const);
 
-  const [all, owners] = await Promise.all([
+  const leadOfUser = alias(users, "lead_of");
+  const [all, owners, staff] = await Promise.all([
     db.select({
       id: leads.id, number: leads.number, name: leads.name, company: leads.company, phone: leads.phone, city: leads.city,
-      source: leads.source, branch: leads.branch, interest: leads.interest, requirement: leads.requirement, estValue: leads.estValue,
+      source: leads.source, leadType: leads.leadType, branch: leads.branch, interest: leads.interest, requirement: leads.requirement, estValue: leads.estValue,
       status: leads.status, ownerId: leads.ownerId, nextFollowUpDate: leads.nextFollowUpDate, createdAt: leads.createdAt, closedAt: leads.closedAt,
-      ownerName: users.name, customerName: customers.name,
+      ownerName: users.name, customerName: customers.name, leadOfId: leads.leadOfId, leadOfName: leadOfUser.name,
     })
       .from(leads)
       .leftJoin(users, eq(users.id, leads.ownerId))
       .leftJoin(customers, eq(customers.id, leads.customerId))
+      .leftJoin(leadOfUser, eq(leadOfUser.id, leads.leadOfId))
       .where(leadScope(user)) // v5: sales sees only its own leads
       .orderBy(asc(leads.nextFollowUpDate), desc(leads.id))
       .limit(5000),
     leadOwners(db),
+    leadOfOptions(db),
   ]);
   const lostToVerify = canVerifyLost(user.role) ? (await lostVerificationCounts(db, today)).pending : null; // v5
   type Row = (typeof all)[number];
@@ -70,6 +74,8 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
   // ------------------------------------------------------------ filters
   const ownerId = sp.owner === "me" ? user.id : Number(sp.owner) || 0;
   const source = (LEAD_SOURCES as readonly string[]).includes(sp.source ?? "") ? sp.source! : "";
+  const leadType = sp.type === "none" || (LEAD_TYPES as readonly string[]).includes(sp.type ?? "") ? sp.type! : "";
+  const leadOfId = sp.leadOf === "me" ? user.id : sp.leadOf === "none" ? -1 : Number(sp.leadOf) || 0;
   const due = sp.due && sp.due in DUE_FILTERS ? sp.due : "";
   const q = sp.q?.trim().toLowerCase() ?? "";
   const status = (LEAD_STATUSES as readonly string[]).includes(sp.status ?? "") ? (sp.status as LeadStatus) : null;
@@ -82,7 +88,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
     return true;
   };
   const base = all.filter((l) =>
-    (!ownerId || l.ownerId === ownerId) && (!source || l.source === source) && matchDue(l) &&
+    (!ownerId || l.ownerId === ownerId) && (!source || l.source === source) && (!leadType || (leadType === "none" ? !l.leadType : l.leadType === leadType)) && (!leadOfId || (leadOfId === -1 ? !l.leadOfId : l.leadOfId === leadOfId)) && matchDue(l) &&
     (!q || [l.number, l.name, l.company, l.phone, l.city, l.requirement, l.customerName].some((v) => v?.toLowerCase().includes(q))));
   const filtered = status ? base.filter((l) => l.status === status) : base;
   // open leads first, then by next follow-up (empty last), newest first
@@ -96,9 +102,9 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
   const pages = Math.max(1, Math.ceil(sorted.length / PAGE_SIZE));
   const rows = sorted.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
-  const params = { tab: view === "list" ? undefined : view, status: status ?? undefined, source: source || undefined, owner: sp.owner || undefined, due: due || undefined, q: sp.q || undefined };
+  const params = { tab: view === "list" ? undefined : view, status: status ?? undefined, source: source || undefined, type: leadType || undefined, leadOf: sp.leadOf || undefined, owner: sp.owner || undefined, due: due || undefined, q: sp.q || undefined };
   const href = (over: Record<string, string | number | undefined>) => `/leads${toQs(params, over)}`;
-  const activeFilters = [source, sp.owner, due, q].filter(Boolean).length;
+  const activeFilters = [source, leadType, sp.leadOf, sp.owner, due, q].filter(Boolean).length;
   const pills: FilterPillItem[] = [
     { label: "All", href: href({ status: undefined, page: undefined }), active: !status, count: base.length },
     ...LEAD_STATUSES.map((s) => ({
@@ -129,6 +135,8 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
       ),
     },
     { key: "status", header: "Status", card: "badge", cell: (l) => statusPill(l.status) },
+    { key: "leadOf", header: "Lead of", label: "Lead of", card: "field", cell: (l) => l.leadOfId === user.id ? "You" : l.leadOfName ?? <span className="text-ink-faint">Not set</span> },
+    { key: "type", header: "Type", label: "Type", card: "field", cell: (l) => l.leadType ? <Badge tone={l.leadType === "enquiry" ? "blue" : "amber"}>{leadTypeLabel(l.leadType)}</Badge> : <span className="text-ink-faint">Not set</span> },
     { key: "source", header: "Source", label: "Source", card: "field", cell: (l) => <>{leadSourceLabel(l.source)}{l.source === "branch" && l.branch ? ` · ${l.branch}` : ""}</> },
     { key: "interest", header: "Interest", label: "Interest", card: "field", priority: 3, cell: (l) => LEAD_INTEREST_LABEL[l.interest as LeadInterest] ?? l.interest },
     { key: "owner", header: "Owner", label: "Owner", card: "field", priority: 3, cell: (l) => l.ownerId === user.id ? "You" : l.ownerName ?? <span className="text-ink-faint">Nobody</span> },
@@ -177,11 +185,22 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
       filters={
         <>
           <div data-help="leads-status-filters"><FilterPills label="Filter by status" items={pills} /></div>
-          <div data-help="leads-filters"><ListFilters q={sp.q} placeholder="Name, company, phone, city" clearHref={href({ source: undefined, owner: undefined, due: undefined, q: undefined, page: undefined })}
+          <div data-help="leads-filters"><ListFilters q={sp.q} placeholder="Name, company, phone, city" clearHref={href({ source: undefined, type: undefined, leadOf: undefined, owner: undefined, due: undefined, q: undefined, page: undefined })}
             activeCount={activeFilters} hidden={{ tab: params.tab, status: params.status }}>
             <Select name="source" defaultValue={source} aria-label="Source">
               <option value="">All sources</option>
               {LEAD_SOURCES.map((s) => <option key={s} value={s}>{LEAD_SOURCE_LABEL[s]}</option>)}
+            </Select>
+            <Select name="type" defaultValue={leadType} aria-label="Introduction or enquiry">
+              <option value="">Introduction and enquiry</option>
+              {LEAD_TYPES.map((t) => <option key={t} value={t}>{LEAD_TYPE_LABEL[t]}</option>)}
+              <option value="none">Not set (older leads)</option>
+            </Select>
+            <Select name="leadOf" defaultValue={sp.leadOf ?? ""} aria-label="Lead of">
+              <option value="">Lead of anyone</option>
+              <option value="me">Lead of me</option>
+              {staff.map((u) => <option key={u.id} value={u.id}>Lead of {u.name}</option>)}
+              <option value="none">Lead of not set (older leads)</option>
             </Select>
             <Select name="owner" defaultValue={sp.owner ?? ""} aria-label="Owner">
               <option value="">Everyone</option>
@@ -235,6 +254,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
                               <span>{leadSourceLabel(l.source)}</span>
                               <span aria-hidden>·</span>
                               <span>{l.ownerId === user.id ? "You" : l.ownerName ?? "Nobody"}</span>
+                              {l.leadOfId && <><span aria-hidden>·</span><span>Lead of {l.leadOfId === user.id ? "you" : l.leadOfName}</span></>}
                               {fs === "overdue" && <StatusPill status="overdue" label="Follow-up late" />}
                               {fs === "today" && <StatusPill status="due" label="Call today" />}
                             </div>

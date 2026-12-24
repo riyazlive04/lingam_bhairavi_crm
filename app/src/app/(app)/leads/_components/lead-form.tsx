@@ -4,17 +4,18 @@ import Link from "@/components/link";
 import { useMemo, useState } from "react";
 import { AlertTriangle, Link2, UserCheck } from "lucide-react";
 import { Button, Field, Input, Select, Textarea, cx } from "@/components/ui";
+import { ROLES } from "@/lib/constants";
 import { FormFooter, FormSection } from "@/components/patterns";
 import { SubmitButton } from "@/components/submit-button";
 import {
-  DEFAULT_BRANCHES, LEAD_INTERESTS, LEAD_INTEREST_HINT, LEAD_INTEREST_LABEL, LEAD_SOURCES, LEAD_SOURCE_LABEL, matchCustomers, phoneKey,
-  type LeadInterest, type LeadSource,
+  DEFAULT_BRANCHES, LEAD_INTERESTS, LEAD_INTEREST_HINT, LEAD_INTEREST_LABEL, LEAD_SOURCES, LEAD_SOURCE_LABEL, LEAD_TYPES, LEAD_TYPE_HINT, LEAD_TYPE_LABEL,
+  matchCustomers, phoneKey, type LeadInterest, type LeadSource, type LeadType,
 } from "@/lib/leads-rules";
 
 export type CustomerOpt = { id: number; name: string; phone: string | null; email: string | null; city: string | null };
 export type OpenLeadOpt = { id: number; number: string; name: string; phone: string | null };
 export type LeadFormValues = {
-  id?: number; name: string; company: string; phone: string; email: string; city: string; source: LeadSource; branch: string;
+  id?: number; leadType: LeadType | ""; leadOfId: number | ""; name: string; company: string; phone: string; email: string; city: string; source: LeadSource; branch: string;
   interest: LeadInterest; requirement: string; estValue: number | ""; ownerId: number | ""; nextFollowUpDate: string; customerId: number | "";
 };
 
@@ -24,6 +25,8 @@ export function LeadForm(p: {
   customers: CustomerOpt[];
   openLeads: OpenLeadOpt[];
   owners: { id: number; name: string }[];
+  /** Lead of: every active staff member */
+  staff: { id: number; name: string; role: string }[];
   selfId: number;
   cancelHref: string;
   submitLabel: string;
@@ -32,6 +35,7 @@ export function LeadForm(p: {
   const [email, setEmail] = useState(p.initial.email);
   const [source, setSource] = useState<LeadSource>(p.initial.source);
   const [interest, setInterest] = useState<LeadInterest>(p.initial.interest);
+  const [leadType, setLeadType] = useState<LeadType | "">(p.initial.leadType);
   const [customerId, setCustomerId] = useState<number | "">(p.initial.customerId);
   const [dismissed, setDismissed] = useState<number[]>([]);
 
@@ -47,6 +51,32 @@ export function LeadForm(p: {
       {p.initial.id && <input type="hidden" name="id" value={p.initial.id} />}
       <input type="hidden" name="customerId" value={customerId} />
       <input type="hidden" name="interest" value={interest} />
+
+      <FormSection title="Introduction or enquiry, and whose lead" columns={1} description="Pick one. Introduction: we approached them first, a new lead. Enquiry: they contacted us first.">
+        <fieldset data-help="lead-form-type">
+          <legend className="sr-only">Introduction or enquiry</legend>
+          <div className="grid gap-2 sm:grid-cols-2" role="radiogroup" aria-required="true">
+            {LEAD_TYPES.map((k) => (
+              <label key={k} className={cx("flex min-h-11 cursor-pointer flex-col justify-center rounded-lg border px-3 py-2 text-sm transition-colors",
+                leadType === k ? "border-brand-600 bg-brand-50 text-ink dark:bg-brand-950/40" : "border-line text-ink-soft hover:border-line-strong")}>
+                <span className="flex items-center gap-2 font-medium text-ink">
+                  <input type="radio" name="leadType" value={k} required checked={leadType === k} onChange={() => setLeadType(k)} className="icon-sm accent-brand-600" />
+                  {LEAD_TYPE_LABEL[k]}
+                </span>
+                <span className="pl-6 text-caption text-ink-soft">{LEAD_TYPE_HINT[k]}</span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+        <Field label="Lead of" required hint="Whose lead this is. Pick the person it belongs to, for example Jagan, Rajagopalan or Mahalakshmi.">
+          <Select data-help="lead-form-lead-of" name="leadOfId" required defaultValue={p.initial.leadOfId} className="h-11 sm:h-9.5">
+            <option value="" disabled>Pick whose lead this is</option>
+            {p.staff.map((u) => (
+              <option key={u.id} value={u.id}>{u.id === p.selfId ? `Me (${u.name})` : u.name} · {ROLES[u.role as keyof typeof ROLES] ?? u.role}</option>
+            ))}
+          </Select>
+        </Field>
+      </FormSection>
 
       <FormSection title="Who enquired" description="Name and a phone number are enough to start. Add the rest later.">
         <Field label="Name" required>

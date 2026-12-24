@@ -27,6 +27,12 @@ async function assertOwner(db: DB, ownerId: number | undefined) {
   const [u] = await db.select({ id: users.id, role: users.role, active: users.active }).from(users).where(eq(users.id, ownerId)).limit(1);
   if (!u || !u.active || (u.role !== "sales" && u.role !== "admin")) throw new UserError("Choose an active sales person as the owner");
 }
+/** Lead of: any active staff member. */
+async function assertLeadOf(db: DB, id: number | undefined) {
+  if (!id) return;
+  const [u] = await db.select({ id: users.id, active: users.active }).from(users).where(eq(users.id, id)).limit(1);
+  if (!u || !u.active) throw new UserError("Choose an active staff member for Lead of");
+}
 async function assertCustomer(db: DB, customerId: number | undefined) {
   if (!customerId) return;
   const [c] = await db.select({ id: customers.id }).from(customers).where(eq(customers.id, customerId)).limit(1);
@@ -34,6 +40,15 @@ async function assertCustomer(db: DB, customerId: number | undefined) {
 }
 function parseLead(form: FormData) {
   const d = LeadInput.parse(Object.fromEntries(form));
+  requireContact(d);
+  return d;
+}
+/** Editing: the form always sends Introduction or Enquiry and Lead of, but a save without them keeps what the lead had (older leads have none). */
+function parseLeadEdit(form: FormData) {
+  const d = LeadInput.extend({
+    leadType: LeadInput.shape.leadType.optional(),
+    leadOfId: z.preprocess((v) => (v === "" || v == null ? undefined : v), zId.optional()),
+  }).parse(Object.fromEntries(form));
   requireContact(d);
   return d;
 }
@@ -59,13 +74,14 @@ export async function createLead(form: FormData) {
   try {
     const d = parseLead(form);
     await assertOwner(db, d.ownerId);
+    await assertLeadOf(db, d.leadOfId);
     await assertCustomer(db, d.customerId);
     const created = await db.transaction(async (tx) => {
       const number = await nextNumber(tx as unknown as DB, "lead");
       const [row] = await tx.insert(leads).values({ ...leadValues(d), number, status: "new", createdBy: user.id }).returning({ id: leads.id });
       return { id: row.id, number };
     });
-    await audit(db, user.id, "create", "lead", created.id, { number: created.number, source: d.source, customerId: d.customerId ?? null });
+    await audit(db, user.id, "create", "lead", created.id, { number: created.number, leadType: d.leadType, leadOfId: d.leadOfId ?? null, source: d.source, customerId: d.customerId ?? null });
     target = flashUrl(`/leads/${created.id}`, "ok", `Lead ${created.number} saved`);
   } catch (e) {
     target = flashUrl("/leads/new", "err", errMsg(e));
@@ -82,10 +98,11 @@ export async function updateLead(form: FormData) {
   let target = `/leads/${id}`;
   try {
     const before = await loadLead(db, id);
-    const d = parseLead(form);
+    const d = parseLeadEdit(form);
     await assertOwner(db, d.ownerId);
+    await assertLeadOf(db, d.leadOfId);
     await assertCustomer(db, d.customerId);
-    const v = leadValues(d);
+    const v = { ...leadValues({ ...d, leadType: d.leadType ?? "enquiry" }), leadType: d.leadType ?? before.leadType, leadOfId: d.leadOfId ?? before.leadOfId };
     // keep an existing customer link when the form leaves it empty (it is set by "Create customer" or a quotation)
     const next = { ...v, customerId: v.customerId ?? before.customerId };
     await db.update(leads).set(next).where(eq(leads.id, id));

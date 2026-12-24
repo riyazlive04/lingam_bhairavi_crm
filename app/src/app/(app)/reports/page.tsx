@@ -14,6 +14,8 @@ import {
 } from "@/lib/reports";
 import { quotedVsActual, type QuotedVsActualRow } from "@/lib/estimate-data";
 import { lossReport, type LossRow, type LossSummary } from "@/lib/loss-report";
+import { leadTypeReport, type EmployeeLeadStat, type LeadTypeReport, type LeadTypeRow } from "@/lib/lead-type-report";
+import { leadSourceLabel, leadStatusLabel, leadTypeLabel } from "@/lib/leads";
 import { LOST_CATEGORY_LABEL } from "@/lib/lost-reasons";
 import { EmptyState, Flash, Input, LinkButton, Select, buttonClass, cx } from "@/components/ui";
 import {
@@ -87,6 +89,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   else if (p.tab === "customers") view = customersView(await customerProfitability(db, { q: p.q, company }), p, canRead(user, "customers"));
   else if (p.tab === "quoted") view = quotedView(await quotedVsActual(db, { q: p.q, company }), p, canRead(user, "quotations"), to);
   else if (p.tab === "expenses") view = expensesView(await expensesByTarget(db, { ...expenseRange(p), company, kind: p.target, category: p.category, salesperson: spv }), p, today, to, spSel);
+  else if (p.tab === "leads") view = leadsView(await leadTypeReport(db, p.range, { person: typeof spv === "number" ? spv : undefined }), p, today, canRead(user, "leads"), to, spSel);
   else if (p.tab === "losses") view = lossesView(await lossReport(db, p.range, { salesperson: spv }), p, today, canRead(user, "quotations"), canRead(user, "leads"), to, spSel);
   else view = itemsView(await itemMargins(db, { q: p.q, system: p.system, today, onlyFlagged: p.flagged }), p);
 
@@ -613,6 +616,71 @@ function lossesView({ rows, summary }: { rows: LossRow[]; summary: LossSummary }
 }
 
 // ------------------------------------------------------------------------------------------------ h) by salesperson (v9)
+// ------------------------------------------------------------------------------------------------ leads by employee
+function leadsView({ rows, byEmployee, byLeadOf, totals }: LeadTypeReport, p: ReportParams, today: string, canLeads: boolean, to: LinkTo, spSel?: ReactNode): TabView {
+  const typeCell = (t: string | null) => t
+    ? <span className={cx("font-medium", t === "enquiry" ? "text-info" : "text-warning")}>{leadTypeLabel(t)}</span>
+    : <span className="text-ink-faint">Not set</span>;
+  const statCols = (who: string): Column<EmployeeLeadStat>[] => [
+    { key: "name", header: who, card: "title", cell: (e) => <span className="font-medium text-ink">{e.name}</span> },
+    { key: "intro", header: "Introductions", align: "right", cell: (e) => qty(e.introductions) },
+    { key: "enq", header: "Enquiries", align: "right", cell: (e) => qty(e.enquiries) },
+    { key: "none", header: "Not set", align: "right", priority: 3, cell: (e) => (e.notSet ? qty(e.notSet) : <span className="text-ink-faint">0</span>) },
+    { key: "total", header: "Total leads", align: "right", card: "amount", cell: (e) => <span className="font-semibold">{qty(e.total)}</span> },
+    { key: "won", header: "Won", align: "right", priority: 3, cell: (e) => qty(e.won) },
+    { key: "lost", header: "Lost", align: "right", priority: 3, cell: (e) => qty(e.lost) },
+    { key: "open", header: "Open", align: "right", priority: 3, cell: (e) => qty(e.open) },
+  ];
+  const cols: Column<LeadTypeRow>[] = [
+    { key: "lead", header: "Lead", card: "title",
+      cell: (r) => (
+        <>
+          {canLeads ? <Link href={`/leads/${r.id}`} className={linkCls}>{r.number}</Link> : <span className="font-medium">{r.number}</span>}
+          <div className="max-w-72 truncate text-caption font-normal text-ink-soft">{r.name}{r.company ? ` · ${r.company}` : ""}</div>
+        </>
+      ) },
+    { key: "date", header: "Added on", nowrap: true, cell: (r) => fmtDate(r.date) },
+    { key: "type", header: "Type", cell: (r) => typeCell(r.leadType) },
+    { key: "leadOf", header: "Lead of", cell: (r) => r.leadOf ?? <span className="text-ink-faint">Not set</span> },
+    { key: "by", header: "Added by", priority: 3, cell: (r) => r.addedBy },
+    { key: "source", header: "Source", priority: 3, cell: (r) => leadSourceLabel(r.source) },
+    { key: "status", header: "Status", card: "badge", cell: (r) => leadStatusLabel(r.status) },
+    { key: "owner", header: "Owner", priority: 3, cell: (r) => r.owner ?? <span className="text-ink-faint">Nobody</span> },
+    { key: "value", header: "Est. value", align: "right", card: "amount", nowrap: true, cell: (r) => (r.estValue > 0 ? money0(r.estValue) : "-") },
+  ];
+  return {
+    stats: (
+      <MetricStrip>
+        <Metric href={to("/leads")} label="Leads added" value={qty(totals.total)} hint={periodLabel(p.fy)} />
+        <Metric href={to("/leads?type=introduction")} label="Introductions" value={qty(totals.introductions)} hint="We approached them first" />
+        <Metric href={to("/leads?type=enquiry")} label="Enquiries" value={qty(totals.enquiries)} hint="They contacted us first" />
+        {totals.notSet > 0 && <Metric href={to("/leads?type=none")} label="Type not set" value={qty(totals.notSet)} hint="Added before this choice existed" tone="warn" />}
+      </MetricStrip>
+    ),
+    filters: (
+      <AutoSubmitForm className="flex flex-wrap items-end gap-2" action="/reports" searchName={false}>
+        <input type="hidden" name="tab" value="leads" />
+        <PeriodSelect p={p} today={today} all />
+        {spSel}
+      </AutoSubmitForm>
+    ),
+    isEmpty: rows.length === 0,
+    empty: <ListEmpty filtered={p.fy !== "all" || p.salesperson != null} noun="leads" clearHref={clearHref("leads")}>Every lead saved appears here with who added it and whether it was an introduction or an enquiry.</ListEmpty>,
+    summary: `${rows.length} lead${rows.length === 1 ? "" : "s"} added, ${periodLabel(p.fy).toLowerCase()}`,
+    content: (
+      <div className="space-y-4" data-help="reports-leads">
+        <SectionCard title="By Lead of" description="Whose leads they are: introductions and enquiries per person, and how they are going now." flush>
+          <ResponsiveTable flush rows={byLeadOf} columns={statCols("Lead of")} rowKey={(e) => e.name} caption="Leads by whose lead it is" />
+        </SectionCard>
+        <SectionCard title="By who added them" description="Who saved how many introductions and enquiries in the CRM." flush>
+          <ResponsiveTable flush rows={byEmployee} columns={statCols("Added by")} rowKey={(e) => e.name} caption="Leads by who added them" />
+        </SectionCard>
+        <ResponsiveTable tall rows={rows} columns={cols} rowKey={(r) => r.id} caption="Leads added, newest first" />
+      </div>
+    ),
+  };
+}
+
 function salespeopleView(rows: SalespersonSummaryRow[], p: ReportParams, today: string, to: LinkTo, spSel?: ReactNode): TabView {
   const t = rows.reduce((a, r) => ({
     won: a.won + r.won, lost: a.lost + r.lost, wonValue: a.wonValue + r.wonValue, orderValue: a.orderValue + r.orderValue, invoiced: a.invoiced + r.invoiced, outstanding: a.outstanding + r.outstanding,

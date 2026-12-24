@@ -47,6 +47,18 @@ export const LEAD_INTEREST_HINT: Record<LeadInterest, string> = {
 };
 
 /** Ways an activity can be logged by a person. "status" rows are written by the system. */
+/** v9: how the lead started. Introduction: we approached them (a new lead). Enquiry: they contacted us first. */
+export const LEAD_TYPES = ["introduction", "enquiry"] as const;
+export type LeadType = (typeof LEAD_TYPES)[number];
+export const LEAD_TYPE_LABEL: Record<LeadType, string> = { introduction: "Introduction", enquiry: "Enquiry" };
+export const LEAD_TYPE_HINT: Record<LeadType, string> = {
+  introduction: "We introduced ourselves first: a new lead",
+  enquiry: "They contacted us first with an enquiry",
+};
+export function leadTypeLabel(t: string | null | undefined): string {
+  return t && t in LEAD_TYPE_LABEL ? LEAD_TYPE_LABEL[t as LeadType] : "Not set";
+}
+
 export const LEAD_ACTIVITY_MODES = ["call", "whatsapp", "visit", "email", "meeting", "note"] as const;
 export type LeadActivityMode = (typeof LEAD_ACTIVITY_MODES)[number];
 export const LEAD_ACTIVITY_LABEL: Record<string, string> = {

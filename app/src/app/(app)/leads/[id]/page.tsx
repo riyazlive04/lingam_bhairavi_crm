@@ -17,7 +17,7 @@ import { LostVerificationBadge, LostVerificationPanel } from "../_components/los
 import { addDays, daysBetween, fmtDate, fmtDateTime, money0, todayIST } from "@/lib/format";
 import {
   followUpState, isOpenLead, LEAD_ACTIVITY_LABEL, LEAD_ACTIVITY_MODES, LEAD_INTEREST_LABEL, LEAD_OUTCOMES, LEAD_OUTCOME_LABEL, LEAD_STATUS_LABEL,
-  LEAD_STATUS_SEMANTIC, leadOutstanding, leadSourceLabel, openLeadsWithPhone, phoneKey, emailKey, syncLeadStatuses, type LeadInterest, type LeadStatus,
+  LEAD_STATUS_SEMANTIC, leadOutstanding, leadSourceLabel, leadTypeLabel, openLeadsWithPhone, phoneKey, emailKey, syncLeadStatuses, type LeadInterest, type LeadStatus,
 } from "@/lib/leads";
 import { telLink, whatsappLink } from "@/lib/quotations";
 import { Field, Flash, Input, LinkButton, Select, Textarea, cx } from "@/components/ui";
@@ -53,11 +53,13 @@ export default async function LeadPage({ params, searchParams }: { params: Promi
   if (pre.quotationId) await syncLeadStatuses(db, { leadId });
 
   const creator = alias(users, "creator");
+  const leadOf = alias(users, "lead_of");
   const [row] = await db
-    .select({ l: leads, ownerName: users.name, creatorName: creator.name })
+    .select({ l: leads, ownerName: users.name, creatorName: creator.name, leadOfName: leadOf.name })
     .from(leads)
     .leftJoin(users, eq(users.id, leads.ownerId))
     .leftJoin(creator, eq(creator.id, leads.createdBy))
+    .leftJoin(leadOf, eq(leadOf.id, leads.leadOfId))
     .where(eq(leads.id, leadId))
     .limit(1);
   if (!row || !canSeeLead(user, row.l)) notFound(); // v5: sales sees only its own leads
@@ -134,7 +136,7 @@ export default async function LeadPage({ params, searchParams }: { params: Promi
   const order = orders[0];
   const steps: Step[] = [
     {
-      key: "enquiry", title: "Enquiry", done: true, icon: ClipboardList,
+      key: "enquiry", title: l.leadType === "introduction" ? "Introduction" : "Enquiry", done: true, icon: ClipboardList,
       body: <>{leadSourceLabel(l.source)}{l.source === "branch" && l.branch ? ` (${l.branch})` : ""} on {fmtDate(l.createdAt)}</>,
     },
     {
@@ -239,6 +241,8 @@ export default async function LeadPage({ params, searchParams }: { params: Promi
       }
       meta={
         <>
+          <MetaChip label="Lead of">{l.leadOfId === user.id ? "You" : row.leadOfName ?? "Not set"}</MetaChip>
+          <MetaChip label="Type">{leadTypeLabel(l.leadType)}</MetaChip>
           <MetaChip label="Source">{leadSourceLabel(l.source)}{l.source === "branch" && l.branch ? ` · ${l.branch}` : ""}</MetaChip>
           <MetaChip label="Owner">{l.ownerId === user.id ? "You" : row.ownerName ?? "Nobody"}</MetaChip>
           {open && <MetaChip label="Next follow-up">{l.nextFollowUpDate ? fmtDate(l.nextFollowUpDate) : "Not set"}</MetaChip>}

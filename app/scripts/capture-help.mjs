@@ -254,6 +254,8 @@ async function captureTopic(browser, t, report) {
   try {
     const page = await ctx.newPage();
     await page.setViewport({ width: W, height: H, deviceScaleFactor: 1 });
+    // the unsaved-changes guard asks before leaving a form the tour typed into: leave (nothing is ever saved here)
+    page.on("dialog", (d) => { d.accept().catch(() => {}); });
     await page.emulateMediaFeatures([{ name: "prefers-reduced-motion", value: "reduce" }, { name: "prefers-color-scheme", value: "light" }]);
     await page.evaluateOnNewDocument(() => { try { localStorage.setItem("lbe-theme", "light"); localStorage.setItem("lbe-help-seen", "{}"); } catch { /* ignore */ } });
     const keepDigest = t.steps.some((s) => s.target?.startsWith("digest-"));

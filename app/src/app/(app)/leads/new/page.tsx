@@ -33,12 +33,13 @@ export default async function NewLeadPage({ searchParams }: { searchParams: Prom
       <LeadForm
         action={createLead}
         initial={{
-          name: "", company: "", phone: "", email: "", city: "", source, branch: "", interest, requirement: "", estValue: "",
+          leadType: "", leadOfId: "", name: "", company: "", phone: "", email: "", city: "", source, branch: "", interest, requirement: "", estValue: "",
           ownerId: isOwner ? user.id : "", nextFollowUpDate: todayIST(1), customerId,
         }}
         customers={opts.customers}
         openLeads={opts.openLeads}
         owners={opts.owners}
+        staff={opts.staff}
         selfId={user.id}
         cancelHref="/leads"
         submitLabel="Save lead"
