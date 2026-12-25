@@ -61,11 +61,11 @@ describe("bill of supply (without GST)", () => {
     expect(lines.every((l) => Number(l.gstRate) === 0)).toBe(true);
   });
 
-  it("a tax invoice (and a form with no type) still adds GST on the LBE/INV series", async () => {
+  it("a tax invoice (and a form with no type) still adds GST on the LBE tax invoice series", async () => {
     taxId = idFrom(await redirectOf(createInvoice(form(null, 18))));
     const [inv] = await t.db.select().from(salesInvoices).where(eq(salesInvoices.id, taxId));
     expect(inv.docType).toBe("tax_invoice");
-    expect(inv.number).toMatch(/^LBE\/INV\//);
+    expect(inv.number).toMatch(/^LBE\/\d{2}-\d{2}\/\d+$/);
     expect([inv.taxAmount, inv.total]).toEqual([180, 1180]);
   });
 
