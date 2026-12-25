@@ -1,5 +1,5 @@
 /**
- * v7 two companies: numbering per company (LBE unchanged), letterhead per company, and money lists that keep the
+ * v7 two companies: numbering per company (LBE tax invoices continue the Tally series), letterhead per company, and money lists that keep the
  * two books apart.
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -24,12 +24,30 @@ describe("two companies", () => {
     const cf1 = await nextNumber(t.db, "sales_invoice", "2026-12-17", "chakraa");
     const cf2 = await nextNumber(t.db, "sales_invoice", "2026-12-17", "chakraa");
     const lbe2 = await nextNumber(t.db, "sales_invoice", "2026-12-17", "lbe");
-    expect(lbe1).toMatch(/^LBE\/INV\/2026-27\/\d{4}$/);
+    expect(lbe1).toMatch(/^LBE\/26-27\/\d+$/);
     expect(cf1).toBe("CF/INV/2026-27/0001");
     expect(cf2).toBe("CF/INV/2026-27/0002");
-    expect(Number(lbe2.slice(-4))).toBe(Number(lbe1.slice(-4)) + 1);
+    expect(Number(lbe2.split("/").pop())).toBe(Number(lbe1.split("/").pop()) + 1);
+    // other LBE documents keep their series
+    expect(await nextNumber(t.db, "quotation", "2026-12-17")).toMatch(/^LBE\/Q\/2026-27\/\d{4}$/);
     expect(await nextNumber(t.db, "expense", "2026-12-17", "chakraa")).toBe("CF-EXP-0001");
     expect(await nextNumber(t.db, "project", "2026-12-17", "chakraa")).toBe("CF-PRJ-2026-001");
+  });
+
+  it("LBE tax invoices continue the Tally series and never reuse an imported number", async () => {
+    const customerId = Number(await scalar(t.client, `SELECT min(id) FROM customers`));
+    const add = (number: string) => t.db.insert(salesInvoices).values({ number, customerId, invoiceDate: "2027-05-01", dueDate: "2027-05-01", subtotal: 1, total: 1 });
+    await add("LBE/27-28/414"); // Tally's last invoice of the year, brought in by the import
+    await add("LBE/27-28/99");
+    await add("LBE/INV/2027-28/0500"); // the old CRM series does not count
+    expect(await nextNumber(t.db, "sales_invoice", "2027-05-02")).toBe("LBE/27-28/415");
+    expect(await nextNumber(t.db, "sales_invoice", "2027-05-02")).toBe("LBE/27-28/416");
+    await add("LBE/27-28/420"); // a later Tally import jumps ahead
+    expect(await nextNumber(t.db, "sales_invoice", "2027-05-03")).toBe("LBE/27-28/421");
+    // a year with no Tally invoices starts at 1; bills of supply and Chakraa Fire keep their own series
+    expect(await nextNumber(t.db, "sales_invoice", "2028-04-01")).toBe("LBE/28-29/1");
+    expect(await nextNumber(t.db, "bill_of_supply", "2027-05-02")).toMatch(/^LBE\/BOS\/2027-28\/\d{4}$/);
+    expect(await nextNumber(t.db, "sales_invoice", "2027-05-02", "chakraa")).toBe("CF/INV/2027-28/0001");
   });
 
   it("letterhead details are kept per company", async () => {

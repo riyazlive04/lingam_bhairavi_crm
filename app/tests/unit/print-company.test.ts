@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  DEFAULT_DC_TERMS, DEFAULT_DECLARATION, gstState, inrWords, panFromGstin, parsePrintCompany, paymentTerm, rupeesWordsAfter, stateLabel, upiPayUrl,
+  compactAddress, DEFAULT_DC_TERMS, DEFAULT_DECLARATION, gstState, inrWords, panFromGstin, parsePrintCompany, paymentTerm, rupeesWordsAfter, stateLabel, upiPayUrl,
 } from "@/lib/print-company";
 import { printLogos, parseDocBranding } from "@/lib/document-settings";
 
@@ -52,5 +52,15 @@ describe("client-format print helpers", () => {
     const none = parseDocBranding({});
     expect(printLogos(none, "lbe")).toEqual({ letterhead: "/brand/lbe-logo.png", wordmark: "/brand/chakraa-fire.png", partners: null });
     expect(printLogos(none, "chakraa").letterhead).toBe("/brand/chakraa-fire.png");
+  });
+});
+
+describe("compactAddress", () => {
+  it("joins typed lines into one paragraph and adds the city once", () => {
+    expect(compactAddress("Glrsno 325\nDoorno 11/3q\n\nRailway Station Road ,Alandur", "Kancheepuram")).toBe("Glrsno 325, Doorno 11/3q, Railway Station Road, Alandur, Kancheepuram");
+    expect(compactAddress("B-17, SIPCOT\r\nHosur 635126", "hosur")).toBe("B-17, SIPCOT, Hosur 635126");
+    expect(compactAddress("Hosur\nHosur", null)).toBe("Hosur");
+    expect(compactAddress(null, "Hosur")).toBe("Hosur");
+    expect(compactAddress("", "")).toBe("");
   });
 });

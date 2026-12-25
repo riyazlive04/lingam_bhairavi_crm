@@ -12,7 +12,7 @@ import { daysBetween, qty, round2 } from "@/lib/format";
 import { amountInWords } from "@/lib/billing";
 import { printedTerms } from "@/lib/payment-terms";
 import { getFormatBranding } from "@/lib/document-settings";
-import { getPrintCompany, gstState, inrWords, panFromGstin, phones, upiPayUrl } from "@/lib/print-company";
+import { compactAddress, getPrintCompany, gstState, inrWords, panFromGstin, phones, upiPayUrl } from "@/lib/print-company";
 import { invoiceVerifyLink } from "@/lib/invoice-verify";
 import { PayQr, PrintFormat, SignatureImages, tallyDate } from "@/components/print-format";
 import { emails } from "@/lib/print-company";
@@ -102,8 +102,9 @@ export default async function InvoicePrintPage({ params, searchParams }: { param
   const termDays = inv.dueDate && inv.invoiceDate ? Math.max(0, daysBetween(inv.invoiceDate, inv.dueDate)) : c.paymentTermsDays;
   const dcNos = dcs.map((d) => d.number).join(", ");
   const vehicle = dcs.find((d) => d.vehicleNo)?.vehicleNo ?? "";
-  // a little blank space under short invoices, but never so much that the bank details and signature spill onto a second page
-  const pad = Math.max(0, 4 - lines.length - taxRows.length - (roundOff ? 1 : 0));
+  // blank space under short invoices for the descriptions (the compact addresses freed it), but never so much that
+  // the bank details and signature spill onto a second page
+  const pad = Math.max(0, 8 - lines.length - taxRows.length - (roundOff ? 1 : 0));
 
   // QR: UPI "Scan to pay" when the company has a UPI ID, else the public check of this invoice, else none
   const pay = upiPayUrl(company.upiId, company.name, Number(inv.total));
@@ -112,10 +113,13 @@ export default async function InvoicePrintPage({ params, searchParams }: { param
   const qr = <PayQr upiId={company.upiId} payee={company.name} amount={Number(inv.total)} verifyUrl={verifyLink} size="22mm" />;
 
   const box = (label: string, value: ReactNode) => (<><div className="lbl">{label}</div><div className="val">{value || " "}</div></>);
-  const kv = (rows: [string, ReactNode][]) => (
-    <table className="kv"><tbody>{rows.map(([k, v]) => <tr key={k}><td>{k}</td><td>: {v}</td></tr>)}</tbody></table>
-  );
-  const shipAddress = row.site || c.address;
+  // Addresses print as one wrapped paragraph ("Glrsno 325, Doorno 11/3q, ...") so the item descriptions get the room
+  const billTo = compactAddress(c.address, c.city);
+  const shipTo = row.site ? compactAddress(row.site) : billTo;
+  const sameAsBuyer = shipTo === billTo;
+  const pan = panFromGstin(c.gstin);
+  const taxIds = <div>GSTIN/UIN : <span className="b">{c.gstin || "Unregistered"}</span>{pan ? <>{" \u00b7 "}PAN : {pan}</> : null}</div>;
+  const stateLine = `${buyerState.name}${buyerState.code ? `, Code : ${buyerState.code}` : ""}`;
 
   return (
     <PrintFormat
@@ -164,12 +168,11 @@ export default async function InvoicePrintPage({ params, searchParams }: { param
             <td rowSpan={3}>
               <div className="lbl">Consignee (Ship to)</div>
               <div className="b">{c.name}</div>
-              {shipAddress && <div className="pre">{shipAddress}{!row.site && c.city ? `, ${c.city}` : ""}</div>}
-              {kv([
-                ["GSTIN/UIN", c.gstin || "Unregistered"],
-                ...(panFromGstin(c.gstin) ? [["PAN/IT No", panFromGstin(c.gstin)] as [string, ReactNode]] : []),
-                ["State Name", `${buyerState.name}${buyerState.code ? `, Code : ${buyerState.code}` : ""}`],
-              ])}
+              {sameAsBuyer ? <div className="i">Same as Buyer (Bill to) below</div> : <>
+                {shipTo && <div>{shipTo}</div>}
+                {taxIds}
+                <div>State Name : {stateLine}</div>
+              </>}
             </td>
             <td>{box("Buyer's Order No.", row.po ?? "")}</td>
             <td>{box("Dated", tallyDate(row.poDate))}</td>
@@ -186,13 +189,9 @@ export default async function InvoicePrintPage({ params, searchParams }: { param
             <td>
               <div className="lbl">Buyer (Bill to)</div>
               <div className="b">{c.name}</div>
-              {c.address && <div className="pre">{c.address}{c.city ? `, ${c.city}` : ""}</div>}
-              {kv([
-                ["GSTIN/UIN", c.gstin || "Unregistered"],
-                ...(panFromGstin(c.gstin) ? [["PAN/IT No", panFromGstin(c.gstin)] as [string, ReactNode]] : []),
-                ["State Name", `${buyerState.name}${buyerState.code ? `, Code : ${buyerState.code}` : ""}`],
-                ["Place of Supply", buyerState.name],
-              ])}
+              {billTo && <div>{billTo}</div>}
+              {taxIds}
+              <div>State Name : {stateLine} {" \u00b7 "} Place of Supply : {buyerState.name}</div>
             </td>
             <td colSpan={2}><div className="lbl">Terms of Delivery</div></td>
           </tr>
@@ -202,8 +201,8 @@ export default async function InvoicePrintPage({ params, searchParams }: { param
       {/* Item table: header repeats on every page; tax, round off and total rows as Tally prints them */}
       <table className="items" data-help="inv-print-lines">
         <colgroup>
-          <col style={{ width: "8mm" }} /><col />
-          <col style={{ width: "14mm" }} /><col style={{ width: "17mm" }} />
+          <col style={{ width: "7mm" }} /><col />
+          <col style={{ width: "14mm" }} /><col style={{ width: "15mm" }} />
           {!noGst && <col style={{ width: "19mm" }} />}
           <col style={{ width: "18mm" }} /><col style={{ width: "9mm" }} /><col style={{ width: "26mm" }} />
         </colgroup>

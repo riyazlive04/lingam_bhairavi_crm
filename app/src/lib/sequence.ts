@@ -36,6 +36,26 @@ export async function nextNumber(db: DB, kind: string, date = todayIST(), compan
     return `${companyPrefix("PRJ", company)}-${y}-${String(await nextSeq(db, seqKey(company, `project:${y}`))).padStart(3, "0")}`;
   }
   const fy = financialYear(date);
+  if (kind === "sales_invoice" && company === DEFAULT_COMPANY) return nextTallyInvoiceNumber(db, fy);
   const n = await nextSeq(db, seqKey(company, `${kind}:${fy}`));
   return `${companyPrefix(PREFIX[kind] ?? kind.toUpperCase(), company)}/${fy}/${String(n).padStart(4, "0")}`;
+}
+
+/** "2026-27" -> "LBE/26-27/" : the prefix of LBE's tax invoice series as Tally numbers it (LBE/26-27/414). */
+export const tallyInvoicePrefix = (fy: string) => `LBE/${fy.slice(2)}/`;
+
+/**
+ * LBE tax invoices continue the Tally series (client, 25 Dec 2026): LBE/26-27/415 follows Tally's LBE/26-27/414, with
+ * no zero padding. The counter never goes below the highest number of this pattern already in the CRM (Tally imports
+ * included), so the first CRM invoice of a year picks up where Tally stopped and an imported number is never reused.
+ * Invoices issued before the change keep their LBE/INV/2026-27/0001 numbers.
+ */
+async function nextTallyInvoiceNumber(db: DB, fy: string): Promise<string> {
+  const prefix = tallyInvoicePrefix(fy);
+  const pattern = `^${prefix}([0-9]{1,9})$`; // the prefix has only letters, digits, "/" and "-": nothing to escape
+  const r = await db.execute(sql`INSERT INTO sequences(key, value)
+    VALUES (${`sales_invoice:tally:${fy}`}, (SELECT coalesce(max((substring(number from ${pattern}))::int), 0) + 1 FROM sales_invoices WHERE number LIKE ${prefix + "%"}))
+    ON CONFLICT (key) DO UPDATE SET value = GREATEST(sequences.value + 1, EXCLUDED.value) RETURNING value`);
+  const rows = (r as unknown as { rows: { value: number }[] }).rows;
+  return `${prefix}${Number(rows[0].value)}`;
 }

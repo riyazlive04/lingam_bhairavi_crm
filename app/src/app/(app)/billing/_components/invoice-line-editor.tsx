@@ -76,7 +76,7 @@ export function InvoiceLineEditor({ items, initial, initialDocType = "tax_invoic
         <input type="hidden" name="docType" value={docType} />
         <div className="grid gap-2 sm:grid-cols-2">
           {([
-            ["tax_invoice", "With GST", "Tax invoice, LBE/INV series. GST is added on each line."],
+            ["tax_invoice", "With GST", "Tax invoice, numbered on from the last Tally invoice (e.g. LBE/26-27/415). GST is added on each line."],
             ["bill_of_supply", "Without GST", "Bill of supply, LBE/BOS series. No GST on any line."],
           ] as const).map(([v, title, hint]) => (
             <label key={v} className={cx("flex cursor-pointer items-start gap-2.5 rounded-lg border p-2.5 text-sm",

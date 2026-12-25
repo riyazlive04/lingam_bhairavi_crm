@@ -670,7 +670,7 @@ export const salesInvoices = pgTable("sales_invoices", {
   /** AMC contract and billing period (1-based, see lib/amc billingSchedule) this invoice bills: one live invoice per period */
   amcContractId: integer("amc_contract_id"),
   amcPeriodIndex: integer("amc_period_index"),
-  /** tax_invoice (with GST, LBE/INV series) | bill_of_supply (without GST, LBE/BOS series, every line at 0%) */
+  /** tax_invoice (with GST; LBE continues the Tally series LBE/26-27/N, older ones LBE/INV/...) | bill_of_supply (without GST, LBE/BOS series, every line at 0%) */
   docType: varchar("doc_type", { length: 20 }).default("tax_invoice").notNull(),
   /** v8 print format: standard (Tally-style) | cash_bill (LBE's own cash bill, a bill of supply on the LBE/CB series) */
   billFormat: varchar("bill_format", { length: 20 }).default("standard").notNull(),

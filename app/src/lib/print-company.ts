@@ -42,6 +42,21 @@ export const DEFAULT_PO_PRINT_TERMS = "Thanks for doing business with us!";
 
 const s = (v: unknown) => (typeof v === "string" ? v.trim() : typeof v === "number" ? String(v) : Array.isArray(v) ? v.map(String).join("\n").trim() : "");
 
+/**
+ * An address on as few printed lines as possible: the typed lines (or comma parts) joined with ", ", blanks and
+ * exact repeats dropped, and the city added when the address does not already name it.
+ */
+export function compactAddress(address: string | null | undefined, city?: string | null): string {
+  const parts: string[] = [];
+  for (const raw of String(address ?? "").split(/\r?\n|,/)) {
+    const p = raw.trim().replace(/\s+/g, " ");
+    if (p && !parts.some((q) => q.toLowerCase() === p.toLowerCase())) parts.push(p);
+  }
+  const c = String(city ?? "").trim();
+  if (c && !parts.join(" ").toLowerCase().includes(c.toLowerCase())) parts.push(c);
+  return parts.join(", ");
+}
+
 /** PAN is characters 3 to 12 of a GSTIN. */
 export function panFromGstin(gstin: string | null | undefined): string {
   const g = String(gstin ?? "").trim().toUpperCase();
