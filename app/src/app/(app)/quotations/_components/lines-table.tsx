@@ -67,13 +67,13 @@ const wordsAfter = (w: string) => {
 };
 const pctTxt = (r: number) => `${Number.isInteger(r) ? r : Number(r.toFixed(2))}%`;
 
-/** Subtotal, discount, GST split (CGST + SGST or IGST) and the grand total, right aligned under the BOQ. */
-function PrintTotals({ totals, discountPct, gstPct, intra, rows = [], subtotalLabel = "Subtotal" }: {
-  totals: QuoteTotals; discountPct: number; gstPct: number; intra: boolean; rows?: [string, number][]; subtotalLabel?: string;
+/** Subtotal, discount, GST split (CGST + SGST or IGST) and the grand total, right aligned under the BOQ, with the amount in words beside them. */
+function PrintTotals({ totals, discountPct, gstPct, intra, rows = [], subtotalLabel = "Subtotal", aside }: {
+  totals: QuoteTotals; discountPct: number; gstPct: number; intra: boolean; rows?: [string, number][]; subtotalLabel?: string; aside?: ReactNode;
 }) {
   const cgst = Math.round((totals.tax / 2) * 100) / 100;
   return (
-    <div className="pf-keep">
+    <div className="pf-keep tot-wrap">
       <table className="tots">
         <tbody>
           {rows.map(([k, v]) => <tr key={k}><td>{k}</td><td>{money(v)}</td></tr>)}
@@ -89,7 +89,10 @@ function PrintTotals({ totals, discountPct, gstPct, intra, rows = [], subtotalLa
           <tr className="grand"><td>Grand Total</td><td>{money(totals.grand)}</td></tr>
         </tbody>
       </table>
-      <div className="words"><b>Amount in Words:</b> {wordsAfter(numberToIndianWords(totals.grand))}</div>
+      <div className="tot-left">
+        <div className="words"><b>Amount in Words:</b> {wordsAfter(numberToIndianWords(totals.grand))}</div>
+        {aside}
+      </div>
     </div>
   );
 }
@@ -99,23 +102,25 @@ function PrintTotals({ totals, discountPct, gstPct, intra, rows = [], subtotalLa
  * Rate, Amount. When any line carries erection, Supply and Erection get their own rate and amount columns.
  * Sections print as heading rows with a section total; lump-sum sections print one amount.
  */
-export function QuotePrintBoq<T extends TableLine>({ lines, totals, discountPct, gstPct, intra, lump, options }: {
+export function QuotePrintBoq<T extends TableLine>({ lines, totals, discountPct, gstPct, intra, lump, options, aside }: {
   lines: T[]; totals: QuoteTotals; discountPct: number; gstPct: number; intra: boolean; lump?: LumpSumSettings; options?: OptionTableLine[];
+  /** printed left of the totals, under the amount in words (the bank details) */
+  aside?: ReactNode;
 }) {
   const groups = groupBySection(lines.filter((l) => l.qty > 0));
   const l = lump ?? NO_LUMP;
   const opts = options ?? [];
   return (
     <>
-      <PrintTable groups={groups} totals={totals} discountPct={discountPct} gstPct={gstPct} lump={l} intra={intra} />
+      <PrintTable groups={groups} totals={totals} discountPct={discountPct} gstPct={gstPct} lump={l} intra={intra} aside={aside} />
       {opts.length > 0 && <PrintOptions options={opts} lump={l} />}
     </>
   );
 }
 
-function PrintTable<T extends TableLine>({ groups, totals, discountPct, gstPct, lump, intra }: { groups: Groups<T>; totals: QuoteTotals; discountPct: number; gstPct: number; lump: LumpSumSettings; intra: boolean }) {
+function PrintTable<T extends TableLine>({ groups, totals, discountPct, gstPct, lump, intra, aside }: { groups: Groups<T>; totals: QuoteTotals; discountPct: number; gstPct: number; lump: LumpSumSettings; intra: boolean; aside?: ReactNode }) {
   const view = lumpSumView(lump);
-  if (view.whole) return <WholeLumpSumTable groups={groups} totals={totals} discountPct={discountPct} gstPct={gstPct} intra={intra} />;
+  if (view.whole) return <WholeLumpSumTable groups={groups} totals={totals} discountPct={discountPct} gstPct={gstPct} intra={intra} aside={aside} />;
   const split = groups.some((g) => g.lines.some((x) => x.erectionRate > 0));
   const cols = split ? 9 : 7;
   let n = 0;
@@ -123,9 +128,9 @@ function PrintTable<T extends TableLine>({ groups, totals, discountPct, gstPct, 
     <>
       <table className={split ? "boq split" : "boq"}>
         <colgroup>
-          <col style={{ width: split ? "15mm" : "12mm" }} /><col /><col style={{ width: split ? "12mm" : "20mm" }} /><col style={{ width: split ? "9mm" : "13mm" }} /><col style={{ width: split ? "9mm" : "14mm" }} />
+          <col style={{ width: "10mm" }} /><col /><col style={{ width: split ? "12mm" : "20mm" }} /><col style={{ width: split ? "9mm" : "13mm" }} /><col style={{ width: split ? "9mm" : "14mm" }} />
           {split
-            ? <><col style={{ width: "20mm" }} /><col style={{ width: "23mm" }} /><col style={{ width: "17mm" }} /><col style={{ width: "20mm" }} /></>
+            ? <><col style={{ width: "18mm" }} /><col style={{ width: "21mm" }} /><col style={{ width: "16mm" }} /><col style={{ width: "20mm" }} /></>
             : <><col style={{ width: "27mm" }} /><col style={{ width: "29mm" }} /></>}
         </colgroup>
         <thead>
@@ -152,7 +157,7 @@ function PrintTable<T extends TableLine>({ groups, totals, discountPct, gstPct, 
                 {g.lines.map((x) => {
                   n += 1;
                   const desc = (
-                    <td>
+                    <td className="desc">
                       <span className="pre">{x.description}</span>
                       {x.remarks && <span className="rem pre">{x.remarks}</span>}
                     </td>
@@ -202,13 +207,13 @@ function PrintTable<T extends TableLine>({ groups, totals, discountPct, gstPct, 
         </tbody>
       </table>
       <PrintTotals totals={totals} discountPct={discountPct} gstPct={gstPct} intra={intra}
-        rows={split ? [["Total supply", totals.supply], ["Total erection", totals.erection]] : []} />
+        rows={split ? [["Total supply", totals.supply], ["Total erection", totals.erection]] : []} aside={aside} />
     </>
   );
 }
 
 /** Whole quotation as one lump sum: quantities and units only, then one price and the usual discount, GST and total. */
-function WholeLumpSumTable<T extends TableLine>({ groups, totals, discountPct, gstPct, intra }: { groups: Groups<T>; totals: QuoteTotals; discountPct: number; gstPct: number; intra: boolean }) {
+function WholeLumpSumTable<T extends TableLine>({ groups, totals, discountPct, gstPct, intra, aside }: { groups: Groups<T>; totals: QuoteTotals; discountPct: number; gstPct: number; intra: boolean; aside?: ReactNode }) {
   let n = 0;
   return (
     <>
@@ -226,7 +231,7 @@ function WholeLumpSumTable<T extends TableLine>({ groups, totals, discountPct, g
                   return (
                     <tr key={x.id}>
                       <td>{x.boqRef || n}</td>
-                      <td><span className="pre">{x.description}</span>{x.remarks && <span className="rem pre">{x.remarks}</span>}</td>
+                      <td className="desc"><span className="pre">{x.description}</span>{x.remarks && <span className="rem pre">{x.remarks}</span>}</td>
                       <td>{x.hsn ?? ""}</td>
                       <td className="r tab">{qty(x.qty)}</td>
                       <td>{uomLabel(x.uom)}</td>
@@ -238,7 +243,7 @@ function WholeLumpSumTable<T extends TableLine>({ groups, totals, discountPct, g
           })}
         </tbody>
       </table>
-      <PrintTotals totals={totals} discountPct={discountPct} gstPct={gstPct} intra={intra} subtotalLabel="Lump sum price (supply and erection)" />
+      <PrintTotals totals={totals} discountPct={discountPct} gstPct={gstPct} intra={intra} subtotalLabel="Lump sum price (supply and erection)" aside={aside} />
     </>
   );
 }

@@ -1,9 +1,8 @@
 /**
  * "Mode/Terms of payment" on tax invoices, bills of supply and cash bills (pure, client safe). Maintainer: Sirah Digital.
  *
- * The person picks one of the usual choices or types their own ("Other"). It defaults to the customer's credit days
- * ("30 days"). Picking an "N days" choice sets the due date to the invoice date plus N, unless a due date is typed.
- * The print shows the saved text; invoices saved before this field show the credit days as before.
+ * The team types it themselves (the usual choices are suggestions only); nothing is filled in for them. An "N days"
+ * text sets the due date to the invoice date plus N when no due date is typed. The print shows the text as typed.
  */
 import { addDays } from "./format";
 
@@ -45,7 +44,7 @@ export function dueDateFor(o: { invoiceDate: string; typedDue?: string | null; t
   return addDays(o.invoiceDate, n ?? o.creditDays);
 }
 
-/** Text printed in the "Mode/Terms of Payment" box: the saved text, else the old credit-days text. */
-export function printedTerms(saved: string | null | undefined, termDays: number): string {
-  return cleanTerms(saved) ?? (termDays ? `${termDays} Days` : "Immediate");
+/** Text printed in the "Mode/Terms of Payment" box: exactly what the team typed, or nothing (client, 26 Dec 2026). */
+export function printedTerms(saved: string | null | undefined): string {
+  return cleanTerms(saved) ?? "";
 }

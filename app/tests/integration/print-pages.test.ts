@@ -174,11 +174,12 @@ describe("other prints", () => {
     const html = await render("site-survey-form3", createElement(await page("site-surveys/[id]/form3/page"), params({ id: String(ids.survey) })));
     expect(html).toContain("FORM OF APPLICATION FOR APPLYING FIRE LICENSE");
   });
-  it("a draft quotation still prints the verification QR", async () => {
+  it("the quotation print no longer carries the verification QR (client, 26 Dec 2026)", async () => {
     const [d] = await t.db.select({ id: quotations.id }).from(quotations).where(eq(quotations.status, "draft")).limit(1);
     const html = await render("quotation-draft", createElement(await page("quotations/[id]/print/page"), params({ id: String(d.id) })));
-    expect(html).toContain("Verify this quotation");
-    expect(html).toContain("https://crm.example.in/verify/");
+    expect(html).toContain("BILL OF QUANTITIES");
+    expect(html).not.toContain("Verify this quotation");
+    expect(html).not.toContain("https://crm.example.in/verify/");
   });
 });
 

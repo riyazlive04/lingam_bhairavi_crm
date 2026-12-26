@@ -280,6 +280,7 @@ describe("HSN and Mode/Terms of payment on a tax invoice", () => {
     const [ia] = await t.db.select().from(salesInvoices).where(eq(salesInvoices.id, a));
     const [ib] = await t.db.select().from(salesInvoices).where(eq(salesInvoices.id, b));
     expect([ia.paymentTerms, ia.dueDate]).toEqual(["Against delivery", addDays(today, 30)]);
+    // the typed due date wins; the terms stay exactly as the team typed them
     expect([ib.paymentTerms, ib.dueDate]).toEqual(["15 days", addDays(today, 3)]);
     const bad = JSON.stringify([{ orderLineId: null, itemId: null, description: "Odd code", qty: 1, rate: 100, gstRate: 18, hsn: "84A" }]);
     expect(await redirectOf(createInvoice(fd({ customerId: String(customerId), invoiceDate: today, lines: bad })))).toMatch(/err=HSN\/SAC/);

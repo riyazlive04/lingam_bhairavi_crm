@@ -8,7 +8,7 @@ import { asc, desc, eq, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { customers, deliveries, items, projects, salesInvoiceLines, salesInvoices, salesOrders } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
-import { daysBetween, qty, round2 } from "@/lib/format";
+import { qty, round2 } from "@/lib/format";
 import { amountInWords } from "@/lib/billing";
 import { printedTerms } from "@/lib/payment-terms";
 import { getFormatBranding } from "@/lib/document-settings";
@@ -99,7 +99,8 @@ export default async function InvoicePrintPage({ params, searchParams }: { param
   const roundOff = round2(Number(inv.total) - Number(inv.subtotal) - (noGst ? 0 : taxTotal));
   const uoms = new Set(lines.map(({ uom }) => uom ?? "Nos"));
   const totalQty = lines.reduce((s, { l }) => s + Number(l.qty), 0);
-  const termDays = inv.dueDate && inv.invoiceDate ? Math.max(0, daysBetween(inv.invoiceDate, inv.dueDate)) : c.paymentTermsDays;
+  // typed by the team, printed exactly as typed (text, a number or both); blank stays blank (client, 26 Dec 2026)
+  const paymentText = printedTerms(inv.paymentTerms);
   const dcNos = dcs.map((d) => d.number).join(", ");
   const vehicle = dcs.find((d) => d.vehicleNo)?.vehicleNo ?? "";
   // blank space under short invoices for the descriptions (the compact addresses freed it), but never so much that
@@ -158,7 +159,7 @@ export default async function InvoicePrintPage({ params, searchParams }: { param
           </tr>
           <tr>
             <td>{box("Delivery Note", dcNos)}</td>
-            <td>{box("Mode/Terms of Payment", printedTerms(inv.paymentTerms, termDays))}</td>
+            <td>{box("Mode/Terms of Payment", paymentText)}</td>
           </tr>
           <tr>
             <td>{box("Reference No. & Date.", `${inv.number} dt. ${tallyDate(inv.invoiceDate)}`)}</td>
@@ -252,9 +253,8 @@ export default async function InvoicePrintPage({ params, searchParams }: { param
               <td className="r b tab">{roundOff < 0 ? `(-)${n2(-roundOff)}` : n2(roundOff)}</td>
             </tr>
           )}
-          {pad > 0 && (
-            <tr className="pad"><td style={{ height: `${pad * 4}mm` }} /><td /><td /><td />{!noGst && <td />}<td /><td /><td /></tr>
-          )}
+          {/* always present: on paper this row stretches so each copy fills its A4 page, as Tally's invoice does */}
+          <tr className="pad"><td style={{ height: `${pad * 4}mm` }} /><td /><td /><td />{!noGst && <td />}<td /><td /><td /></tr>
           <tr className="tot">
             <td /><td className="r">Total</td><td />
             <td className="r b nw">{qty(totalQty)} {uoms.size === 1 ? [...uoms][0] : ""}</td>

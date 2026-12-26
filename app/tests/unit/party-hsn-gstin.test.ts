@@ -242,10 +242,12 @@ describe("Mode/Terms of payment", () => {
     expect(dueDateFor({ invoiceDate: "2026-12-23", terms: null, creditDays: 0 })).toBe("2026-12-23");
   });
 
-  it("the print shows the saved text, else the old credit-days text", () => {
-    expect(printedTerms("Against delivery", 30)).toBe("Against delivery");
-    expect(printedTerms(null, 30)).toBe("30 Days");
-    expect(printedTerms("", 0)).toBe("Immediate");
+  it("the print shows exactly what the team typed, and nothing when they typed nothing (client, 26 Dec 2026)", () => {
+    expect(printedTerms("Against delivery")).toBe("Against delivery");
+    expect(printedTerms("30 days")).toBe("30 days");
+    expect(printedTerms("50% advance,  balance in 30 days")).toBe("50% advance, balance in 30 days");
+    expect(printedTerms(null)).toBe("");
+    expect(printedTerms("   ")).toBe("");
   });
 });
 

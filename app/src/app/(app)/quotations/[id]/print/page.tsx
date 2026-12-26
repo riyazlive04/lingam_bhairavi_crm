@@ -16,7 +16,6 @@ import { buttonClass, LinkButton } from "@/components/ui";
 import { Callout, DocNotes, DocSignature } from "@/components/patterns";
 import { PrintFormat, UpiQr } from "@/components/print-format";
 import { QuotePrintBoq } from "../../_components/lines-table";
-import { VerifyQr } from "../../_components/verify-qr";
 import { AnnexureAmcPrint, AnnexureHeading, AnnexureRefillPrint, CentralContactNote } from "../../_components/annexure-print";
 import { loadOfferDocument } from "../../_lib/offer-document";
 import { emails } from "@/lib/print-company";
@@ -29,8 +28,8 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
 
 /**
  * Customer copy in the client's quotation format: letterhead band, Bill to and Quote details boxes, the bill of
- * quantities with totals and amount in words, bank details with the UPI QR; then terms, the central contact, the
- * verification QR and signatures. FA / FE techno-commercial offers add the covering letter and Annexures A to C.
+ * quantities with totals and amount in words, bank details with the UPI QR; then terms, the central contact and
+ * signatures (the verification QR was taken off the print at the client's request, 26 Dec 2026). FA / FE techno-commercial offers add the covering letter and Annexures A to C.
  * Built only from loadOfferDocument (customer-safe: no cost, markup or margin; central contact, not the salesperson).
  */
 export default async function PrintQuotationPage({ params }: { params: Promise<{ id: string }> }) {
@@ -58,10 +57,34 @@ export default async function PrintQuotationPage({ params }: { params: Promise<{
   const details: [string, string][] = [["Quote No.", q.number]];
   if (isOffer) details.push(["Revision", String(q.revision).padStart(2, "0")]);
   details.push(["Date", fmtDate(q.quoteDate)], ["Valid Until", fmtDate(q.validUntil)], ["Place of Supply", custState.name || "-"], ["GST Type", intra ? "CGST + SGST" : "IGST"]);
-  if (payment) details.push(["Payment", payment]);
+  // payment terms print once, in the terms below, not again in this box (keeps a short quotation on one page)
+  if (payment && !doc.terms.some((t) => t.includes(payment))) details.push(["Payment", payment]);
   if (q.projectName) details.push(["Project", q.projectName]);
   if (q.siteLocation) details.push(["Site", q.siteLocation]);
   if (q.system) details.push(["System", SYSTEMS[q.system as SystemKey] ?? q.system]);
+
+  // bank details print beside the totals, under the amount in words, so a short quotation stays on one page
+  const bank = (pc.bank.bankName || pc.bank.accountNo) ? (
+    <section className="bank">
+      <div className="bd">
+        <div className="t">Bank Details{pc.bank.bankName ? `: ${pc.bank.bankName}` : ""}</div>
+        <table><tbody>
+          <tr><td>Beneficiary</td><td>: {(pc.bank.accountName || company.name).toUpperCase()}</td></tr>
+          {pc.bank.accountNo && <tr><td>A/C No.</td><td>: {pc.bank.accountNo}</td></tr>}
+          {pc.bank.ifsc && <tr><td>IFSC Code</td><td>: {pc.bank.ifsc}</td></tr>}
+          {pc.bank.branch && <tr><td>Branch</td><td>: {pc.bank.branch}</td></tr>}
+        </tbody></table>
+      </div>
+      {pc.upiId && (
+        <div className="qr">
+          <UpiQr upiId={pc.upiId} payee={company.name} amount={totals.grand} size="20mm" />
+          <div>Scan &amp; Pay<br />(UPI)</div>
+        </div>
+      )}
+    </section>
+  ) : company.bankDetails ? (
+    <section className="bank"><div className="bd"><div className="t">Bank Details</div><p className="pre">{company.bankDetails}</p></div></section>
+  ) : null;
 
   return (
     <PrintFormat
@@ -100,7 +123,8 @@ export default async function PrintQuotationPage({ params }: { params: Promise<{
           <div className="lh-name">{company.name}</div>
           <div className="lh-grid">
             <div className="it"><MapPin aria-hidden /><span className="pre">{company.address}</span></div>
-            <div className="it">{phones(pc) && <><Phone aria-hidden /><span>{phones(pc)}</span></>}</div>
+            {/* each number stays whole: if the line wraps, it breaks between the numbers, never inside one */}
+            <div className="it">{phones(pc) && <><Phone aria-hidden /><span>{[pc.phone, pc.phone2].filter(Boolean).map((n, i) => <span key={i} className="nw">{i > 0 ? ", " : ""}{n}</span>)}</span></>}</div>
             <div className="it">{company.email && <><Mail aria-hidden /><span>{emails(company)}</span></>}</div>
             <div className="it">{company.website && <><Globe aria-hidden /><span>{company.website.replace(/^https?:\/\//, "")}</span></>}</div>
           </div>
@@ -135,30 +159,9 @@ export default async function PrintQuotationPage({ params }: { params: Promise<{
 
       <p className="sect">BILL OF QUANTITIES</p>
       <QuotePrintBoq lines={lines} totals={totals} discountPct={q.discountPct} gstPct={q.gstPct} intra={intra}
-        lump={{ lumpSum: q.lumpSum, lumpSumSections: q.lumpSumSections }} options={doc.options} />
+        lump={{ lumpSum: q.lumpSum, lumpSumSections: q.lumpSumSections }} options={doc.options} aside={bank} />
       {template.boqNote && <p style={{ fontSize: "8pt", color: "#555", marginTop: "2mm" }}>{template.boqNote}</p>}
 
-      {(pc.bank.bankName || pc.bank.accountNo) ? (
-        <section className="bank pf-keep">
-          <div className="bd">
-            <div className="t">Bank Details{pc.bank.bankName ? `: ${pc.bank.bankName}` : ""}</div>
-            <table><tbody>
-              <tr><td>Beneficiary</td><td>: {(pc.bank.accountName || company.name).toUpperCase()}</td></tr>
-              {pc.bank.accountNo && <tr><td>A/C No.</td><td>: {pc.bank.accountNo}</td></tr>}
-              {pc.bank.ifsc && <tr><td>IFSC Code</td><td>: {pc.bank.ifsc}</td></tr>}
-              {pc.bank.branch && <tr><td>Branch</td><td>: {pc.bank.branch}</td></tr>}
-            </tbody></table>
-          </div>
-          {pc.upiId && (
-            <div className="qr">
-              <UpiQr upiId={pc.upiId} payee={company.name} amount={totals.grand} size="24mm" />
-              <div>Scan &amp; Pay<br />(UPI)</div>
-            </div>
-          )}
-        </section>
-      ) : company.bankDetails ? (
-        <section className="bank pf-keep"><div className="bd"><div className="t">Bank Details</div><p className="pre">{company.bankDetails}</p></div></section>
-      ) : null}
 
       <div className="after">
         {doc.terms.length > 0 && (
@@ -170,9 +173,6 @@ export default async function PrintQuotationPage({ params }: { params: Promise<{
         )}
         {/* v5: the central office contact, never the salesperson's phone or email */}
         <CentralContactNote contact={doc.contact} />
-
-        {/* verify-qr: the verification QR block lives here, above the signature */}
-        <VerifyQr quotation={q} always />
 
         <DocSignature company={company.name} signatory={branding.signatory} left="Customer acceptance (name, signature and seal)" />
 

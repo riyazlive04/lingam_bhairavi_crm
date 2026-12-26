@@ -4,7 +4,7 @@ import { getDb } from "@/db";
 import { customers, items, salesInvoiceLines, salesInvoices, salesOrderLines } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
 import { canWriteArea } from "@/lib/rbac";
-import { daysBetween, qty, round2 } from "@/lib/format";
+import { qty, round2 } from "@/lib/format";
 import { canEditItemHsn } from "@/lib/rbac";
 import { lineHsn } from "@/lib/hsn";
 import { PaymentTermsField } from "../../../_components/payment-terms-field";
@@ -78,7 +78,7 @@ export default async function EditInvoicePage({ params, searchParams }: { params
           <FormSection title="Dates, terms and notes">
             <Field label="Invoice date" required><Input type="date" name="invoiceDate" required defaultValue={inv.invoiceDate} /></Field>
             <Field label="Due date" required><Input type="date" name="dueDate" required defaultValue={inv.dueDate} /></Field>
-            <PaymentTermsField defaultValue={inv.paymentTerms} defaultDays={Math.max(0, daysBetween(inv.invoiceDate, inv.dueDate))} fillDueDate />
+            <PaymentTermsField defaultValue={inv.paymentTerms} />
             <SalespersonSelect options={salespeople} value={inv.salespersonId} hint="Optional. Saved straight away, the owner does not need to approve it" />
             <Field label="Notes and terms" className="sm:col-span-2"><Textarea name="notes" maxLength={4000} defaultValue={inv.notes ?? ""} /></Field>
           </FormSection>

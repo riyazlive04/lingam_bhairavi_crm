@@ -118,14 +118,15 @@ export async function getDocPrintBranding(db: DB, company: CompanyKey = "lbe"): 
  *   - letterhead: the quotation's large logo box (uploaded logo, else the company's own default mark)
  *   - wordmark: top left of purchase orders and challans (uploaded wordmark, else Chakraa Fire's logo, else the
  *     Chakraa Fire wordmark, as on the client's own forms)
- *   - partners: optional partner brand strip on the quotation (none unless uploaded)
+ *   - partners: partner brand strip at the top right of the quotation: the uploaded one, else for Linga Bhairavi the
+ *     strip from its own letterhead (Chakraa Fire, 3M, Kirloskar, Honeywell; client, 26 Dec 2026)
  */
 export function printLogos(b: DocBranding, company: CompanyKey = "lbe"): { letterhead: string; wordmark: string; partners: string | null } {
   return {
     // owner 17 Dec 2026: the Linga Bhairavi logo at the top of every print; the Chakraa Fire logo is in the footer of every page
     letterhead: b.logo ?? (company === "lbe" ? "/brand/lbe-logo.png" : COMPANIES[company].logo),
     wordmark: b.wordmark ?? (company === "lbe" ? null : b.logo) ?? COMPANIES.chakraa.logo,
-    partners: b.partners,
+    partners: b.partners ?? (company === "lbe" ? "/brand/lbe-partners.png" : null),
   };
 }
 
