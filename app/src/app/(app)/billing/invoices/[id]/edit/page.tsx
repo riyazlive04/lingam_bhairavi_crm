@@ -1,20 +1,21 @@
 import { notFound, redirect } from "next/navigation";
 import { asc, eq, inArray } from "drizzle-orm";
 import { getDb } from "@/db";
-import { customers, items, salesInvoiceLines, salesInvoices, salesOrderLines } from "@/db/schema";
+import { customers, items, salesInvoiceLines, salesInvoices, salesOrderLines, salesOrders } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
 import { canWriteArea } from "@/lib/rbac";
 import { qty, round2 } from "@/lib/format";
 import { canEditItemHsn } from "@/lib/rbac";
 import { lineHsn } from "@/lib/hsn";
 import { PaymentTermsField } from "../../../_components/payment-terms-field";
+import { CustomerPoFields } from "../../../_components/customer-po-fields";
 import { isExtinguisherItem } from "@/lib/refill-invoice-match";
 import { creditedQtyByOrderLine } from "@/lib/returns";
 import { Field, Flash, Input, LinkButton, Textarea } from "@/components/ui";
 import { Callout, FormFooter, FormPage, FormSection } from "@/components/patterns";
 import { SubmitButton } from "@/components/submit-button";
 import { saveInvoiceEdit } from "../../../actions";
-import { invoiceEditBlockerFor, pendingEditRequest } from "../../../_lib/invoice-edit-server";
+import { invoiceEditBlockerFor, invoicePo, lineUnit, pendingEditRequest } from "../../../_lib/invoice-edit-server";
 import { InvoiceLineEditor, type InvEditorLine, type InvPickItem } from "../../../_components/invoice-line-editor";
 import { SalespersonSelect } from "@/components/salesperson-select";
 import { salespersonOptions } from "@/lib/salesperson-server";
@@ -31,10 +32,11 @@ export default async function EditInvoicePage({ params, searchParams }: { params
   const back = `/billing/invoices/${invoiceId}`;
   if (!canWriteArea(user, "billing", "invoices")) redirect(`${back}?err=${encodeURIComponent("You do not have permission to change invoices")}`);
   const db = await getDb();
-  const [row] = await db.select({ inv: salesInvoices, customer: customers.name }).from(salesInvoices)
-    .innerJoin(customers, eq(customers.id, salesInvoices.customerId)).where(eq(salesInvoices.id, invoiceId));
+  const [row] = await db.select({ inv: salesInvoices, customer: customers.name, orderPo: salesOrders.customerPoNumber, orderPoDate: salesOrders.customerPoDate }).from(salesInvoices)
+    .innerJoin(customers, eq(customers.id, salesInvoices.customerId)).leftJoin(salesOrders, eq(salesOrders.id, salesInvoices.orderId)).where(eq(salesInvoices.id, invoiceId));
   if (!row) notFound();
   const { inv } = row;
+  const po = invoicePo(inv, { number: row.orderPo, date: row.orderPoDate });
   const isOwner = user.role === "admin";
   const [blocker, waiting, salespeople] = await Promise.all([invoiceEditBlockerFor(db, invoiceId), pendingEditRequest(db, invoiceId), salespersonOptions(db, inv.salespersonId)]);
 
@@ -57,7 +59,7 @@ export default async function EditInvoicePage({ params, searchParams }: { params
     const hsn = lineHsn(l.hsn, l.itemId ? hsnOf.get(l.itemId) : null);
     return {
       hsn, hsnSource: hsn ? (l.hsn ? "typed" : "item") : null,
-      orderLineId: l.orderLineId, itemId: l.itemId, description: l.description, uom: ol?.uom ?? (l.itemId ? uomOf.get(l.itemId) ?? "Nos" : "Nos"),
+      orderLineId: l.orderLineId, itemId: l.itemId, description: l.description, uom: lineUnit(l.unit, ol?.uom, l.itemId ? uomOf.get(l.itemId) : null),
       qty: Number(l.qty), rate: Number(l.rate), gstRate: Number(l.gstRate), maxQty: room, nextRefillDate: l.nextRefillDate ?? undefined,
       info: ol ? `Ordered ${qty(ol.qty)} · delivered ${qty(ol.deliveredQty)} · up to ${qty(room ?? 0)} ${ol.uom} on this invoice` : undefined,
     };
@@ -75,11 +77,12 @@ export default async function EditInvoicePage({ params, searchParams }: { params
       ) : (
         <form action={saveInvoiceEdit} className="space-y-4" data-help="inv-edit-form">
           <input type="hidden" name="invoiceId" value={inv.id} />
-          <FormSection title="Dates, terms and notes">
+          <FormSection title="Dates, terms, customer PO and notes">
             <Field label="Invoice date" required><Input type="date" name="invoiceDate" required defaultValue={inv.invoiceDate} /></Field>
             <Field label="Due date" required><Input type="date" name="dueDate" required defaultValue={inv.dueDate} /></Field>
             <PaymentTermsField defaultValue={inv.paymentTerms} />
             <SalespersonSelect options={salespeople} value={inv.salespersonId} hint="Optional. Saved straight away, the owner does not need to approve it" />
+            <CustomerPoFields number={po.number} date={po.date} fromOrder={!!inv.orderId && !inv.customerPoNumber && !!po.number} />
             <Field label="Notes and terms" className="sm:col-span-2"><Textarea name="notes" maxLength={4000} defaultValue={inv.notes ?? ""} /></Field>
           </FormSection>
           <FormSection title="Lines" columns={1} description="Change quantities, rates or GST, add or remove lines. Order lines cannot go beyond what was ordered.">

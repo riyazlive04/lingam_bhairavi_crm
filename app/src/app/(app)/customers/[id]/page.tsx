@@ -8,6 +8,7 @@ import { customers, extinguisherAssets, items, priceHistory, projects, quotation
 import { requireUser } from "@/lib/auth";
 import { VisitsPanel } from "../../site-visits/_components/visits-panel";
 import { canRead, canSeeSellingValues, canWrite, canWriteArea } from "@/lib/rbac";
+import { orderScope } from "@/lib/record-scope";
 import { fmtDate, money, qty, round2, todayIST } from "@/lib/format";
 import { Badge, Flash, LinkButton, cx } from "@/components/ui";
 import {
@@ -45,7 +46,8 @@ export default async function CustomerDetailPage({ params, searchParams }: { par
 
   const [quotes, orders, invoices, assets, projs, qPrices, sPrices, cns, advs] = await Promise.all([
     db.select().from(quotations).where(and(eq(quotations.customerId, customerId), eq(quotations.company, company))).orderBy(desc(quotations.quoteDate), desc(quotations.id)),
-    db.select().from(salesOrders).where(and(eq(salesOrders.customerId, customerId), eq(salesOrders.company, company))).orderBy(desc(salesOrders.orderDate), desc(salesOrders.id)),
+    // v10: the site engineer lists only the orders won from technical BOQs he created
+    db.select().from(salesOrders).where(and(eq(salesOrders.customerId, customerId), eq(salesOrders.company, company), orderScope(user))).orderBy(desc(salesOrders.orderDate), desc(salesOrders.id)),
     db.select().from(salesInvoices).where(and(eq(salesInvoices.customerId, customerId), eq(salesInvoices.company, company))).orderBy(desc(salesInvoices.invoiceDate), desc(salesInvoices.id)),
     db.select().from(extinguisherAssets).where(eq(extinguisherAssets.customerId, customerId)).orderBy(extinguisherAssets.nextDueDate),
     db.select().from(projects).where(and(eq(projects.customerId, customerId), eq(projects.company, company))).orderBy(desc(projects.id)),

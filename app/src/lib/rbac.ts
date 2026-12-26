@@ -9,6 +9,8 @@ export type Module =
 
 type Access = { read: Role[]; write: Role[] };
 const ALL: Role[] = ["admin", "sales", "purchase", "accounts", "engineer", "store", "operations", "coordinator"];
+/** v10 (client, 26 Dec 2026): the site engineer does not get the item and price master, stock or AMC. */
+const ALL_BUT_ENGINEER: Role[] = ALL.filter((r) => r !== "engineer");
 
 export const ACCESS: Record<Module, Access> = {
   dashboard: { read: ALL, write: ["admin"] },
@@ -24,10 +26,12 @@ export const ACCESS: Record<Module, Access> = {
   expenses: { read: ALL, write: ALL },
   purchases: { read: ["admin", "purchase", "accounts", "store"], write: ["admin", "purchase", "accounts"] },
   // v6: purchase no longer edits the item and vendor masters by default (new items on a bill, BOQ and Tally imports still work)
-  items: { read: ALL, write: ["admin"] },
+  // v10: not the site engineer (client, 26 Dec 2026: "this should not be for him")
+  items: { read: ALL_BUT_ENGINEER, write: ["admin"] },
   vendors: { read: ["admin", "purchase", "accounts"], write: ["admin"] },
   customers: { read: ["admin", "sales", "accounts", "engineer", "operations", "coordinator"], write: ["admin", "sales", "accounts"] },
-  stock: { read: ["admin", "store", "purchase", "engineer", "sales", "operations"], write: ["admin", "store"] },
+  // v10: the site engineer no longer reads stock (the whole Buy section is off for him)
+  stock: { read: ["admin", "store", "purchase", "sales", "operations"], write: ["admin", "store"] },
   refills: { read: ["admin", "sales", "engineer", "accounts", "operations"], write: ["admin", "sales", "engineer"] },
   billing: { read: ["admin", "accounts"], write: ["admin", "accounts"] },
   agents: { read: ALL, write: ["admin"] },
@@ -40,6 +44,8 @@ export const ACCESS: Record<Module, Access> = {
   // customer returns / credit notes and vendor returns / debit notes
   returns: { read: ["admin", "sales", "accounts", "store", "purchase", "operations"], write: ["admin", "sales", "accounts", "store", "purchase"] },
   // v7: coordinator reads AMC to keep the extinguisher registers (import and edit units, checked in amc/_lib/access)
+  // v10: the engineer keeps this module only for service calls; AMC contracts, visits and training are off for the
+  // role by default (ROLE_AREAS_OFF below)
   amc: { read: ["admin", "sales", "engineer", "accounts", "operations", "coordinator"], write: ["admin", "sales", "engineer"] },
   reports: { read: ["admin", "accounts"], write: ["admin"] },
   // v3: enquiries from walk-in, phone, Google, referral, branch, cold call. v5: coordinator verifies lost leads (checked in code)
@@ -162,10 +168,24 @@ export type AreaKey<M extends Module> = M extends AreaModule ? (typeof AREAS)[M]
 /** Areas of a module (empty when it has none). */
 export const areasOf = (m: Module): readonly AreaDef[] => (AREAS as Partial<Record<Module, readonly AreaDef[]>>)[m] ?? [];
 
-/** The area tick alone: false only when the user's overrides switch it off. Missing areas follow the module. */
+/**
+ * v10: areas a role does not get by default, although it reads the module. The admin can still tick them for one
+ * person in Settings > Users > Access (stored as areas: { key: true }). Client, 26 Dec 2026: the site engineer keeps
+ * service calls but not AMC contracts and visits, nor training reports.
+ */
+export const ROLE_AREAS_OFF: Partial<Record<Role, Partial<Record<Module, readonly string[]>>>> = {
+  engineer: { amc: ["contracts", "training"] },
+};
+/** Whether the role's defaults give this area (true unless ROLE_AREAS_OFF lists it). */
+export const roleAreaOn = (role: Role, m: Module, area: string) => !ROLE_AREAS_OFF[role]?.[m]?.includes(area);
+
+/** The area tick alone: the user's override when set, else the role default (on unless ROLE_AREAS_OFF lists it). */
 function areaTicked(who: Who, m: Module, area: string): boolean {
   const t = typeof who === "object" && who ? who.access?.[m] : undefined;
-  return t?.areas?.[area] !== false;
+  const v = t?.areas?.[area];
+  if (typeof v === "boolean") return v;
+  const role = roleOf(who);
+  return !role || roleAreaOn(role, m, area);
 }
 
 /** Read access to one area: the module is readable and the area is not switched off. */
@@ -218,7 +238,8 @@ export type WantTicks = Partial<Record<Module, { read: boolean; write: boolean; 
 
 /**
  * Keeps only valid ticks that differ from the role defaults, so a role change still moves the rest.
- * Areas are stored only when the module is readable and some area is off; all areas off switches the module off.
+ * Areas are stored only when the module is readable and an area differs from the role default (usually an area
+ * switched off; v10 also an area the role does not get by default switched on); all areas off switches the module off.
  */
 export function normaliseOverrides(role: Role, want: WantTicks): AccessOverrides | null {
   const out: AccessOverrides = {};
@@ -233,7 +254,10 @@ export function normaliseOverrides(role: Role, want: WantTicks): AccessOverrides
     const t: AccessTick = {};
     if (read !== roleCanRead(role, m)) t.read = read;
     if (write !== roleCanWrite(role, m)) t.write = write;
-    if (read && off.length) t.areas = Object.fromEntries(off.map((k) => [k, false]));
+    if (read && w.areas) {
+      const diff = defs.filter((a) => (w.areas![a.key] !== false) !== roleAreaOn(role, m, a.key));
+      if (diff.length) t.areas = Object.fromEntries(diff.map((a) => [a.key, w.areas![a.key] !== false]));
+    }
     if (Object.keys(t).length) out[m] = t;
   }
   return Object.keys(out).length ? out : null;

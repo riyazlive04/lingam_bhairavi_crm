@@ -114,16 +114,20 @@ export function CentralContactNote({ contact }: { contact: string }) {
   );
 }
 
-/** Technical BOQ: quantities and the specifications still to confirm. No rates, amounts or costs. */
+/**
+ * Technical BOQ: Description, Qty, Unit and Remarks (spec to confirm in bold). No rates, amounts or costs.
+ * v10 (client): the description takes most of the width; the other columns stay narrow.
+ */
 export function TechBoqPrintTable({ lines }: { lines: OfferDocument["lines"] }) {
   return (
-    <DocTable className="text-[0.75rem]">
+    <DocTable className="w-full text-[0.75rem]">
       <thead>
         <tr>
-          <th className="w-10">No.</th>
-          <th>Description</th>
-          <th className="num">Qty / unit</th>
-          <th>Specification to confirm</th>
+          <th className="w-10">Sl</th>
+          <th className="w-[58%]">Description</th>
+          <th className="num w-14">Qty</th>
+          <th className="w-14">Unit</th>
+          <th>Remarks</th>
         </tr>
       </thead>
       <tbody>
@@ -131,8 +135,9 @@ export function TechBoqPrintTable({ lines }: { lines: OfferDocument["lines"] }) 
           <tr key={l.id}>
             <td>{l.boqRef || i + 1}</td>
             <td className="whitespace-pre-line">{l.section ? <span className="block text-[0.6875rem] text-[var(--doc-soft)]">{l.section}</span> : null}{l.description}</td>
-            <td className="num">{qty(l.qty)} {l.uom}</td>
-            <td>{l.specToConfirm ? <strong>{l.remarks || "To confirm"}</strong> : l.remarks || "-"}</td>
+            <td className="num">{qty(l.qty)}</td>
+            <td>{l.uom}</td>
+            <td>{l.specToConfirm ? <strong>{l.remarks || "To confirm"}</strong> : l.remarks || ""}</td>
           </tr>
         ))}
       </tbody>

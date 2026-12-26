@@ -110,7 +110,7 @@ Site survey செய்யச் சொல்லி office உங்களி�
 ### BOQ உருவாக்குவது (owner survey-ஐ approve செய்த பிறகு)
 உங்கள் home screen-இல் **Surveys ready for a BOQ** மற்றும் **BOQs to approve** தெரியும்.
 1. **Technical BOQs** திறங்கள். **Surveys ready for a BOQ**-இன் கீழ், **Create BOQ** கிளிக் செய்யுங்கள் (அல்லது survey-இலேயே **Create BOQ** கிளிக் செய்யுங்கள்).
-2. Survey-க்குத் தேவையான Master BOQ category-களின் ஒவ்வொரு line-ஐயும் CRM load செய்யும்: pump house, hydrant, sprinkler, fire alarm மற்றும் extinguishers. ஒவ்வொரு line-உம் quantity 1-இல் வரும், "Quantity to be measured" என்று mark செய்யப்பட்டிருக்கும்.
+2. Survey-க்குத் தேவையான Master BOQ category-களின் ஒவ்வொரு line-ஐயும் CRM load செய்யும்: pump house, hydrant, sprinkler, fire alarm மற்றும் extinguishers. ஒவ்வொரு line-உம் quantity 1-இல் வரும்; Remarks காலியாக இருக்கும்.
 3. **Build the BOQ**-இல், அளந்த quantity-களை டைப் செய்யுங்கள், unit அல்லது remark-களை மாற்றுங்கள், பொருந்தாத line-களுக்கு **Remove** tick செய்யுங்கள், கூடுதலாக எதற்கும் **Add a line** பயன்படுத்துங்கள்.
 4. இன்னொரு category சேர்க்க (PA, CCTV, access control, signage boards), **Add whole categories**-இன் கீழ் அதை tick செய்து **Save BOQ** கிளிக் செய்யுங்கள்.
 5. உங்கள் sketch அல்லது drawing-ஐ attach செய்யுங்கள்: card **Sketches and drawings** → **Attach sketch or drawing** (PDF, photo, DWG அல்லது DXF, ஒவ்வொன்றும் 4 MB வரை, 15 வரை). அது quote-உடன் போகும்.

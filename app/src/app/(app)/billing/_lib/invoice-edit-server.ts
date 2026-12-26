@@ -2,7 +2,7 @@ import "server-only";
 import { and, desc, eq, inArray, ne, sql } from "drizzle-orm";
 import type { DB } from "@/db";
 import {
-  auditLog, items, paymentAllocations, payments, priceHistory, salesInvoiceLines, salesInvoices, salesOrderLines, salesReturns, tallyLinks, users,
+  auditLog, items, paymentAllocations, payments, priceHistory, salesInvoiceLines, salesInvoices, salesOrderLines, salesOrders, salesReturns, tallyLinks, users,
 } from "@/db/schema";
 import { invoiceStatusFor } from "@/lib/billing";
 import { creditedQtyByOrderLine } from "@/lib/returns";
@@ -34,21 +34,42 @@ export async function invoiceEditBlockerFor(db: DB | Tx, invoiceId: number): Pro
 
 /** The invoice as it stands, in the shape of an edit proposal (for before and after). */
 export async function currentProposal(db: DB | Tx, invoiceId: number): Promise<(InvoiceEditProposal & { total: number; docType: string; orderId: number | null; number: string }) | null> {
-  const [inv] = await db.select().from(salesInvoices).where(eq(salesInvoices.id, invoiceId));
-  if (!inv) return null;
+  const [row] = await db.select({ inv: salesInvoices, orderPo: salesOrders.customerPoNumber, orderPoDate: salesOrders.customerPoDate })
+    .from(salesInvoices).leftJoin(salesOrders, eq(salesOrders.id, salesInvoices.orderId)).where(eq(salesInvoices.id, invoiceId));
+  if (!row) return null;
+  const { inv } = row;
   const lines = await db.select().from(salesInvoiceLines).where(eq(salesInvoiceLines.invoiceId, invoiceId)).orderBy(salesInvoiceLines.id);
   // v9: a line saved without an HSN shows (and prints) its item's, so that is what an edit compares with
   const itemIds = [...new Set(lines.map((l) => l.itemId).filter((v): v is number => v != null))];
-  const itemHsn = new Map((itemIds.length ? await db.select({ id: items.id, hsn: items.hsn }).from(items).where(inArray(items.id, itemIds)) : []).map((i) => [i.id, i.hsn]));
+  const itemRows = itemIds.length ? await db.select({ id: items.id, hsn: items.hsn, uom: items.uom }).from(items).where(inArray(items.id, itemIds)) : [];
+  const itemHsn = new Map(itemRows.map((i) => [i.id, i.hsn]));
+  // v9: likewise the unit: the line's, else its order line's, else its item's (what the edit form shows)
+  const olIds = [...new Set(lines.map((l) => l.orderLineId).filter((v): v is number => v != null))];
+  const olUom = new Map((olIds.length ? await db.select({ id: salesOrderLines.id, uom: salesOrderLines.uom }).from(salesOrderLines).where(inArray(salesOrderLines.id, olIds)) : []).map((l) => [l.id, l.uom]));
+  const itemUom = new Map(itemRows.map((i) => [i.id, i.uom]));
+  const po = invoicePo(inv, { number: row.orderPo, date: row.orderPoDate });
   return {
     invoiceDate: inv.invoiceDate, dueDate: inv.dueDate, notes: inv.notes, total: Number(inv.total), docType: inv.docType, orderId: inv.orderId, number: inv.number,
     // v9: invoices saved before the field have the credit days as their terms (what the print shows)
     paymentTerms: inv.paymentTerms ?? termsFromDays(Math.max(0, daysBetween(inv.invoiceDate, inv.dueDate))),
+    // v9: invoices saved before the field print their order's PO
+    customerPoNumber: po.number, customerPoDate: po.date,
     lines: lines.map((l) => ({
-      orderLineId: l.orderLineId, itemId: l.itemId, description: l.description, qty: Number(l.qty), rate: Number(l.rate), gstRate: Number(l.gstRate), nextRefillDate: l.nextRefillDate ?? null,
+      orderLineId: l.orderLineId, itemId: l.itemId, description: l.description,
+      unit: lineUnit(l.unit, l.orderLineId ? olUom.get(l.orderLineId) : null, l.itemId ? itemUom.get(l.itemId) : null), qty: Number(l.qty), rate: Number(l.rate), gstRate: Number(l.gstRate), nextRefillDate: l.nextRefillDate ?? null,
       hsn: lineHsn(l.hsn, l.itemId ? itemHsn.get(l.itemId) : null) || null,
     })),
   };
+}
+
+/** Unit of an invoice line as shown and printed: the line's own, else its order line's, else its item's, else Nos. */
+export function lineUnit(own: string | null | undefined, orderLineUom?: string | null, itemUom?: string | null): string {
+  return (own && own.trim()) || (orderLineUom && orderLineUom.trim()) || (itemUom && itemUom.trim()) || "Nos";
+}
+
+/** Customer PO printed on an invoice: its own (v9), else (invoices saved before it, or left blank on an order) the order's. */
+export function invoicePo(inv: { customerPoNumber: string | null; customerPoDate: string | null }, order: { number: string | null; date: string | null }) {
+  return inv.customerPoNumber ? { number: inv.customerPoNumber, date: inv.customerPoDate } : { number: order.number ?? null, date: order.number ? order.date ?? null : null };
 }
 
 export type EditRequest = { userId: number | null; userName: string | null; reason: string; at: Date; proposal: InvoiceEditProposal; changes: string[] };
@@ -113,7 +134,7 @@ export async function applyInvoiceEdit(tx: Tx, invoiceId: number, p: InvoiceEdit
   await tx.delete(salesInvoiceLines).where(eq(salesInvoiceLines.invoiceId, invoiceId));
   await tx.insert(salesInvoiceLines).values(priced.lines.map((l) => ({
     invoiceId, orderLineId: l.orderLineId, itemId: l.itemId, description: l.description, qty: l.qty, rate: l.rate, gstRate: l.gstRate, amount: l.amount,
-    unit: unitOf.get(`${l.itemId ?? ""}|${l.description}`) ?? null, nextRefillDate: l.nextRefillDate ?? null, hsn: l.hsn ?? null,
+    unit: l.unit !== undefined ? l.unit || null : unitOf.get(`${l.itemId ?? ""}|${l.description}`) ?? null, nextRefillDate: l.nextRefillDate ?? null, hsn: l.hsn ?? null,
   })));
   // sale price history follows the edited lines (rule 6), and each item's last sale rate is worked out again
   await tx.delete(priceHistory).where(and(eq(priceHistory.refType, "sales_invoice"), eq(priceHistory.refId, invoiceId)));
@@ -130,6 +151,7 @@ export async function applyInvoiceEdit(tx: Tx, invoiceId: number, p: InvoiceEdit
   await tx.update(salesInvoices).set({
     invoiceDate: p.invoiceDate, dueDate: p.dueDate, notes: p.notes, subtotal: priced.subtotal, taxAmount: priced.taxAmount, total: priced.total,
     ...(p.paymentTerms !== undefined ? { paymentTerms: cleanTerms(p.paymentTerms) } : {}),
+    ...(p.customerPoNumber !== undefined ? { customerPoNumber: p.customerPoNumber?.trim().slice(0, 80) || null, customerPoDate: p.customerPoNumber?.trim() ? p.customerPoDate ?? null : null } : {}),
     status: invoiceStatusFor(priced.total, Number(inv.paidAmount), inv.status),
   }).where(eq(salesInvoices.id, invoiceId));
   // the refill tracker follows the edited lines and date: what the invoice did is taken back, then applied again

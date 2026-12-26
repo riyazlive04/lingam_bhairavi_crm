@@ -11,6 +11,7 @@ import { prefillHsn } from "@/lib/hsn-server";
 import { gstLookupReady } from "@/lib/gst-lookup";
 import { PartyPicker } from "@/components/party-picker";
 import { PaymentTermsField } from "../../_components/payment-terms-field";
+import { CustomerPoFields } from "../../_components/customer-po-fields";
 import { CustomerOpenOrders, type OpenOrder } from "../../_components/customer-open-orders";
 import { addDays, fmtDate, fmtDateTime, qty, round2, todayIST } from "@/lib/format";
 import { isExtinguisherItem } from "@/lib/refill-invoice-match";
@@ -228,6 +229,7 @@ export default async function NewInvoicePage({ searchParams }: { searchParams: P
           </Field>
           <PaymentTermsField />
           <SalespersonSelect options={salespeople} value={defaultSalesperson} />
+          <CustomerPoFields number={order?.o.customerPoNumber} date={order?.o.customerPoNumber ? order.o.customerPoDate : null} fromOrder={!!order?.o.customerPoNumber} />
           <Field label="Notes and terms" className="sm:col-span-2">
             <Textarea name="notes" maxLength={4000} defaultValue={order?.o.customerPoNumber ? `Against your PO ${order.o.customerPoNumber}${order.o.customerPoDate ? ` dated ${fmtDate(order.o.customerPoDate)}` : ""}` : ""} />
           </Field>

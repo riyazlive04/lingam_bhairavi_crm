@@ -1,4 +1,5 @@
 import Link from "@/components/link";
+import { redirect } from "next/navigation";
 import { desc, eq, gte, sql } from "drizzle-orm";
 import { Bot, Clock, History, Play, Zap } from "lucide-react";
 import { getDb } from "@/db";
@@ -24,6 +25,8 @@ const triggerLabel = (t: string) => (t === "cron" ? "Scheduled" : t === "manual"
 
 export default async function AgentsPage({ searchParams }: { searchParams: Promise<{ ok?: string; err?: string }> }) {
   const user = await requireUser("agents");
+  // v10 (client, 26 Dec 2026): the site engineer has Alerts only; run summaries here cover stock, AMC and buying
+  if (user.role === "engineer") redirect("/forbidden");
   const sp = await searchParams;
   const db = await getDb();
   const admin = canWrite(user, "agents");

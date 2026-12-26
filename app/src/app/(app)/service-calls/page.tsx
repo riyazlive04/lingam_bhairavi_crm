@@ -5,6 +5,7 @@ import { AlertTriangle, CheckCircle2, CircleDot, Hammer, Play, Plus, UserCheck, 
 import { getDb } from "@/db";
 import { amcContracts, customers, serviceCalls, users } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
+import { canOpen } from "@/lib/rbac";
 import { fmtDateTime, money0 } from "@/lib/format";
 import { CALL_PRIORITIES, slaState, systemLabel, type CallPriority } from "@/lib/amc";
 import { Badge, Flash, LinkButton, Select, cx } from "@/components/ui";
@@ -95,7 +96,7 @@ export default async function ServiceCallsPage({ searchParams }: { searchParams:
     <ListPage
       title="Service calls"
       subtitle={mineFirst ? "Your calls are shown first in every column. Red means the response deadline has passed." : "Breakdown and complaint calls. The response deadline comes from the customer's AMC, or 48 hours without one."}
-      secondaryActions={<LinkButton variant="secondary" href="/amc" data-help="sc-amc">AMC contracts</LinkButton>}
+      secondaryActions={canOpen(user, "/amc") && <LinkButton variant="secondary" href="/amc" data-help="sc-amc">AMC contracts</LinkButton>}
       primaryAction={acc.write && <LinkButton href="/service-calls/new" data-help="sc-new"><Plus className="icon-sm" aria-hidden /> Log a call</LinkButton>}
       notices={<Flash ok={sp.ok} err={sp.err} />}
       stats={

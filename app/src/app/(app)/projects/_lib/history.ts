@@ -5,7 +5,7 @@ import {
   amcContracts, auditLog, deliveries, deliveryLines, expenseAllocations, expenses, followUps, items, payments, purchaseInvoices,
   purchaseOrders, quotations, salesInvoices, salesOrders, salesReturns, serviceCalls, stockMovements, users, vendors,
 } from "@/db/schema";
-import { canApproveExpenses, canRead } from "@/lib/rbac";
+import { canApproveExpenses, canRead, canReadArea } from "@/lib/rbac";
 import type { SessionUser } from "@/lib/session";
 import { EXPENSE_CATEGORIES } from "@/lib/constants";
 import { round2 } from "@/lib/format";
@@ -71,7 +71,9 @@ export async function loadProjectHistory(db: DB, p: ProjectLike, viewer: Session
   const role = viewer.role;
   const can = {
     quotes: canRead(viewer, "quotations"), orders: canRead(viewer, "orders"), pos: canRead(viewer, "purchaseOrders"),
-    purchases: canRead(viewer, "purchases"), billing: canRead(viewer, "billing"), returns: canRead(viewer, "returns"), amc: canRead(viewer, "amc"),
+    purchases: canRead(viewer, "purchases"), billing: canRead(viewer, "billing"), returns: canRead(viewer, "returns"),
+    // v10: AMC contracts and service calls are separate areas (the site engineer has calls, not contracts)
+    amc: canReadArea(viewer, "amc", "contracts"), calls: canReadArea(viewer, "amc", "serviceCalls"),
   };
   const sell = (v: unknown) => (full ? round2(n(v)) : null);
   const buy = sell;
@@ -268,7 +270,8 @@ export async function loadProjectHistory(db: DB, p: ProjectLike, viewer: Session
   }
 
   // ---- AMC and service
-  for (const a of amcRows) {
+  // v10: AMC contracts are left out of the history for people without the contracts area (the site engineer)
+  for (const a of can.amc ? amcRows : []) {
     push({
       key: `amc:${a.id}`, type: "amc", when: a.startDate, title: `AMC ${a.number} starts`,
       detail: `Runs to ${a.endDate}, ${a.visits} visit${a.visits === 1 ? "" : "s"} a year`, amount: sell(a.value), status: a.status,
@@ -276,7 +279,7 @@ export async function loadProjectHistory(db: DB, p: ProjectLike, viewer: Session
     });
   }
   for (const s of scRows) {
-    const href = can.amc ? `/service-calls/${s.id}` : null;
+    const href = can.calls ? `/service-calls/${s.id}` : null;
     push({
       key: `sc:${s.id}`, type: "service", when: iso(s.raisedAt), title: `Service call ${s.number} raised (${s.priority} priority)`,
       detail: s.description, status: s.status, who: who(s.createdBy), href,

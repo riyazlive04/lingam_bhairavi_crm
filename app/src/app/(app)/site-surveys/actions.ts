@@ -470,7 +470,7 @@ export async function createQuotationFromSurvey(form: FormData) {
         // Rule 3: a line is never saved with qty 0, so a template line without a default quantity is kept at 1 to be measured.
         const def = Number(l.defaultQty) || 0;
         if (def <= 0) placeholders++;
-        const remarks = [def > 0 ? null : "Quantity to be measured", noteRemark].filter(Boolean).join("; ") || null;
+        const remarks = noteRemark; // v10 (client): no default "to be measured" remark, only the survey's NBC note
         rows.push({
           sortOrder: rows.length + 1, boqRef: l.boqRef, section, itemId: it ? l.itemId : null, description: l.description, qty: def > 0 ? def : 1, uom: l.uom,
           costRate, costDate, costVendorId, costSource, supplyRate: round2(supplyRate), erectionRate: round2(erectionRate), remarks,

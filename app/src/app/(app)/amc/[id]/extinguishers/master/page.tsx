@@ -18,7 +18,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
 }
 
 export default async function MasterListPage({ params }: { params: Promise<{ id: string }> }) {
-  await requireUser("amc");
+  await requireUser("amc", "contracts");
   const cid = Number((await params).id);
   if (!Number.isInteger(cid) || cid <= 0) notFound();
   const db = await getDb();

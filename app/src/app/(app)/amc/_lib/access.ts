@@ -3,6 +3,8 @@ import { canRead, canSeeSellingValues, canWrite, roleOf, type Who } from "@/lib/
 /**
  * AMC and service call permissions (module "amc"):
  * - field work (record visits, reschedule, update and resolve calls): anyone with write on "amc" (admin, sales, engineer)
+ *   v10: the site engineer's role defaults leave out the contracts and training areas (rbac ROLE_AREAS_OFF), so he does
+ *   service calls only, unless the admin ticks AMC contracts for him; every contract page and action checks the area
  * - contract management (create, renew, cancel, assign engineers, dispatch calls): admin and sales
  * - contract value and billing figures: roles that see commercial figures (engineers do not, same as projects)
  * - edit a saved contract (site, scope, systems, dates, value, visits, engineer): admin, sales and the coordinator

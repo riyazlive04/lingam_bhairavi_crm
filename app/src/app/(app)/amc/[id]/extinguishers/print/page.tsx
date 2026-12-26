@@ -18,7 +18,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
 
 /** Blank hand-tick sheet for the next visit to do (dates from that visit and the one after). */
 export default async function ExtinguisherBlankSheetPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ letterhead?: string }> }) {
-  await requireUser("amc");
+  await requireUser("amc", "contracts");
   const cid = Number((await params).id);
   if (!Number.isInteger(cid) || cid <= 0) notFound();
   const letterhead = (await searchParams).letterhead !== "0"; // the logo prints by default; "Customer format" leaves it out

@@ -8,6 +8,7 @@ import { NextRefillField, isExtinguisherLine, refillDateToPost, useFormInvoiceDa
 import { PartyPicker } from "@/components/party-picker";
 import { HsnCell, hsnFromItem, hsnPayload, type HsnFields } from "@/components/hsn-cell";
 import { PaymentTermsField } from "./payment-terms-field";
+import { UnitCell } from "./unit-cell";
 
 /** ext: the item refills or supplies fire extinguishers (lines get an optional next refill date) */
 export type CashPickItem = { id: number; code: string; name: string; uom: string; rate: number; ext?: boolean; hsn?: string | null };
@@ -33,7 +34,6 @@ export function CashBillEditor({ customers, items, paymentModes, initialCustomer
   canSaveToItem?: boolean;
 }) {
   const listId = useId();
-  const unitList = useId();
   const [invDate, rootRef] = useFormInvoiceDate(todayIST());
   const [mode, setMode] = useState<"walk_in" | "existing">(initialCustomerId ? "existing" : "walk_in");
   const [lines, setLines] = useState<Line[]>([blank()]);
@@ -86,7 +86,6 @@ export function CashBillEditor({ customers, items, paymentModes, initialCustomer
       </fieldset>
 
       <datalist id={listId}>{items.map((i) => <option key={i.id} value={label(i)} />)}</datalist>
-      <datalist id={unitList}>{["Nos", "Set", "Kg", "Ltr", "Job", "Lot", "Mtr", "Pair"].map((u) => <option key={u} value={u} />)}</datalist>
       <div data-help="cb-lines"><LineItemsTable minWidth={840} caption="Cash bill lines">
         <thead>
           <tr>
@@ -119,7 +118,7 @@ export function CashBillEditor({ customers, items, paymentModes, initialCustomer
                     aria-label={`Quantity, line ${idx + 1}`} onChange={(e) => set(idx, { qty: e.target.value === "" ? NaN : Number(e.target.value) })} />
                 </td>
                 <td>
-                  <input className={li.input} list={unitList} maxLength={20} value={l.unit} aria-label={`Unit, line ${idx + 1}`} onChange={(e) => set(idx, { unit: e.target.value })} />
+                  <UnitCell value={l.unit} line={idx + 1} onChange={(u) => set(idx, { unit: u })} />
                 </td>
                 <td>
                   <input className={li.numInput} type="number" inputMode="decimal" step="any" min={0} value={Number.isFinite(l.rate) ? l.rate : ""}

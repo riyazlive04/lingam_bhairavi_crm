@@ -65,7 +65,8 @@ export const NAV: NavGroup[] = [
   ] },
   { id: "automation", group: "Automation", items: [
     { href: "/alerts", label: "Alerts", icon: Bell, module: "agents", keywords: "notifications attention" },
-    { href: "/agents", label: "Automation agents", icon: Bot, module: "agents", keywords: "rules automation", hideFor: ["coordinator"] },
+    // v10: the site engineer keeps Alerts but not the agents overview (its run summaries cover stock, AMC and buying)
+    { href: "/agents", label: "Automation agents", icon: Bot, module: "agents", keywords: "rules automation", hideFor: ["coordinator", "engineer"] },
   ] },
   { id: "admin", group: "Admin", items: [
     { href: "/security", label: "Security checks", icon: ShieldCheck, module: "security", keywords: "security audit login vulnerability" },

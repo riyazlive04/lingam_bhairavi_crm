@@ -197,6 +197,20 @@
       "when": 1797620000000,
       "tag": "0028_v9_lead_type",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1797630000000,
+      "tag": "0029_v9_invoice_customer_po",
+      "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1797640000000,
+      "tag": "0030_v10_master_boq_prices",
+      "breakpoints": true
     }
   ]
 }

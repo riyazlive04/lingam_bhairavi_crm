@@ -25,7 +25,7 @@ import { ExtinguisherFileError, readExtinguisherFile } from "./_lib/extinguisher
 const PREVIEW_ROWS = 300;
 
 async function requireRegister(): Promise<SessionUser> {
-  const user = await requireUser("amc");
+  const user = await requireUser("amc", "contracts");
   if (!amcAccess(user).register) throw new UserError("Only the owner, sales or the coordinator can change the extinguisher list");
   return user;
 }
@@ -215,7 +215,7 @@ export async function saveExtinguisherChecks(form: FormData) {
   const back = `/amc/${contractId}/visits/${visitId}/extinguishers`;
   let target = back;
   try {
-    const user = await requireWrite("amc");
+    const user = await requireWrite("amc", "contracts");
     const db = await getDb();
     const [v] = await db.select({ v: amcVisits, contractStatus: amcContracts.status })
       .from(amcVisits).innerJoin(amcContracts, eq(amcContracts.id, amcVisits.contractId))

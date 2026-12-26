@@ -19,7 +19,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
 export default async function ExtinguisherReportPrintPage({ params, searchParams }: {
   params: Promise<{ id: string; visitId: string }>; searchParams: Promise<{ blank?: string; letterhead?: string }>;
 }) {
-  await requireUser("amc");
+  await requireUser("amc", "contracts");
   const { id, visitId } = await params;
   const sp = await searchParams;
   const cid = Number(id), vid = Number(visitId);

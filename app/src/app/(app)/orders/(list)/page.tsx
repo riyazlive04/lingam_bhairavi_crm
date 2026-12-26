@@ -10,6 +10,7 @@ import { SalespersonFilter } from "@/components/salesperson-select";
 import { requireUser } from "@/lib/auth";
 import { canCreateOrders, canReadArea, canSeeSellingValues, canWrite } from "@/lib/rbac";
 import { readyToInvoiceOrderIds } from "@/lib/invoice-readiness-server";
+import { orderScope } from "@/lib/record-scope";
 import { ORDER_STATUSES } from "@/lib/constants";
 import { fmtDate, money0, qty, todayIST } from "@/lib/format";
 import { LINE_STATUS_LABEL, OPEN_ORDER_STATUSES, orderProgress, pendingDeliveryLines, type PendingLine } from "@/lib/orders";
@@ -47,7 +48,9 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
     db.select({ id: projects.id, name: projects.name, code: projects.code }).from(projects).where(eq(projects.company, company)).orderBy(desc(projects.id)).limit(300),
     salespersonFilterOptions(db),
   ]);
-  const pending = await pendingDeliveryLines(db, { customerId, projectId, today, company });
+  // v10: the site engineer sees only the orders won from technical BOQs he created (undefined for other roles)
+  const scope = orderScope(user);
+  const pending = await pendingDeliveryLines(db, { customerId, projectId, today, company, scope });
   const overdueCount = pending.filter((l) => (l.daysOverdue ?? 0) > 0).length;
   const inTransit = pending.filter((l) => l.deliveryStatus === "in_transit").length;
   const pendingOrderIds = new Set(pending.map((l) => l.orderId));
@@ -56,6 +59,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
   const readyIds = showReady ? await readyToInvoiceOrderIds(db, { company }) : [];
 
   const where: SQL[] = [eq(salesOrders.company, company)];
+  if (scope) where.push(scope);
   if (status) where.push(eq(salesOrders.status, status));
   if (customerId) where.push(eq(salesOrders.customerId, customerId));
   if (projectId) where.push(eq(salesOrders.projectId, projectId));

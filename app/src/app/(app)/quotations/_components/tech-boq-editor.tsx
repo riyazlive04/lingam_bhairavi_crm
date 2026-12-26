@@ -2,45 +2,73 @@
 /**
  * v6: the site engineer builds the BOQ here (no prices): change quantities, descriptions, units and remarks,
  * remove lines, add lines by hand or add every line of a BOQ template. Sales prices new lines on the quotation.
+ *
+ * v10 (client meeting, 26 Dec 2026): a wide Description column, remarks empty by default, and the save keeps the
+ * engineer where they were. Saving goes through useActionState with a submit handler (not a form action), so React
+ * does not reset the form and nothing navigates: after a save the page data refreshes in place (scroll kept); after
+ * a failed save every typed value stays in the boxes.
  */
-import { useState } from "react";
+import { startTransition, useActionState, useState, type FormEvent } from "react";
 import { ListPlus, Plus } from "lucide-react";
-import { Input } from "@/components/ui";
+import { Button, Input, inputClass } from "@/components/ui";
 import { SectionCard } from "@/components/patterns";
-import { SubmitButton } from "@/components/submit-button";
+import { FlashToast } from "@/components/flash-toast";
 import { saveTechBoqLines } from "../tech-boq-edit-actions";
 
 export type EditorLine = { id: number; boqRef: string | null; description: string; qty: number; uom: string; remarks: string | null };
-export type TemplateOption = { id: number; name: string; lines: number };
+export type TemplateOption = { id: number; name: string; lines: number; added?: boolean };
+
+/** rows for a description box: long descriptions open up instead of being cut off in a one-line input */
+const descRows = (s: string) => Math.min(6, Math.max(2, Math.ceil(s.length / 70) + (s.match(/\n/g)?.length ?? 0)));
 
 export function TechBoqEditor({ quotationId, lines, templates, itemNames }: { quotationId: number; lines: EditorLine[]; templates: TemplateOption[]; itemNames: string[] }) {
+  const [state, save, pending] = useActionState(saveTechBoqLines, null);
   const [extra, setExtra] = useState(1);
+  // after a successful save the new-line rows and category ticks start empty again (they are now saved lines);
+  // savedAt changes only on success, and adjusting state while rendering is React's pattern for this
+  const savedAt = state?.savedAt ?? 0;
+  const [seenSave, setSeenSave] = useState(savedAt);
+  if (seenSave !== savedAt) { setSeenSave(savedAt); setExtra(1); }
+
+  const onSubmit = (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const fd = new FormData(e.currentTarget);
+    startTransition(() => save(fd));
+  };
+
   return (
-    <SectionCard title="Build the BOQ" description="Change quantities, add or remove lines, or add whole categories from the Master BOQ. No prices here: Sales prices new lines on the quotation." icon={ListPlus}>
-      <form action={saveTechBoqLines} className="space-y-4">
+    <SectionCard id="build-boq" title="Build the BOQ" description="Change quantities, add or remove lines, or add whole categories from the Master BOQ. No prices here: Sales prices new lines on the quotation." icon={ListPlus}>
+      {state && (state.ok || state.err) && <FlashToast key={state.at} kind={state.ok ? "ok" : "err"} message={(state.ok ?? state.err) as string} />}
+      <form method="post" onSubmit={onSubmit} className="space-y-4" aria-busy={pending}>
         <input type="hidden" name="id" value={quotationId} />
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[640px] text-sm">
+          <table className="w-full min-w-[760px] table-fixed text-sm">
+            <colgroup>
+              <col className="w-12" /><col /><col className="w-24" /><col className="w-20" /><col className="w-44" /><col className="w-16" />
+            </colgroup>
             <thead>
               <tr className="text-left text-caption text-ink-soft">
-                <th className="py-1 pr-2">Ref</th><th className="py-1 pr-2">Description</th><th className="w-24 py-1 pr-2">Qty</th>
-                <th className="w-20 py-1 pr-2">Unit</th><th className="py-1 pr-2">Remarks</th><th className="w-16 py-1">Remove</th>
+                <th className="py-1 pr-2">Sl</th><th className="py-1 pr-2">Description</th><th className="py-1 pr-2">Qty</th>
+                <th className="py-1 pr-2">Unit</th><th className="py-1 pr-2">Remarks</th><th className="py-1 text-center">Remove</th>
               </tr>
             </thead>
             <tbody>
-              {lines.map((l) => (
+              {lines.map((l, i) => (
                 <tr key={l.id} className="border-t border-line align-top">
-                  <td className="py-1.5 pr-2 text-ink-soft">{l.boqRef ?? ""}</td>
-                  <td className="py-1.5 pr-2"><Input name={`desc_${l.id}`} defaultValue={l.description} maxLength={2000} aria-label="Description" /></td>
+                  <td className="py-1.5 pr-2 pt-3.5 text-ink-soft">{l.boqRef || i + 1}</td>
+                  <td className="py-1.5 pr-2">
+                    <textarea name={`desc_${l.id}`} defaultValue={l.description} maxLength={2000} rows={descRows(l.description)} aria-label="Description"
+                      className={`${inputClass} resize-y leading-snug`} />
+                  </td>
                   <td className="py-1.5 pr-2"><Input name={`qty_${l.id}`} type="number" inputMode="decimal" step="any" min={0} defaultValue={l.qty} aria-label="Quantity" /></td>
                   <td className="py-1.5 pr-2"><Input name={`uom_${l.id}`} defaultValue={l.uom} maxLength={20} aria-label="Unit" /></td>
                   <td className="py-1.5 pr-2"><Input name={`rem_${l.id}`} defaultValue={l.remarks ?? ""} maxLength={1000} aria-label="Remarks" /></td>
-                  <td className="py-1.5 text-center"><input type="checkbox" name={`del_${l.id}`} className="mt-2 h-4 w-4 accent-danger" aria-label={`Remove ${l.description}`} /></td>
+                  <td className="py-1.5 text-center"><input type="checkbox" name={`del_${l.id}`} className="mt-2.5 h-4 w-4 accent-danger" aria-label={`Remove ${l.description}`} /></td>
                 </tr>
               ))}
               {Array.from({ length: extra }, (_, i) => (
-                <tr key={`n${i}`} className="border-t border-line align-top bg-surface-2/50">
-                  <td className="py-1.5 pr-2 text-caption text-ink-soft">New</td>
+                <tr key={`${savedAt}-n${i}`} className="border-t border-line align-top bg-surface-2/50">
+                  <td className="py-1.5 pr-2 pt-3 text-caption text-ink-soft">New</td>
                   <td className="py-1.5 pr-2"><Input name="new_desc" list="tech-boq-items" placeholder="Item name or description" maxLength={2000} aria-label="New line description" /></td>
                   <td className="py-1.5 pr-2"><Input name="new_qty" type="number" inputMode="decimal" step="any" min={0} placeholder="0" aria-label="New line quantity" /></td>
                   <td className="py-1.5 pr-2"><Input name="new_uom" placeholder="Nos" maxLength={20} aria-label="New line unit" /></td>
@@ -54,12 +82,15 @@ export function TechBoqEditor({ quotationId, lines, templates, itemNames }: { qu
         </div>
         {templates.length > 0 && (
           <fieldset className="rounded-lg border border-line p-3">
-            <legend className="px-1 text-caption text-ink-soft">Add whole categories (every line of each ticked category is added)</legend>
+            <legend className="px-1 text-caption text-ink-soft">Add whole categories (every line of each ticked category is added when you save; what you typed above is saved with it)</legend>
             <div className="grid gap-x-4 gap-y-1.5 sm:grid-cols-2 lg:grid-cols-3">
               {templates.map((t) => (
-                <label key={t.id} className="flex items-start gap-2 text-sm">
+                <label key={`${savedAt}-${t.id}`} className="flex items-start gap-2 text-sm">
                   <input type="checkbox" name="template" value={t.id} className="mt-0.5 h-4 w-4 accent-brand-600" />
-                  <span>{t.name.replace(/^Master BOQ: /, "")} <span className="text-ink-soft">({t.lines} lines{t.name.startsWith("Master BOQ") ? "" : ", sample"})</span></span>
+                  <span>
+                    {t.name.replace(/^Master BOQ: /, "")} <span className="text-ink-soft">({t.lines} lines{t.name.startsWith("Master BOQ") ? "" : ", sample"})</span>
+                    {t.added && <span className="ml-1 text-caption font-medium text-emerald-700 dark:text-emerald-400">Added</span>}
+                  </span>
                 </label>
               ))}
             </div>
@@ -69,9 +100,10 @@ export function TechBoqEditor({ quotationId, lines, templates, itemNames }: { qu
           <button type="button" onClick={() => setExtra((n) => n + 1)} className="inline-flex items-center gap-1.5 rounded-lg border border-line px-3 py-2 text-sm font-medium text-ink hover:bg-surface-2">
             <Plus className="icon-sm" aria-hidden /> Add a line
           </button>
-          <SubmitButton className="ml-auto">Save BOQ</SubmitButton>
+          {state?.err && <p role="alert" className="text-sm text-danger">{state.err}</p>}
+          <Button type="submit" className="ml-auto" disabled={pending} data-pending={pending ? "" : undefined}>{pending ? "Saving…" : "Save BOQ"}</Button>
         </div>
-        <p className="text-caption text-ink-soft">Category lines come in at quantity 1, marked &quot;Quantity to be measured&quot;. Enter the measured quantities and save again, and remove the lines that do not apply.</p>
+        <p className="text-caption text-ink-soft">Category lines come in at quantity 1 with no remark. Enter the measured quantities and save again, and remove the lines that do not apply. The page stays where you are after saving.</p>
       </form>
     </SectionCard>
   );

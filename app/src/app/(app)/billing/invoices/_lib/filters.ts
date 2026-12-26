@@ -66,7 +66,7 @@ export function invoiceWhere(f: InvoiceFilters, today: string): SQL[] {
   if (f.from) where.push(gte(salesInvoices.invoiceDate, f.from));
   if (f.to) where.push(lte(salesInvoices.invoiceDate, f.to));
   if (f.q) {
-    const c = or(ilike(salesInvoices.number, `%${f.q}%`), ilike(customers.name, `%${f.q}%`), ilike(salesOrders.customerPoNumber, `%${f.q}%`));
+    const c = or(ilike(salesInvoices.number, `%${f.q}%`), ilike(customers.name, `%${f.q}%`), ilike(salesOrders.customerPoNumber, `%${f.q}%`), ilike(salesInvoices.customerPoNumber, `%${f.q}%`));
     if (c) where.push(c);
   }
   return where;

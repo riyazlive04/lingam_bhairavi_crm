@@ -24,7 +24,7 @@ import { pendingDeliveryCounts, pendingDeliveryLines, refillsDueByCustomer, topA
 import { readyToInvoiceOrderIds } from "@/lib/invoice-readiness-server";
 import { projectCosts } from "@/lib/agents/hygiene";
 import { monthlyPnl } from "@/lib/reports";
-import { quoteScope } from "@/lib/record-scope"; // v5 follow-up and control
+import { orderScope, quoteScope } from "@/lib/record-scope"; // v5 follow-up and control; v10 the engineer's own orders
 import { DASHBOARD_PATH, dashboardButtonLabel, viewsFor } from "@/lib/role-dashboard-views";
 import { myPriorities } from "@/lib/my-priorities";
 import { bucketOf, canGiveTasks } from "@/lib/team-task-rules";
@@ -202,7 +202,8 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     chart: money && canReadArea(user, "quotations", "quotations") && canReadArea(user, "billing", "invoices"),
     profit: money && canReadArea(user, "reports", "profit"),
     approval: role === "admin" && canReadArea(user, "quotations", "quotations"),
-    amc: ["admin", "sales", "engineer"].includes(role) && canReadArea(user, "amc", "contracts"),
+    // v10 (client, 26 Dec 2026): no AMC tile for the site engineer (the contracts area is also off for the role)
+    amc: ["admin", "sales"].includes(role) && canReadArea(user, "amc", "contracts"),
     // v6 next actions: owner approves surveys, engineer builds and approves the BOQ, Sales and Operations price it
     surveyApprove: role === "admin" && canReadArea(user, "surveys", "surveys"),
     boqWork: (role === "admin" || role === "engineer") && canReadTechBoq(user),
@@ -212,10 +213,12 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     readyToInvoice: canRead(user, "orders") && canReadArea(user, "billing", "invoices"),
   };
   const none = Promise.resolve(null);
+  // v10: the site engineer counts only the orders won from technical BOQs he created; others see every order
+  const ordersOf = orderScope(user);
 
   const [qk, pd, rk, pk, rf, pj, stale, low, saved, attention, lines, refills, recent, series, profit, approvals, amc] = await Promise.all([
     show.quotes || show.followups ? quoteKpis(db, today, company) : none,
-    show.deliveries ? pendingDeliveryCounts(db, today, company) : none,
+    show.deliveries ? pendingDeliveryCounts(db, today, company, ordersOf) : none,
     show.receivables ? receivableKpis(db, today, company) : none,
     show.payables ? payableKpis(db, today, company) : none,
     show.refills ? refillKpis(db, today) : none,
@@ -224,7 +227,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     show.lowStock ? openAlertCount(db, "low_stock") : none,
     db.select({ m: sql<number>`coalesce(sum(${agentRuns.minutesSaved}),0)`.mapWith(Number) }).from(agentRuns).where(gte(agentRuns.startedAt, istDayStart(monthStart(today)))),
     topAlerts(db, user, 8),
-    show.deliveries ? pendingDeliveryLines(db, 8, company) : Promise.resolve([]),
+    show.deliveries ? pendingDeliveryLines(db, 8, company, ordersOf) : Promise.resolve([]),
     show.refills ? refillsDueByCustomer(db, today, 10, 6) : Promise.resolve([]),
     canReadArea(user, "quotations", "quotations")
       ? db.select({ id: quotations.id, number: quotations.number, status: quotations.status, quoteDate: quotations.quoteDate, grandTotal: quotations.grandTotal, customer: customers.name })

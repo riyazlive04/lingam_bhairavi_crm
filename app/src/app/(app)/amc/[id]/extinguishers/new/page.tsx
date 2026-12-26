@@ -11,7 +11,7 @@ import { amcAccess } from "../../../_lib/access";
 export const metadata = { title: "Add extinguisher" };
 
 export default async function NewExtinguisherPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ err?: string; site?: string }> }) {
-  const user = await requireUser("amc");
+  const user = await requireUser("amc", "contracts");
   const cid = Number((await params).id);
   if (!Number.isInteger(cid) || cid <= 0) notFound();
   if (!amcAccess(user).register) redirect(`/amc/${cid}?tab=extinguishers`);

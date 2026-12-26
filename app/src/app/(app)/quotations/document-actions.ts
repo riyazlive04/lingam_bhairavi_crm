@@ -17,6 +17,7 @@ import { publicError } from "@/lib/errors";
 import { canApproveTechBoq, canWrite } from "@/lib/rbac";
 import { isQuoteLocked } from "@/lib/price-controls";
 import { assertQuoteInScope } from "@/lib/record-scope-server";
+import { fillMasterPrices } from "@/lib/master-boq-server";
 import {
   DEFAULT_AMC_INCLUSIONS, OFFER_TYPES, amcTotal, applySelection, defaultAmcOptions, getOfferTemplateOverrides, getRefillRateCard, nextTechBoqStatus,
   parseOfferTemplateOverrides, parseOfferType, parseTechBoqStatus, refillLabel, standardRefillRows, type OfferTemplateOverrides,
@@ -355,6 +356,8 @@ export async function decideTechBoq(form: FormData) {
     await db.update(quotations).set({ techBoqStatus: status, techBoqApprovedBy: u.id, techBoqApprovedAt: new Date(), techBoqNote: p.note })
       .where(eq(quotations.id, id));
     await audit(db, u.id, "update", "quotation", id, { techBoq: status, from: prev, note: p.note });
+    // v10 master BOQ: on approval Sales gets the master rates (customer price, supplier price as cost) on lines with none yet
+    if (status === "approved") { try { await fillMasterPrices(db, id, u.id); } catch (e) { console.error("[tech-boq] master price fill failed", e); } }
     revalidateDocs(id);
     revalidatePath("/quotations");
     target = withMsg(back, "ok", status === "approved" ? "Technical BOQ approved" : "Technical BOQ sent back with your note");

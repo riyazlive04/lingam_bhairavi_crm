@@ -186,7 +186,7 @@ async function moveScheduledVisits(tx: Tx, contractId: number, oldEngineerId: nu
  * done and missed visits, and visits with extinguisher checks saved, are never touched. Owner, sales and coordinator.
  */
 export async function updateContract(form: FormData) {
-  const user = await requireUser("amc");
+  const user = await requireUser("amc", "contracts");
   const db = await getDb();
   const id = Number(form.get("id")) || 0;
   let target = `/amc/${id}/edit`;

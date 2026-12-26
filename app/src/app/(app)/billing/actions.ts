@@ -37,6 +37,7 @@ import { diffFields } from "@/lib/audit-diff";
 import { hsnToItemField, lineHsnField, saveHsnToItems, type HsnToItem } from "@/lib/hsn-server";
 import { PAYMENT_TERMS_MAX, cleanTerms, dueDateFor } from "@/lib/payment-terms";
 import type { SessionUser } from "@/lib/session";
+import { normalizeUom } from "@/lib/units";
 
 class UserError extends Error {}
 function errMsg(e: unknown): string {
@@ -56,6 +57,7 @@ const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Invalid date");
 const optDate = z.preprocess((v) => (v === "" || v == null ? undefined : v), isoDate.optional());
 const optText = (max: number) => z.preprocess((v) => (typeof v === "string" && v.trim() ? v.trim() : undefined), z.string().max(max).optional());
 const optId = z.preprocess((v) => (v === "" || v == null ? undefined : v), z.coerce.number().int().positive().optional());
+const CUSTOMER_PO_MAX = 80;
 const money = z.coerce.number().positive("Amount must be greater than 0").max(1e10).transform(round2);
 
 // ---------------------------------------------------------------- create invoice (rule 6)
@@ -63,6 +65,8 @@ const invLine = z.object({
   orderLineId: z.number().int().positive().nullable(),
   itemId: z.number().int().positive().nullable(),
   description: z.string().trim().min(1, "Every line needs a description").max(2000),
+  /** v9: unit chosen on the line (Nos, Mtr, Set, LS...); blank = the item's unit is printed */
+  unit: z.preprocess((v) => (typeof v === "string" && v.trim() ? normalizeUom(v) : null), z.string().max(20, "A unit can be at most 20 characters").nullable()).optional(),
   qty: z.number().positive("Quantity must be greater than 0"),
   rate: z.number().min(0, "Rate cannot be negative"),
   gstRate: z.number().min(0).max(28, "GST rate looks wrong"),
@@ -98,6 +102,9 @@ const invHeader = z.object({
   docType: z.preprocess((v) => (v === "" || v == null ? "tax_invoice" : v), z.enum(INVOICE_DOC_TYPES, { message: "Choose With GST or Without GST" })),
   /** v9: "Mode/Terms of payment" as printed */
   paymentTerms: optText(PAYMENT_TERMS_MAX),
+  /** v9: customer's PO ("Buyer's Order No." and "Dated" on the print); typed on a manual invoice, prefilled from the order */
+  customerPoNumber: optText(CUSTOMER_PO_MAX),
+  customerPoDate: optDate,
 });
 
 export async function createInvoice(form: FormData) {
@@ -117,6 +124,7 @@ export async function createInvoice(form: FormData) {
     const dueDate = dueDateFor({ invoiceDate: h.invoiceDate, typedDue: h.dueDate, terms: h.paymentTerms, creditDays: Number(cust.paymentTermsDays ?? 30) });
     if (dueDate < h.invoiceDate) throw new UserError("Due date cannot be before the invoice date");
     checkRefillDates(lines, h.invoiceDate);
+    if (h.customerPoDate && !h.customerPoNumber) throw new UserError("Enter the customer's PO number with the PO date");
 
     // v7: the invoice goes into the company of what it bills (order, project, AMC, service call), else the session's company
     const active = await getActiveCompany(user);
@@ -129,6 +137,8 @@ export async function createInvoice(form: FormData) {
     const res = await db.transaction(async (tx) => {
       let projectId = h.projectId ?? null;
       let parent: { company: string } | null = null;
+      // v9: the PO typed on the form; a form without the field (older callers) takes the order's PO
+      let po = { number: h.customerPoNumber ?? null, date: h.customerPoNumber ? h.customerPoDate ?? null : null };
       if (h.orderId) {
         const [o] = await tx.select().from(salesOrders).where(eq(salesOrders.id, h.orderId));
         if (!o) throw new UserError("Order not found");
@@ -136,6 +146,7 @@ export async function createInvoice(form: FormData) {
         if (o.status === "cancelled") throw new UserError("Order is cancelled");
         projectId = projectId ?? o.projectId;
         parent = o;
+        if (!form.has("customerPoNumber")) po = { number: o.customerPoNumber, date: o.customerPoDate };
         // v8 delivery challan before invoice: goods are billed once the order is fully delivered; earlier needs the owner
         const rd = await orderInvoiceReadiness(tx, o.id);
         if (rd && !rd.ready) {
@@ -206,10 +217,11 @@ export async function createInvoice(form: FormData) {
         company, number, customerId: h.customerId, orderId: h.orderId ?? null, projectId, invoiceDate: h.invoiceDate, dueDate,
         subtotal, taxAmount, total, paidAmount: 0, status: "issued", notes: h.notes, createdBy: user.id, docType: h.docType,
         amcContractId: h.amcId ?? null, amcPeriodIndex: h.amcId ? h.amcPeriod ?? null : null, salespersonId, paymentTerms: cleanTerms(h.paymentTerms),
+        customerPoNumber: po.number, customerPoDate: po.date,
       }).returning({ id: salesInvoices.id });
       await tx.insert(salesInvoiceLines).values(priced.map((l) => ({
         invoiceId: inv.id, orderLineId: l.orderLineId, itemId: l.itemId, description: l.description, qty: l.qty, rate: l.rate, gstRate: l.gstRate, amount: l.amount,
-        nextRefillDate: l.nextRefillDate ?? null, hsn: l.hsn ?? null,
+        unit: l.unit ?? null, nextRefillDate: l.nextRefillDate ?? null, hsn: l.hsn ?? null,
       })));
       for (const [olId, q] of perLine) {
         await tx.update(salesOrderLines).set({ invoicedQty: sql`${salesOrderLines.invoicedQty} + ${q}` }).where(eq(salesOrderLines.id, olId));
@@ -493,6 +505,8 @@ const editHeader = z.object({
   dueDate: isoDate,
   notes: optText(4000),
   paymentTerms: optText(PAYMENT_TERMS_MAX),
+  customerPoNumber: optText(CUSTOMER_PO_MAX),
+  customerPoDate: optDate,
   reason: z.preprocess((v) => (typeof v === "string" ? v.trim() : ""), z.string().max(500)),
 });
 
@@ -514,9 +528,11 @@ export async function saveInvoiceEdit(form: FormData) {
     const proposal: InvoiceEditProposal = {
       invoiceDate: h.invoiceDate, dueDate: h.dueDate, notes: h.notes ?? null,
       ...(form.has("paymentTerms") ? { paymentTerms: cleanTerms(h.paymentTerms) } : {}),
+      ...(form.has("customerPoNumber") ? { customerPoNumber: h.customerPoNumber ?? null, customerPoDate: h.customerPoNumber ? h.customerPoDate ?? null : null } : {}),
       lines: lines.map(({ hsnToItem: _tick, ...l }) => { void _tick; return { ...l, hsn: l.hsn ?? null }; }),
     };
     if (h.dueDate < h.invoiceDate) throw new UserError("Due date cannot be before the invoice date");
+    if (h.customerPoDate && !h.customerPoNumber) throw new UserError("Enter the customer's PO number with the PO date");
     checkRefillDates(lines, h.invoiceDate);
     const db = await getDb();
     const before = await currentProposal(db, h.invoiceId);
