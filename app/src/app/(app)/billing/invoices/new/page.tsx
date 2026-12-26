@@ -226,10 +226,7 @@ export default async function NewInvoicePage({ searchParams }: { searchParams: P
           <Field label="Due date" hint={order ? `Leave blank for ${order.c.paymentTermsDays} days credit (${fmtDate(addDays(today, order.c.paymentTermsDays))}), or the days picked in terms of payment` : "Leave blank to use the days picked in terms of payment, or the customer's credit days"}>
             <Input type="date" name="dueDate" data-help="inv-due-date" />
           </Field>
-          <PaymentTermsField
-            defaultDays={order ? order.c.paymentTermsDays : custList.find((c) => c.id === presetCustomer)?.terms ?? 30}
-            followCustomer={order ? undefined : "customerId"}
-          />
+          <PaymentTermsField />
           <SalespersonSelect options={salespeople} value={defaultSalesperson} />
           <Field label="Notes and terms" className="sm:col-span-2">
             <Textarea name="notes" maxLength={4000} defaultValue={order?.o.customerPoNumber ? `Against your PO ${order.o.customerPoNumber}${order.o.customerPoDate ? ` dated ${fmtDate(order.o.customerPoDate)}` : ""}` : ""} />

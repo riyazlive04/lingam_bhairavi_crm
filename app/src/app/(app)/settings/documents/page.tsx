@@ -21,7 +21,7 @@ const IMAGES = [
   { key: "signature", label: "Signature", hint: "Printed above “Authorised signatory” when printing is switched on below." },
   { key: "stamp", label: "Company stamp", hint: "Printed next to the signature when printing is switched on below." },
   { key: "wordmark", label: "Purchase order and challan logo", hint: "Printed at the top left of purchase orders and delivery challans. Blank uses the Chakraa Fire wordmark." },
-  { key: "partners", label: "Partner brand logos (optional)", hint: "One wide image with the partner brand logos, printed at the top right of quotations. Leave blank to print none." },
+  { key: "partners", label: "Partner brand logos (optional)", hint: "One wide image with the partner brand logos, printed at the top right of quotations. Leave blank to use Linga Bhairavi's own strip (Chakraa Fire, 3M, Kirloskar, Honeywell)." },
 ] as const;
 
 /**

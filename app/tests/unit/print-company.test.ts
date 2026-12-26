@@ -50,7 +50,8 @@ describe("client-format print helpers", () => {
 
   it("print logos: the letterhead and the PO / challan wordmark fall back to the bundled brand files", () => {
     const none = parseDocBranding({});
-    expect(printLogos(none, "lbe")).toEqual({ letterhead: "/brand/lbe-logo.png", wordmark: "/brand/chakraa-fire.png", partners: null });
+    expect(printLogos(none, "lbe")).toEqual({ letterhead: "/brand/lbe-logo.png", wordmark: "/brand/chakraa-fire.png", partners: "/brand/lbe-partners.png" });
+    expect(printLogos(none, "chakraa").partners).toBeNull();
     expect(printLogos(none, "chakraa").letterhead).toBe("/brand/chakraa-fire.png");
   });
 });

@@ -148,7 +148,7 @@ export function CashBillEditor({ customers, items, paymentModes, initialCustomer
 
       <fieldset className="rounded-xl border border-line p-3" data-help="cb-paid-now">
         <legend className="px-1 text-sm font-semibold text-ink">Payment</legend>
-        <PaymentTermsField defaultValue="Cash" dueHint={false} className="mb-3 sm:max-w-sm" />
+        <PaymentTermsField defaultValue="Cash" className="mb-3 sm:max-w-sm" />
         <label className="flex items-start gap-2 text-sm text-ink">
           <input type="checkbox" name="paidNow" checked={paidNow} onChange={(e) => setPaidNow(e.target.checked)} className="mt-1 icon-sm accent-brand-600" />
           <span>

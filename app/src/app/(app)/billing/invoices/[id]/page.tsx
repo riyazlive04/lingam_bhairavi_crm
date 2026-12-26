@@ -310,7 +310,7 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
             ...(inv.walkInName ? [{ label: "Walk-in buyer", value: [inv.walkInName, inv.walkInPhone].filter(Boolean).join(", ") }] : []),
             { label: "Invoice date", value: fmtDate(inv.invoiceDate) },
             { label: "Due date", value: fmtDate(inv.dueDate) },
-            { label: "Mode/Terms of payment", value: printedTerms(inv.paymentTerms, Math.max(0, daysBetween(inv.invoiceDate, inv.dueDate))) },
+            { label: "Mode/Terms of payment", value: printedTerms(inv.paymentTerms) || null },
             { label: "Customer GSTIN", value: c.gstin },
             ...(inv.docType === "bill_of_supply" ? [] : [
               { label: "Place of supply", value: placeOfSupply(c, sellerState) },
