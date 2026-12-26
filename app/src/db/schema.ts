@@ -140,9 +140,18 @@ export const items = pgTable("items", {
   floorMarkupPct: doublePrecision("floor_markup_pct"),
   /** v5: landed cost per unit (purchase rate + freight + handling + non-recoverable tax), from the latest posted bill */
   landedCost: doublePrecision("landed_cost"),
+  // ---- v10 (0030) master BOQ (meeting 26 Dec 2026): the client's master item list with two prices per item
+  /** master BOQ category key (lib/master-boq: pump | hydrant | sprinkler | fas | pa | cctv | acs | ext | sign); null = not a master BOQ item */
+  boqCategory: varchar("boq_category", { length: 20 }),
+  /** order of the item on its category sheet of the master file */
+  boqSort: integer("boq_sort"),
+  /** supplier (purchase) price from the master file: the quotation line cost when the BOQ goes to Sales */
+  supplierPrice: doublePrecision("supplier_price"),
+  /** customer (selling) price from the master file: the quotation line supply rate when the BOQ goes to Sales */
+  customerPrice: doublePrecision("customer_price"),
   active: boolean("active").default(true).notNull(),
   createdAt: ts(),
-}, (t) => [uniqueIndex("items_code_uq").on(t.code), index("items_system_idx").on(t.system, t.groupName)]);
+}, (t) => [uniqueIndex("items_code_uq").on(t.code), index("items_system_idx").on(t.system, t.groupName), index("items_boq_category_idx").on(t.boqCategory, t.boqSort)]);
 
 /** Every price point ever seen for an item (purchase from vendor, sale to customer, manual list update). */
 export const priceHistory = pgTable("price_history", {
@@ -682,6 +691,9 @@ export const salesInvoices = pgTable("sales_invoices", {
   salespersonId: integer("salesperson_id"),
   /** v9 (0027): "Mode/Terms of Payment" printed on the invoice, chosen on the form; null = the credit days, as before */
   paymentTerms: varchar("payment_terms", { length: 120 }),
+  /** v9 (0029): customer's PO number and date printed as "Buyer's Order No." / "Dated"; typed on manual invoices, prefilled from the order. null = the order's PO */
+  customerPoNumber: varchar("customer_po_number", { length: 80 }),
+  customerPoDate: date("customer_po_date"),
   createdAt: ts(),
 }, (t) => [
   uniqueIndex("si_number_uq").on(t.number),
@@ -699,7 +711,7 @@ export const salesInvoiceLines = pgTable("sales_invoice_lines", {
   rate: doublePrecision("rate").notNull(),
   gstRate: doublePrecision("gst_rate").default(18).notNull(),
   amount: doublePrecision("amount").notNull(),
-  /** v8 unit printed on the cash bill (Nos, Kg, Set); blank falls back to the item's unit */
+  /** v8 unit printed on the bill (Nos, Kg, Set); chosen per line on cash bills and (v9) invoices; blank falls back to the item's unit */
   unit: varchar("unit", { length: 20 }),
   /** v8 (0025): next refill date of the extinguishers on this line (refill or new); null = invoice date + 12 months */
   nextRefillDate: date("next_refill_date"),

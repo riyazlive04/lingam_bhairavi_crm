@@ -5,7 +5,7 @@
  * so a fully returned line goes back to pending and shows up in the pending-delivery tracking again.
  */
 import type { CompanyKey } from "./companies";
-import { and, asc, eq, inArray, lt, notInArray, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, lt, notInArray, sql, type SQL } from "drizzle-orm";
 import type { DB } from "@/db";
 import { customers, projects, salesOrderLines, salesOrders } from "@/db/schema";
 import { daysBetween, round2, todayIST } from "./format";
@@ -113,7 +113,8 @@ export type PendingLine = {
 /** Every undelivered line across open/partial orders, most overdue first. */
 export async function pendingDeliveryLines(
   db: DbOrTx,
-  opts: { customerId?: number; projectId?: number; orderId?: number; today?: string; company?: CompanyKey } = {},
+  /** v10: scope = extra WHERE on sales_orders (record-scope orderScope: the site engineer's own orders) */
+  opts: { customerId?: number; projectId?: number; orderId?: number; today?: string; company?: CompanyKey; scope?: SQL } = {},
 ): Promise<PendingLine[]> {
   const today = opts.today ?? todayIST();
   const rows = await db
@@ -149,6 +150,7 @@ export async function pendingDeliveryLines(
       opts.projectId ? eq(salesOrders.projectId, opts.projectId) : undefined,
       opts.orderId ? eq(salesOrders.id, opts.orderId) : undefined,
       opts.company ? eq(salesOrders.company, opts.company) : undefined,
+      opts.scope,
     ))
     .orderBy(asc(salesOrders.id), asc(salesOrderLines.sortOrder));
 

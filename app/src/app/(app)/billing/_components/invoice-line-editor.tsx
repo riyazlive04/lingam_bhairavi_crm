@@ -6,6 +6,7 @@ import { LineItemsTable, MoneySummary, li } from "@/components/patterns";
 import { money, qty as fmtQty, round2, todayIST } from "@/lib/format";
 import { NextRefillField, isExtinguisherLine, refillDateToPost, useFormInvoiceDate } from "./next-refill";
 import { HsnCell, hsnFromItem, hsnPayload, type HsnFields } from "@/components/hsn-cell";
+import { UnitCell } from "./unit-cell";
 
 /** ext: the item refills or supplies fire extinguishers (lines get an optional next refill date) */
 export type InvPickItem = { id: number; code: string; name: string; uom: string; rate: number; gstRate: number; ext?: boolean; hsn?: string | null };
@@ -13,6 +14,7 @@ export type InvEditorLine = HsnFields & {
   orderLineId: number | null;
   itemId: number | null;
   description: string;
+  /** unit printed on the bill: defaults from the item (or order line), always editable */
   uom: string;
   qty: number;
   rate: number;
@@ -90,17 +92,18 @@ export function InvoiceLineEditor({ items, initial, initialDocType = "tax_invoic
       )}
       <datalist id={listId}>{items.map((i) => <option key={i.id} value={label(i)} />)}</datalist>
       <input type="hidden" name="lines" value={JSON.stringify(valid.map((l) => ({
-        orderLineId: l.orderLineId, itemId: l.itemId, description: l.description.trim(), qty: l.qty, rate: l.rate || 0, gstRate: noGst ? 0 : l.gstRate,
+        orderLineId: l.orderLineId, itemId: l.itemId, description: l.description.trim(), unit: l.uom.trim() || null, qty: l.qty, rate: l.rate || 0, gstRate: noGst ? 0 : l.gstRate,
         nextRefillDate: isExt(l) ? refillDateToPost(l.nextRefillDate) : null,
         ...hsnPayload(l, !!l.itemId, l.itemId ? byId.get(l.itemId)?.hsn : null, canSaveToItem),
       })))} />
-      <div data-help="inv-lines"><LineItemsTable minWidth={940} caption="Invoice lines">
+      <div data-help="inv-lines"><LineItemsTable minWidth={1040} caption="Invoice lines">
         <thead>
           <tr>
             <th className="w-10">#</th>
             <th>Description</th>
             <th className="w-32">HSN/SAC</th>
             <th className={cx(li.num, "w-28")}>Qty</th>
+            <th className="w-28">Unit</th>
             <th className={cx(li.num, "w-32")}>Rate (₹)</th>
             {!noGst && <th className={cx(li.num, "w-24")}>GST %</th>}
             <th className={cx(li.num, "w-32")}>Amount</th>
@@ -132,9 +135,10 @@ export function InvoiceLineEditor({ items, initial, initialDocType = "tax_invoic
                 <td>
                   <input className={li.numInput} type="number" inputMode="decimal" step="any" min={0} max={l.maxQty} value={Number.isFinite(l.qty) ? l.qty : ""}
                     aria-label={`Quantity in ${l.uom}, line ${idx + 1}`} aria-invalid={tooMuch || undefined} onChange={(e) => set(idx, { qty: e.target.value === "" ? NaN : Number(e.target.value) })} />
-                  <span className={cx("mt-0.5 block px-2 text-right text-caption", tooMuch ? "text-danger" : "text-ink-faint")} role={tooMuch ? "alert" : undefined}>
-                    {tooMuch ? `Max ${fmtQty(l.maxQty)}` : l.uom}
-                  </span>
+                  {tooMuch && <span className="mt-0.5 block px-2 text-right text-caption text-danger" role="alert">Max {fmtQty(l.maxQty)}</span>}
+                </td>
+                <td>
+                  <UnitCell value={l.uom} line={idx + 1} onChange={(u) => set(idx, { uom: u })} />
                 </td>
                 <td>
                   <input className={li.numInput} type="number" inputMode="decimal" step="any" min={0} value={Number.isFinite(l.rate) ? l.rate : ""}
@@ -155,7 +159,7 @@ export function InvoiceLineEditor({ items, initial, initialDocType = "tax_invoic
             );
           })}
           {lines.length === 0 && (
-            <tr><td colSpan={noGst ? 7 : 8} className="py-6 text-center text-ink-soft">No lines yet. Add a line to invoice.</td></tr>
+            <tr><td colSpan={noGst ? 8 : 9} className="py-6 text-center text-ink-soft">No lines yet. Add a line to invoice.</td></tr>
           )}
         </tbody>
       </LineItemsTable></div>

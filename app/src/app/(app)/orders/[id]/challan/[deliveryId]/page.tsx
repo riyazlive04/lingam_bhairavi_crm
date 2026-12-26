@@ -6,6 +6,7 @@ import { and, asc, eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { customers, deliveries, deliveryLines, items, projects, salesOrderLines, salesOrders } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
+import { orderScope } from "@/lib/record-scope";
 import { qty } from "@/lib/format";
 import { getFormatBranding } from "@/lib/document-settings";
 import { getPrintCompany, gstState, stateLabel } from "@/lib/print-company";
@@ -19,7 +20,7 @@ export async function generateMetadata({ params }: { params: Promise<{ deliveryI
 
 /** Delivery challan in the client's own format: no prices, terms, "Received By" box and the authorised signatory. */
 export default async function ChallanPage({ params }: { params: Promise<{ id: string; deliveryId: string }> }) {
-  await requireUser("orders");
+  const user = await requireUser("orders");
   const { id, deliveryId } = await params;
   const orderId = Number(id), delId = Number(deliveryId);
   if (!Number.isInteger(orderId) || !Number.isInteger(delId)) notFound();
@@ -32,7 +33,7 @@ export default async function ChallanPage({ params }: { params: Promise<{ id: st
     .from(salesOrders)
     .innerJoin(customers, eq(customers.id, salesOrders.customerId))
     .leftJoin(projects, eq(projects.id, salesOrders.projectId))
-    .where(eq(salesOrders.id, orderId));
+    .where(and(eq(salesOrders.id, orderId), orderScope(user))); // v10: the site engineer opens only his own orders
   if (!row) notFound();
   const [lines, company, branding] = await Promise.all([
     db.select({ id: deliveryLines.id, qty: deliveryLines.qty, description: salesOrderLines.description, uom: salesOrderLines.uom, hsn: items.hsn })

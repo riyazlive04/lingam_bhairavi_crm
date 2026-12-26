@@ -1,10 +1,11 @@
 import Link from "@/components/link";
 import { notFound } from "next/navigation";
-import { asc, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { Ban, FileText, FileSpreadsheet, GraduationCap, Lock, Receipt, RotateCcw, Truck, Undo2, Wallet } from "lucide-react";
 import { getDb } from "@/db";
 import { customers, deliveries, deliveryLines, items, projects, proformaInvoices, quotations, salesInvoices, salesOrderLines, salesOrders } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
+import { orderScope } from "@/lib/record-scope";
 import { canCreateOrders, canRead, canReadArea, canSeeSellingValues, canSeeVendorRates, canWrite, canWriteArea } from "@/lib/rbac";
 import { PROFORMA_STATUS_LABEL, type ProformaStatus } from "@/lib/proforma";
 import { fmtDate, money as fmtMoney, money0, qty, todayIST } from "@/lib/format";
@@ -86,7 +87,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
     .leftJoin(customers, eq(customers.id, salesOrders.customerId))
     .leftJoin(projects, eq(projects.id, salesOrders.projectId))
     .leftJoin(quotations, eq(quotations.id, salesOrders.quotationId))
-    .where(eq(salesOrders.id, orderId));
+    .where(and(eq(salesOrders.id, orderId), orderScope(user))); // v10: the site engineer opens only his own orders
   if (!order) notFound();
   const o = order.o;
   // v9: salesperson credited with the order (Sales or the Owner can change it)

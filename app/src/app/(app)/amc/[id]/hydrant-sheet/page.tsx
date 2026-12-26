@@ -17,7 +17,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
 
 /** Blank monthly hydrant check sheet (weekly ticks) for a contract, printed for the site to fill in. */
 export default async function HydrantSheetPage({ params }: { params: Promise<{ id: string }> }) {
-  await requireUser("amc");
+  await requireUser("amc", "contracts");
   const cid = Number((await params).id);
   if (!Number.isInteger(cid) || cid <= 0) notFound();
   const db = await getDb();

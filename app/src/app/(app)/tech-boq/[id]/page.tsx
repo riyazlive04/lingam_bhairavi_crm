@@ -18,6 +18,7 @@ import { OfferTechBoqPanel, type TechBoqLine } from "../../quotations/_component
 import { loadOfferDocument } from "../../quotations/_lib/offer-document";
 import { TechBoqEditor } from "../../quotations/_components/tech-boq-editor";
 import { QuoteFilesPanel } from "../../quotations/_components/quote-files-panel";
+import { BoqSheetsLinks, MasterPickSection } from "../../quotations/_components/master-pick-section"; // v10 master BOQ hook
 import { getDocPrintBranding } from "@/lib/document-settings";
 import { emails } from "@/lib/print-company";
 
@@ -59,14 +60,21 @@ export default async function TechBoqPage({ params, searchParams }: { params: Pr
   const canQuote = canRead(user, "quotations");
   // v6: the site engineer (and quotation writers) build the BOQ here, from scratch or from a BOQ template
   const canEditBoq = (canApproveTechBoq(user.role) || canWrite(user, "quotations")) && !isQuoteLocked(q);
-  const [templates, itemRows] = canEditBoq
+  const [templates, itemRows, tplLines] = canEditBoq
     ? await Promise.all([
         db.select({ id: boqTemplates.id, name: boqTemplates.name, lines: count(boqTemplateLines.id) }).from(boqTemplates)
           .leftJoin(boqTemplateLines, eq(boqTemplateLines.templateId, boqTemplates.id)).where(eq(boqTemplates.active, true))
           .groupBy(boqTemplates.id, boqTemplates.name).orderBy(sql`case when ${boqTemplates.name} like 'Master BOQ:%' then 0 else 1 end`, asc(boqTemplates.id)),
         db.select({ name: items.name }).from(items).where(eq(items.active, true)).orderBy(asc(items.name)),
+        db.select({ templateId: boqTemplateLines.templateId, description: boqTemplateLines.description }).from(boqTemplateLines),
       ])
-    : [[], []];
+    : [[], [], []];
+  // v10: a category whose every line is already on this BOQ shows as added, so after a save the engineer sees what is in
+  const onBoq = new Set(doc.lines.map((l) => l.description.trim().toLowerCase()));
+  const tplAdded = (tplId: number) => {
+    const ls = tplLines.filter((l) => l.templateId === tplId);
+    return ls.length > 0 && ls.every((l) => onBoq.has(l.description.trim().toLowerCase()));
+  };
 
   return (
     <DocumentSheet
@@ -85,10 +93,16 @@ export default async function TechBoqPage({ params, searchParams }: { params: Pr
             decidedAt={q.techBoqApprovedAt} canFlag={canWrite(user, "quotations") || canApproveTechBoq(user.role)} canDecide={canApproveTechBoq(user.role)}
             editable={!isQuoteLocked(q)} from="tech" />
           <QuoteFilesPanel quotationId={id} canEdit={canApproveTechBoq(user.role) || canWrite(user, "quotations")} canOpenSurvey={canRead(user, "surveys")} isAdmin={user.role === "admin"} />
+          {/* the editor breaks out of the A4-wide toolbar column on wide screens so Description gets the room (client meeting) */}
           {canEditBoq && (
+            <div className="xl:-mx-16 2xl:-mx-40">
             <TechBoqEditor quotationId={id} lines={lines.map(({ id: lid, boqRef, description, qty, uom, remarks }) => ({ id: lid, boqRef, description, qty, uom, remarks }))}
-              templates={templates.map((t) => ({ id: t.id, name: t.name, lines: Number(t.lines) }))} itemNames={itemRows.map((r) => r.name)} />
+              templates={templates.map((t) => ({ id: t.id, name: t.name, lines: Number(t.lines), added: tplAdded(t.id) }))} itemNames={itemRows.map((r) => r.name)} />
+            </div>
           )}
+          {/* v10 master BOQ hook: pick master items per category, and the Excel with one sheet per category (no prices for the engineer) */}
+          {canEditBoq && <MasterPickSection quotationId={id} />}
+          <BoqSheetsLinks quotationId={id} />
         </>
       }
       toolbar={{ backHref: canQuote ? `/quotations/${id}?tab=documents` : "/tech-boq", backLabel: canQuote ? `Back to ${q.number}` : "Technical BOQs" }}

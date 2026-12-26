@@ -3,7 +3,7 @@ import Link from "@/components/link";
 import { notFound } from "next/navigation";
 import { and, asc, eq } from "drizzle-orm";
 import { CheckCircle2, Clock, FileText, Lock, Pause, Phone, Play, Receipt, RotateCcw, UserCheck, Wallet, Wrench } from "lucide-react";
-import { canWrite } from "@/lib/rbac";
+import { canOpen, canWrite } from "@/lib/rbac";
 import { newExpenseHref } from "@/lib/expense-targets";
 import { CostCard } from "../../expenses/_components/cost-card";
 import { getDb } from "@/db";
@@ -24,6 +24,7 @@ export const metadata = { title: "Service call" };
 
 export default async function CallPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ ok?: string; err?: string }> }) {
   const user = await requireUser("amc", "serviceCalls");
+  const contractLinks = canOpen(user, "/amc");
   const { id } = await params;
   const sp = await searchParams;
   const callId = Number(id);
@@ -120,8 +121,9 @@ export default async function CallPage({ params, searchParams }: { params: Promi
       meta={
         <>
           <MetaChip label="Customer">{row.customerName}</MetaChip>
-          {s.contractId ? <MetaChip label="AMC" href={`/amc/${s.contractId}`}>{row.contractNumber}</MetaChip> : <MetaChip label="AMC">None, chargeable</MetaChip>}
-          {s.amcVisitId && s.contractId && <MetaChip label="Raised from" href={`/amc/${s.contractId}/visits/${s.amcVisitId}`}>AMC visit report</MetaChip>}
+          {/* v10: contract links only for people with the AMC contracts area (not the site engineer) */}
+          {s.contractId ? <MetaChip label="AMC" href={contractLinks ? `/amc/${s.contractId}` : undefined}>{row.contractNumber}</MetaChip> : <MetaChip label="AMC">None, chargeable</MetaChip>}
+          {contractLinks && s.amcVisitId && s.contractId && <MetaChip label="Raised from" href={`/amc/${s.contractId}/visits/${s.amcVisitId}`}>AMC visit report</MetaChip>}
           <MetaChip label="Engineer">{row.engineerName ? (isMine ? "You" : row.engineerName) : "Unassigned"}</MetaChip>
           <MetaChip label="Due by">{fmtDateTime(s.dueBy)}</MetaChip>
         </>
@@ -146,7 +148,7 @@ export default async function CallPage({ params, searchParams }: { params: Promi
             <KeyValueGrid columns={1} items={[
               { label: "Customer", value: <>{row.customerName}{row.customerPhone && <> · <a href={`tel:${row.customerPhone}`} className="text-brand-700 hover:underline dark:text-brand-300">{row.customerPhone}</a></>}</> },
               { label: "Reported by", value: s.reportedBy },
-              { label: "AMC", value: s.contractId ? <Link href={`/amc/${s.contractId}`} className="text-brand-700 hover:underline dark:text-brand-300">{row.contractNumber}</Link> : "No contract (chargeable)" },
+              { label: "AMC", value: s.contractId ? (contractLinks ? <Link href={`/amc/${s.contractId}`} className="text-brand-700 hover:underline dark:text-brand-300">{row.contractNumber}</Link> : row.contractNumber) : "No contract (chargeable)" },
               { label: "Coverage", value: row.coverage ? COVERAGE[row.coverage as keyof typeof COVERAGE] ?? row.coverage : null },
               { label: "System", value: s.system ? systemLabel(s.system) : null },
               { label: "Raised", value: fmtDateTime(s.raisedAt) },

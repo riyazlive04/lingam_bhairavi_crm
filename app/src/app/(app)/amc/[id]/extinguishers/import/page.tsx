@@ -12,7 +12,7 @@ import { amcAccess } from "../../../_lib/access";
 export const metadata = { title: "Import extinguisher list" };
 
 export default async function ExtinguisherImportPage({ params }: { params: Promise<{ id: string }> }) {
-  const user = await requireUser("amc");
+  const user = await requireUser("amc", "contracts");
   const cid = Number((await params).id);
   if (!Number.isInteger(cid) || cid <= 0) notFound();
   const db = await getDb();

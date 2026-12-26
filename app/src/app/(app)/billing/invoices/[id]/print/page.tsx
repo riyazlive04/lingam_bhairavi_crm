@@ -6,7 +6,7 @@ import { notFound } from "next/navigation";
 import { parseCompany } from "@/lib/companies";
 import { asc, desc, eq, sql } from "drizzle-orm";
 import { getDb } from "@/db";
-import { customers, deliveries, items, projects, salesInvoiceLines, salesInvoices, salesOrders } from "@/db/schema";
+import { customers, deliveries, items, projects, salesInvoiceLines, salesInvoices, salesOrderLines, salesOrders } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
 import { qty, round2 } from "@/lib/format";
 import { amountInWords } from "@/lib/billing";
@@ -16,6 +16,8 @@ import { compactAddress, getPrintCompany, gstState, inrWords, panFromGstin, phon
 import { invoiceVerifyLink } from "@/lib/invoice-verify";
 import { PayQr, PrintFormat, SignatureImages, tallyDate } from "@/components/print-format";
 import { emails } from "@/lib/print-company";
+import { uomLabel } from "@/lib/units";
+import { invoicePo } from "../../../_lib/invoice-edit-server";
 
 /** Tab and PDF name: the document number. */
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
@@ -54,12 +56,15 @@ export default async function InvoicePrintPage({ params, searchParams }: { param
     .where(eq(salesInvoices.id, invoiceId));
   if (!row) notFound();
   const { inv, c } = row;
+  // v9: the PO typed on the invoice, else (older invoices) the order's
+  const po = invoicePo(inv, { number: row.po, date: row.poDate });
   const key = parseCompany(inv.company); // v7: the invoice's own company
   const [company, branding, lines, dcs] = await Promise.all([
     getPrintCompany(db, key),
     getFormatBranding(db, key),
-    db.select({ l: salesInvoiceLines, name: items.name, hsn: sql<string | null>`coalesce(nullif(${salesInvoiceLines.hsn}, ''), ${items.hsn})`, uom: items.uom }).from(salesInvoiceLines) // v9: the line's HSN, else the item's
-      .leftJoin(items, eq(items.id, salesInvoiceLines.itemId)).where(eq(salesInvoiceLines.invoiceId, invoiceId)).orderBy(asc(salesInvoiceLines.id)),
+    db.select({ l: salesInvoiceLines, name: items.name, hsn: sql<string | null>`coalesce(nullif(${salesInvoiceLines.hsn}, ''), ${items.hsn})`, // v9: the line's HSN, else the item's; the unit chosen on the line, else the order line's, else the item's
+      uom: sql<string | null>`coalesce(nullif(${salesInvoiceLines.unit}, ''), nullif(${salesOrderLines.uom}, ''), ${items.uom})` }).from(salesInvoiceLines)
+      .leftJoin(items, eq(items.id, salesInvoiceLines.itemId)).leftJoin(salesOrderLines, eq(salesOrderLines.id, salesInvoiceLines.orderLineId)).where(eq(salesInvoiceLines.invoiceId, invoiceId)).orderBy(asc(salesInvoiceLines.id)),
     inv.orderId
       ? db.select({ number: deliveries.number, date: deliveries.date, vehicleNo: deliveries.vehicleNo }).from(deliveries)
         .where(eq(deliveries.orderId, inv.orderId)).orderBy(desc(deliveries.date), desc(deliveries.id))
@@ -175,8 +180,8 @@ export default async function InvoicePrintPage({ params, searchParams }: { param
                 <div>State Name : {stateLine}</div>
               </>}
             </td>
-            <td>{box("Buyer's Order No.", row.po ?? "")}</td>
-            <td>{box("Dated", tallyDate(row.poDate))}</td>
+            <td>{box("Buyer's Order No.", po.number ?? "")}</td>
+            <td>{box("Dated", tallyDate(po.date))}</td>
           </tr>
           <tr>
             <td>{box("Dispatch Doc No.", dcNos)}</td>
@@ -226,10 +231,10 @@ export default async function InvoicePrintPage({ params, searchParams }: { param
                 <td className="r">{i + 1}</td>
                 <td><div className="b">{bold}</div>{detail && <div className="i pre" style={{ paddingLeft: "3mm" }}>{detail}</div>}</td>
                 <td>{hsn ?? ""}</td>
-                <td className="r b nw">{qty(l.qty)} {uom ?? ""}</td>
+                <td className="r b nw">{qty(l.qty)} {uomLabel(uom)}</td>
                 {!noGst && <td className="r tab nw">{n2(incl)}</td>}
                 <td className="r tab nw">{n2(Number(l.rate))}</td>
-                <td>{uom ?? ""}</td>
+                <td>{uomLabel(uom)}</td>
                 <td className="r tab nw">{n2(Number(l.amount))}</td>
               </tr>
             );
@@ -257,7 +262,7 @@ export default async function InvoicePrintPage({ params, searchParams }: { param
           <tr className="pad"><td style={{ height: `${pad * 4}mm` }} /><td /><td /><td />{!noGst && <td />}<td /><td /><td /></tr>
           <tr className="tot">
             <td /><td className="r">Total</td><td />
-            <td className="r b nw">{qty(totalQty)} {uoms.size === 1 ? [...uoms][0] : ""}</td>
+            <td className="r b nw">{qty(totalQty)} {uoms.size === 1 ? uomLabel([...uoms][0]) : ""}</td>
             {!noGst && <td />}<td /><td />
             <td className="r b nw" style={{ fontSize: "9.5pt" }}>₹ {n2(Number(inv.total))}</td>
           </tr>

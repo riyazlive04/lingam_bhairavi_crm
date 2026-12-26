@@ -12,7 +12,7 @@ import { amcAccess } from "../../../_lib/access";
 export const metadata = { title: "Edit extinguisher" };
 
 export default async function EditExtinguisherPage({ params, searchParams }: { params: Promise<{ id: string; assetId: string }>; searchParams: Promise<{ err?: string }> }) {
-  const user = await requireUser("amc");
+  const user = await requireUser("amc", "contracts");
   const { id, assetId } = await params;
   const cid = Number(id), aid = Number(assetId);
   if (!Number.isInteger(cid) || cid <= 0 || !Number.isInteger(aid) || aid <= 0) notFound();

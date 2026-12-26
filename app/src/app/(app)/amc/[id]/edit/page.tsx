@@ -14,7 +14,7 @@ import { salespersonOptions } from "@/lib/salesperson-server";
 export const metadata = { title: "Edit AMC contract" };
 
 export default async function EditContractPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ err?: string }> }) {
-  const user = await requireUser("amc");
+  const user = await requireUser("amc", "contracts");
   const cid = Number((await params).id);
   if (!Number.isInteger(cid) || cid <= 0) notFound();
   const sp = await searchParams;

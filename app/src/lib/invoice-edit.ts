@@ -15,6 +15,8 @@ import { round2 } from "./format";
 
 export type InvoiceEditLine = {
   orderLineId: number | null; itemId: number | null; description: string; qty: number; rate: number; gstRate: number;
+  /** v9: unit printed on the line (requests saved before it have none: the line keeps its unit) */
+  unit?: string | null;
   /** extinguisher lines: next refill date (null = invoice date + 12 months) */
   nextRefillDate?: string | null;
   /** v9: HSN/SAC on the line (blank: the item's is printed) */
@@ -22,8 +24,14 @@ export type InvoiceEditLine = {
   /** v9: "Also save to the item master" was ticked on the line */
   hsnToItem?: boolean;
 };
-/** paymentTerms: v9 "Mode/Terms of payment" (requests saved before it have none: the invoice keeps its own) */
-export type InvoiceEditProposal = { invoiceDate: string; dueDate: string; notes: string | null; paymentTerms?: string | null; lines: InvoiceEditLine[] };
+/**
+ * paymentTerms: v9 "Mode/Terms of payment"; customerPoNumber/customerPoDate: v9 customer's PO printed as "Buyer's Order No."
+ * (requests saved before them have none: the invoice keeps its own)
+ */
+export type InvoiceEditProposal = {
+  invoiceDate: string; dueDate: string; notes: string | null; paymentTerms?: string | null;
+  customerPoNumber?: string | null; customerPoDate?: string | null; lines: InvoiceEditLine[];
+};
 
 export type PricedLine = InvoiceEditLine & { amount: number };
 
@@ -48,7 +56,7 @@ export function invoiceEditBlocker(s: {
 }
 
 const lineText = (l: InvoiceEditLine) =>
-  `${l.description.slice(0, 60)}: ${round2(l.qty)} x ${round2(l.rate)}${l.gstRate ? ` @${l.gstRate}%` : ""}${l.nextRefillDate ? `, next refill ${l.nextRefillDate}` : ""}${l.hsn ? `, HSN ${l.hsn}` : ""}`;
+  `${l.description.slice(0, 60)}: ${round2(l.qty)}${l.unit ? ` ${l.unit}` : ""} x ${round2(l.rate)}${l.gstRate ? ` @${l.gstRate}%` : ""}${l.nextRefillDate ? `, next refill ${l.nextRefillDate}` : ""}${l.hsn ? `, HSN ${l.hsn}` : ""}`;
 
 /** Before and after, one short sentence per change, for the owner's approval and the history. */
 export function summariseInvoiceEdit(before: InvoiceEditProposal & { total: number }, after: InvoiceEditProposal & { total: number }): string[] {
@@ -59,7 +67,14 @@ export function summariseInvoiceEdit(before: InvoiceEditProposal & { total: numb
   if (after.paymentTerms !== undefined && (before.paymentTerms ?? "") !== (after.paymentTerms ?? "")) {
     out.push(`Terms of payment ${before.paymentTerms || "not set"} to ${after.paymentTerms || "not set"}`);
   }
-  const b = before.lines.map(lineText), a = after.lines.map(lineText);
+  if (after.customerPoNumber !== undefined && ((before.customerPoNumber ?? "") !== (after.customerPoNumber ?? "") || (before.customerPoDate ?? "") !== (after.customerPoDate ?? ""))) {
+    const po = (n?: string | null, d?: string | null) => (n ? `${n}${d ? ` dated ${d}` : ""}` : "not set");
+    out.push(`Customer PO ${po(before.customerPoNumber, before.customerPoDate)} to ${po(after.customerPoNumber, after.customerPoDate)}`);
+  }
+  // a request saved before units were sent compares lines without the unit
+  const noUnit = after.lines.some((l) => l.unit === undefined);
+  const text = (l: InvoiceEditLine) => lineText(noUnit ? { ...l, unit: undefined } : l);
+  const b = before.lines.map(text), a = after.lines.map(text);
   for (const t of b) if (!a.includes(t)) out.push(`Removed: ${t}`);
   for (const t of a) if (!b.includes(t)) out.push(`Added: ${t}`);
   if (round2(before.total) !== round2(after.total)) out.push(`Total ${round2(before.total).toFixed(2)} to ${round2(after.total).toFixed(2)}`);

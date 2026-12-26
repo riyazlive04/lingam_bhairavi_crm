@@ -111,7 +111,9 @@ describe("access and navigation", () => {
   it("training reports are an area of AMC and service", () => {
     expect(moduleForPath("/training-reports/3/print")).toBe("amc");
     expect(areaForPath("amc", "/training-reports/3")).toBe("training");
-    expect(canOpen("engineer", "/training-reports")).toBe(true);
+    // v10 (client, 26 Dec 2026): the site engineer no longer gets AMC contracts or training reports by default
+    expect(canOpen("engineer", "/training-reports")).toBe(false);
+    expect(canOpen("coordinator", "/training-reports")).toBe(true);
     expect(canOpen("store", "/training-reports")).toBe(false);
     expect(canWriteArea("sales", "amc", "training")).toBe(true);
     expect(canWriteArea("accounts", "amc", "training")).toBe(false);

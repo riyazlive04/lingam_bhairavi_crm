@@ -4,9 +4,13 @@
  * writers can change quantities, descriptions, units and remarks, remove lines and add new ones. Sales then prices
  * the new lines on the quotation. Rates already on a line are kept; totals are worked out again, and a price approval
  * that no longer matches goes back for approval (same rule as editing the quotation).
+ *
+ * v10 (client meeting, 26 Dec 2026): the save no longer redirects. A redirect navigated to the page again, which
+ * scrolled to the top, and React reset the form (every typed value back to the stored one, even when the save failed).
+ * The editor now calls this through useActionState: the page data is refreshed in place (revalidatePath) and the
+ * result comes back as a message, so the engineer stays where they were. Category lines come in with no remark.
  */
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
 import { asc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db";
@@ -21,6 +25,7 @@ import { isQuoteLocked, quoteApprovalReasons } from "@/lib/price-controls";
 import { canApproveTechBoq, canWrite } from "@/lib/rbac";
 import { assertQuoteInScope } from "@/lib/record-scope-server";
 import { notifyBoqReady } from "../tech-boq/_lib/boq-ready";
+import { fillMasterPrices } from "@/lib/master-boq-server"; // v10 master BOQ hook
 
 const num = (v: FormDataEntryValue | null) => {
   const n = Number(String(v ?? "").trim());
@@ -29,10 +34,15 @@ const num = (v: FormDataEntryValue | null) => {
 const text = (v: FormDataEntryValue | null, max: number) => String(v ?? "").trim().slice(0, max);
 const idSchema = z.coerce.number().int().positive();
 
-export async function saveTechBoqLines(form: FormData) {
-  const id = idSchema.parse(form.get("id"));
+/** Result of a BOQ save. `savedAt` changes only when the save succeeded, so the editor can clear its new-line rows. */
+export type TechBoqSaveState = { ok?: string; err?: string; at: number; savedAt: number };
+
+export async function saveTechBoqLines(prev: TechBoqSaveState | null, form: FormData): Promise<TechBoqSaveState> {
+  const savedAt = prev?.savedAt ?? 0;
+  const done = (ok: string): TechBoqSaveState => ({ ok, at: Date.now(), savedAt: Date.now() });
+  let id: number;
+  try { id = idSchema.parse(form.get("id")); } catch { return { err: "That BOQ was not found", at: Date.now(), savedAt }; }
   const back = `/tech-boq/${id}`;
-  let target: string;
   try {
     const u = await getSession();
     if (!u) throw new Error("Not signed in");
@@ -86,8 +96,9 @@ export async function saveTechBoqLines(form: FormData) {
         .leftJoin(items, eq(items.id, boqTemplateLines.itemId))
         .where(eq(boqTemplateLines.templateId, tplId)).orderBy(asc(boqTemplateLines.sortOrder), asc(boqTemplateLines.id));
       for (const { l, erectionRate } of tl) {
-        const def = Number(l.defaultQty) || 0; // a line is never saved with qty 0: kept at 1 and marked to be measured
-        fromTemplate.push({ description: l.description, qty: def > 0 ? round2(def) : 1, uom: l.uom, remarks: def > 0 ? null : "Quantity to be measured", itemId: l.itemId, erectionRate: erectionRate ?? 0, boqRef: l.boqRef, section: l.section });
+        // a line is never saved with qty 0: kept at 1 for the engineer to measure. v10: remarks stay empty (client)
+        const def = Number(l.defaultQty) || 0;
+        fromTemplate.push({ description: l.description, qty: def > 0 ? round2(def) : 1, uom: l.uom, remarks: null, itemId: l.itemId, erectionRate: erectionRate ?? 0, boqRef: l.boqRef, section: l.section });
       }
     }
     added.push(...fromTemplate);
@@ -111,9 +122,10 @@ export async function saveTechBoqLines(form: FormData) {
       if (u.role === "engineer") {
         try { await notifyBoqReady(db, id, u.name); } catch (e) { console.error("[tech-boq] sales notice failed", e); }
         revalidatePath("/");
-        target = `${back}?ok=${encodeURIComponent("No changes. Sales has been told the BOQ is ready to price")}`;
-      } else target = `${back}?ok=${encodeURIComponent("No changes to save")}`;
-      redirect(target);
+        revalidatePath(back);
+        return done("No changes. Sales has been told the BOQ is ready to price");
+      }
+      return done("No changes to save");
     }
     const prev = parseApprovalStatus(q.approvalStatus);
     const nextApproval = approvalAfterChange(prev, needs);
@@ -131,6 +143,8 @@ export async function saveTechBoqLines(form: FormData) {
       if (rows.length) await tx.insert(quotationLines).values(rows.map(({ id: _drop, ...r }: { id?: number } & Record<string, unknown>) => { void _drop; return { ...r, quotationId: id }; }) as (typeof quotationLines.$inferInsert)[]);
     });
     await audit(db, u.id, "update", "quotation", id, { techBoqEdit: { kept: kept.length, removed, added: added.length, templates: tplIds }, by: u.role });
+    // v10 master BOQ hook: lines with a master item get its customer / supplier price for Sales (empty rates only; never shown here)
+    try { await fillMasterPrices(db, id, u.id); } catch (e) { console.error("[tech-boq] master price fill failed", e); }
     // hand-off: the engineer's save sends the BOQ to Sales to price (a failed notice must not undo the save)
     let told = "";
     if (u.role === "engineer") {
@@ -142,10 +156,8 @@ export async function saveTechBoqLines(form: FormData) {
     revalidatePath(`/quotations/${id}`);
     revalidatePath("/tech-boq");
     const unpriced = added.filter((a) => a.itemId == null).length;
-    target = `${back}?ok=${encodeURIComponent(`BOQ saved: ${kept.length + added.length} line${kept.length + added.length === 1 ? "" : "s"}${removed ? `, ${removed} removed` : ""}${added.length ? `, ${added.length} added${unpriced ? ` (${unpriced} not in the item master, Sales will price them)` : ""}` : ""}${tplNames.length ? `, from ${tplNames.join(", ")} (${fromTemplate.length} lines, enter the measured quantities)` : ""}${told}`)}`;
+    return done(`BOQ saved: ${kept.length + added.length} line${kept.length + added.length === 1 ? "" : "s"}${removed ? `, ${removed} removed` : ""}${added.length ? `, ${added.length} added${unpriced ? ` (${unpriced} not in the item master, Sales will price them)` : ""}` : ""}${tplNames.length ? `, from ${tplNames.join(", ")} (${fromTemplate.length} lines, enter the measured quantities)` : ""}${told}`);
   } catch (e) {
-    if (e && typeof e === "object" && "digest" in e && String((e as { digest?: string }).digest).startsWith("NEXT_REDIRECT")) throw e;
-    target = `${back}?err=${encodeURIComponent(publicError(e))}`;
+    return { err: publicError(e), at: Date.now(), savedAt };
   }
-  redirect(target);
 }

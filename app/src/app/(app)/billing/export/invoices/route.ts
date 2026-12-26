@@ -1,6 +1,6 @@
 import ExcelJS from "exceljs";
 import { getActiveCompany } from "@/lib/active-company";
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { customers, salesInvoices, salesOrders, users } from "@/db/schema";
 import { canFilterBySalesperson } from "@/lib/salesperson";
@@ -29,8 +29,8 @@ export async function GET(req: Request) {
     db.select({
       number: salesInvoices.number, docType: salesInvoices.docType, invoiceDate: salesInvoices.invoiceDate, dueDate: salesInvoices.dueDate,
       subtotal: salesInvoices.subtotal, taxAmount: salesInvoices.taxAmount, total: salesInvoices.total, paidAmount: salesInvoices.paidAmount,
-      status: salesInvoices.status, customerName: customers.name, gstin: customers.gstin, orderNumber: salesOrders.number, poNumber: salesOrders.customerPoNumber,
-      salesperson: users.name,
+      status: salesInvoices.status, customerName: customers.name, gstin: customers.gstin, orderNumber: salesOrders.number, poNumber: sql<string | null>`coalesce(${salesInvoices.customerPoNumber}, ${salesOrders.customerPoNumber})`,
+      salesperson: users.name, // poNumber v9: typed on the invoice, else the order's
     })
       .from(salesInvoices)
       .leftJoin(customers, eq(customers.id, salesInvoices.customerId))

@@ -111,5 +111,13 @@ export const MIGRATIONS: { name: string; sql: string }[] = [
   {
     "name": "0028_v9_lead_type.sql",
     "sql": "ALTER TABLE \"leads\" ADD COLUMN IF NOT EXISTS \"lead_type\" varchar(12);--> statement-breakpoint\nALTER TABLE \"leads\" ADD COLUMN IF NOT EXISTS \"lead_of_id\" integer;\n"
+  },
+  {
+    "name": "0029_v9_invoice_customer_po.sql",
+    "sql": "ALTER TABLE \"sales_invoices\" ADD COLUMN IF NOT EXISTS \"customer_po_number\" varchar(80);--> statement-breakpoint\nALTER TABLE \"sales_invoices\" ADD COLUMN IF NOT EXISTS \"customer_po_date\" date;\n"
+  },
+  {
+    "name": "0030_v10_master_boq_prices.sql",
+    "sql": "ALTER TABLE \"items\" ADD COLUMN IF NOT EXISTS \"boq_category\" varchar(20);--> statement-breakpoint\nALTER TABLE \"items\" ADD COLUMN IF NOT EXISTS \"boq_sort\" integer;--> statement-breakpoint\nALTER TABLE \"items\" ADD COLUMN IF NOT EXISTS \"supplier_price\" double precision;--> statement-breakpoint\nALTER TABLE \"items\" ADD COLUMN IF NOT EXISTS \"customer_price\" double precision;--> statement-breakpoint\nCREATE INDEX IF NOT EXISTS \"items_boq_category_idx\" ON \"items\" USING btree (\"boq_category\",\"boq_sort\");\n"
   }
 ];

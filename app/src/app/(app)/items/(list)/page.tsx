@@ -120,6 +120,7 @@ export default async function ItemsPage({ searchParams }: { searchParams: Promis
         <Download className="icon-sm" aria-hidden /> Download Excel
       </a>
       {canWrite(user, "settings") && <LinkButton href="/settings/imports?kind=items" variant="secondary" data-help="import-open"><Upload className="icon-sm" aria-hidden /> Import</LinkButton>}
+      {write && <LinkButton href="/items/master-import" variant="secondary"><Upload className="icon-sm" aria-hidden /> Import master BOQ</LinkButton>}
     </>
     ),
     primaryAction: write && <LinkButton href="/items/new" data-help="item-new"><Plus className="icon-sm" aria-hidden /> New item</LinkButton>,

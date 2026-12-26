@@ -1,7 +1,7 @@
 /** Read-only queries shared by the Dashboard and the startup digest pop-up. */
 import type { CompanyKey } from "@/lib/companies";
 import "server-only";
-import { and, asc, desc, eq, inArray, lt, lte, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, lt, lte, sql, type SQL } from "drizzle-orm";
 import type { DB } from "@/db";
 import { alerts, customers, expenses, extinguisherAssets, quotations, salesInvoices, salesOrderLines, salesOrders, users } from "@/db/schema";
 import type { Role } from "@/lib/constants";
@@ -11,8 +11,11 @@ import { alertScope } from "./scope";
 
 const effExpected = sql<string | null>`coalesce(${salesOrderLines.expectedDate}, ${salesOrders.expectedDelivery})::text`;
 
-/** v7: `company` limits the list to one company's orders (the dashboard); without it, both (agents, digest). */
-export async function pendingDeliveryLines(db: DB, limit = 10, company?: CompanyKey) {
+/**
+ * v7: `company` limits the list to one company's orders (the dashboard); without it, both (agents, digest).
+ * v10: `scope` is an extra WHERE on sales_orders (record-scope orderScope: the site engineer's own orders).
+ */
+export async function pendingDeliveryLines(db: DB, limit = 10, company?: CompanyKey, scope?: SQL) {
   return db
     .select({
       lineId: salesOrderLines.id, orderId: salesOrders.id, orderNumber: salesOrders.number, poNumber: salesOrders.customerPoNumber,
@@ -22,12 +25,12 @@ export async function pendingDeliveryLines(db: DB, limit = 10, company?: Company
     .from(salesOrderLines)
     .innerJoin(salesOrders, eq(salesOrders.id, salesOrderLines.orderId))
     .innerJoin(customers, eq(customers.id, salesOrders.customerId))
-    .where(and(PENDING_LINE_WHERE, company ? eq(salesOrders.company, company) : undefined))
+    .where(and(PENDING_LINE_WHERE, company ? eq(salesOrders.company, company) : undefined, scope))
     .orderBy(sql`coalesce(${salesOrderLines.expectedDate}, ${salesOrders.expectedDelivery}) asc nulls last`, asc(salesOrders.orderDate), asc(salesOrderLines.sortOrder))
     .limit(limit);
 }
 
-export async function pendingDeliveryCounts(db: DB, today: string, company?: CompanyKey) {
+export async function pendingDeliveryCounts(db: DB, today: string, company?: CompanyKey, scope?: SQL) {
   const [r] = await db
     .select({
       total: sql<number>`count(*)`.mapWith(Number),
@@ -36,7 +39,7 @@ export async function pendingDeliveryCounts(db: DB, today: string, company?: Com
     })
     .from(salesOrderLines)
     .innerJoin(salesOrders, eq(salesOrders.id, salesOrderLines.orderId))
-    .where(and(PENDING_LINE_WHERE, company ? eq(salesOrders.company, company) : undefined));
+    .where(and(PENDING_LINE_WHERE, company ? eq(salesOrders.company, company) : undefined, scope));
   return { total: r?.total ?? 0, overdue: r?.overdue ?? 0, orders: r?.orders ?? 0 };
 }
 

@@ -105,13 +105,26 @@ describe("migration 0008_v5_pricing_controls", () => {
     expect(m.sql).toMatch(/CREATE TABLE IF NOT EXISTS "gst_lookups"/);
     expect(m.sql).not.toMatch(/\bDROP\b|\bRENAME\b|ALTER COLUMN|\bUPDATE\b|\bDELETE\b/i);
   });
-  it("0028_v9_lead_type only adds the nullable lead type and lead of columns and is the last migration", () => {
+  it("0028_v9_lead_type only adds the nullable lead type and lead of columns", () => {
     const m = MIGRATIONS.find((x) => x.name === "0028_v9_lead_type.sql")!;
     expect(m).toBeTruthy();
     expect(m.sql).toContain('ALTER TABLE "leads" ADD COLUMN IF NOT EXISTS "lead_type" varchar(12)');
     expect(m.sql).toContain('ALTER TABLE "leads" ADD COLUMN IF NOT EXISTS "lead_of_id" integer');
     expect(m.sql).not.toMatch(/\bDROP\b|\bRENAME\b|ALTER COLUMN|\bUPDATE\b|\bDELETE\b|NOT NULL/i);
-    expect(MIGRATIONS[MIGRATIONS.length - 1].name).toBe("0028_v9_lead_type.sql");
+  });
+  it("0029_v9_invoice_customer_po only adds the nullable customer PO columns", () => {
+    const m = MIGRATIONS.find((x) => x.name === "0029_v9_invoice_customer_po.sql")!;
+    expect(m).toBeTruthy();
+    expect(m.sql).toContain('ALTER TABLE "sales_invoices" ADD COLUMN IF NOT EXISTS "customer_po_number" varchar(80)');
+    expect(m.sql).toContain('ALTER TABLE "sales_invoices" ADD COLUMN IF NOT EXISTS "customer_po_date" date');
+    expect(m.sql).not.toMatch(/\bDROP\b|\bRENAME\b|ALTER COLUMN|\bUPDATE\b|\bDELETE\b|NOT NULL/i);
+  });
+  it("0030_v10_master_boq_prices only adds nullable item columns and an index, and is the last migration", () => {
+    const m = MIGRATIONS.find((x) => x.name === "0030_v10_master_boq_prices.sql")!;
+    expect(m).toBeTruthy();
+    for (const col of ["boq_category", "boq_sort", "supplier_price", "customer_price"]) expect(m.sql).toContain(`ALTER TABLE "items" ADD COLUMN IF NOT EXISTS "${col}"`);
+    expect(m.sql).not.toMatch(/\bDROP\b|\bRENAME\b|ALTER COLUMN|\bUPDATE\b|\bDELETE\b|NOT NULL/i);
+    expect(MIGRATIONS[MIGRATIONS.length - 1].name).toBe("0030_v10_master_boq_prices.sql");
   });
 });
 
@@ -183,13 +196,16 @@ describe("sales gets no buying cost", () => {
     // markup % is our margin: admin and accounts only
     expect(purchase).not.toContain("Markup %");
     expect(await headersFor("admin")).toContain("Markup %");
-    // site engineers see no selling rates either, and get no price matrix sheet
-    const engineer = await headersFor("engineer");
-    for (const h of ["Suggested sell", "Last sale rate", "Erection rate", "Latest cost", "Markup %"]) expect(engineer).not.toContain(h);
-    as("engineer");
+    // store sees no selling rates either, and gets no price matrix sheet
+    const store = await headersFor("store");
+    for (const h of ["Suggested sell", "Last sale rate", "Erection rate", "Latest cost", "Markup %"]) expect(store).not.toContain(h);
+    as("store");
     const wb = new ExcelJS.Workbook();
     await wb.xlsx.load(await (await exportItems(new Request("http://x/items/export"))).arrayBuffer());
     expect(wb.worksheets.map((w) => w.name)).toEqual(["Item Price List"]);
+    // v10 (client, 26 Dec 2026): the site engineer has no item and price master at all
+    as("engineer");
+    expect((await exportItems(new Request("http://x/items/export"))).status).toBe(403);
   });
 
   it("starting a quotation never puts the markup in the address for sales; the owner's choice is kept", async () => {

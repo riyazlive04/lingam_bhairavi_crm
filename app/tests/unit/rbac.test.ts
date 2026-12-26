@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
-  ACCESS, canApproveExpenses, canRead, canSeeBuyingCost, canSeeSellingValues, canSeeVendorRates, canVerifyLost, canWrite,
-  discountTierFor, hrefIfReadable, moduleForPath, type Module,
+  ACCESS, canApproveExpenses, canOpen, canRead, canReadArea, canSeeBuyingCost, canSeeSellingValues, canSeeVendorRates, canVerifyLost, canWrite,
+  canWriteArea, discountTierFor, hrefIfReadable, moduleForPath, normaliseOverrides, type Module,
 } from "@/lib/rbac";
+import { navFor, quickCreateFor } from "@/components/nav";
 import { ROLES as ROLE_LABELS, type Role } from "@/lib/constants";
 
 const ROLES = Object.keys(ROLE_LABELS) as Role[];
@@ -148,5 +149,59 @@ describe("hrefIfReadable (clickable summary cards)", () => {
   it("leaves pages outside the module map alone (they check access themselves)", () => {
     expect(hrefIfReadable("engineer", "/tech-boq")).toBe("/tech-boq");
     expect(hrefIfReadable(null, "/customers")).toBeUndefined();
+  });
+});
+
+describe("v10 site engineer access (client, 26 Dec 2026)", () => {
+  it("no item and price master, stock or Buy section, by URL or menu", () => {
+    for (const m of ["items", "stock", "purchases", "purchaseOrders", "vendors", "advisor"] as const) {
+      expect(canRead("engineer", m), m).toBe(false);
+      expect(canWrite("engineer", m), m).toBe(false);
+    }
+    for (const p of ["/items", "/items/4", "/stock", "/stock/12", "/purchase-orders", "/purchases", "/vendors", "/purchase-advisor"]) {
+      expect(canOpen("engineer", p), p).toBe(false);
+    }
+    const groups = navFor("engineer").map((g) => g.id);
+    expect(groups).not.toContain("buy");
+  });
+  it("no AMC contracts, visits or training reports; service calls stay", () => {
+    expect(canReadArea("engineer", "amc", "contracts")).toBe(false);
+    expect(canWriteArea("engineer", "amc", "contracts")).toBe(false);
+    expect(canReadArea("engineer", "amc", "training")).toBe(false);
+    expect(canReadArea("engineer", "amc", "serviceCalls")).toBe(true);
+    expect(canWriteArea("engineer", "amc", "serviceCalls")).toBe(true);
+    for (const p of ["/amc", "/amc/3", "/amc/3/visits/7", "/training-reports", "/training-reports/new"]) expect(canOpen("engineer", p), p).toBe(false);
+    expect(canOpen("engineer", "/service-calls/5")).toBe(true);
+    const hrefs = navFor("engineer").flatMap((g) => g.items.map((i) => i.href));
+    expect(hrefs).not.toContain("/amc");
+    expect(hrefs).not.toContain("/training-reports");
+    expect(hrefs).not.toContain("/agents");
+    expect(hrefs).toContain("/service-calls");
+    expect(quickCreateFor("engineer").map((q) => q.href)).toEqual(["/site-surveys/new", "/expenses/new", "/service-calls/new"]);
+  });
+  it("keeps Home, site visits, surveys, technical BOQs, customers, projects, expenses, alerts and help", () => {
+    const hrefs = navFor("engineer").flatMap((g) => g.items.map((i) => i.href));
+    for (const h of ["/", "/site-visits", "/site-surveys", "/tech-boq", "/customers", "/projects", "/expenses", "/alerts", "/help", "/orders"]) {
+      expect(hrefs, h).toContain(h);
+    }
+    expect(canWrite("engineer", "customers")).toBe(false);
+  });
+  it("other roles keep AMC, items and stock as before", () => {
+    expect(canReadArea("sales", "amc", "contracts")).toBe(true);
+    expect(canReadArea("coordinator", "amc", "contracts")).toBe(true);
+    expect(canRead("store", "items")).toBe(true);
+    expect(canRead("coordinator", "items")).toBe(true);
+    expect(canRead("sales", "stock")).toBe(true);
+    expect(canRead("store", "stock")).toBe(true);
+  });
+  it("the admin can still tick AMC contracts for one engineer, and the role default is not stored", () => {
+    const all = { read: true, write: true, areas: { contracts: true, serviceCalls: true, training: true } };
+    const on = normaliseOverrides("engineer", { amc: all });
+    expect(on).toEqual({ amc: { areas: { contracts: true, training: true } } });
+    expect(canReadArea({ role: "engineer", access: on }, "amc", "contracts")).toBe(true);
+    // the role defaults (contracts and training off) store nothing
+    expect(normaliseOverrides("engineer", { amc: { ...all, areas: { contracts: false, serviceCalls: true, training: false } } })).toBeNull();
+    // a sales user with contracts switched off is stored as before
+    expect(normaliseOverrides("sales", { amc: { ...all, areas: { contracts: false, serviceCalls: true, training: true } } })).toEqual({ amc: { areas: { contracts: false } } });
   });
 });

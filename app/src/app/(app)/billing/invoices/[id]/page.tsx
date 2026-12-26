@@ -27,7 +27,8 @@ import { SubmitButton } from "@/components/submit-button";
 import { applyAdvance, approveInvoiceCancel, approveInvoiceEdit, cancelInvoice, recordPayment, rejectInvoiceCancel, rejectInvoiceEdit, sendReminderNow, setInvoiceSalesperson } from "../../actions";
 import { SalespersonInline } from "@/components/salesperson-select";
 import { salespersonNames, salespersonOptions } from "@/lib/salesperson-server";
-import { invoiceEditBlockerFor, pendingEditRequest } from "../../_lib/invoice-edit-server";
+import { invoiceEditBlockerFor, invoicePo, pendingEditRequest } from "../../_lib/invoice-edit-server";
+import { uomLabel } from "@/lib/units";
 import { pendingCancelRequest } from "../../_lib/cancel-request";
 
 export const metadata = { title: "Invoice" };
@@ -41,7 +42,7 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
   const db = await getDb();
   const today = todayIST();
 
-  const [row] = await db.select({ inv: salesInvoices, c: customers, orderNumber: salesOrders.number, customerPo: salesOrders.customerPoNumber, projectName: projects.name, amcNumber: amcContracts.number })
+  const [row] = await db.select({ inv: salesInvoices, c: customers, orderNumber: salesOrders.number, customerPo: salesOrders.customerPoNumber, customerPoDate: salesOrders.customerPoDate, projectName: projects.name, amcNumber: amcContracts.number })
     .from(salesInvoices)
     .innerJoin(customers, eq(customers.id, salesInvoices.customerId))
     .leftJoin(salesOrders, eq(salesOrders.id, salesInvoices.orderId))
@@ -50,6 +51,7 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
     .where(eq(salesInvoices.id, invoiceId));
   if (!row) notFound();
   const { inv, c } = row;
+  const invPo = invoicePo(inv, { number: row.customerPo, date: row.customerPoDate }); // v9: typed on the invoice, else the order's
   // GST: CGST + SGST inside the company's state, IGST for a customer in another state (place of supply from the GSTIN, else the state)
   const sellerState = (await getPrintCompany(db, parseCompany(inv.company))).state || "Tamil Nadu";
   const interState = isInterState(sellerState, c);
@@ -129,7 +131,7 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
   const lineCols: Column<Line>[] = [
     { key: "n", header: "#", card: "hidden", className: "text-ink-soft", cell: (_l, i) => i + 1 },
     { key: "desc", header: "Description", card: "title", className: "max-w-80 whitespace-normal", cell: (l) => l.description },
-    { key: "qty", header: "Qty", align: "right", nowrap: true, cell: (l) => qty(l.qty) },
+    { key: "qty", header: "Qty", align: "right", nowrap: true, cell: (l) => <>{qty(l.qty)}{l.unit ? <span className="text-caption text-ink-soft"> {uomLabel(l.unit)}</span> : null}</> },
     { key: "rate", header: "Rate", align: "right", nowrap: true, cell: (l) => money(l.rate) },
     // a bill of supply has no GST: no taxable or GST columns
     ...(inv.docType === "bill_of_supply" ? [] : [
@@ -317,7 +319,8 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
               { label: "GST", value: interState ? `IGST ${money(taxSplit.igst)}` : `CGST ${money(taxSplit.cgst)} + SGST ${money(taxSplit.sgst)}` },
             ]),
             { label: "Customer e-mail", value: c.email },
-            { label: "Order", value: inv.orderId && row.orderNumber ? <Link href={`/orders/${inv.orderId}`} className={lnk}>{row.orderNumber}{row.customerPo ? ` (PO ${row.customerPo})` : ""}</Link> : null },
+            { label: "Order", value: inv.orderId && row.orderNumber ? <Link href={`/orders/${inv.orderId}`} className={lnk}>{row.orderNumber}</Link> : null },
+            { label: "Customer PO", value: invPo.number ? `${invPo.number}${invPo.date ? `, dated ${fmtDate(invPo.date)}` : ""}` : null },
             { label: "Project", value: row.projectName },
             { label: "Salesperson", value: <SalespersonInline name={spName} options={spOptions} value={inv.salespersonId} action={write && inv.status !== "cancelled" ? setInvoiceSalesperson : undefined} hidden={{ invoiceId: inv.id }} /> },
             { label: "AMC billing period", value: inv.amcContractId && row.amcNumber ? <Link href={`/amc/${inv.amcContractId}?tab=billing`} className={lnk}>{row.amcNumber}, period {inv.amcPeriodIndex}</Link> : null },
