@@ -182,6 +182,45 @@ export function offlineDecision(
   return inWatchHours(now, p) ? "raise" : "keep";
 }
 
+/** How long Tally may refuse the connector (PC online) before the "Tally is not answering" alert, in minutes. */
+export const DEFAULT_TALLY_DOWN_MINUTES = 60;
+
+/** A finished sync run, as the Tally watch reads it. */
+export type WatchRun = { status: string; startedAt: number; finished: boolean; connectionError: boolean };
+
+/**
+ * 31 Dec 2026: the "Tally is not answering" rule. The connector checks in (the PC is on) but every sync since the last
+ * one that worked failed because Tally itself did not answer (closed, no company open, or its port switched off).
+ * Before this the CRM stayed quiet: syncs failed for two weeks and nobody was told.
+ * raise: the newest finished run failed on the connection, the failing started at least downMinutes ago and it is
+ * office hours. keep: same, outside office hours (an open alert stays). resolve: a run worked again, sync is off, or
+ * the newest failure is something else (data errors are shown on the Tally page).
+ * Returns when the failing started (first failed run after the last good one) for the alert text.
+ */
+export function tallyDownDecision(
+  runs: readonly WatchRun[],
+  syncOn: boolean,
+  now: number,
+  p: Pick<WatchParams, "startHour" | "endHour"> & { tallyDownMinutes?: number },
+): { decision: "raise" | "resolve" | "keep"; since: number | null; lastGood: number | null } {
+  const done = runs.filter((r) => r.finished).sort((a, b) => b.startedAt - a.startedAt);
+  const good = done.find((r) => r.status !== "error");
+  const lastGood = good?.startedAt ?? null;
+  const newest = done[0];
+  if (!syncOn || !newest || newest.status !== "error" || !newest.connectionError) return { decision: "resolve", since: null, lastGood };
+  const failing = done.filter((r) => r.status === "error" && (lastGood == null || r.startedAt > lastGood));
+  const since = failing.length ? Math.min(...failing.map((r) => r.startedAt)) : newest.startedAt;
+  const mins = p.tallyDownMinutes ?? DEFAULT_TALLY_DOWN_MINUTES;
+  if (now - since < mins * 60_000) return { decision: "resolve", since, lastGood };
+  return { decision: inWatchHours(now, p) ? "raise" : "keep", since, lastGood };
+}
+
+/** The Tally port named in a connector error ("... on this PC (port 9001) ..."), if any. */
+export const portInError = (message: string | null | undefined): number | null => {
+  const m = /port (\d{2,5})/i.exec(message ?? "");
+  return m ? Number(m[1]) : null;
+};
+
 // ---------------------------------------------------------------- the connector file
 
 /** Fills the placeholders in public/tally-connector.ps1. Windows line ends, so Notepad and PowerShell 5.1 read it well. */

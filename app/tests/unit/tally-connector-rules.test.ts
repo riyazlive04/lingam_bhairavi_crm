@@ -6,7 +6,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   COMMAND_TIMEOUT_MS, COMMANDS_KEPT, CONNECTOR_VERSION, applyAcks, commandView, compareVersions, enqueue, fillConnectorScript, inWatchHours,
-  newCommand, offlineDecision, parseAcks, parseConnectorStatus, takeQueued, takesCommands, type ConnectorCommand,
+  newCommand, offlineDecision, portInError, tallyDownDecision, parseAcks, parseConnectorStatus, takeQueued, takesCommands, type ConnectorCommand,
 } from "@/lib/tally/connector";
 
 const SCRIPT = readFileSync(path.join(__dirname, "../../public/tally-connector.ps1"), "utf8");
@@ -118,6 +118,32 @@ describe("offline rule", () => {
     expect(offlineDecision({ ...base, lastSeenAt: new Date(DAY - 12 * 60_000).toISOString(), nextPollBy: DAY - 2 * 60_000 }, true, DAY, p)).toBe("resolve");
     // never checked in: counted from when the key was made
     expect(offlineDecision(base, true, DAY, p)).toBe("raise");
+  });
+});
+
+describe("Tally not answering rule (31 Dec 2026)", () => {
+  const p = { startHour: 9, endHour: 19, tallyDownMinutes: 60 };
+  const run = (minsAgo: number, now: number, status = "error", connectionError = status === "error") => ({ status, startedAt: now - minsAgo * 60_000, finished: true, connectionError });
+  it("raises after an hour of connection failures in office hours, counted from the first failure after the last good run", () => {
+    const r = tallyDownDecision([run(5, DAY), run(20, DAY), run(70, DAY), run(90, DAY, "ok")], true, DAY, p);
+    expect(r.decision).toBe("raise");
+    expect(r.since).toBe(DAY - 70 * 60_000);
+    expect(r.lastGood).toBe(DAY - 90 * 60_000);
+  });
+  it("does not raise before the hour, keeps at night, and resolves when a run works or sync is off", () => {
+    expect(tallyDownDecision([run(5, DAY), run(30, DAY), run(40, DAY, "ok")], true, DAY, p).decision).toBe("resolve");
+    expect(tallyDownDecision([run(5, NIGHT), run(300, NIGHT)], true, NIGHT, p).decision).toBe("keep");
+    expect(tallyDownDecision([run(5, DAY, "ok"), run(20, DAY), run(300, DAY)], true, DAY, p).decision).toBe("resolve");
+    expect(tallyDownDecision([run(5, DAY), run(300, DAY)], false, DAY, p).decision).toBe("resolve");
+    expect(tallyDownDecision([], true, DAY, p).decision).toBe("resolve");
+  });
+  it("ignores data errors and runs still going", () => {
+    expect(tallyDownDecision([run(5, DAY, "error", false), run(300, DAY)], true, DAY, p).decision).toBe("resolve");
+    expect(tallyDownDecision([{ status: "ok", startedAt: DAY - 60_000, finished: false, connectionError: false }, run(5, DAY), run(300, DAY)], true, DAY, p).decision).toBe("raise");
+  });
+  it("reads the port from the connector error", () => {
+    expect(portInError("Tally did not answer on this PC (port 9001). Check that Tally is open")).toBe(9001);
+    expect(portInError("The Tally PC did not answer in time")).toBeNull();
   });
 });
 

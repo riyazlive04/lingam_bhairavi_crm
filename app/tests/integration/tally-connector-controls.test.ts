@@ -5,7 +5,7 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq, inArray } from "drizzle-orm";
-import { alerts } from "@/db/schema";
+import { alerts, tallySyncRuns } from "@/db/schema";
 import { runTallyWatch, TALLY_WATCH_KEY } from "@/lib/agents/tally-connector";
 import {
   createAgentKey, handlePoll, keyMatches, loadAgentState, loadConnectorCommands, patchAgentState, queueConnectorCommand, repairKey, type PollResult,
@@ -131,3 +131,36 @@ describe("repair file key", () => {
     key = fresh.key;
   });
 });
+
+describe("Tally not answering alert (31 Dec 2026)", () => {
+  const open = () => t.db.select().from(alerts).where(and(eq(alerts.agent, TALLY_WATCH_KEY), inArray(alerts.status, ["open", "snoozed"])));
+  const refused = [{ label: "Connection", level: "error", entityType: "connection", entityId: null, message: "Could not take the backup from Tally, so nothing was sent. Tally did not answer on this PC (port 9001). Check that Tally is open with the company loaded." }];
+  const addRun = (minsAgo: number, now: number, status: string, errors: unknown[] = []) =>
+    t.db.insert(tallySyncRuns).values({ trigger: "auto", status, startedAt: new Date(now - minsAgo * 60_000), finishedAt: new Date(now - minsAgo * 60_000 + 2000), counts: {}, errors, summary: status });
+
+  it("PC online but Tally refusing for an hour: raised for admin and accounts with what to do, resolved by a good sync", async () => {
+    const now = DAY + 2 * 86_400_000; // two days later, 11:30 AM
+    await t.db.delete(alerts).where(eq(alerts.agent, TALLY_WATCH_KEY));
+    await t.db.delete(tallySyncRuns); // the seed's own runs are dated today
+    await patchAgentState(t.db, { lastSeenAt: new Date(now - 30_000).toISOString(), nextPollBy: now + 10_000, host: "TALLY-PC" });
+    await addRun(200, now, "ok");
+    await addRun(30, now, "error", refused);
+    expect((await runTallyWatch(t.db, now)).raised).toBe(0); // failing for 30 minutes only
+    await addRun(120, now, "error", refused);
+    const r = await runTallyWatch(t.db, now);
+    expect(r.raised).toBe(2);
+    const a = await open();
+    expect(a.map((x) => x.assignedRole).sort()).toEqual(["accounts", "admin"]);
+    expect(a[0].title).toBe("Tally is not answering on the Tally PC");
+    expect(a[0].message).toMatch(/TALLY-PC/);
+    expect(a[0].message).toMatch(/port 9001/);
+    expect(a[0].message).toMatch(/TallyPrime acts as/);
+    expect((await runTallyWatch(t.db, now + 5 * 60_000)).raised).toBe(0); // not repeated
+
+    // a sync works again: cleared
+    await addRun(-6, now, "ok");
+    expect((await runTallyWatch(t.db, now + 7 * 60_000)).resolved).toBe(2);
+    expect(await open()).toHaveLength(0);
+  });
+});
+
