@@ -119,7 +119,8 @@ export async function getDocPrintBranding(db: DB, company: CompanyKey = "lbe"): 
  *   - wordmark: top left of purchase orders and challans (uploaded wordmark, else Chakraa Fire's logo, else the
  *     Chakraa Fire wordmark, as on the client's own forms)
  *   - partners: partner brand strip at the top right of the quotation: the uploaded one, else for Linga Bhairavi the
- *     strip from its own letterhead (Chakraa Fire, 3M, Kirloskar, Honeywell; client, 26 Dec 2026)
+ *     strip from its own letterhead (Chakraa Fire, 3M, Kirloskar, Honeywell; client, 26 Dec 2026; Kanex and Glyptic added
+ *     at the client's request, 30 Dec 2026)
  */
 export function printLogos(b: DocBranding, company: CompanyKey = "lbe"): { letterhead: string; wordmark: string; partners: string | null } {
   return {

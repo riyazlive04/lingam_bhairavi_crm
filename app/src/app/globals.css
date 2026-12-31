@@ -559,8 +559,8 @@ form:has([data-opt-remove-checked][data-pending]) tr:has(input[type="checkbox"]:
 
 /* Quotation letterhead */
 :is(.pf-q, .pf-tr) .lh-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 4mm; height: 9mm; }
-:is(.pf-q, .pf-tr) .lh-band { height: 2.6mm; width: 52%; background: var(--pf-red); margin-top: 0.6mm; overflow: hidden; }
-:is(.pf-q, .pf-tr) .lh-partners { height: 8mm; width: auto; max-width: 80mm; object-fit: contain; }
+:is(.pf-q, .pf-tr) .lh-band { height: 2.6mm; flex: 1; min-width: 0; background: var(--pf-red); margin-top: 0.6mm; overflow: hidden; }
+:is(.pf-q, .pf-tr) .lh-partners { height: 8mm; width: auto; max-width: 118mm; object-fit: contain; }
 :is(.pf-q, .pf-tr) .lh { display: flex; gap: 4mm; align-items: center; padding-bottom: 2mm; border-bottom: 0.6mm solid #222; }
 :is(.pf-q, .pf-tr) .lh-logo { flex: none; width: 40mm; height: 21mm; object-fit: contain; }
 :is(.pf-q, .pf-tr) .lh-name { font-size: 20pt; font-weight: 800; color: var(--pf-red); line-height: 1.05; text-transform: uppercase; letter-spacing: -0.01em; margin-bottom: 1.2mm; }
@@ -622,7 +622,7 @@ form:has([data-opt-remove-checked][data-pending]) tr:has(input[type="checkbox"]:
 .pf-q .after > section.doc-avoid-break { line-height: 1.32; }
 .pf-q .after > section.doc-avoid-break ol > li { margin-top: 0; }
 .pf-q .lh-top { height: 9.5mm; }
-.pf-q .lh-partners { height: 9mm; max-width: 90mm; }
+.pf-q .lh-partners { height: 9mm; max-width: 120mm; }
 
 /* LBE cash bill (one bordered table, src/app/(app)/billing/invoices/[id]/cash-bill) */
 .pf-cb { font-size: 10pt; line-height: 1.35; }
