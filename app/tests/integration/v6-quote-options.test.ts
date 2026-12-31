@@ -145,14 +145,14 @@ describe("discount approved after sending", () => {
     await redirectOf(markSent(fd({ id: q.id })));
     expect(await redirectOf(requestDiscount(fd({ id: q.id, discountPct: 5, customerRequest: "Better price", reason: "Order this week", paymentTerms: "50% advance" }))))
       .toContain("Revise");
-    const won = await redirectOf(markWon(fd({ id: q.id, customerPoNumber: "PO-77", customerPoDate: "", expectedDelivery: "", projectName: "", budget: "" })));
+    const won = await redirectOf(markWon(fd({ id: q.id, customerPoNumber: "PO-77", customerPoDate: "2026-04-01", expectedDelivery: "", projectName: "", budget: "" })));
     expect(won).toContain("Use Revise first");
     expect((await t.db.select().from(quotations).where(eq(quotations.id, q.id)))[0].status).toBe("sent");
     const rev = await redirectOf(reviseQuotation(fd({ id: q.id })));
     const revId = Number(/\/quotations\/(\d+)\/edit/.exec(rev)![1]);
     const r = (await t.db.select().from(quotations).where(eq(quotations.id, revId)))[0];
     expect(r.discountPct).toBe(5);
-    expect(await redirectOf(markWon(fd({ id: revId, customerPoNumber: "PO-77", customerPoDate: "", expectedDelivery: "", projectName: "", budget: "" })))).toContain("Won!");
+    expect(await redirectOf(markWon(fd({ id: revId, customerPoNumber: "PO-77", customerPoDate: "2026-04-01", expectedDelivery: "", projectName: "", budget: "" })))).toContain("Won!");
   });
 });
 

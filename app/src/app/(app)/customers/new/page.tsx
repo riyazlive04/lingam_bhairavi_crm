@@ -9,7 +9,7 @@ import { getDb } from "@/db";
 import { getCustomerDefaults } from "@/lib/document-settings";
 import { gstLookupReady } from "@/lib/gst-lookup";
 
-export default async function NewCustomerPage({ searchParams }: { searchParams: Promise<{ err?: string }> }) {
+export default async function NewCustomerPage({ searchParams }: { searchParams: Promise<{ err?: string; similar?: string }> }) {
   const user = await requireUser("customers");
   if (!canWrite(user, "customers")) redirect("/forbidden");
   const sp = await searchParams;
@@ -17,7 +17,8 @@ export default async function NewCustomerPage({ searchParams }: { searchParams: 
   const { creditLimit } = await getCustomerDefaults(db);
   return (
     <FormPage title="New customer" back={{ href: "/customers", label: "Customers" }} notices={<Flash err={sp.err} />}>
-      <CustomerForm action={createCustomer} cancelHref="/customers" defaultCreditLimit={creditLimit} canSetCreditLimit={user.role === "admin"} lookup={await gstLookupReady(db)} />
+      <CustomerForm action={createCustomer} cancelHref="/customers" defaultCreditLimit={creditLimit} canSetCreditLimit={user.role === "admin"} lookup={await gstLookupReady(db)}
+        offerCreateAnyway={sp.similar === "1"} />
     </FormPage>
   );
 }

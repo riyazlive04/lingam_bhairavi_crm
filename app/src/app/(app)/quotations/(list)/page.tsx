@@ -1,3 +1,4 @@
+import { KeepFresh } from "@/components/keep-fresh";
 import Link from "@/components/link";
 import { getActiveCompany } from "@/lib/active-company";
 import { and, asc, count, desc, eq, gte, ilike, inArray, lte, or, sql, type SQL } from "drizzle-orm";
@@ -172,7 +173,7 @@ export default async function QuotationsPage({ searchParams }: { searchParams: P
       subtitle="Standard BOQ based quotations, priced from the latest purchase cost."
       secondaryActions={writable && <LinkButton href="/boq-import" variant="secondary" data-help="quote-import-boq"><FileSpreadsheet className="icon-sm" aria-hidden /> Import consultant BOQ</LinkButton>}
       primaryAction={writable && <LinkButton href="/quotations/new" data-help="quote-new"><Plus className="icon-sm" aria-hidden /> New quotation</LinkButton>}
-      notices={<Flash ok={sp.ok} err={sp.err} />}
+      notices={<><Flash ok={sp.ok} err={sp.err} /><KeepFresh renderedAt={Date.now()} /></>}
       stats={
         <div data-help="quote-metrics"><MetricStrip>
           <Metric label="Open pipeline" value={moneyShort(openV)} hint={`${openN} sent or in negotiation`} href={qs({ status: "sent", page: undefined })} />

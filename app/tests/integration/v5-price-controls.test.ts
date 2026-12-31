@@ -293,7 +293,7 @@ describe("delete, PO and credit", () => {
     await newQuote({ project: "V5 win" });
     const q = await quoteByProject("V5 win");
     await t.db.update(customers).set({ creditLimit: 1000 }).where(eq(customers.id, customerId));
-    const won = (extra: Record<string, string> = {}) => redirectOf(markWon(fd({ id: q.id, customerPoNumber: "", ...extra })));
+    const won = (extra: Record<string, string> = {}) => redirectOf(markWon(fd({ id: q.id, customerPoNumber: "", customerPoDate: "2026-04-01", ...extra })));
     as("sales");
     expect(await won()).toContain("PO number");
     expect(await won({ customerPoNumber: "PO-77" })).toContain("credit limit. Only the owner");

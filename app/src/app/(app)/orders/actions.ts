@@ -15,11 +15,14 @@ import type { Role } from "@/lib/constants";
 import { audit } from "@/lib/audit";
 import { round2, todayIST } from "@/lib/format";
 import { nextNumber } from "@/lib/sequence";
-import { MANUAL_LINE_STATUSES, OPEN_ORDER_STATUSES, lineStatusFor, netDeliveredQty, pendingQtyOf, recomputeOrderStatus, recomputeOrderTotal } from "@/lib/orders";
+import { MANUAL_LINE_STATUSES, OPEN_ORDER_STATUSES, autoLinkOrderLines, duplicatePoMessage, orderWithPo, lineStatusFor, netDeliveredQty, pendingQtyOf, recomputeOrderStatus, recomputeOrderTotal } from "@/lib/orders";
+import { alertOrderPunched } from "@/lib/order-alerts";
 import { stockOnHand } from "@/lib/stock";
 import { checkSalesperson, salespersonFromQuote } from "@/lib/salesperson-server";
 import { salespersonFromForm } from "@/lib/salesperson";
 import { diffFields } from "@/lib/audit-diff";
+import { assertGstin, PartyError } from "@/lib/parties";
+import { normalizeGstin } from "@/lib/gstin";
 
 /** v9: the optional salesperson on an order form; a form without the field takes the quotation's. */
 async function orderSalesperson(db: DB, form: FormData, quotationId: number | undefined, current?: number | null): Promise<number | null> {
@@ -60,11 +63,15 @@ const lineSchema = z.object({
   uom: z.string().trim().max(20).default("Nos").transform((s) => s || "Nos"),
   rate: z.number().min(0, "Rate cannot be negative"),
   expectedDate: z.preprocess((v) => (v === "" || v == null ? null : v), isoDate.nullable()),
+  /** v10: the customer's part number from their PO (optional) */
+  partNo: z.preprocess((v) => (typeof v === "string" && v.trim() ? v.trim() : null), z.string().max(60, "Part number is too long (60 characters at most)").nullable()).optional(),
 });
+// v10 (client, 31 Dec 2026): "PO is important": a customer order needs the customer's PO number and date
 const orderSchema = z.object({
   customerId: z.coerce.number().int().positive("Select a customer"),
-  customerPoNumber: optText(80),
-  customerPoDate: optDate,
+  customerPoNumber: z.preprocess((v) => (typeof v === "string" ? v.trim() : ""), z.string().min(1, "Enter the customer's PO number").max(80)),
+  customerPoDate: z.preprocess((v) => (v == null ? "" : v), z.string().min(1, "Enter the customer's PO date").pipe(isoDate)),
+  customerGstin: optText(20),
   orderDate: isoDate,
   projectId: optId,
   quotationId: optId,
@@ -80,8 +87,16 @@ export async function createOrder(form: FormData) {
     const h = orderSchema.parse(Object.fromEntries(form));
     const lines = z.array(lineSchema).min(1, "Add at least one line with quantity").parse(JSON.parse(String(form.get("lines") ?? "[]")));
     const db = await getDb();
-    const [cust] = await db.select({ id: customers.id, creditLimit: customers.creditLimit }).from(customers).where(eq(customers.id, h.customerId));
+    const [cust] = await db.select({ id: customers.id, creditLimit: customers.creditLimit, gstin: customers.gstin }).from(customers).where(eq(customers.id, h.customerId));
     if (!cust) throw new UserError("Customer not found");
+    if (h.customerPoDate > todayIST(1)) throw new UserError("The PO date cannot be in the future");
+    const dupPo = await orderWithPo(db, h.customerId, h.customerPoNumber);
+    if (dupPo) throw new UserError(duplicatePoMessage(h.customerPoNumber, dupPo));
+    // v10: a GSTIN typed on the order is saved to a customer who has none yet (checked like the customer form)
+    const newGstin = !cust.gstin?.trim() && h.customerGstin ? normalizeGstin(h.customerGstin) : null;
+    if (newGstin) {
+      try { assertGstin(newGstin); } catch (e) { throw new UserError(e instanceof PartyError ? e.message : "Enter a valid GSTIN"); }
+    }
     // v7: a new order goes into the session's company, or the company of the quotation or project it belongs to
     let company = await getActiveCompany(user);
     if (h.quotationId) {
@@ -112,17 +127,21 @@ export async function createOrder(form: FormData) {
       const [o] = await tx.insert(salesOrders).values({
         company, number, customerId: h.customerId, customerPoNumber: h.customerPoNumber, customerPoDate: h.customerPoDate,
         quotationId: h.quotationId, projectId: h.projectId, status: "open", orderDate: h.orderDate,
-        expectedDelivery: h.expectedDelivery, total, notes: h.notes, createdBy: user.id, salespersonId,
+        expectedDelivery: h.expectedDelivery, total, notes: h.notes, createdBy: user.id, salespersonId, acceptanceRequired: true,
       }).returning({ id: salesOrders.id, number: salesOrders.number });
       await tx.insert(salesOrderLines).values(lines.map((l, i) => ({
         orderId: o.id, sortOrder: i + 1, itemId: l.itemId, description: l.description, qty: l.qty, uom: l.uom,
-        rate: round2(l.rate), deliveryStatus: "pending", expectedDate: l.expectedDate ?? h.expectedDelivery ?? null,
+        rate: round2(l.rate), deliveryStatus: "pending", expectedDate: l.expectedDate ?? h.expectedDelivery ?? null, partNo: l.partNo ?? null,
       })));
+      await autoLinkOrderLines(tx as unknown as DB, o.id); // v10: free-text lines that name one item go to What to buy
+      if (newGstin) await tx.update(customers).set({ gstin: newGstin }).where(eq(customers.id, h.customerId));
       return o;
     });
-    await audit(db, user.id, "create", "sales_order", created.id, { number: created.number, lines: lines.length, total, quotationId: h.quotationId, salespersonId, ...(credit.over ? { creditOverride: true, limit: credit.limit, exposure: credit.exposure } : {}) });
+    if (newGstin) await audit(db, user.id, "update", "customer", h.customerId, { gstin: newGstin, via: `order ${created.number}` });
+    await audit(db, user.id, "create", "sales_order", created.id, { number: created.number, lines: lines.length, total, quotationId: h.quotationId, salespersonId, customerPoNumber: h.customerPoNumber, ...(credit.over ? { creditOverride: true, limit: credit.limit, exposure: credit.exposure } : {}) });
+    await alertOrderPunched(db, created.id, user.name); // v10: the owner hears about every new order
     revalidatePath("/orders");
-    target = withMsg(`/orders/${created.id}`, "ok", `Order ${created.number} created`);
+    target = withMsg(`/orders/${created.id}`, "ok", `Order ${created.number} created. Next: upload and check the customer's PO, then send the order acceptance`);
   } catch (e) {
     target = withMsg("/orders/new" + (form.get("quotationId") ? `?quotationId=${encodeURIComponent(String(form.get("quotationId")))}` : ""), "err", errMsg(e));
   }
@@ -136,6 +155,7 @@ const lineUpdateSchema = z.object({
   status: z.enum(MANUAL_LINE_STATUSES),
   expectedDate: optDate,
   remarks: z.preprocess((v) => (typeof v === "string" ? v.trim() : ""), z.string().max(1000)),
+  partNo: z.preprocess((v) => (typeof v === "string" ? v.trim() : ""), z.string().max(60, "Part number is too long (60 characters at most)")).optional(),
 });
 
 export async function updateOrderLine(form: FormData) {
@@ -156,13 +176,13 @@ export async function updateOrderLine(form: FormData) {
       const delivered = netDeliveredQty(l.deliveredQty, l.returnedQty);
       // "pending" on a part-delivered line stays "partial" (rule 7); ordered/in_transit describe the remaining qty
       const status = d.status === "pending" && delivered > 0 ? "partial" : d.status;
-      await tx.update(salesOrderLines).set({ deliveryStatus: status, expectedDate: d.expectedDate ?? null, remarks: d.remarks || null })
+      await tx.update(salesOrderLines).set({ deliveryStatus: status, expectedDate: d.expectedDate ?? null, remarks: d.remarks || null, ...(d.partNo !== undefined ? { partNo: d.partNo || null } : {}) })
         .where(eq(salesOrderLines.id, d.lineId));
       if (status === "cancelled" || l.deliveryStatus === "cancelled") await recomputeOrderTotal(tx, d.orderId);
       const orderStatus = await recomputeOrderStatus(tx, d.orderId);
       return { from: l.deliveryStatus, to: status, orderStatus };
     });
-    await audit(db, user.id, "update", "sales_order_line", d.lineId, { orderId: d.orderId, ...result, expectedDate: d.expectedDate, remarks: d.remarks });
+    await audit(db, user.id, "update", "sales_order_line", d.lineId, { orderId: d.orderId, ...result, expectedDate: d.expectedDate, remarks: d.remarks, ...(d.partNo !== undefined ? { partNo: d.partNo || null } : {}) });
     revalidatePath(`/orders/${d.orderId}`);
     revalidatePath("/orders");
     target = withMsg(`/orders/${d.orderId}`, "ok", "Line updated");

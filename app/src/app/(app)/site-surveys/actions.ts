@@ -14,7 +14,7 @@ import { getDb, type DB } from "@/db";
 import { boqTemplateLines, boqTemplates, customers, leads, nbcRules, quotationLines, quotations, settings, siteSurveys } from "@/db/schema";
 import { requireWrite } from "@/lib/auth";
 import { audit } from "@/lib/audit";
-import { getCustomerDefaults } from "@/lib/document-settings";
+import { findOrCreateCustomerFrom } from "@/lib/parties";
 import { publicError } from "@/lib/errors";
 import { addDays, round2, todayIST } from "@/lib/format";
 import { computeQuoteTotals, costSnapshot, getPricingSettings, suggestRates, type CostSource } from "@/lib/pricing";
@@ -132,10 +132,9 @@ export async function saveSurvey(form: FormData) {
     }
     let customerId = p.customerId;
     if (p.newCustomerName) {
-      const [c] = await db.insert(customers).values({ name: p.newCustomerName, phone: p.newCustomerPhone, city: p.newCustomerCity, type: "customer", creditLimit: (await getCustomerDefaults(db)).creditLimit })
-        .returning({ id: customers.id });
+      // v10: same name → that customer (no duplicate)
+      const c = await findOrCreateCustomerFrom(db, user, { name: p.newCustomerName, phone: p.newCustomerPhone, city: p.newCustomerCity }, "site survey");
       customerId = c.id;
-      await audit(db, user.id, "create", "customer", c.id, { name: p.newCustomerName, via: "site survey" });
       revalidatePath("/customers");
     } else if (customerId) {
       const [c] = await db.select({ id: customers.id }).from(customers).where(eq(customers.id, customerId));
@@ -416,11 +415,9 @@ export async function createQuotationFromSurvey(form: FormData) {
     if (!customerId && lead) {
       customerId = lead.customerId;
       if (!customerId) {
-        const [c] = await db.insert(customers).values({ name: lead.company || lead.name, contactPerson: lead.company ? lead.name : null, phone: lead.phone, email: lead.email, city: lead.city, type: "customer", creditLimit: (await getCustomerDefaults(db)).creditLimit })
-          .returning({ id: customers.id });
+        const c = await findOrCreateCustomerFrom(db, user, { name: lead.company || lead.name, contactPerson: lead.company ? lead.name : null, phone: lead.phone, email: lead.email, city: lead.city }, "site survey lead");
         customerId = c.id;
         await db.update(leads).set({ customerId }).where(eq(leads.id, lead.id));
-        await audit(db, user.id, "create", "customer", c.id, { name: lead.company || lead.name, via: "site survey lead" });
       }
     }
     if (!customerId) throw new Error("Choose the customer on the survey first (Edit survey)");

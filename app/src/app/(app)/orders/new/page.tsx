@@ -11,6 +11,7 @@ import { Callout, FormFooter, FormPage, FormSection, SectionCard } from "@/compo
 import { SubmitButton } from "@/components/submit-button";
 import { createOrder } from "../actions";
 import { OrderLineEditor, type EditorLine, type PickItem } from "../_components/order-line-editor";
+import { OrderCustomerFields } from "../_components/order-customer-fields";
 import { redirect } from "next/navigation";
 import { AutoSubmitForm } from "@/components/auto-submit-form";
 import { SalespersonSelect } from "@/components/salesperson-select";
@@ -32,7 +33,7 @@ export default async function NewOrderPage({ searchParams }: { searchParams: Pro
     db.select({ id: quotations.id, number: quotations.number, projectName: quotations.projectName, grandTotal: quotations.grandTotal, customerName: customers.name, quoteDate: quotations.quoteDate })
       .from(quotations).leftJoin(customers, eq(customers.id, quotations.customerId))
       .where(and(eq(quotations.status, "won"), eq(quotations.company, company), quoteScope(user))).orderBy(desc(quotations.quoteDate)).limit(200),
-    db.select({ id: customers.id, name: customers.name, city: customers.city }).from(customers).where(eq(customers.active, true)).orderBy(asc(customers.name)),
+    db.select({ id: customers.id, name: customers.name, city: customers.city, gstin: customers.gstin }).from(customers).where(eq(customers.active, true)).orderBy(asc(customers.name)),
     db.select({ id: projects.id, code: projects.code, name: projects.name, customerId: projects.customerId, quotationId: projects.quotationId })
       .from(projects).where(and(ne(projects.status, "closed"), eq(projects.company, company))).orderBy(desc(projects.id)).limit(300),
     db.select({ id: items.id, code: items.code, name: items.name, uom: items.uom, lastSaleRate: items.lastSaleRate, listPrice: items.listPrice })
@@ -56,7 +57,7 @@ export default async function NewOrderPage({ searchParams }: { searchParams: Pro
         .orderBy(asc(quotationLines.sortOrder));
       initial = ql.map((l) => ({
         itemId: l.itemId, description: l.description, qty: Number(l.qty), uom: l.uom,
-        rate: round2((Number(l.supplyRate) + Number(l.erectionRate)) * disc), expectedDate: "",
+        rate: round2((Number(l.supplyRate) + Number(l.erectionRate)) * disc), expectedDate: "", partNo: "",
       }));
       [existingOrder] = await db.select({ id: salesOrders.id, number: salesOrders.number }).from(salesOrders)
         .where(and(eq(salesOrders.quotationId, quote.id), ne(salesOrders.status, "cancelled"))).limit(1);
@@ -109,23 +110,18 @@ export default async function NewOrderPage({ searchParams }: { searchParams: Pro
         <form action={createOrder} className="space-y-4">
           {quote && <input type="hidden" name="quotationId" value={quote.id} />}
           <FormSection title="Customer and PO" description="As printed on the customer's purchase order.">
-            <Field label="Customer" required>
-              <Select name="customerId" required defaultValue={quote ? String(quote.customerId) : ""} data-help="order-customer">
-                <option value="" disabled>Select customer</option>
-                {custList.map((c) => <option key={c.id} value={c.id}>{c.name}{c.city ? ` (${c.city})` : ""}</option>)}
-              </Select>
-            </Field>
+            <OrderCustomerFields key={quote?.id ?? "manual"} customers={custList} defaultCustomerId={quote?.customerId} />
             <Field label="Project" hint="Link to the project cost centre, if any">
               <Select name="projectId" defaultValue={quoteProject ? String(quoteProject.id) : ""}>
                 <option value="">None</option>
                 {projList.map((p) => <option key={p.id} value={p.id}>{p.code} · {p.name}</option>)}
               </Select>
             </Field>
-            <Field label="Customer PO number">
-              <Input name="customerPoNumber" maxLength={80} placeholder="e.g. PO/4500012345" data-help="order-po-number" />
+            <Field label="Customer PO number" required hint="One PO, one order: a PO number already used for this customer is refused">
+              <Input name="customerPoNumber" required maxLength={80} placeholder="e.g. PO/4500012345" data-help="order-po-number" />
             </Field>
-            <Field label="Customer PO date">
-              <Input name="customerPoDate" type="date" max={today} data-help="order-po-date" />
+            <Field label="Customer PO date" required>
+              <Input name="customerPoDate" type="date" required max={today} data-help="order-po-date" />
             </Field>
             <Field label="Order date" required>
               <Input name="orderDate" type="date" required defaultValue={today} />

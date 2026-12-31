@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { autoPick, groupFromSection, itemNameFromLine, lineHeading, normaliseText, similarItems, suggestItemsForText, tokens, type MatchItem } from "@/lib/item-match";
+import { autoPick, groupFromSection, itemNameFromLine, likelyItemForLine, lineHeading, normaliseText, similarItems, suggestItemsForText, tokens, type MatchItem } from "@/lib/item-match";
 import { MASTER_BOQ_TEMPLATES } from "@/db/seed-data/master-boq";
 import { SEED_ITEMS } from "@/db/seed-data/items";
 
@@ -79,5 +79,37 @@ describe("similar item warning", () => {
     expect(similarItems({ name: "Pipe MS", size: "150NB" }, list)).toEqual([]);
     expect(similarItems({ name: "Single Hydrant Valve", make: "Kartar" }, list)).toEqual([]);
     expect(similarItems({ name: "Single Hydrant Valve" }, list, 1)).toEqual([]);
+  });
+});
+
+describe("the item a typed quotation line most likely means (stock hint, v10)", () => {
+  const pick = (text: string) => likelyItemForLine(text, ITEMS)?.code ?? null;
+  it("takes an item code / part number written in the line", () => {
+    expect(pick("Supply of pipe as per drawing, part no. HS-PMS-150")).toBe("HS-PMS-150");
+    expect(pick("hs-pgi-50 (as per customer PO)")).toBe("HS-PGI-50");
+  });
+  it("takes the exact item name, case and spacing ignored", () => {
+    expect(pick("pipe  ms 100nb")).toBe("HS-PMS-100");
+    expect(pick("Elbow GI 80NB\nwith fixing clamps")).toBe("HS-EGI-80");
+  });
+  it("takes a clear best match and nothing when it is unclear", () => {
+    expect(pick("MS pipe 150 mm dia heavy class")).toBe("HS-PMS-150");
+    expect(pick("Pipe")).toBeNull(); // every pipe fits: no single item
+    expect(pick("Civil work for pump room foundation")).toBeNull();
+    expect(pick("ab")).toBeNull();
+    expect(likelyItemForLine("Pipe MS 100NB", [])).toBeNull();
+  });
+});
+
+describe("stock hint matches name the item early in the line", () => {
+  const pick = (text: string) => likelyItemForLine(text, ITEMS)?.code ?? null;
+  it("keeps the right item for long Master BOQ lines", () => {
+    expect(pick("Foot valve with matching flanges - 150 NB")).toBe("HS-FV-150");
+    expect(pick("Instrumentation Arrangement: 25 mm dia air release valve")).toBe("HS-ARV-25");
+    expect(pick("MS Piping: Supply, Erection, Testing and Commissioning of MS pipes (heavy class 'C') confirming to IS: 1239, 150 mm dia")).toBe("HS-PMS-150");
+  });
+  it("does not take an accessory or a part mentioned later for the line", () => {
+    expect(pick("Supply, fixing, testing and commissioning of Y Stainer as per detailed specifications complete companion flange, nuts, gaskets, bolts etc complete as required.:")).toBeNull();
+    expect(pick("Air Vessel Tank: Supply, Installation, Testing and Commissioning of Air vessel tank, fabricated out of 3mm thick MS sheet, size 300 mm dia & 1200 mm height complete with 25 mm air release valve, pressure gauge")).toBeNull();
   });
 });

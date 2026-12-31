@@ -1,3 +1,4 @@
+import { KeepFresh } from "@/components/keep-fresh";
 import Link from "@/components/link";
 import { notFound } from "next/navigation";
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
@@ -29,6 +30,7 @@ import { CreateVendorPoButton } from "../../purchase-orders/_components/create-p
 import { LinkedPosCard } from "../../purchase-orders/_components/linked-pos-card";
 import { OrderPnlCard } from "../../reports/_components/order-pnl-card";
 import { ShortfallCallout } from "../../purchase-advisor/_components/shortfall-callout";
+import { PoAcceptanceCard } from "../_components/po-acceptance-card";
 
 /**
  * REFERENCE DETAIL PAGE (design system v2). Module teams copy this structure:
@@ -59,6 +61,9 @@ function LineUpdateForm({ orderId, line, help }: { orderId: number; line: Line; 
         </Field>
         <Field label="Expected date" hint="Required for in-transit items">
           <Input type="date" name="expectedDate" defaultValue={line.expectedDate ?? ""} data-help={help ? "order-line-expected" : undefined} />
+        </Field>
+        <Field label="Customer part no." hint="As on the customer's PO. Prints on the invoice and challan">
+          <Input name="partNo" defaultValue={line.partNo ?? ""} maxLength={60} data-help={help ? "order-line-part-no-edit" : undefined} />
         </Field>
         <Field label="Remarks">
           <Textarea name="remarks" defaultValue={line.remarks ?? ""} maxLength={1000} className="min-h-14" placeholder="e.g. Vendor dispatch on 25th, LR no…" />
@@ -167,7 +172,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
   const lineCols: Column<Line>[] = [
     { key: "n", header: "#", card: "hidden", className: "text-ink-soft", cell: (_l, i) => i + 1 },
     { key: "item", header: "Item", card: "title", className: "max-w-72 whitespace-normal",
-      cell: (l) => <>{l.description}{l.itemCode && <div className="text-caption font-normal text-ink-faint">{l.itemCode}</div>}</> },
+      cell: (l) => <>{l.description}{l.itemCode && <div className="text-caption font-normal text-ink-soft">Part No. {l.itemCode}</div>}{l.partNo && <div className="text-caption font-normal text-ink-soft">Customer Part No. {l.partNo}</div>}</> },
     { key: "ordered", header: "Ordered", align: "right", nowrap: true, cell: (l) => <>{qty(l.qty)} <span className="text-caption text-ink-soft">{l.uom}</span></> },
     { key: "delivered", header: <span data-help="order-delivered-header">Delivered</span>, label: "Delivered", align: "right", cell: (l) => qty(l.deliveredQty) },
     ...(anyReturned ? [{ key: "returned", header: "Returned", align: "right" as const,
@@ -347,6 +352,9 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
       notices={
         <>
           <Flash ok={sp.ok} err={sp.err} />
+          {/* v10: shows colleagues' changes (an approval, a PO check) without leaving and coming back */}
+          <KeepFresh renderedAt={Date.now()} />
+          {money && o.status !== "cancelled" && <PoAcceptanceCard db={db} o={o} user={user} />}
           {billingRead && o.status !== "cancelled" && !readiness.ready && (dels.length > 0 || invs.length > 0) && (
             <div data-help="order-invoice-wait"><Callout tone="info" title="Invoice after full delivery"
               action={canDeliver && <LinkButton href={`${base}#record-delivery`} variant="secondary" size="sm">Record the next delivery</LinkButton>}>

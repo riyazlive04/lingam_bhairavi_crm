@@ -733,8 +733,10 @@ export const taSellDeliver: HelpTranslations = {
       "summary": "Quotation-ன் lines மற்றும் rates-ஐ load செய்து, PO விவரங்களைச் சேருங்கள்.",
       "steps": [
         "Won ஆன Quotation-ஐ தேர்ந்தெடுங்கள். அதன் items மற்றும் rates உடனே load ஆகும்.",
-        "Customer-ன் PO number-ஐ டைப் செய்யுங்கள்.",
-        "PO date-ஐ கொடுங்கள்.",
+        "Customer-ன் GSTIN-ஐ சரிபாருங்கள். Customer-க்கு இன்னும் GSTIN இல்லையென்றால், PO-வில் உள்ளதை டைப் செய்யுங்கள்; அது Customer-ல் சேமிக்கப்படும்.",
+        "Customer-ன் PO number-ஐ டைப் செய்யுங்கள். இது கட்டாயம்; இதே Customer-க்கு ஏற்கனவே பயன்படுத்திய PO number ஏற்கப்படாது.",
+        "PO date-ஐ கொடுங்கள். இதுவும் கட்டாயம்.",
+        "ஒவ்வொரு line-லும் Customer-ன் part number-ஐ, அவர்களின் PO-வில் உள்ளபடி டைப் செய்யுங்கள். இது Invoice மற்றும் Delivery challan-ல் print ஆகும்.",
         "எதிர்பார்க்கும் Delivery தேதியைக் கொடுங்கள்.",
         "“Create order” கிளிக் செய்யுங்கள்."
       ]
@@ -760,6 +762,22 @@ export const taSellDeliver: HelpTranslations = {
         "Item code அல்லது பெயர், quantity மற்றும் rate-ஐ டைப் செய்யுங்கள்.",
         "ஒவ்வொரு கூடுதல் item-க்கும் “Add line” கிளிக் செய்யுங்கள்.",
         "“Create order” கிளிக் செய்யுங்கள்."
+      ]
+    },
+    "orders-po-acceptance": {
+      "title": "Customer PO-ஐ check செய்து Order acceptance அனுப்புங்கள்",
+      "summary": "Sales அல்லது Accounts Customer PO-ஐ upload செய்து Order-உடன் check செய்கிறார்கள், பிறகு Sales Order acceptance அனுப்புகிறார். அதன் பிறகு தான் Order “What to buy”-ல் கணக்கில் வரும்.",
+      "steps": [
+        "இந்த card-ல் மூன்று படிகள்: PO copy, PO check, Order acceptance.",
+        "Customer PO copy-ஐ (PDF அல்லது photo) upload செய்யுங்கள்.",
+        "Customer PO-ல் உள்ளபடி GST இல்லாத PO value-ஐ type செய்யுங்கள்.",
+        "எல்லா check-களையும் tick செய்து “Mark PO checked” click செய்யுங்கள். PO value Order-இலிருந்து வேறுபட்டால் note எழுதுங்கள், Owner approve செய்வார்.",
+        "Print செய்ய அல்லது PDF-ஆக save செய்ய Order acceptance-ஐ திறங்கள்.",
+        "Customer-க்கு Email செய்யுங்கள், அல்லது WhatsApp / நேரில் அனுப்பியதாக mark செய்யுங்கள்."
+      ],
+      "tips": [
+        "இந்த படிக்கு முன் போட்ட Order-கள் ஏற்கனவே “What to buy”-ல் கணக்கில் வரும்.",
+        "Order acceptance அனுப்பிய பிறகு PO copy-ஐ Owner மட்டுமே நீக்க முடியும்."
       ]
     },
     "orders-record-delivery": {

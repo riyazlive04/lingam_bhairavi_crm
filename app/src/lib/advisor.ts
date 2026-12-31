@@ -5,7 +5,8 @@
  * - shortfalls():        per item, open sales order demand vs stock + incoming vendor POs, oldest order first
  * - softDemandByItem():  quote lines (sent / negotiation / won, not yet an order) per item
  * - orderShortfall() / quotationShortfall(): the pop-up on the order and quotation pages
- * - vendorAdvice():      vendors ranked per item from posted bills, POs and vendor_items
+ * - vendorAdvice():      vendors ranked per item from posted bills, POs and vendor_items, then vendors that supply the
+ *                        item's category (vendor_categories) with no price yet
  * - stockPlans():        "Consider keeping" quantities for the next 3 months
  * Suggestions only. Nothing here buys anything.
  */
@@ -18,6 +19,8 @@ import {
 import { addDays, addMonths, round2, todayIST } from "./format";
 import type { Executor } from "./items";
 import { stockOnHand } from "./stock";
+import { buyReady } from "./order-acceptance";
+import { categoryVendorsForItems } from "./purchasing";
 import {
   HISTORY_WINDOW_DAYS, PLAN_HISTORY_MONTHS, allocateItem, rankVendors, softDemand, stockPlan, vendorStats,
   type DemandLine, type IncomingLine, type ItemAllocation, type PoReceipt, type PurchasePoint, type Reservation, type SoftLine,
@@ -48,7 +51,7 @@ async function itemInfo(db: Executor, ids: number[]): Promise<Map<number, ItemIn
   return new Map(rows.map((r) => [r.id, r]));
 }
 
-/** Open sales order demand per item (qty − deliveredQty; returns do not add demand). */
+/** Open sales order demand per item (qty − deliveredQty; returns do not add demand). v10: only orders whose order acceptance is sent. */
 async function demandByItem(db: Executor, itemIds?: number[]): Promise<Map<number, DemandLine[]>> {
   const rows = await db
     .select({
@@ -61,6 +64,7 @@ async function demandByItem(db: Executor, itemIds?: number[]): Promise<Map<numbe
     .leftJoin(customers, eq(customers.id, salesOrders.customerId))
     .where(and(
       inArray(salesOrders.status, [...OPEN_ORDER]),
+      buyReady(), // v10: an order counts once its order acceptance is sent (older orders always)
       notInArray(salesOrderLines.deliveryStatus, ["cancelled", "delivered"]),
       isNotNull(salesOrderLines.itemId),
       sql`${salesOrderLines.qty} - ${salesOrderLines.deliveredQty} > 0.0001`,
@@ -238,9 +242,21 @@ export async function quotationShortfall(db: Executor, quotationId: number): Pro
 }
 
 // ------------------------------------------------------------------ vendor advice
+/**
+ * Where a vendor option comes from: posted bills or POs (history), only a saved or uploaded rate (price_list), or only a
+ * category the vendor supplies (category: no rate yet, always listed after the vendors above).
+ */
+export type VendorAdviceSource = "history" | "price_list" | "category";
+export type VendorAdviceOption = VendorOption & {
+  source: VendorAdviceSource;
+  /** categories of this item the vendor supplies, e.g. ["Pipe GI", "Hydrant system"] (empty when none) */
+  categories: string[];
+};
+
 export type VendorAdvice = {
   itemId: number;
-  options: VendorOption[];
+  /** ranked vendors with rates and history first, then category-only vendors (by name) */
+  options: VendorAdviceOption[];
   /** item-level price trend across all vendors (last buy vs earlier average, %) */
   trendPct: number | null;
   /** no purchase history: latest cost (rule 1) or list price to fall back on */
@@ -249,7 +265,10 @@ export type VendorAdvice = {
   fallbackSource: "purchase" | "list" | null;
 };
 
-/** Rank vendors for each item from posted bills (last year), PO receipts and vendor_items. */
+/**
+ * Rank vendors for each item from posted bills (last year), PO receipts and vendor_items; vendors that supply the item's
+ * group, BOQ category or system (vendor_categories) and have no record for it are added after them, with no score.
+ */
 export async function vendorAdvice(db: Executor, itemIds: number[], opts: { showCost: boolean; today?: string }): Promise<Map<number, VendorAdvice>> {
   const out = new Map<number, VendorAdvice>();
   const ids = [...new Set(itemIds)];
@@ -270,6 +289,7 @@ export async function vendorAdvice(db: Executor, itemIds: number[], opts: { show
       .where(and(inArray(purchaseOrderLines.itemId, ids), notInArray(purchaseOrders.status, ["draft", "cancelled"]), gte(purchaseOrders.poDate, since), eq(vendors.active, true))),
     itemInfo(db, ids),
   ]);
+  const byCategory = await categoryVendorsForItems(db, ids);
 
   // first posted bill per (PO, item): by PO line link, else by the bill's PO header
   const poIds = [...new Set(poLines.map((p) => p.poId))];
@@ -314,7 +334,13 @@ export async function vendorAdvice(db: Executor, itemIds: number[], opts: { show
       return { vendorId, vendorName: vendorNames.get(vendorId) ?? `Vendor ${vendorId}`, lastRate: vi?.lastRate ?? null, lastDate: vi?.lastDate ?? null, leadTimeDays: vi?.leadTimeDays ?? null };
     });
     const stats = vendorStats(inputs, purchases, rec, today);
-    const options = rankVendors(stats, { showCost: opts.showCost });
+    const cats = byCategory.get(itemId) ?? [];
+    const catLabels = new Map(cats.map((c) => [c.vendorId, c.labels]));
+    const withHistory = new Set<number>([...purchases.map((p) => p.vendorId), ...rec.map((r) => r.vendorId)]);
+    const ranked: VendorAdviceOption[] = rankVendors(stats, { showCost: opts.showCost }).map((o) => ({
+      ...o, source: withHistory.has(o.vendorId) ? "history" : "price_list", categories: catLabels.get(o.vendorId) ?? [],
+    }));
+    const options = ranked.concat(cats.filter((c) => !vIds.has(c.vendorId)).map((c, i) => categoryOption(c.vendorId, c.vendorName, c.labels, ranked.length + i + 1)));
     const it = info.get(itemId);
     const noHistory = purchases.length === 0;
     const sorted = purchases.slice().sort((a, b) => (a.date < b.date ? -1 : 1));
@@ -330,6 +356,17 @@ export async function vendorAdvice(db: Executor, itemIds: number[], opts: { show
     });
   }
   return out;
+}
+
+/** A vendor known only from a category it supplies: no rate, no score, listed after the vendors with a record. */
+function categoryOption(vendorId: number, vendorName: string, labels: string[], rank: number): VendorAdviceOption {
+  return {
+    vendorId, vendorName, lastRate: null, lastDate: null, avgRate: null, refRate: null, trendPct: null, purchases: 0,
+    leadDays: null, leadFromHistory: false, onTime: 0, rated: 0, daysSinceLast: null,
+    parts: { price: 0, reliability: 0, trust: 0, recency: 0 }, score: 0, rank, cheapest: false,
+    reason: `Supplies ${labels.join(", ")} (category). No rate on record yet; ask for a quote.`,
+    source: "category", categories: labels,
+  };
 }
 
 // ------------------------------------------------------------------ consumption and the 3 month plan

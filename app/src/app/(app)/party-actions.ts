@@ -10,7 +10,7 @@ import { getDb } from "@/db";
 import { getSession, requireWrite } from "@/lib/auth";
 import { canWrite } from "@/lib/rbac";
 import { publicError } from "@/lib/errors";
-import { PartyError, createCustomerRecord, createVendorRecord, type NewParty } from "@/lib/parties";
+import { PartyError, SimilarPartyError, createCustomerRecord, createVendorRecord, type NewParty, type SimilarParty } from "@/lib/parties";
 import { lookupGstin, type LookupResult } from "@/lib/gst-lookup";
 
 export type InlinePartyInput = {
@@ -18,10 +18,14 @@ export type InlinePartyInput = {
   paymentTermsDays?: number | string;
   /** where it was added from, kept in the audit entry */
   via?: string;
+  /** customers: "Create anyway" was clicked after the similar-name warning */
+  confirmSimilar?: boolean;
 };
-export type InlinePartyResult = { ok: true; party: NewParty } | { ok: false; error: string; field?: string };
+export type InlinePartyResult =
+  | { ok: true; party: NewParty }
+  | { ok: false; error: string; field?: string; /** customers with a similar name: offer them, or "Create anyway" */ similar?: SimilarParty[] };
 
-const VIA = ["invoice", "cash_bill", "order", "purchase_order", "purchase_invoice"] as const;
+const VIA = ["invoice", "cash_bill", "order", "quotation", "purchase_order", "purchase_invoice"] as const;
 const via = (v: unknown) => (VIA as readonly string[]).includes(String(v)) ? String(v) : "form";
 
 const fieldNames: Record<string, string> = {
@@ -34,6 +38,7 @@ function failure(e: unknown, fallback: string): InlinePartyResult {
     const msg = i?.message ?? "Check the details";
     return { ok: false, error: field && fieldNames[field] && !/^(enter|invalid|a gstin|this)/i.test(msg) ? `${fieldNames[field]}: ${msg}` : msg, field };
   }
+  if (e instanceof SimilarPartyError) return { ok: false, error: e.message, field: e.field, similar: e.matches };
   if (e instanceof PartyError) return { ok: false, error: e.message, field: e.field };
   return { ok: false, error: publicError(e, fallback) };
 }
@@ -50,7 +55,7 @@ export async function createCustomerInline(input: InlinePartyInput): Promise<Inl
   try { user = await requireWrite("customers"); } catch { return { ok: false, error: "You cannot add customers. Pick one from the list, or ask someone who can add customers." }; }
   try {
     const db = await getDb();
-    const c = await createCustomerRecord(db, user, { ...plain(input), type: "customer", creditLimit: "" }, { via: via(input.via) });
+    const c = await createCustomerRecord(db, user, { ...plain(input), type: "customer", creditLimit: "" }, { via: via(input.via), confirmSimilar: input.confirmSimilar === true });
     revalidatePath("/customers");
     return { ok: true, party: c };
   } catch (e) {

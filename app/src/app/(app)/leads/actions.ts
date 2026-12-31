@@ -9,7 +9,7 @@ import { getDb, type DB } from "@/db";
 import { customers, leadActivities, leads, users } from "@/db/schema";
 import { requireWrite } from "@/lib/auth";
 import { audit } from "@/lib/audit";
-import { getCustomerDefaults } from "@/lib/document-settings";
+import { findOrCreateCustomerFrom, similarWarning } from "@/lib/parties";
 import { canWrite } from "@/lib/rbac";
 import { nextNumber } from "@/lib/sequence";
 import { todayIST } from "@/lib/format";
@@ -231,23 +231,20 @@ export async function reopenLead(form: FormData) {
 }
 
 /** Make sure the lead has a customer: create one from the lead's details when it has none. Returns the customer id. */
-async function ensureCustomer(db: DB, user: SessionUser, lead: typeof leads.$inferSelect): Promise<{ id: number; created: boolean }> {
+async function ensureCustomer(db: DB, user: SessionUser, lead: typeof leads.$inferSelect): Promise<{ id: number; created: boolean; warn: string }> {
   if (lead.customerId) {
     const [c] = await db.select({ id: customers.id }).from(customers).where(eq(customers.id, lead.customerId)).limit(1);
-    if (c) return { id: c.id, created: false };
+    if (c) return { id: c.id, created: false, warn: "" };
   }
   if (!canWrite(user, "customers")) throw new UserError("You cannot create customers. Ask the office to add this customer");
-  const [c] = await db.insert(customers).values({
-    name: (lead.company || lead.name).slice(0, 200),
-    contactPerson: lead.company ? lead.name.slice(0, 120) : null,
-    phone: lead.phone, email: lead.email, city: lead.city, type: "customer",
-    creditLimit: (await getCustomerDefaults(db)).creditLimit, // owner's default for new customers
+  // v10: same name → that customer (no duplicate); similar names are warned about
+  const r = await findOrCreateCustomerFrom(db, user, {
+    name: lead.company || lead.name, contactPerson: lead.company ? lead.name : null, phone: lead.phone, email: lead.email, city: lead.city,
     notes: `Created from lead ${lead.number}${lead.source ? ` (${lead.source.replace(/_/g, " ")})` : ""}`,
-  }).returning({ id: customers.id });
-  await db.update(leads).set({ customerId: c.id }).where(eq(leads.id, lead.id));
-  await audit(db, user.id, "create", "customer", c.id, { name: lead.company || lead.name, via: "lead", leadId: lead.id });
+  }, "lead", { leadId: lead.id });
+  await db.update(leads).set({ customerId: r.id }).where(eq(leads.id, lead.id));
   revalidatePath("/customers");
-  return { id: c.id, created: true };
+  return { id: r.id, created: r.created, warn: similarWarning(r.similar) };
 }
 
 /** One click: create the customer from the lead (prefilled with its name, phone, email and city). */
@@ -259,7 +256,7 @@ export async function createCustomerFromLead(form: FormData) {
   try {
     const lead = await loadLead(db, id);
     const c = await ensureCustomer(db, user, lead);
-    target = flashUrl(`/leads/${id}`, "ok", c.created ? "Customer created from this lead" : "This lead already has a customer");
+    target = flashUrl(`/leads/${id}`, "ok", c.created ? `Customer created from this lead${c.warn}` : "This lead is now linked to its customer");
   } catch (e) {
     target = flashUrl(`/leads/${id}`, "err", errMsg(e));
   }

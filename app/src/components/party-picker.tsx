@@ -6,7 +6,9 @@
  *
  * The panel is not a nested form: its inputs have no name (they are never posted with the outer form) and Enter adds
  * the party instead of submitting the page. Picking a party (or adding one) fires a normal change event on the select,
- * so other parts of the form (payment terms, due date) can follow it. Maintainer: Sirah Digital.
+ * so other parts of the form (payment terms, due date) can follow it.
+ * A customer name like an existing one (lib/party-similar) is not added at once: the panel lists the similar
+ * customers to pick instead, or "Create anyway". Maintainer: Sirah Digital.
  */
 import { useEffect, useId, useRef, useState, useTransition, type KeyboardEvent } from "react";
 import { Plus, X } from "lucide-react";
@@ -15,7 +17,8 @@ import { GstinFormField } from "@/components/gstin-field";
 import { GST_STATE_CODES } from "@/lib/tally/xml";
 import { taxpayerAddress, taxpayerName } from "@/lib/gst-lookup-core";
 import { createCustomerInline, createVendorInline, type InlinePartyResult } from "@/app/(app)/party-actions";
-import type { NewParty } from "@/lib/parties";
+import type { NewParty, SimilarParty } from "@/lib/parties";
+import { PARTY_NAME_HINT } from "@/lib/party-similar";
 
 export type PartyOption = { id: number; label: string; days?: number | null };
 export type PartyKind = "customer" | "vendor";
@@ -70,7 +73,7 @@ export function PartyPicker({
   const current = value ?? own;
   const [open, setOpen] = useState(false);
   const [d, setD] = useState<Draft>(emptyDraft);
-  const [error, setError] = useState<{ message: string; field?: string } | null>(null);
+  const [error, setError] = useState<{ message: string; field?: string; similar?: SimilarParty[] } | null>(null);
   const [added, setAdded] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const announce = useRef<string | null>(null);
@@ -104,19 +107,29 @@ export function PartyPicker({
 
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => { setD((x) => ({ ...x, [k]: v })); if (error?.field === k) setError(null); };
 
-  const save = () => {
+  /** picks a similar customer that is already in the list, instead of adding a new one */
+  const pickExisting = (id: number) => {
+    announce.current = String(id);
+    pick(String(id));
+    setAdded(null);
+    setD(emptyDraft());
+    setError(null);
+    setOpen(false);
+  };
+
+  const save = (confirmSimilar = false) => {
     if (pending) return;
     if (!d.name.trim()) { setError({ message: `Enter the ${noun}'s name`, field: "name" }); nameRef.current?.focus(); return; }
     setError(null);
     start(async () => {
       let r: InlinePartyResult;
       try {
-        const input = { ...d, paymentTermsDays: d.paymentTermsDays, via };
+        const input = { ...d, paymentTermsDays: d.paymentTermsDays, via, ...(confirmSimilar ? { confirmSimilar: true } : {}) };
         r = isCustomer ? await createCustomerInline(input) : await createVendorInline(input);
       } catch {
         r = { ok: false, error: `Could not add the ${noun}. Check your connection and try again.` };
       }
-      if (!r.ok) { setError({ message: r.error, field: r.field }); return; }
+      if (!r.ok) { setError({ message: r.error, field: r.field, similar: r.similar }); return; }
       const p = r.party;
       setList((prev) => [...prev.filter((o) => o.id !== p.id), { id: p.id, label: optionLabel === "credit" ? creditLabel(p) : optionLabel === "phone" ? phoneLabel(p) : optionLabel === "name" ? p.name : partyLabel(p), days: p.paymentTermsDays }]);
       announce.current = String(p.id);
@@ -184,6 +197,7 @@ export function PartyPicker({
             <label className="block min-w-0 sm:col-span-2">
               <span className="mb-1 block text-sm font-medium text-ink">Name<span className="text-brand-600" aria-hidden> *</span></span>
               <Input ref={nameRef} value={d.name} onChange={(e) => set("name", e.target.value)} maxLength={200} autoComplete="organization" aria-invalid={bad("name")} />
+              <span className="mt-1 block text-xs text-ink-soft">{PARTY_NAME_HINT}.</span>
             </label>
             <div className="min-w-0 sm:col-span-2">
               <GstinFormField
@@ -235,9 +249,28 @@ export function PartyPicker({
               />
             </label>
           </div>
-          {error && <p className="mt-3 text-sm text-danger" role="alert">{error.message}</p>}
+          {error && !error.similar?.length && <p className="mt-3 text-sm text-danger" role="alert">{error.message}</p>}
+          {error?.similar?.length ? (
+            <div className="mt-3 rounded-lg border border-warning-line bg-warning-soft p-3 text-sm" role="alert">
+              <p className="font-medium text-ink">{error.similar.length === 1 ? "A customer with a similar name is already there:" : "Customers with similar names are already there:"}</p>
+              <ul className="mt-2 space-y-1.5">
+                {error.similar.map((m) => (
+                  <li key={m.id} className="flex flex-wrap items-center gap-2">
+                    <span className="text-ink">{m.name}{m.city ? ` (${m.city})` : ""}</span>
+                    {list.some((o) => o.id === m.id) && (
+                      <Button type="button" size="sm" variant="secondary" onClick={() => pickExisting(m.id)} disabled={pending}>Use this one</Button>
+                    )}
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-2 text-xs text-ink-soft">Is this a different company? Check the name and click Create anyway.</p>
+              <Button type="button" size="sm" className="mt-2" onClick={() => save(true)} disabled={pending}>
+                {pending ? "Adding…" : "Create anyway"}
+              </Button>
+            </div>
+          ) : null}
           <div className="mt-3 flex flex-wrap items-center gap-2">
-            <Button type="button" onClick={save} disabled={pending} data-help={isCustomer ? "party-new-customer-save" : "party-new-supplier-save"}>
+            <Button type="button" onClick={() => save()} disabled={pending} data-help={isCustomer ? "party-new-customer-save" : "party-new-supplier-save"}>
               {pending ? "Adding…" : isCustomer ? "Add customer" : "Add supplier"}
             </Button>
             <Button type="button" variant="ghost" onClick={() => { setOpen(false); setError(null); }} disabled={pending}>Cancel</Button>

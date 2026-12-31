@@ -1,16 +1,15 @@
 import Link from "@/components/link";
-import { and, asc, desc, eq, ilike, or, type SQL } from "drizzle-orm";
+import { desc, eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { customers, items, projects, salesOrders, stockAllocations } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
 import { canRead, canSeeVendorRates, canWrite } from "@/lib/rbac";
 import { SYSTEMS } from "@/lib/constants";
 import { fmtDateTime, money, qty, round2 } from "@/lib/format";
-import { latestCostOf } from "@/lib/items";
-import { stockPositions } from "@/lib/stock";
+import { parseStockFilters, stockReport, type StockRow } from "@/lib/stock-report";
 import { withParams, type QueryParams } from "@/lib/url";
-import { EmptyState, Flash, LinkButton, Select, cx } from "@/components/ui";
-import { ClipboardList } from "lucide-react";
+import { EmptyState, Flash, LinkButton, Select, buttonClass, cx } from "@/components/ui";
+import { ClipboardList, Download } from "lucide-react";
 import {
   ConfirmButton, FilterPills, ListEmpty, ListFilters, ListPage, Metric, MetricStrip, ResponsiveTable, StatusPill, Tabs,
   type Column,
@@ -33,27 +32,10 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
   const seeCost = canSeeVendorRates(user.role);
   const write = canWrite(user, "stock");
   const view = sp.view === "allocations" ? "allocations" : "onhand";
-  const system = sp.system && sp.system in SYSTEMS ? sp.system : "";
-
-  const conds: (SQL | undefined)[] = [eq(items.active, true)];
-  if (system) conds.push(eq(items.system, system));
-  if (sp.q) {
-    const like = `%${sp.q.trim()}%`;
-    conds.push(or(ilike(items.code, like), ilike(items.name, like), ilike(items.size, like), ilike(items.make, like)));
-  }
-  const [allItems, pos] = await Promise.all([
-    db.select().from(items).where(and(...conds)).orderBy(asc(items.system), asc(items.groupName), asc(items.code)),
-    stockPositions(db),
-  ]);
-  const rows = allItems.map((it) => {
-    const p = pos.get(it.id) ?? { onHand: 0, reserved: 0, available: 0 };
-    const cost = latestCostOf(it).rate ?? 0;
-    const low = it.reorderLevel > 0 && p.available <= it.reorderLevel;
-    return { it, ...p, cost, value: round2(Math.max(0, p.onHand) * cost), low };
-  });
-  const tracked = rows.filter((r) => r.onHand !== 0 || r.reserved !== 0 || r.it.reorderLevel > 0);
-  let shown = sp.all === "1" ? rows : tracked;
-  if (sp.low === "1") shown = shown.filter((r) => r.low);
+  const f = parseStockFilters(sp);
+  const system = f.system;
+  // the list and its Excel download (/stock/export) share stockReport, so both always have the same rows
+  const { tracked, shown, pos } = await stockReport(db, f);
   const totalValue = round2(tracked.reduce((s, r) => s + r.value, 0));
   const lowCount = tracked.filter((r) => r.low).length;
   const inStock = tracked.filter((r) => r.onHand > 0).length;
@@ -66,7 +48,11 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
     subtitle: "Store stock from posted purchases, issues to projects, returns and adjustments, with reservations for customers and orders.",
     notices: <Flash ok={sp.ok} err={sp.err} />,
     // physical stock count (client, 31 Dec 2026): stock writers set stock on a date from the store's count sheet
-    secondaryActions: write ? <LinkButton href="/stock/import-count" variant="secondary"><ClipboardList className="icon-sm" aria-hidden /> Import stock count</LinkButton> : undefined,
+    // stock report (client, 31 Dec 2026): the on-hand list as Excel, with the search, system and Low stock filters applied
+    secondaryActions: <>
+      {view === "onhand" && <a href={withParams("/stock/export", base)} className={buttonClass("secondary")} data-help="stock-export"><Download className="icon-sm" aria-hidden /> Download Excel</a>}
+      {write && <LinkButton href="/stock/import-count" variant="secondary"><ClipboardList className="icon-sm" aria-hidden /> Import stock count</LinkButton>}
+    </>,
     stats: (
       <MetricStrip>
         <Metric href={stockHref({ q: sp.q, system })} label="Items in stock" value={inStock} />
@@ -156,7 +142,7 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
   }
 
   // ------------------------------------------------------------------ stock on hand
-  type R = (typeof rows)[number];
+  type R = StockRow;
   const cols: Column<R>[] = [
     { key: "item", header: "Item", card: "title", className: "max-w-80 whitespace-normal",
       cell: (r) => (

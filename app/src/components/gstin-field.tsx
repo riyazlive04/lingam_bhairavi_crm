@@ -3,6 +3,8 @@
  * GSTIN input that checks as you type (format, state code and check character, lib/gstin), shows the state and PAN,
  * and, when an admin has set up the GST lookup service (Settings, System), fetches the public taxpayer details and
  * offers "Use these details" to fill the name and address. Without a key it still fills the state.
+ * The details show the business name first (trade name, else legal name), the same name "Use these details" fills;
+ * a different legal name (for a proprietorship, the owner's own name) is shown below it.
  * A failed lookup never blocks saving. Maintainer: Sirah Digital.
  *
  * Two ways to use it:
@@ -141,14 +143,15 @@ export function GstinField({
         {shown && !pending && (
           <div className="rounded-lg border border-line bg-surface-2 p-2.5 text-sm" data-help="gstin-details">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="font-medium text-ink">{shown.legalName || shown.tradeName || "Name not given"}</span>
+              {/* the business (trade) name first: it is what "Use these details" fills; for a proprietorship the legal name is the owner's own name */}
+              <span className="font-medium text-ink">{taxpayerName(shown) || "Name not given"}</span>
               {shown.status && (
                 <span className={cx("rounded-full px-2 py-0.5 text-caption font-medium", shown.active ? "bg-success-soft text-success" : "bg-danger-soft text-danger")}>
                   {shown.status}
                 </span>
               )}
             </div>
-            {shown.tradeName && shown.tradeName !== shown.legalName && <p className="text-caption text-ink-soft">Trade name: {shown.tradeName}</p>}
+            {shown.legalName && taxpayerName(shown) !== shown.legalName && <p className="text-caption text-ink-soft">Legal name (owner): {shown.legalName}</p>}
             {(shown.address || shown.city || shown.pincode) && <p className="whitespace-pre-line text-caption text-ink-soft">{taxpayerAddress(shown)}{shown.state ? `, ${shown.state}` : ""}</p>}
             <p className="text-caption text-ink-faint">
               {[shown.registrationType, shown.constitution].filter(Boolean).join(", ")}{details?.cached ? " · saved lookup, no charge" : ""}

@@ -18,8 +18,11 @@ import { Button, Input, inputClass } from "@/components/ui";
 import { SectionCard } from "@/components/patterns";
 import { FlashToast } from "@/components/flash-toast";
 import { saveTechBoqLines } from "../tech-boq-edit-actions";
+import { stockHintText, type StockHints } from "@/lib/stock-hint";
 
-export type EditorLine = { id: number; boqRef: string | null; description: string; qty: number; uom: string; remarks: string | null };
+export type EditorLine = { id: number; boqRef: string | null; description: string; qty: number; uom: string; remarks: string | null; itemId?: number | null;
+  /** v10: for a typed line, the item it most likely means (its stock is shown, read only) */
+  guess?: { itemId: number; code: string } | null };
 export type TemplateOption = { id: number; name: string; lines: number; added?: boolean };
 export type MasterCatOption = { key: string; name: string; lines: number; added?: boolean };
 
@@ -28,8 +31,10 @@ const isOldMaster = (t: TemplateOption) => t.name.startsWith("Master BOQ:");
 /** rows for a description box: long descriptions open up instead of being cut off in a one-line input */
 const descRows = (s: string) => Math.min(6, Math.max(2, Math.ceil(s.length / 70) + (s.match(/\n/g)?.length ?? 0)));
 
-export function TechBoqEditor({ quotationId, lines, templates, itemNames, masterCats = [] }: {
+export function TechBoqEditor({ quotationId, lines, templates, itemNames, masterCats = [], stock = {} }: {
   quotationId: number; lines: EditorLine[]; templates: TemplateOption[]; itemNames: string[]; masterCats?: MasterCatOption[];
+  /** 31 Dec 2026 (client): free stock per item id, read only, for lines linked to an item; empty for people who may not read stock */
+  stock?: StockHints;
 }) {
   const [state, save, pending] = useActionState(saveTechBoqLines, null);
   const [extra, setExtra] = useState(1);
@@ -68,6 +73,15 @@ export function TechBoqEditor({ quotationId, lines, templates, itemNames, master
                   <td className="py-1.5 pr-2">
                     <textarea name={`desc_${l.id}`} defaultValue={l.description} maxLength={2000} rows={descRows(l.description)} aria-label="Description"
                       className={`${inputClass} resize-y leading-snug`} />
+                    {l.itemId != null && stock[l.itemId] && (
+                      <p data-stock-hint className={`mt-0.5 text-caption font-medium ${stock[l.itemId].free > 0 ? "text-ink-soft" : "text-warning"}`}>{stockHintText(stock[l.itemId])}</p>
+                    )}
+                    {l.itemId == null && l.guess && stock[l.guess.itemId] && (
+                      <p data-stock-guess className="mt-0.5 text-caption">
+                        <span className="text-ink-soft">Looks like {l.guess.code}: </span>
+                        <span data-stock-hint className={`font-medium ${stock[l.guess.itemId].free > 0 ? "text-ink-soft" : "text-warning"}`}>{stockHintText(stock[l.guess.itemId])}</span>
+                      </p>
+                    )}
                   </td>
                   <td className="py-1.5 pr-2"><Input name={`qty_${l.id}`} type="number" inputMode="decimal" step="any" min={0} defaultValue={l.qty} aria-label="Quantity" /></td>
                   <td className="py-1.5 pr-2"><Input name={`uom_${l.id}`} defaultValue={l.uom} maxLength={20} aria-label="Unit" /></td>

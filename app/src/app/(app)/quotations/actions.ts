@@ -21,11 +21,13 @@ import { cleanSections, replacedGroupName, unappliedDiscount } from "@/lib/quote
 import { lumpSumQty, normalizeUom } from "@/lib/units";
 import { requireWrite } from "@/lib/auth";
 import { audit } from "@/lib/audit";
-import { PartyError, createCustomerRecord } from "@/lib/parties";
+import { PartyError, SimilarPartyError, createCustomerRecord } from "@/lib/parties";
 import { hsnToItemField, lineHsnField, saveHsnToItems } from "@/lib/hsn-server";
 import { SYSTEMS } from "@/lib/constants";
 import { queueEmail } from "@/lib/email";
 import { addDays, money, round2, todayIST } from "@/lib/format";
+import { autoLinkOrderLines, duplicatePoMessage, orderWithPo } from "@/lib/orders";
+import { alertOrderPunched } from "@/lib/order-alerts";
 import { followUpEveryDays } from "@/lib/follow-up-gap";
 import { canSeeBuyingCost } from "@/lib/rbac";
 import { nextNumber } from "@/lib/sequence";
@@ -133,6 +135,8 @@ const startSchema = z.object({
   newPhone: optPhone,
   newEmail: z.union([z.string().trim().email("Invalid customer email").max(160), z.literal("")]).nullish(),
   newCity: optText(80),
+  newGstin: optText(20),
+  newAddress: optText(2000),
   projectName: optText(200),
   siteLocation: optText(200),
   templateId: z.union([idSchema, z.literal("")]).nullish(),
@@ -152,10 +156,12 @@ export async function startQuotation(form: FormData) {
     if (!seeMarkup || p.markupPct === undefined) p.markupPct = (await getPricingSettings(db)).defaultMarkupPct;
     let customerId = typeof p.customerId === "number" ? p.customerId : null;
     if (p.newName) {
-      // the same rules as the Customers screen (lib/parties): unique name, owner's default credit limit, audit
+      // the same rules as the Customers screen (lib/parties): unique name and GSTIN, GSTIN check, similar names
+      // ("Create anyway" sends confirmSimilar=1), owner's default credit limit, audit
       const c = await createCustomerRecord(db, user, {
-        name: p.newName, phone: p.newPhone ?? "", email: p.newEmail ?? "", city: p.newCity ?? "", type: "customer", paymentTermsDays: 30, creditLimit: "",
-      }, { via: "quotation" });
+        name: p.newName, phone: p.newPhone ?? "", email: p.newEmail ?? "", city: p.newCity ?? "", gstin: p.newGstin ?? "", address: p.newAddress ?? "",
+        type: "customer", paymentTermsDays: 30, creditLimit: "",
+      }, { via: "quotation", confirmSimilar: form.get("confirmSimilar") === "1" });
       customerId = c.id;
       revalidatePath("/customers");
     }
@@ -190,6 +196,12 @@ export async function startQuotation(form: FormData) {
     target = `/quotations/new?${qs.toString()}`;
   } catch (e) {
     target = `/quotations/new?err=${encodeURIComponent(errMsg(e))}`;
+    if (e instanceof SimilarPartyError) {
+      // the typed fields come back through FormRestore; keep the lead / project link and offer "Create anyway"
+      const back = new URLSearchParams({ similar: "1" });
+      for (const k of ["leadId", "projectId"]) { const n = Number(form.get(k)); if (Number.isInteger(n) && n > 0) back.set(k, String(n)); }
+      target += `&${back.toString()}`;
+    }
   }
   redirect(target);
 }
@@ -529,6 +541,11 @@ export async function markWon(form: FormData) {
     await assertPriceControls(db, q, "mark it as won"); // v5
     // v5: an order needs PO evidence
     if (!p.customerPoNumber) throw new Error("Enter the customer's PO number. An order is only created against a customer PO");
+    // v10 (client, 31 Dec 2026): the PO date too, and one customer PO is one order
+    if (!p.customerPoDate) throw new Error("Enter the customer's PO date");
+    if (p.customerPoDate > todayIST(1)) throw new Error("The PO date cannot be in the future");
+    const dupPo = await orderWithPo(db, q.customerId, p.customerPoNumber);
+    if (dupPo) throw new Error(duplicatePoMessage(p.customerPoNumber, dupPo));
     const lines = (await db.select().from(quotationLines).where(eq(quotationLines.quotationId, id)).orderBy(asc(quotationLines.sortOrder)))
       .filter((l) => l.qty > 0);
     if (!lines.length) throw new Error("Quotation has no lines");
@@ -587,9 +604,10 @@ export async function markWon(form: FormData) {
       const [so] = await tx.insert(salesOrders).values({
         company, number: soNumber, customerId: q.customerId, customerPoNumber: p.customerPoNumber, customerPoDate: p.customerPoDate,
         quotationId: id, projectId, status: "open", orderDate: today, expectedDelivery: p.expectedDelivery, total,
-        notes: `From quotation ${q.number}`, createdBy: user.id, salespersonId: wonSalesperson,
+        notes: `From quotation ${q.number}`, createdBy: user.id, salespersonId: wonSalesperson, acceptanceRequired: true,
       }).returning({ id: salesOrders.id });
       await tx.insert(salesOrderLines).values(soLines.map((l) => ({ ...l, orderId: so.id })));
+      await autoLinkOrderLines(tx as unknown as Db, so.id); // v10: free-text lines that name one item go to What to buy
       const ph = lines.filter((l) => l.itemId != null).map((l) => ({
         itemId: l.itemId!, kind: "quote", rate: l.supplyRate, date: today, customerId: q.customerId,
         refType: "quotation", refId: id, qty: l.qty,
@@ -599,6 +617,7 @@ export async function markWon(form: FormData) {
     });
     await audit(db, user.id, "update", "quotation", id, { status: "won", salesOrderId: result.soId, projectId: result.projectId });
     await audit(db, user.id, "create", "sales_order", result.soId, { number: soNumber, fromQuotation: id });
+    await alertOrderPunched(db, result.soId, user.name); // v10: the owner hears about every new order
     if (result.projectId && projectCode) await audit(db, user.id, "create", "project", result.projectId, { code: projectCode, fromQuotation: id });
     if (joinProject) await audit(db, user.id, "update", "project", joinProject.id, { additionalQuotation: id, contractValueAdded: t.taxable });
     revalidateQuote(id);

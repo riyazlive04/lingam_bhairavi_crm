@@ -5,9 +5,9 @@
  * so a fully returned line goes back to pending and shows up in the pending-delivery tracking again.
  */
 import type { CompanyKey } from "./companies";
-import { and, asc, eq, inArray, lt, notInArray, sql, type SQL } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, lt, ne, notInArray, or, sql, type SQL } from "drizzle-orm";
 import type { DB } from "@/db";
-import { customers, projects, salesOrderLines, salesOrders } from "@/db/schema";
+import { customers, items, projects, salesOrderLines, salesOrders } from "@/db/schema";
 import { daysBetween, round2, todayIST } from "./format";
 
 /** A Drizzle transaction handle (same query API as DB). */
@@ -196,4 +196,80 @@ export async function orderProgress(db: DbOrTx, orderIds: number[], today = toda
     map.set(r.orderId, { totalLines: r.total, deliveredLines: r.delivered, pendingLines: r.total - r.delivered, overdueLines: r.overdue });
   }
   return map;
+}
+
+/**
+ * v10 (client, 31 Dec 2026): one customer PO, one order. Returns the number of a live (not cancelled) order of this
+ * customer that already carries this PO number (case and spaces ignored), or null. Used by New order and Mark won.
+ */
+export async function orderWithPo(db: DB, customerId: number, poNumber: string): Promise<string | null> {
+  const po = poNumber.trim();
+  if (!po) return null;
+  const [dup] = await db.select({ number: salesOrders.number }).from(salesOrders)
+    .where(and(eq(salesOrders.customerId, customerId), ne(salesOrders.status, "cancelled"), sql`lower(trim(${salesOrders.customerPoNumber})) = lower(${po})`)).limit(1);
+  return dup?.number ?? null;
+}
+
+export const duplicatePoMessage = (po: string, orderNumber: string) =>
+  `PO ${po} is already on order ${orderNumber} for this customer. Open that order instead of entering the PO again`;
+
+// ---------------------------------------------------------------- v10: order lines and What to buy
+const norm = (s: string | null | undefined) => String(s ?? "").toLowerCase().replace(/\s+/g, " ").trim();
+
+/**
+ * v10 (client, 31 Dec 2026: "when the order is punched it should come to What to buy"): What to buy works per item, so a
+ * free-text line is linked to the item master when its text names exactly one active item (by name or description,
+ * case and spaces ignored). Lines that match none, or more than one, stay as they are and are listed in What to buy to
+ * link by hand. Returns how many lines were linked.
+ */
+export async function autoLinkOrderLines(db: DB, orderId: number): Promise<number> {
+  const free = await db.select({ id: salesOrderLines.id, description: salesOrderLines.description }).from(salesOrderLines)
+    .where(and(eq(salesOrderLines.orderId, orderId), isNull(salesOrderLines.itemId)));
+  if (!free.length) return 0;
+  const wanted = [...new Set(free.map((l) => norm(l.description.split(/\r?\n/)[0])).filter(Boolean))];
+  if (!wanted.length) return 0;
+  const cands = await db.select({ id: items.id, name: items.name, description: items.description, uom: items.uom }).from(items)
+    .where(and(eq(items.active, true), or(
+      inArray(sql`lower(regexp_replace(trim(${items.name}), '\\s+', ' ', 'g'))`, wanted),
+      inArray(sql`lower(regexp_replace(trim(coalesce(${items.description}, '')), '\\s+', ' ', 'g'))`, wanted),
+    )));
+  const byText = new Map<string, Set<number>>();
+  for (const c of cands) for (const k of new Set([norm(c.name), norm(c.description)])) if (k) byText.set(k, (byText.get(k) ?? new Set()).add(c.id));
+  let n = 0;
+  for (const l of free) {
+    const ids = byText.get(norm(l.description.split(/\r?\n/)[0]));
+    if (ids?.size !== 1) continue;
+    await db.update(salesOrderLines).set({ itemId: [...ids][0] }).where(and(eq(salesOrderLines.id, l.id), isNull(salesOrderLines.itemId)));
+    n++;
+  }
+  return n;
+}
+
+export type LineToLink = { lineId: number; orderId: number; orderNumber: string; customerName: string | null; description: string; pending: number; uom: string };
+
+/** Open lines of buy-ready orders that What to buy cannot plan: not linked to an item and not marked "nothing to buy". */
+export async function orderLinesToLink(db: DB, buyReadySql: SQL): Promise<LineToLink[]> {
+  const rows = await db.select({
+    lineId: salesOrderLines.id, orderId: salesOrders.id, orderNumber: salesOrders.number, customerName: customers.name,
+    description: salesOrderLines.description, qty: salesOrderLines.qty, deliveredQty: salesOrderLines.deliveredQty, uom: salesOrderLines.uom,
+  }).from(salesOrderLines)
+    .innerJoin(salesOrders, eq(salesOrders.id, salesOrderLines.orderId))
+    .leftJoin(customers, eq(customers.id, salesOrders.customerId))
+    .where(and(
+      inArray(salesOrders.status, [...OPEN_ORDER_STATUSES]), buyReadySql,
+      isNull(salesOrderLines.itemId), eq(salesOrderLines.noPurchase, false),
+      notInArray(salesOrderLines.deliveryStatus, ["cancelled", "delivered"]),
+      sql`${salesOrderLines.qty} - ${salesOrderLines.deliveredQty} > 0.0001`,
+    ))
+    .orderBy(asc(salesOrders.orderDate), asc(salesOrders.id), asc(salesOrderLines.sortOrder));
+  return rows.map((r) => ({ lineId: r.lineId, orderId: r.orderId, orderNumber: r.orderNumber, customerName: r.customerName, description: r.description, pending: round2(Number(r.qty) - Number(r.deliveredQty)), uom: r.uom }));
+}
+
+/** Open orders made after the order acceptance step that have not sent it yet: they are not in What to buy. */
+export async function ordersAwaitingAcceptance(db: DB) {
+  return db.select({ id: salesOrders.id, number: salesOrders.number, customerName: customers.name, orderDate: salesOrders.orderDate,
+    poCheckedAt: salesOrders.poCheckedAt, poApprovedAt: salesOrders.poApprovedAt, poValue: salesOrders.poValue, total: salesOrders.total })
+    .from(salesOrders).leftJoin(customers, eq(customers.id, salesOrders.customerId))
+    .where(and(inArray(salesOrders.status, [...OPEN_ORDER_STATUSES]), eq(salesOrders.acceptanceRequired, true), isNull(salesOrders.acceptanceSentAt)))
+    .orderBy(asc(salesOrders.orderDate), asc(salesOrders.id));
 }

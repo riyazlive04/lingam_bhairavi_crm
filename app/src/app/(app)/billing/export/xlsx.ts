@@ -4,13 +4,26 @@ import { AGEING_LABELS, sumAgeing, type OpenDoc, type PartyOutstanding } from "@
 import { todayIST } from "@/lib/format";
 
 /** Indian digit grouping (₹1,23,45,678.00) via conditional sections. */
-const INR = '[>=10000000]"₹"##\\,##\\,##\\,##0.00;[>=100000]"₹"##\\,##\\,##0.00;"₹"##,##0.00';
+export const INR = '[>=10000000]"₹"##\\,##\\,##\\,##0.00;[>=100000]"₹"##\\,##\\,##0.00;"₹"##,##0.00';
 
-function styleHeader(ws: ExcelJS.Worksheet) {
+/** Bold grey header row, frozen. */
+export function styleHeader(ws: ExcelJS.Worksheet) {
   const h = ws.getRow(1);
   h.font = { bold: true };
   h.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFF1F3F6" } };
   ws.views = [{ state: "frozen", ySplit: 1 }];
+}
+
+/** The workbook as an .xlsx download (never cached). */
+export async function xlsxResponse(wb: ExcelJS.Workbook, filename: string): Promise<Response> {
+  const buf = await wb.xlsx.writeBuffer();
+  return new Response(buf as ArrayBuffer, {
+    headers: {
+      "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      "Content-Disposition": `attachment; filename="${filename}"`,
+      "Cache-Control": "no-store",
+    },
+  });
 }
 
 export type CreditDoc = { party: string; number: string; date: string; kind: string; total: number; used: number; balance: number };

@@ -39,8 +39,8 @@ export type OfferDocument = {
   brand: string;
   template: OfferTemplate;
   terms: string[];
-  /** customer fields plus the linked item's HSN/SAC */
-  lines: (CustomerLine & { hsn: string | null })[];
+  /** customer fields plus the linked item's HSN/SAC and its code (printed as "Part No.": the same code in the BOQ, the order and stock) */
+  lines: (CustomerLine & { hsn: string | null; itemCode: string | null })[];
   totals: CustomerTotals;
   /** v6: alternative options (customer fields only), printed apart from the scope and never in the totals */
   options: CustomerOptionLine[];
@@ -72,9 +72,12 @@ export async function loadOfferDocument(db: DB, id: number): Promise<OfferDocume
   const offerType = parseOfferType(q.offerType);
   const template = offerTemplate(offerType, overrides);
   const itemIds = [...new Set(rawLines.map((l) => l.itemId).filter((v): v is number => v != null))];
-  const hsnOf = new Map((itemIds.length ? await db.select({ id: items.id, hsn: items.hsn }).from(items).where(inArray(items.id, itemIds)) : []).map((r) => [r.id, r.hsn]));
-  // v9: the line's HSN, else the item's
-  const lines = rawLines.filter((l) => l.qty > 0).map((l) => ({ ...toCustomerLine(l), hsn: lineHsn(l.hsn, l.itemId != null ? hsnOf.get(l.itemId) : null) || null }));
+  const itemOf = new Map((itemIds.length ? await db.select({ id: items.id, hsn: items.hsn, code: items.code }).from(items).where(inArray(items.id, itemIds)) : []).map((r) => [r.id, r]));
+  // v9: the line's HSN, else the item's; v10: the item code as the part number (owner, 31 Dec 2026)
+  const lines = rawLines.filter((l) => l.qty > 0).map((l) => {
+    const it = l.itemId != null ? itemOf.get(l.itemId) : undefined;
+    return { ...toCustomerLine(l), hsn: lineHsn(l.hsn, it?.hsn) || null, itemCode: it?.code || null };
+  });
   const t = computeQuoteTotals(lines, q.discountPct, q.gstPct);
   const refillRows = refill.map((r) => ({
     id: r.id, extinguisherType: r.extinguisherType, capacity: r.capacity, qty: r.qty, refillRate: r.refillRate, hptRate: r.hptRate,

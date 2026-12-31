@@ -5,11 +5,13 @@
  * price history, vendor-item rates, stock movements and the item's latest cost (which quotations auto-pick).
  */
 import "server-only";
-import { and, eq, inArray, ne, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, ne, or, sql, type SQL } from "drizzle-orm";
 import type { DB } from "@/db";
-import { items, payments, priceHistory, purchaseInvoiceLines, purchaseInvoices, stockMovements, vendorItems } from "@/db/schema";
+import { items, payments, priceHistory, purchaseInvoiceLines, purchaseInvoices, stockMovements, vendorCategories, vendorItems, vendors } from "@/db/schema";
+import { SYSTEMS } from "./constants";
 import { round2 } from "./format";
-import type { Executor } from "./items";
+import { recordLatestCost, type Executor } from "./items";
+import { masterCategory } from "./master-boq";
 import { allocateLandedCost } from "./landed-cost";
 import { applyPoReceipts, type PoReceiptResult } from "./purchase-orders";
 
@@ -187,4 +189,240 @@ export async function duplicateInvoiceNo(db: Executor, vendorId: number, invoice
   const rows = await db.select({ id: purchaseInvoices.id }).from(purchaseInvoices)
     .where(and(eq(purchaseInvoices.vendorId, vendorId), sql`lower(${purchaseInvoices.invoiceNo}) = lower(${invoiceNo})`, exceptId ? ne(purchaseInvoices.id, exceptId) : undefined));
   return rows.length > 0;
+}
+
+// ================================================================== v10 vendor supply (meeting 31 Dec 2026)
+// Which items a vendor supplies: single items with a rate (vendor_items, typed or from a price list Excel) and whole
+// categories (vendor_categories: an item group, a master BOQ category or a system), so every item in it has that supplier.
+
+export const VENDOR_CATEGORY_KINDS = ["group", "boq", "system"] as const;
+export type VendorCategoryKind = (typeof VENDOR_CATEGORY_KINDS)[number];
+export const VENDOR_CATEGORY_KIND_LABEL: Record<VendorCategoryKind, string> = { group: "Item group", boq: "BOQ category", system: "System" };
+
+/** Trim and collapse spaces (values are stored this way and compared ignoring case). */
+export const normCategoryValue = (v: string) => v.replace(/\s+/g, " ").trim();
+
+/** "GI pipe", "Hydrant system", "Fire Alarm (FAS)". */
+export function categoryLabel(kind: string, value: string): string {
+  if (kind === "boq") return masterCategory(value.toLowerCase())?.label ?? value;
+  if (kind === "system") return SYSTEMS[value.toLowerCase() as keyof typeof SYSTEMS] ?? value;
+  return value;
+}
+
+/** An item's group name as compared with a category value: lower case, spaces collapsed. */
+const groupKey = sql`regexp_replace(lower(trim(${items.groupName})), '\\s+', ' ', 'g')`;
+
+/** Items of one category (SQL condition on `items`). */
+export function categoryItemsWhere(kind: VendorCategoryKind, value: string): SQL {
+  const v = normCategoryValue(value);
+  if (kind === "group") return sql`${groupKey} = lower(${v})`;
+  return sql`lower(${kind === "boq" ? items.boqCategory : items.system}) = lower(${v})`;
+}
+
+/** An item row matches a vendor_categories row (join condition). */
+const categoryJoin = or(
+  and(eq(vendorCategories.kind, "group"), sql`${groupKey} = lower(${vendorCategories.value})`),
+  and(eq(vendorCategories.kind, "boq"), sql`lower(${items.boqCategory}) = lower(${vendorCategories.value})`),
+  and(eq(vendorCategories.kind, "system"), sql`lower(${items.system}) = lower(${vendorCategories.value})`),
+)!;
+
+export type CategoryChoice = { kind: VendorCategoryKind; value: string; label: string; items: number };
+
+/** Every category that exists among active items, with its item count (for the "add category" picker). */
+export async function vendorCategoryChoices(db: Executor): Promise<CategoryChoice[]> {
+  const n = sql<number>`count(*)`.mapWith(Number);
+  const [groups, boqs, systems] = await Promise.all([
+    db.select({ value: items.groupName, n }).from(items).where(eq(items.active, true)).groupBy(items.groupName).orderBy(asc(items.groupName)),
+    db.select({ value: items.boqCategory, n }).from(items).where(and(eq(items.active, true), sql`${items.boqCategory} is not null`)).groupBy(items.boqCategory),
+    db.select({ value: items.system, n }).from(items).where(eq(items.active, true)).groupBy(items.system).orderBy(asc(items.system)),
+  ]);
+  const out: CategoryChoice[] = [];
+  for (const r of boqs) if (r.value) out.push({ kind: "boq", value: r.value, label: categoryLabel("boq", r.value), items: Number(r.n) });
+  out.sort((a, b) => (masterCategory(a.value)?.letter ?? "Z").localeCompare(masterCategory(b.value)?.letter ?? "Z"));
+  for (const r of groups) if (r.value?.trim()) out.push({ kind: "group", value: normCategoryValue(r.value), label: normCategoryValue(r.value), items: Number(r.n) });
+  for (const r of systems) out.push({ kind: "system", value: r.value, label: categoryLabel("system", r.value), items: Number(r.n) });
+  // "Pipe GI" and "pipe  GI" are one category (matched ignoring case and extra spaces)
+  const seen = new Map<string, CategoryChoice>();
+  for (const c of out) {
+    const k = `${c.kind}|${c.value.toLowerCase()}`;
+    const prev = seen.get(k);
+    if (prev) prev.items += c.items; else seen.set(k, c);
+  }
+  return [...seen.values()];
+}
+
+/** Active items covered by each of a vendor's categories → Map(category id → count). */
+export async function vendorCategoryCoverage(db: Executor, vendorId: number): Promise<Map<number, number>> {
+  const rows = await db.select({ id: vendorCategories.id, n: sql<number>`count(${items.id})`.mapWith(Number) })
+    .from(vendorCategories).leftJoin(items, and(categoryJoin, eq(items.active, true)))
+    .where(eq(vendorCategories.vendorId, vendorId)).groupBy(vendorCategories.id);
+  return new Map(rows.map((r) => [r.id, Number(r.n)]));
+}
+
+export type CategoryVendor = { vendorId: number; vendorName: string; labels: string[] };
+
+/** Active vendors that supply each item through a category → Map(itemId → vendors, by name). */
+export async function categoryVendorsForItems(db: Executor, itemIds: number[]): Promise<Map<number, CategoryVendor[]>> {
+  const out = new Map<number, CategoryVendor[]>();
+  const ids = [...new Set(itemIds)];
+  if (!ids.length) return out;
+  const rows = await db.select({ itemId: items.id, vendorId: vendorCategories.vendorId, vendorName: vendors.name, kind: vendorCategories.kind, value: vendorCategories.value })
+    .from(vendorCategories).innerJoin(vendors, eq(vendors.id, vendorCategories.vendorId)).innerJoin(items, categoryJoin)
+    .where(and(inArray(items.id, ids), eq(vendors.active, true)))
+    .orderBy(asc(vendors.name), asc(vendorCategories.id));
+  for (const r of rows) {
+    const list = out.get(r.itemId) ?? [];
+    let v = list.find((x) => x.vendorId === r.vendorId);
+    if (!v) { v = { vendorId: r.vendorId, vendorName: r.vendorName, labels: [] }; list.push(v); }
+    const label = categoryLabel(r.kind, r.value);
+    if (!v.labels.includes(label)) v.labels.push(label);
+    out.set(r.itemId, list);
+  }
+  return out;
+}
+
+// ------------------------------------------------------------------ price list Excel
+export type PriceListCell = string | number | null;
+export type PriceListRow = { rowNo: number; code: string | null; description: string | null; rate: number | null; leadTimeDays: number | null };
+export type PriceListParse = { rows: PriceListRow[]; problems: string[]; headerRow: number | null };
+
+const HEAD = {
+  code: /^(item\s*code|code|part\s*(no|number|#)|item\s*no|sku|cat(alogue|alog)?\s*no)\b/,
+  description: /^(description|item\s*description|material(\s*description)?|item(\s*name)?|name|particulars)\b/,
+  rate: /^(rate|price|unit\s*(rate|price)|basic\s*(rate|price)|net\s*(rate|price)|cost)\b/,
+  lead: /^lead/,
+};
+const cellText = (c: PriceListCell | undefined) => (c == null ? "" : String(c).replace(/\s+/g, " ").trim());
+const headText = (c: PriceListCell | undefined) => cellText(c).toLowerCase().replace(/[.:()₹/]/g, " ").replace(/\s+/g, " ").trim();
+function numberOf(c: PriceListCell | undefined): number | null {
+  if (c == null || c === "") return null;
+  if (typeof c === "number") return Number.isFinite(c) ? c : NaN;
+  const t = c.replace(/[₹,\s]|rs\.?|inr/gi, "");
+  if (!t) return null;
+  const n = Number(t);
+  return Number.isFinite(n) ? n : NaN;
+}
+
+/**
+ * Pure: reads a price list sheet. Header row (first 15 rows): Item code / Part No., Description, Rate, Lead time days
+ * (names may vary; code or description plus rate are needed). Blank rows are skipped; rows without a valid rate are reported.
+ */
+export function parsePriceListGrid(grid: readonly (readonly PriceListCell[])[]): PriceListParse {
+  let header = -1;
+  const col = { code: -1, description: -1, rate: -1, lead: -1 };
+  for (let r = 0; r < Math.min(grid.length, 15) && header < 0; r++) {
+    const found = { code: -1, description: -1, rate: -1, lead: -1 };
+    (grid[r] ?? []).forEach((c, i) => {
+      const h = headText(c);
+      if (!h) return;
+      if (found.lead < 0 && HEAD.lead.test(h)) found.lead = i;
+      else if (found.code < 0 && HEAD.code.test(h)) found.code = i;
+      else if (found.rate < 0 && HEAD.rate.test(h)) found.rate = i;
+      else if (found.description < 0 && HEAD.description.test(h)) found.description = i;
+    });
+    if (found.rate >= 0 && (found.code >= 0 || found.description >= 0)) { header = r; Object.assign(col, found); }
+  }
+  if (header < 0) return { rows: [], problems: ["We could not find the heading row. Use the columns Item code, Description, Rate and Lead time days (download the template)."], headerRow: null };
+  const rows: PriceListRow[] = [];
+  const problems: string[] = [];
+  for (let r = header + 1; r < grid.length; r++) {
+    const line = grid[r] ?? [];
+    const code = col.code >= 0 ? cellText(line[col.code]) || null : null;
+    const description = col.description >= 0 ? cellText(line[col.description]) || null : null;
+    const rateRaw = numberOf(line[col.rate]);
+    const leadRaw = col.lead >= 0 ? numberOf(line[col.lead]) : null;
+    if (!code && !description) continue;
+    const rowNo = r + 1;
+    if (rateRaw == null || Number.isNaN(rateRaw) || rateRaw <= 0 || rateRaw > 1e9) {
+      problems.push(`Row ${rowNo} (${code ?? description}): no valid rate`);
+      continue;
+    }
+    const lead = leadRaw != null && !Number.isNaN(leadRaw) && leadRaw >= 0 && leadRaw <= 365 ? Math.round(leadRaw) : null;
+    if (leadRaw != null && lead == null) problems.push(`Row ${rowNo} (${code ?? description}): lead time ignored (use 0 to 365 days)`);
+    rows.push({ rowNo, code: code?.slice(0, 60) ?? null, description: description?.slice(0, 300) ?? null, rate: round2(rateRaw), leadTimeDays: lead });
+  }
+  return { rows, problems, headerRow: header + 1 };
+}
+
+/** Lower case, spaces and punctuation collapsed: "GI Pipe 25 NB (Heavy)" → "gi pipe 25 nb heavy". */
+export const normItemText = (s: string) => s.toLowerCase().replace(/[^a-z0-9.]+/g, " ").replace(/\s+/g, " ").trim();
+
+export type PriceListMatch = {
+  rowNo: number; itemId: number; code: string; name: string; uom: string; by: "code" | "description";
+  rate: number; leadTimeDays: number | null; oldRate: number | null;
+};
+export type PriceListMiss = { rowNo: number; code: string | null; description: string | null; rate: number | null; reason: string };
+
+/**
+ * Matches price list rows to items: by item code (ignoring case), else by the description when exactly one active item
+ * has that name or description (after normalising). The same item twice: the later row wins.
+ */
+export async function matchPriceList(db: Executor, vendorId: number, rows: readonly PriceListRow[]): Promise<{ matched: PriceListMatch[]; unmatched: PriceListMiss[]; duplicates: number }> {
+  const all = await db.select({ id: items.id, code: items.code, name: items.name, description: items.description, uom: items.uom, active: items.active }).from(items);
+  const byCode = new Map(all.map((i) => [i.code.trim().toLowerCase(), i]));
+  const byText = new Map<string, Set<number>>();
+  for (const i of all) {
+    if (!i.active) continue;
+    for (const t of [i.name, i.description]) {
+      if (!t) continue;
+      const k = normItemText(t);
+      if (!k) continue;
+      const s = byText.get(k) ?? new Set<number>();
+      s.add(i.id);
+      byText.set(k, s);
+    }
+  }
+  const byId = new Map(all.map((i) => [i.id, i]));
+  const current = new Map((await db.select({ itemId: vendorItems.itemId, lastRate: vendorItems.lastRate }).from(vendorItems).where(eq(vendorItems.vendorId, vendorId)))
+    .map((r) => [r.itemId, r.lastRate]));
+  const matched = new Map<number, PriceListMatch>();
+  const unmatched: PriceListMiss[] = [];
+  let duplicates = 0;
+  for (const r of rows) {
+    let it: (typeof all)[number] | undefined;
+    let by: PriceListMatch["by"] = "code";
+    let reason = "";
+    if (r.code) it = byCode.get(r.code.trim().toLowerCase());
+    if (!it && r.description) {
+      const hits = byText.get(normItemText(r.description));
+      if (hits?.size === 1) { it = byId.get([...hits][0]); by = "description"; }
+      else if (hits && hits.size > 1) reason = `Description fits ${hits.size} items; add the item code`;
+    }
+    if (!it) {
+      unmatched.push({ rowNo: r.rowNo, code: r.code, description: r.description, rate: r.rate, reason: reason || (r.code ? "No item with this code or description" : "No item with this description") });
+      continue;
+    }
+    if (r.rate == null) continue;
+    if (matched.has(it.id)) duplicates++;
+    matched.set(it.id, { rowNo: r.rowNo, itemId: it.id, code: it.code, name: it.name, uom: it.uom, by, rate: r.rate, leadTimeDays: r.leadTimeDays, oldRate: current.get(it.id) ?? null });
+  }
+  return { matched: [...matched.values()].sort((a, b) => a.rowNo - b.rowNo), unmatched, duplicates };
+}
+
+export type PriceListApplyRow = { itemId: number; rate: number; leadTimeDays: number | null };
+
+/**
+ * Saves price list rates as this vendor's rates (vendor_items lastRate, lastDate = date; lead time only when given, so a
+ * blank cell keeps the saved one). With `useForQuotes`, a rate also becomes the item's latest cost when it is the newest
+ * (same rule as a typed quoted rate). One transaction.
+ */
+export async function applyPriceList(db: DB, vendorId: number, rows: readonly PriceListApplyRow[], date: string, opts: { useForQuotes: boolean }): Promise<{ saved: number; latestCost: number }> {
+  if (!rows.length) return { saved: 0, latestCost: 0 };
+  const ids = [...new Set(rows.map((r) => r.itemId))];
+  const known = new Set((await db.select({ id: items.id }).from(items).where(inArray(items.id, ids))).map((r) => r.id));
+  const [v] = await db.select({ id: vendors.id }).from(vendors).where(eq(vendors.id, vendorId));
+  if (!v) throw new PurchaseError("Vendor not found");
+  return db.transaction(async (tx) => {
+    let saved = 0, latestCost = 0;
+    for (const r of rows) {
+      if (!known.has(r.itemId) || !(r.rate > 0)) continue;
+      const set: { lastRate: number; lastDate: string; leadTimeDays?: number } = { lastRate: round2(r.rate), lastDate: date };
+      if (r.leadTimeDays != null) set.leadTimeDays = r.leadTimeDays;
+      await tx.insert(vendorItems).values({ vendorId, itemId: r.itemId, ...set })
+        .onConflictDoUpdate({ target: [vendorItems.vendorId, vendorItems.itemId], set });
+      saved++;
+      if (opts.useForQuotes && await recordLatestCost(tx, r.itemId, set.lastRate, date, vendorId)) latestCost++;
+    }
+    return { saved, latestCost };
+  });
 }

@@ -44,6 +44,7 @@ export const taTally: HelpTranslations = {
         "ஒவ்வொரு run-ம் என்ன அனுப்பப்பட்டது, என்ன திரும்ப வந்தது, எத்தனை error என்று காட்டும்.",
         "“Partial” அல்லது “Error” என்று mark ஆன run-ஐ கண்டுபிடியுங்கள்.",
         "List-ஐ திறந்து, சரி செய்ய record பெயரை கிளிக் செய்யுங்கள், உதாரணமாக விடுபட்ட GSTIN-ஐ சேருங்கள்.",
+        "“Customer name differs from Tally” பட்டியல், CRM customer Tally party-யுடன் பொருந்தாத invoice-களையும், duplicate ஆக இருக்கக்கூடிய customer-களையும் காட்டும். “Vendor name differs from Tally”, “Possible duplicate vendors” பட்டியல்கள் இதையே vendor-களுக்கும் அவர்களுடைய purchase bill-களுக்கும் காட்டும். Customer அல்லது vendor-ஐ திறந்து, அதன் பெயர் அல்லது GSTIN-ஐ Tally-யுடன் பொருந்துமாறு சரி செய்யுங்கள். Sync தானாக எதையும் மாற்றாது.",
         "மீண்டும் sync செய்யுங்கள். சரி செய்த record அனுப்பப்படும், மற்றவை skip ஆகும்."
       ],
       "tips": [

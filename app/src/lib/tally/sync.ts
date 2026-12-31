@@ -90,6 +90,43 @@ export const SNAPSHOT_CAP = 5000;
 /** previews kept; older ones are deleted */
 export const PREVIEWS_KEPT = 10;
 
+/**
+ * v10 (meeting 31 Dec 2026): a CRM sales invoice matched to a Tally voucher (by number, or linked earlier) whose Tally
+ * party is a different customer. Flag only: nothing is renamed or re-pointed; the owner fixes the customer in the CRM.
+ */
+export type CustomerMismatch = {
+  invoiceId: number; invoiceNo: string; company: CompanyKey;
+  customerId: number; customerName: string; customerGstin: string | null;
+  tallyParty: string; tallyGstin: string | null;
+};
+/** v10: a Tally customer with no exact CRM match that looks like a CRM customer (same GSTIN, or a similar name without GSTIN). */
+export type PossibleDuplicate = {
+  tallyName: string; tallyGstin: string | null;
+  customerId: number; customerName: string; customerGstin: string | null;
+  reason: "gstin" | "name"; score: number;
+  /** the CRM customer this run created for the Tally ledger (existing behaviour); null in a preview */
+  createdId: number | null;
+};
+/**
+ * v10 (meeting 31 Dec 2026, "the same case applies to Vendor as well"): a CRM purchase bill with the supplier invoice
+ * number of a Tally purchase voucher (or linked to one earlier) whose CRM vendor is not the Tally party. Flag only.
+ */
+export type VendorMismatch = {
+  purchaseId: number; invoiceNo: string; company: CompanyKey;
+  vendorId: number; vendorName: string; vendorGstin: string | null;
+  tallyParty: string; tallyGstin: string | null;
+};
+/** v10: a Tally supplier (Sundry Creditors) with no exact CRM match that looks like a CRM vendor. Flag only. */
+export type PossibleVendorDuplicate = {
+  tallyName: string; tallyGstin: string | null;
+  vendorId: number; vendorName: string; vendorGstin: string | null;
+  reason: "gstin" | "name"; score: number;
+  /** the CRM vendor this run created for the Tally ledger (existing behaviour); null in a preview */
+  createdId: number | null;
+};
+/** most customer (and vendor) checks kept with one run, per list (the totals count all) */
+export const CHECKS_CAP = 300;
+
 export type SyncCounts = {
   pushed: Record<string, number>;
   skipped: number;
@@ -116,6 +153,18 @@ export type SyncCounts = {
   planTotal?: number;
   /** real runs: the backup taken before sending */
   snapshot?: SyncSnapshot | null;
+  /** v10: invoices whose CRM customer is not the Tally party (cut at CHECKS_CAP; the total counts all) */
+  customerMismatches?: CustomerMismatch[];
+  customerMismatchTotal?: number;
+  /** v10: Tally customers that look like an existing CRM customer (cut at CHECKS_CAP) */
+  possibleDuplicates?: PossibleDuplicate[];
+  possibleDuplicateTotal?: number;
+  /** v10: purchase bills whose CRM vendor is not the Tally party (cut at CHECKS_CAP) */
+  vendorMismatches?: VendorMismatch[];
+  vendorMismatchTotal?: number;
+  /** v10: Tally suppliers that look like an existing CRM vendor (cut at CHECKS_CAP) */
+  possibleVendorDuplicates?: PossibleVendorDuplicate[];
+  possibleVendorDuplicateTotal?: number;
 };
 
 export type SyncResult = { runId: number; status: "ok" | "partial" | "error"; summary: string; counts: SyncCounts; errors: SyncRecordError[] };
@@ -422,8 +471,25 @@ export function summarizePreview(c: SyncCounts, fatal: string | null = null): st
   if (c.pulled.applied) parts.push(`${c.pulled.applied} receipt${c.pulled.applied === 1 ? "" : "s"} from Tally would be applied (${money(c.pulled.amount)})`);
   if (c.pulled.unmatched) parts.push(`${c.pulled.unmatched} receipt${c.pulled.unmatched === 1 ? "" : "s"} would not match`);
   if (c.failed) parts.push(`${c.failed} record${c.failed === 1 ? "" : "s"} would fail`);
+  parts.push(...checksText(c));
   if (c.importRetry) parts.push(`Tally could not pass on that many days of entries at once. Press Preview sync again: it now asks for ${windowText(c.importWindowDays)} at a time`);
   return parts.join(". ");
+}
+
+/** v10 customer and vendor checks for the run summary. */
+export function checksText(c: Pick<SyncCounts,
+  "customerMismatches" | "customerMismatchTotal" | "possibleDuplicates" | "possibleDuplicateTotal"
+  | "vendorMismatches" | "vendorMismatchTotal" | "possibleVendorDuplicates" | "possibleVendorDuplicateTotal">): string[] {
+  const out: string[] = [];
+  const m = c.customerMismatchTotal ?? c.customerMismatches?.length ?? 0;
+  const d = c.possibleDuplicateTotal ?? c.possibleDuplicates?.length ?? 0;
+  const vm = c.vendorMismatchTotal ?? c.vendorMismatches?.length ?? 0;
+  const vd = c.possibleVendorDuplicateTotal ?? c.possibleVendorDuplicates?.length ?? 0;
+  if (m) out.push(`${m} invoice${m === 1 ? "" : "s"} with a customer name that differs from Tally`);
+  if (d) out.push(`${d} possible duplicate customer${d === 1 ? "" : "s"}`);
+  if (vm) out.push(`${vm} purchase bill${vm === 1 ? "" : "s"} with a vendor name that differs from Tally`);
+  if (vd) out.push(`${vd} possible duplicate vendor${vd === 1 ? "" : "s"}`);
+  return out;
 }
 
 const windowText = (n = 1) => `${n} day${n === 1 ? "" : "s"}`;
@@ -440,6 +506,7 @@ export function summarize(c: SyncCounts, fatal: string | null = null): string {
   if (c.pulled.applied) parts.push(`${c.pulled.applied} receipt${c.pulled.applied === 1 ? "" : "s"} from Tally applied (${money(c.pulled.amount)})`);
   if (c.pulled.unmatched) parts.push(`${c.pulled.unmatched} receipt${c.pulled.unmatched === 1 ? "" : "s"} not matched`);
   if (c.failed) parts.push(`${c.failed} error${c.failed === 1 ? "" : "s"}`);
+  parts.push(...checksText(c));
   if (c.importRetry) parts.push(`Tally could not pass on that many days of entries at once, so the next run asks for ${windowText(c.importWindowDays)} at a time`);
   else if (c.stoppedEarly) parts.push("time limit reached, the rest goes in the next run");
   else if (c.importPending) parts.push("the import of older Tally entries continues in the next run");

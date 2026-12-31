@@ -38,11 +38,13 @@ import { hsnToItemField, lineHsnField, saveHsnToItems, type HsnToItem } from "@/
 import { PAYMENT_TERMS_MAX, cleanTerms, dueDateFor } from "@/lib/payment-terms";
 import type { SessionUser } from "@/lib/session";
 import { normalizeUom } from "@/lib/units";
+import { InvoiceDuplicateError, duplicateConfirmed, findInvoiceDuplicates, invoiceDuplicateMessage } from "@/lib/billing-duplicates";
+import { ChangeCustomerError, applyCustomerChange } from "@/lib/billing-change-customer";
 
 class UserError extends Error {}
 function errMsg(e: unknown): string {
   if (e instanceof z.ZodError) return e.issues[0]?.message ?? "Invalid input";
-  if (e instanceof UserError || e instanceof BillingError || e instanceof InvoiceEditError || e instanceof SalespersonError) return e.message;
+  if (e instanceof UserError || e instanceof BillingError || e instanceof InvoiceEditError || e instanceof SalespersonError || e instanceof InvoiceDuplicateError || e instanceof ChangeCustomerError) return e.message;
   console.error(e);
   return "Something went wrong. Please try again.";
 }
@@ -210,6 +212,10 @@ export async function createInvoice(form: FormData) {
       // same customer, about the same total and date as an invoice brought in from Tally: only with the popup's "Save anyway"
       const tallyDups = await findTallySalesDuplicates(tx, { customerId: h.customerId, invoiceDate: h.invoiceDate, total });
       if (tallyDups.length && !tallyDuplicateConfirmed(form)) throw new UserError(tallyDuplicateMessage("sales", tallyDups));
+      // 31 Dec: the same customer (or order) with the same total days apart, or this user's invoice of a minute ago on
+      // another customer (wrong customer?): only with the "This is a separate invoice" tick (lib/billing-duplicates.ts)
+      const repeats = await findInvoiceDuplicates(tx, { customerId: h.customerId, orderId: h.orderId ?? null, amcContractId: h.amcId ?? null, invoiceDate: h.invoiceDate, total, userId: user.id });
+      if (repeats.length && !duplicateConfirmed(form)) throw new InvoiceDuplicateError(invoiceDuplicateMessage(repeats, h.invoiceDate), repeats);
 
       const company = inheritCompany(parent, active);
       const number = await nextNumber(tx as unknown as DB, noGst ? "bill_of_supply" : "sales_invoice", h.invoiceDate, company);
@@ -241,9 +247,9 @@ export async function createInvoice(form: FormData) {
       if (st.early && h.orderId) await tx.update(salesOrders).set({ earlyInvoiceApprovedBy: null, earlyInvoiceApprovedAt: null }).where(eq(salesOrders.id, h.orderId));
       // refills and new extinguishers on the invoice go into the customer's refill tracker (never fails the invoice)
       const refill = await refillSafely(tx, (sp) => applyInvoiceRefills(sp, inv.id, user.id));
-      return { id: inv.id, number, total, refill, tallyDuplicateConfirmed: tallyDups.length ? tallyDups.map((d) => d.id) : undefined };
+      return { id: inv.id, number, total, refill, tallyDuplicateConfirmed: tallyDups.length ? tallyDups.map((d) => d.id) : undefined, confirmedDuplicate: repeats.length ? repeats.map((d) => d.number) : undefined };
     });
-    await audit(db, user.id, "create", "sales_invoice", res.id, { number: res.number, docType: h.docType, total: res.total, orderId: h.orderId, salespersonId, lines: lines.length, amcId: h.amcId, amcPeriod: h.amcPeriod, serviceCallId: h.serviceCallId, tallyDuplicateConfirmed: res.tallyDuplicateConfirmed, ...(st.early ? { earlyInvoice: st.early } : {}) });
+    await audit(db, user.id, "create", "sales_invoice", res.id, { number: res.number, docType: h.docType, total: res.total, orderId: h.orderId, salespersonId, lines: lines.length, amcId: h.amcId, amcPeriod: h.amcPeriod, serviceCallId: h.serviceCallId, tallyDuplicateConfirmed: res.tallyDuplicateConfirmed, confirmedDuplicate: res.confirmedDuplicate, ...(st.early ? { earlyInvoice: st.early } : {}) });
     await auditInvoiceRefills(db, user.id, res.id, res.refill);
     const hsnSaved = await hsnToItems(db, user, lines, { type: "sales_invoice", id: res.id, number: res.number });
     if (hsnSaved) revalidatePath("/items");
@@ -257,6 +263,8 @@ export async function createInvoice(form: FormData) {
   } catch (e) {
     const keep = new URLSearchParams();
     for (const k of ["orderId", "customerId", "amcId", "amcPeriod", "serviceCallId"]) { const v = form.get(k); if (v && (k !== "customerId" || !orderIdRaw)) keep.set(k, String(v)); }
+    // the form lists the possible repeats and shows the "This is a separate invoice" tick
+    if (e instanceof InvoiceDuplicateError) keep.set("dup", e.matches.map((m) => m.id).join("-"));
     target = withMsg(`/billing/invoices/new${keep.toString() ? `?${keep.toString()}` : ""}`, "err", errMsg(e));
   }
   redirect(target);
@@ -909,6 +917,38 @@ export async function setInvoiceSalesperson(form: FormData) {
     target = withMsg(`/billing/invoices/${invoiceId}`, "ok", "Salesperson saved");
   } catch (e) {
     target = withMsg(Number.isInteger(invoiceId) && invoiceId > 0 ? `/billing/invoices/${invoiceId}` : "/billing/invoices", "err", errMsg(e));
+  }
+  redirect(target);
+}
+
+// ---------------------------------------------------------------- change customer (owner only, 31 Dec 2026)
+// An invoice raised on the wrong customer is moved to the right one instead of raising a second invoice.
+// Which invoices qualify and what moves with the customer: lib/billing-change-customer.ts.
+const changeCustomerSchema = z.object({
+  invoiceId: z.coerce.number().int().positive("Invalid invoice"),
+  customerId: z.preprocess((v) => (v === "" || v == null ? undefined : v), z.coerce.number({ message: "Pick the right customer" }).int().positive("Pick the right customer")),
+  reason: z.string().trim().min(5, "Say why the customer is being changed (at least a few words)").max(500),
+});
+
+export async function changeInvoiceCustomer(form: FormData) {
+  const user = await requireWrite("billing", "invoices");
+  const invoiceId = Number(form.get("invoiceId"));
+  const back = Number.isInteger(invoiceId) && invoiceId > 0 ? `/billing/invoices/${invoiceId}` : "/billing/invoices";
+  let target: string;
+  try {
+    if (user.role !== "admin") throw new UserError("Only the owner can change an invoice's customer");
+    const p = changeCustomerSchema.parse({ invoiceId: form.get("invoiceId"), customerId: form.get("customerId"), reason: form.get("reason") });
+    const db = await getDb();
+    const res = await db.transaction((tx) => applyCustomerChange(tx as Tx, { invoiceId: p.invoiceId, customerId: p.customerId, userId: user.id }));
+    await audit(db, user.id, "change_customer", "sales_invoice", p.invoiceId, {
+      number: res.number, from: res.from, to: res.to, reason: p.reason, ...(res.dueDate ? { dueDate: res.dueDate } : {}),
+    });
+    if (res.refill) await auditInvoiceRefills(db, user.id, p.invoiceId, res.refill.applied, res.refill.undo);
+    revalidatePath("/billing", "layout");
+    revalidatePath("/refills");
+    target = withMsg(back, "ok", `${res.number} moved from ${res.from.name} to ${res.to.name}${res.dueDate ? `. Due date is now ${fmtDate(res.dueDate.to)}` : ""}`);
+  } catch (e) {
+    target = withMsg(Number.isInteger(invoiceId) && invoiceId > 0 ? `${back}?customer=1` : back, "err", errMsg(e));
   }
   redirect(target);
 }

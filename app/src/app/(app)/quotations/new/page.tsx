@@ -13,7 +13,10 @@ import { addDays, todayIST } from "@/lib/format";
 import { getPricingSettings } from "@/lib/pricing";
 import { followUpEveryDays } from "@/lib/follow-up-gap";
 import { getCompanySettings } from "@/lib/quotations";
-import { Field, Flash, Input, LinkButton, Select } from "@/components/ui";
+import { Field, Flash, Input, LinkButton, Select, Textarea } from "@/components/ui";
+import { GstinFormField } from "@/components/gstin-field";
+import { gstLookupReady } from "@/lib/gst-lookup";
+import { PARTY_NAME_HINT } from "@/lib/party-similar";
 import { Callout, FormFooter, FormPage, FormSection } from "@/components/patterns";
 import { SubmitButton } from "@/components/submit-button";
 import { startQuotation, saveQuotation } from "../actions";
@@ -27,6 +30,8 @@ export const metadata = { title: "New quotation" };
 type SP = {
   step?: string; customerId?: string; templateId?: string; cats?: string; markup?: string; validity?: string;
   projectName?: string; site?: string; err?: string; ok?: string; source?: string; assetIds?: string;
+  /** the new customer's name is like an existing customer's: offer "Create anyway" */
+  similar?: string;
   /** Leads (v3): set by "Create quotation" on a lead; carried to step 2 and read by saveQuotation to link the new quotation. */
   leadId?: string;
   /** v6: additional quotation for a running project */
@@ -130,9 +135,11 @@ export default async function NewQuotationPage({ searchParams }: { searchParams:
   }
 
   // ------------------------------------------------------------ step 1: customer / project / template
-  const [custs, templates] = await Promise.all([
+  const similarName = sp.similar === "1";
+  const [custs, templates, lookup] = await Promise.all([
     db.select({ id: customers.id, name: customers.name, city: customers.city }).from(customers).where(eq(customers.active, true)).orderBy(asc(customers.name)),
     db.select({ id: boqTemplates.id, name: boqTemplates.name, system: boqTemplates.system }).from(boqTemplates).where(eq(boqTemplates.active, true)).orderBy(asc(boqTemplates.id)),
+    gstLookupReady(db),
   ]);
   const bySystem = new Map<string, typeof templates>();
   const masterCats = templates.filter((t) => t.name.startsWith("Master BOQ:"));
@@ -165,12 +172,18 @@ export default async function NewQuotationPage({ searchParams }: { searchParams:
               {custs.map((c) => <option key={c.id} value={c.id}>{c.name}{c.city ? `, ${c.city}` : ""}</option>)}
             </Select>
           </Field>
-          <details className="group rounded-xl border border-line sm:col-span-2" data-help="quote-new-customer">
+          <details className="group rounded-xl border border-line sm:col-span-2" data-help="quote-new-customer" open={similarName || undefined}>
             <summary className="flex cursor-pointer select-none items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-medium text-brand-700 hover:bg-muted dark:text-brand-300">
               <UserPlus className="icon-sm" aria-hidden /> Add a new customer instead
             </summary>
             <div className="grid gap-4 border-t border-line p-4 sm:grid-cols-2">
-              <Field label="Customer name" hint="If filled, a new customer is created and used for this quotation">
+              {similarName && (
+                <Callout tone="warning" className="sm:col-span-2" title="A customer with a similar name is already there"
+                  action={<SubmitButton variant="secondary" size="sm" name="confirmSimilar" value="1" pendingText="Loading BOQ…">Create anyway</SubmitButton>}>
+                  To use that customer, pick it under Existing customer and clear the name below. Is this a different company? Check the name and click Create anyway.
+                </Callout>
+              )}
+              <Field label="Customer name" className="sm:col-span-2" hint={`${PARTY_NAME_HINT}. If filled, a new customer is created and used for this quotation.`}>
                 <Input name="newName" maxLength={200} autoComplete="organization" />
               </Field>
               <Field label="Phone">
@@ -181,6 +194,10 @@ export default async function NewQuotationPage({ searchParams }: { searchParams:
               </Field>
               <Field label="City">
                 <Input name="newCity" maxLength={80} defaultValue="Hosur" />
+              </Field>
+              <GstinFormField name="newGstin" lookup={lookup} hint="Optional. Saved on the customer for invoices." fill={{ name: "newName", address: "newAddress", city: "newCity" }} />
+              <Field label="Address" className="sm:col-span-2">
+                <Textarea name="newAddress" maxLength={2000} className="min-h-16" />
               </Field>
             </div>
           </details>

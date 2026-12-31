@@ -17,10 +17,23 @@
  *   - vouchers the CRM itself sent (REMOTEID "LBE-CRM-...") are skipped
  *   - a voucher whose number is already in the CRM (same financial year) is matched to that record, not copied
  * Preview runs count what would come in and write nothing.
+ *
+ * v10 customer checks (meeting 31 Dec 2026), flag only, nothing in the CRM is renamed, merged or re-pointed:
+ *   - "Customer name differs from Tally": a CRM sales invoice matched to a Tally voucher (by number in this run, or
+ *     linked in an earlier run) whose CRM customer is not the Tally party (see partiesDiffer in lib/tally-duplicates.ts)
+ *   - "Possible duplicate": a Tally customer with no exact CRM match that looks like a CRM customer (same GSTIN, or a
+ *     similar name on a customer without GSTIN). The existing create / skip behaviour is unchanged.
+ *   Both are kept with the run (counts.customerMismatches, counts.possibleDuplicates) and shown on the Tally sync page.
+ * v10 vendor checks ("the same case applies to Vendor as well"), the same idea for suppliers, flag only:
+ *   - "Vendor name differs from Tally": a CRM purchase bill with the supplier invoice number of a Tally purchase voucher
+ *     (or linked to one earlier) whose CRM vendor is not the Tally party
+ *   - "Possible duplicate vendor": a Tally supplier with no exact CRM match that looks like a CRM vendor
+ *   Kept as counts.vendorMismatches and counts.possibleVendorDuplicates.
  */
 import { COMPANIES, COMPANY_KEYS, companySettingKey, type CompanyKey } from "@/lib/companies";
 import "server-only";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, like, ne, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import type { DB } from "@/db";
 import {
   customers, items, payments, purchaseInvoiceLines, purchaseInvoices, purchaseReturnLines, purchaseReturns, salesInvoiceLines,
@@ -29,9 +42,12 @@ import {
 import { audit } from "@/lib/audit";
 import { invoiceStatusFor } from "@/lib/billing";
 import { addDays, financialYear, round2, todayIST } from "@/lib/format";
-import { applyReceipts, fail, isPulledLink, lc, planned, TallyConnectionError, type Ctx, type Link } from "./sync";
+import { makeDuplicateFinder, normaliseGstin, partiesDiffer } from "@/lib/tally-duplicates";
 import {
-  companyListRequest, exportError, groupsExportRequest, isValidGstin, ledgersExportRequest, parseCompanyInfo, parseLedgerMasters,
+  applyReceipts, CHECKS_CAP, fail, isPulledLink, lc, planned, TallyConnectionError, type Ctx, type CustomerMismatch, type Link, type PossibleDuplicate, type PossibleVendorDuplicate, type SyncCounts, type VendorMismatch,
+} from "./sync";
+import {
+  childText, companyListRequest, exportError, groupsExportRequest, isValidGstin, ledgersExportRequest, parseCompanyInfo, parseLedgerMasters,
   parseNamedParents, parseStockItems, parseVouchers, receiptFromNode, stateFromGstin, stockItemsExportRequest, voucherTypesExportRequest,
   vouchersExportRequest, type TallyLedgerMaster, type TallyReceipt, type TallyStockItem, type TallyVoucher,
 } from "./xml";
@@ -141,6 +157,40 @@ const BASES: Record<string, Base> = {
 
 class ReadError extends Error {}
 
+/** keys already reported in a run (both company passes share one counts object) */
+const reported = new WeakMap<SyncCounts, Set<string>>();
+function firstTime(counts: SyncCounts, key: string): boolean {
+  let s = reported.get(counts);
+  if (!s) { s = new Set(); reported.set(counts, s); }
+  if (s.has(key)) return false;
+  s.add(key);
+  return true;
+}
+export function noteCustomerMismatch(counts: SyncCounts, m: CustomerMismatch) {
+  if (!firstTime(counts, `inv:${m.invoiceId}`)) return;
+  counts.customerMismatchTotal = (counts.customerMismatchTotal ?? 0) + 1;
+  const list = (counts.customerMismatches ??= []);
+  if (list.length < CHECKS_CAP) list.push(m);
+}
+export function notePossibleDuplicate(counts: SyncCounts, d: PossibleDuplicate) {
+  if (!firstTime(counts, `dup:${lc(d.tallyName)}:${d.customerId}`)) return;
+  counts.possibleDuplicateTotal = (counts.possibleDuplicateTotal ?? 0) + 1;
+  const list = (counts.possibleDuplicates ??= []);
+  if (list.length < CHECKS_CAP) list.push(d);
+}
+export function noteVendorMismatch(counts: SyncCounts, m: VendorMismatch) {
+  if (!firstTime(counts, `pinv:${m.purchaseId}`)) return;
+  counts.vendorMismatchTotal = (counts.vendorMismatchTotal ?? 0) + 1;
+  const list = (counts.vendorMismatches ??= []);
+  if (list.length < CHECKS_CAP) list.push(m);
+}
+export function notePossibleVendorDuplicate(counts: SyncCounts, d: PossibleVendorDuplicate) {
+  if (!firstTime(counts, `vdup:${lc(d.tallyName)}:${d.vendorId}`)) return;
+  counts.possibleVendorDuplicateTotal = (counts.possibleVendorDuplicateTotal ?? 0) + 1;
+  const list = (counts.possibleVendorDuplicates ??= []);
+  if (list.length < CHECKS_CAP) list.push(d);
+}
+
 /** One import pass. TallyConnectionError (Tally or the connector unreachable) bubbles up and stops the run. */
 export async function runImport(ctx: Ctx): Promise<void> {
   const { db, cfg, dryRun } = ctx;
@@ -219,6 +269,81 @@ export async function runImport(ctx: Ctx): Promise<void> {
     const cust = await partyIndex("customer");
     const vend = await partyIndex("vendor");
 
+    // v10 possible duplicates: CRM customers as they were before this run (built on first use, only when a Tally
+    // customer has no exact match)
+    let findDuplicates: ReturnType<typeof makeDuplicateFinder> | null = null;
+    const linkedCustomers = new Set(links.filter((l) => l.entityType === "customer").map((l) => l.entityId));
+    const customersBefore = [...cust.byId.values()].map((r) => ({ id: r.id, name: r.name, gstin: r.gstin, linked: linkedCustomers.has(r.id) }));
+    /** Reports CRM customers that look like a Tally customer the import found no exact match for. Never changes anything. */
+    const flagDuplicates = (ledger: string, rawGstin: string | null, createdId: number | null) => {
+      try {
+        findDuplicates ??= makeDuplicateFinder(customersBefore);
+        for (const c of findDuplicates({ name: ledger, gstin: rawGstin })) {
+          notePossibleDuplicate(ctx.counts, {
+            tallyName: ledger, tallyGstin: rawGstin || null, customerId: c.id, customerName: c.name, customerGstin: c.gstin, reason: c.reason, score: c.score, createdId,
+          });
+        }
+      } catch (e) {
+        console.error("[tally] duplicate check failed", e);
+      }
+    };
+    // v10 vendor checks: the same, for suppliers (CRM vendors as they were before this run)
+    let findVendorDuplicates: ReturnType<typeof makeDuplicateFinder> | null = null;
+    const linkedVendors = new Set(links.filter((l) => l.entityType === "vendor").map((l) => l.entityId));
+    const vendorsBefore = [...vend.byId.values()].map((r) => ({ id: r.id, name: r.name, gstin: r.gstin, linked: linkedVendors.has(r.id) }));
+    /** Reports CRM vendors that look like a Tally supplier the import found no exact match for. Never changes anything. */
+    const flagVendorDuplicates = (ledger: string, rawGstin: string | null, createdId: number | null) => {
+      try {
+        findVendorDuplicates ??= makeDuplicateFinder(vendorsBefore);
+        for (const c of findVendorDuplicates({ name: ledger, gstin: rawGstin })) {
+          notePossibleVendorDuplicate(ctx.counts, {
+            tallyName: ledger, tallyGstin: rawGstin || null, vendorId: c.id, vendorName: c.name, vendorGstin: c.gstin, reason: c.reason, score: c.score, createdId,
+          });
+        }
+      } catch (e) {
+        console.error("[tally] vendor duplicate check failed", e);
+      }
+    };
+    /** Reports a CRM purchase bill whose vendor is not the Tally party of its voucher. Never changes anything. */
+    const flagPurchaseParty = async (bill: { id: number; invoiceNo: string; vendorId: number }, tallyParty: string, voucherGstin = "") => {
+      try {
+        const m = ledgerByName.get(lc(tallyParty));
+        const tallyGstin = normaliseGstin(m?.gstin) || normaliseGstin(voucherGstin) || null;
+        const resolved = vend.byName.get(lc(tallyParty)) ?? (tallyGstin && isValidGstin(tallyGstin) ? vend.byGstin.get(tallyGstin) : undefined);
+        const crmVend = vend.byId.get(bill.vendorId)
+          ?? (await db.select({ id: vendors.id, name: vendors.name, gstin: vendors.gstin, terms: vendors.paymentTermsDays }).from(vendors).where(eq(vendors.id, bill.vendorId)))[0];
+        if (!crmVend) return;
+        if (!partiesDiffer(crmVend, { name: tallyParty, gstin: tallyGstin, crmId: resolved && resolved.id > 0 ? resolved.id : null })) return;
+        noteVendorMismatch(ctx.counts, {
+          purchaseId: bill.id, invoiceNo: bill.invoiceNo, company: crm, vendorId: crmVend.id, vendorName: crmVend.name, vendorGstin: crmVend.gstin,
+          tallyParty, tallyGstin,
+        });
+      } catch (e) {
+        console.error("[tally] vendor check failed", e);
+      }
+    };
+    /**
+     * Reports a CRM sales invoice whose customer is not the Tally party of its voucher. `voucherGstin`: PARTYGSTIN on the
+     * voucher, used when the ledger master has none. Never changes anything.
+     */
+    const flagInvoiceParty = async (inv: { id: number; number: string; customerId: number }, tallyParty: string, voucherGstin = "") => {
+      try {
+        const m = ledgerByName.get(lc(tallyParty));
+        const tallyGstin = normaliseGstin(m?.gstin) || normaliseGstin(voucherGstin) || null;
+        const resolved = cust.byName.get(lc(tallyParty)) ?? (tallyGstin && isValidGstin(tallyGstin) ? cust.byGstin.get(tallyGstin) : undefined);
+        const crmCust = cust.byId.get(inv.customerId)
+          ?? (await db.select({ id: customers.id, name: customers.name, gstin: customers.gstin, terms: customers.paymentTermsDays }).from(customers).where(eq(customers.id, inv.customerId)))[0];
+        if (!crmCust) return;
+        if (!partiesDiffer(crmCust, { name: tallyParty, gstin: tallyGstin, crmId: resolved?.id ?? null })) return;
+        noteCustomerMismatch(ctx.counts, {
+          invoiceId: inv.id, invoiceNo: inv.number, company: crm, customerId: crmCust.id, customerName: crmCust.name, customerGstin: crmCust.gstin,
+          tallyParty, tallyGstin,
+        });
+      } catch (e) {
+        console.error("[tally] customer check failed", e);
+      }
+    };
+
     /** Finds or creates the CRM customer / vendor for a Tally ledger. `fill`: also copy details into blank CRM fields. */
     const ensureParty = async (kind: "customer" | "vendor", ledger: string, fill = false): Promise<Party> => {
       const idx = kind === "customer" ? cust : vend;
@@ -249,6 +374,8 @@ export async function runImport(ctx: Ctx): Promise<void> {
       if (dryRun) {
         planned(ctx, { entityType: kind, entityId: null, label: ledger, action: "import" });
         p = { id: fake--, name: ledger, gstin, terms };
+        if (kind === "customer") flagDuplicates(ledger, normaliseGstin(m?.gstin) || null, null);
+        else flagVendorDuplicates(ledger, normaliseGstin(m?.gstin) || null, null);
       } else {
         const base = { name: ledger.slice(0, 200), ...details, paymentTermsDays: terms, notes: "Brought in from Tally" };
         const [row] = kind === "customer"
@@ -256,6 +383,8 @@ export async function runImport(ctx: Ctx): Promise<void> {
           : await db.insert(vendors).values(base).returning({ id: vendors.id });
         p = { id: row.id, name: ledger, gstin, terms };
         await addLink({ entityType: kind, entityId: row.id, tallyName: ledger, tallyGuid: m?.guid || null, hash: "pulled:master" });
+        if (kind === "customer") flagDuplicates(ledger, normaliseGstin(m?.gstin) || null, row.id);
+        else flagVendorDuplicates(ledger, normaliseGstin(m?.gstin) || null, row.id);
       }
       idx.byName.set(lc(ledger), p);
       if (gstin) idx.byGstin.set(gstin, p);
@@ -264,6 +393,41 @@ export async function runImport(ctx: Ctx): Promise<void> {
 
     if (P.customers) for (const l of masters) if (under(l.parent, "Sundry Debtors")) await ensureParty("customer", l.name, true);
     if (P.vendors) for (const l of masters) if (under(l.parent, "Sundry Creditors")) await ensureParty("vendor", l.name, true);
+
+    // v10: sales invoices linked to a Tally voucher in an earlier run (matched by number, or brought in) whose CRM
+    // customer is not the Tally party. Read from the CRM only, so older history is checked without asking Tally again.
+    try {
+      const linked = await db.select({ id: salesInvoices.id, number: salesInvoices.number, customerId: salesInvoices.customerId, party: tallyLinks.tallyName })
+        .from(salesInvoices)
+        .innerJoin(tallyLinks, and(eq(tallyLinks.entityType, "sales_invoice"), eq(tallyLinks.entityId, salesInvoices.id)))
+        .where(and(eq(salesInvoices.company, crm), ne(salesInvoices.status, "cancelled"), like(tallyLinks.hash, "pulled%"), isNotNull(tallyLinks.tallyName)))
+        .orderBy(salesInvoices.invoiceDate, salesInvoices.id);
+      for (const r of linked) if (r.party) await flagInvoiceParty(r, r.party);
+    } catch (e) {
+      console.error("[tally] linked invoice check failed", e);
+    }
+    // v10: the same for purchase bills linked to a Tally voucher in an earlier run
+    try {
+      const linked = await db.select({ id: purchaseInvoices.id, invoiceNo: purchaseInvoices.invoiceNo, vendorId: purchaseInvoices.vendorId, party: tallyLinks.tallyName })
+        .from(purchaseInvoices)
+        .innerJoin(tallyLinks, and(eq(tallyLinks.entityType, "purchase_invoice"), eq(tallyLinks.entityId, purchaseInvoices.id)))
+        .where(and(eq(purchaseInvoices.company, crm), ne(purchaseInvoices.status, "cancelled"), like(tallyLinks.hash, "pulled%"), isNotNull(tallyLinks.tallyName)))
+        .orderBy(purchaseInvoices.invoiceDate, purchaseInvoices.id);
+      for (const r of linked) if (r.party) await flagPurchaseParty(r, r.party);
+      // a bill brought in from Tally whose number is also on a bill of another CRM vendor: the earlier hand-typed bill
+      // (often the same supplier spelt differently) keeps being reported until it is corrected or cancelled
+      const other = alias(purchaseInvoices, "other_bill");
+      const twins = await db.select({ id: other.id, invoiceNo: other.invoiceNo, vendorId: other.vendorId, party: tallyLinks.tallyName })
+        .from(purchaseInvoices)
+        .innerJoin(tallyLinks, and(eq(tallyLinks.entityType, "purchase_invoice"), eq(tallyLinks.entityId, purchaseInvoices.id)))
+        .innerJoin(other, and(eq(other.company, purchaseInvoices.company), ne(other.vendorId, purchaseInvoices.vendorId), ne(other.status, "cancelled"),
+          sql`lower(${other.invoiceNo}) = lower(${purchaseInvoices.invoiceNo})`))
+        .where(and(eq(purchaseInvoices.company, crm), ne(purchaseInvoices.status, "cancelled"), like(tallyLinks.hash, "pulled%"), isNotNull(tallyLinks.tallyName)))
+        .orderBy(other.invoiceDate, other.id);
+      for (const r of twins) if (r.party && !linkOf("purchase_invoice", r.id)) await flagPurchaseParty(r, r.party);
+    } catch (e) {
+      console.error("[tally] linked purchase check failed", e);
+    }
 
     // ------------------------------------------------------------ stock items
     const itemRows = await db.select({ id: items.id, code: items.code, name: items.name }).from(items);
@@ -565,7 +729,24 @@ export async function runImport(ctx: Ctx): Promise<void> {
       if (same) {
         if (!linkOf(entityType, same.id)) await link(same.id);
         bump("matched");
+        // v10: the same invoice number, but is it the same customer? (flag only)
+        if (base === "sales") {
+          const [inv] = await db.select({ id: salesInvoices.id, number: salesInvoices.number, customerId: salesInvoices.customerId }).from(salesInvoices).where(eq(salesInvoices.id, same.id));
+          if (inv) await flagInvoiceParty(inv, party, childText(v.node, "PARTYGSTIN"));
+        }
         return;
+      }
+      // v10: no bill of this vendor has the number, but a bill of another CRM vendor does: the vendor was probably
+      // typed differently in the CRM (flag only; what the import does next is unchanged)
+      if (base === "purchase") {
+        try {
+          const others = await db.select({ id: purchaseInvoices.id, invoiceNo: purchaseInvoices.invoiceNo, vendorId: purchaseInvoices.vendorId }).from(purchaseInvoices)
+            .where(and(eq(purchaseInvoices.company, crm), ne(purchaseInvoices.status, "cancelled"), sql`lower(${purchaseInvoices.invoiceNo}) = lower(${no})`, p.id > 0 ? ne(purchaseInvoices.vendorId, p.id) : undefined))
+            .limit(5);
+          for (const o of others) await flagPurchaseParty(o, party, childText(v.node, "PARTYGSTIN"));
+        } catch (e) {
+          console.error("[tally] purchase vendor check failed", e);
+        }
       }
 
       bump(kindKey);

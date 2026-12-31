@@ -63,7 +63,8 @@ export default async function InvoicePrintPage({ params, searchParams }: { param
     getPrintCompany(db, key),
     getFormatBranding(db, key),
     db.select({ l: salesInvoiceLines, name: items.name, hsn: sql<string | null>`coalesce(nullif(${salesInvoiceLines.hsn}, ''), ${items.hsn})`, // v9: the line's HSN, else the item's; the unit chosen on the line, else the order line's, else the item's
-      uom: sql<string | null>`coalesce(nullif(${salesInvoiceLines.unit}, ''), nullif(${salesOrderLines.uom}, ''), ${items.uom})` }).from(salesInvoiceLines)
+      uom: sql<string | null>`coalesce(nullif(${salesInvoiceLines.unit}, ''), nullif(${salesOrderLines.uom}, ''), ${items.uom})`,
+      partNo: salesOrderLines.partNo, itemCode: items.code }).from(salesInvoiceLines)
       .leftJoin(items, eq(items.id, salesInvoiceLines.itemId)).leftJoin(salesOrderLines, eq(salesOrderLines.id, salesInvoiceLines.orderLineId)).where(eq(salesInvoiceLines.invoiceId, invoiceId)).orderBy(asc(salesInvoiceLines.id)),
     inv.orderId
       ? db.select({ number: deliveries.number, date: deliveries.date, vehicleNo: deliveries.vehicleNo }).from(deliveries)
@@ -220,7 +221,7 @@ export default async function InvoicePrintPage({ params, searchParams }: { param
           </tr>
         </thead>
         <tbody>
-          {lines.map(({ l, name, hsn, uom }, i) => {
+          {lines.map(({ l, name, hsn, uom, partNo, itemCode }, i) => {
             const [first, ...rest] = String(l.description ?? "").split(/\r?\n/);
             const useName = !!name && name.trim().toLowerCase() !== first.trim().toLowerCase();
             const bold = useName ? name : first;
@@ -229,7 +230,7 @@ export default async function InvoicePrintPage({ params, searchParams }: { param
             return (
               <tr key={l.id} className={String(l.description ?? "").length > 500 ? "long" : undefined}>
                 <td className="r">{i + 1}</td>
-                <td><div className="b">{bold}</div>{detail && <div className="i pre" style={{ paddingLeft: "3mm" }}>{detail}</div>}</td>
+                <td><div className="b">{bold}</div>{itemCode && <div>Part No. {itemCode}</div>}{partNo && <div>Customer Part No. {partNo}</div>}{detail && <div className="i pre" style={{ paddingLeft: "3mm" }}>{detail}</div>}</td>
                 <td>{hsn ?? ""}</td>
                 <td className="r b nw">{qty(l.qty)} {uomLabel(uom)}</td>
                 {!noGst && <td className="r tab nw">{n2(incl)}</td>}

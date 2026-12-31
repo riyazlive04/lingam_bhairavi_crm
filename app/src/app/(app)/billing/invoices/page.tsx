@@ -1,7 +1,7 @@
 import Link from "@/components/link";
 import { getActiveCompany } from "@/lib/active-company";
 import { and, asc, desc, eq, sql } from "drizzle-orm";
-import { Banknote, Download, Plus } from "lucide-react";
+import { Banknote, Download, FileText, Plus } from "lucide-react";
 import { getDb } from "@/db";
 import { customers, salesInvoices, salesOrders, users } from "@/db/schema";
 import { canFilterBySalesperson } from "@/lib/salesperson";
@@ -72,7 +72,10 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
     const s = invoiceQuery(f, patch);
     return s ? `/billing/invoices?${s}` : "/billing/invoices";
   };
-  const exportHref = `/billing/export/invoices${invoiceQuery(f) ? `?${invoiceQuery(f)}` : ""}`;
+  // the downloads carry the list's filters (period, dates, status, GST, customer, search), so they match what is shown
+  const exportQuery = invoiceQuery(f);
+  const exportHref = `/billing/export/invoices${exportQuery ? `?${exportQuery}` : ""}`;
+  const printHref = `/billing/export/invoices/print${exportQuery ? `?${exportQuery}` : ""}`;
   const pills: FilterPillItem[] = [
     { label: "All", href: href({ status: undefined, overdue: undefined }), active: !status && !overdueOnly },
     ...INVOICE_STATUSES.map((st) => ({ label: statusLabel(st), href: href({ status: st, overdue: undefined }), active: status === st && !overdueOnly })),
@@ -151,8 +154,14 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
             </Select>
             {canFilterBySalesperson(user.role) && <SalespersonFilter options={spList} value={f.salesperson ?? ""} />}
             <Input type="date" name="from" defaultValue={from} max={today} aria-label="Invoice date from" title="Invoice date from" data-help="inv-date-from" />
-            <Input type="date" name="to" defaultValue={to} max={today} aria-label="Invoice date to" title="Invoice date to" data-help="inv-date-to" />
+            {/* no max on To: a whole month (1 to 31) can be chosen before the month ends */}
+            <Input type="date" name="to" defaultValue={to} aria-label="Invoice date to" title="Invoice date to" data-help="inv-date-to" />
           </ListFilters></div>
+          <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-caption text-ink-soft" data-help="inv-download-bar">
+            <span>Download {count} invoice{count === 1 ? "" : "s"}{rangeLabel ? `, ${rangeLabel}` : ""}{filtered ? " (these filters)" : ""}:</span>
+            <a href={exportHref} className="inline-flex items-center gap-1 font-medium text-brand-700 hover:underline dark:text-brand-300"><Download className="icon-xs" aria-hidden /> Excel</a>
+            <a href={printHref} className="inline-flex items-center gap-1 font-medium text-brand-700 hover:underline dark:text-brand-300"><FileText className="icon-xs" aria-hidden /> PDF</a>
+          </p>
         </>
       }
       isEmpty={rows.length === 0}

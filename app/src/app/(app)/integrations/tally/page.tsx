@@ -27,6 +27,7 @@ import {
 } from "./actions";
 import { AutoRefresh } from "./_components/auto-refresh";
 import { ConnectorSetup } from "./_components/connector-setup";
+import { CustomerChecks, customerCheckCount } from "./_components/customer-checks";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Tally sync" };
@@ -82,6 +83,11 @@ export default async function TallyPage({ searchParams }: { searchParams: Promis
   // a preview is out of date once a real run has happened after it
   const pvStale = !!preview && !!last && new Date(last.startedAt) > new Date(preview.startedAt);
   const lastCounts = (last?.counts ?? {}) as Partial<SyncCounts>;
+  // v10 customer checks: links to customer pages only for users who may open them
+  const canOpenCustomers = !!hrefIfReadable(user, "/customers");
+  const canOpenVendors = !!hrefIfReadable(user, "/vendors");
+  const canOpenPurchases = !!hrefIfReadable(user, "/purchases");
+  const pvChecks = customerCheckCount(pv);
   const balRun = runs.find((r) => (r.counts as Partial<SyncCounts>)?.balances);
   const balances = (balRun?.counts as Partial<SyncCounts> | undefined)?.balances ?? null;
 
@@ -314,17 +320,22 @@ export default async function TallyPage({ searchParams }: { searchParams: Promis
 
           {preview && (
             <div id="tally-preview" className="scroll-mt-20">
-              <SectionCard title="Preview: what Sync now would do" icon={Eye} dataHelp="tally-preview-result" flush={pvPlan.length > 0}
+              <SectionCard title="Preview: what Sync now would do" icon={Eye} dataHelp="tally-preview-result" flush={pvPlan.length > 0 || pvChecks > 0}
                 count={pv.planTotal ?? pvPlan.length}
                 description={`Checked ${fmtDateTime(preview.startedAt)}. Nothing was sent to Tally and nothing in the CRM was changed.`}
                 actions={<StatusPill status={preview.status} />}
-                empty={pvPlan.length === 0 && pvErrors.length === 0 && (preview.summary ?? "A sync would send nothing new.")}>
+                empty={pvPlan.length === 0 && pvErrors.length === 0 && pvChecks === 0 && (preview.summary ?? "A sync would send nothing new.")}>
                 {pvStale && (
                   <div className="px-4 pt-3 sm:px-5">
                     <Callout tone="warning" title="A sync has run since this preview">Press Preview sync again to see what is left.</Callout>
                   </div>
                 )}
-                {preview.summary && (pvPlan.length > 0 || pvErrors.length > 0) && <p className="px-4 py-3 text-sm text-ink-soft sm:px-5">{preview.summary}</p>}
+                {preview.summary && (pvPlan.length > 0 || pvErrors.length > 0 || pvChecks > 0) && <p className="px-4 py-3 text-sm text-ink-soft sm:px-5">{preview.summary}</p>}
+                {pvChecks > 0 && (
+                  <div className="border-t border-line">
+                    <CustomerChecks counts={pv} canOpenCustomers={canOpenCustomers} canOpenVendors={canOpenVendors} canOpenPurchases={canOpenPurchases} inset help="tally-customer-checks" />
+                  </div>
+                )}
                 {pvPlan.length > 0 && (
                   <ul className="divide-y divide-line border-t border-line">
                     {pvPlan.map((p, k) => {
@@ -404,6 +415,11 @@ export default async function TallyPage({ searchParams }: { searchParams: Promis
                           <Download className="icon-xs" aria-hidden /> Download
                         </a>
                       </p>
+                    )}
+                    {customerCheckCount(c) > 0 && (
+                      <div className="mt-2 rounded-lg border border-line">
+                        <CustomerChecks counts={c} canOpenCustomers={canOpenCustomers} canOpenVendors={canOpenVendors} canOpenPurchases={canOpenPurchases} open={i === 0} />
+                      </div>
                     )}
                     {errs.length > 0 && (
                       <details className="mt-2 rounded-lg border border-line" open={i === 0 && nErr > 0} data-help={i === 0 ? "tally-run-errors" : undefined}>

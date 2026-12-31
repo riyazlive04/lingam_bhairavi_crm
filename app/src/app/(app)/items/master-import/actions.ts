@@ -22,13 +22,19 @@ export async function previewMasterImport(_prev: MasterPreviewState, form: FormD
     const parsed = await readMasterWorkbook(file.name, new Uint8Array(await file.arrayBuffer()));
     const db = await getDb();
     const plan = await planMasterImportFor(db, parsed.rows, replace);
-    const action = new Map<string, "update" | "new">();
-    for (const u of plan.updates) action.set(`${u.row.sheet}#${u.row.rowNo}`, "update");
+    const updates = new Map(plan.updates.map((u) => [`${u.row.sheet}#${u.row.rowNo}`, u]));
     return {
       status: "ready", fileName: file.name.slice(0, 120), replace, sheets: parsed.sheets, warnings: parsed.warnings,
-      rows: parsed.rows.map((r) => ({ ...r, action: action.get(`${r.sheet}#${r.rowNo}`) ?? "new" })),
-      counts: { create: plan.creates.length, update: plan.updates.length, priceChanges: plan.updates.filter((u) => u.priceChanged).length, archive: plan.archives.length },
+      rows: parsed.rows.map((r) => {
+        const u = updates.get(`${r.sheet}#${r.rowNo}`);
+        return { ...r, action: u ? "update" : "new", oldCode: u?.newCode ? u.code : null };
+      }),
+      counts: {
+        create: plan.creates.length, update: plan.updates.length, priceChanges: plan.updates.filter((u) => u.priceChanged).length, archive: plan.archives.length,
+        partNos: plan.updates.filter((u) => u.newCode).length, partNoConflicts: plan.codeConflicts.length,
+      },
       archives: plan.archives.slice(0, 300),
+      codeConflicts: plan.codeConflicts.slice(0, 300),
     };
   } catch (e) {
     return { status: "error", message: publicError(e, "We could not read this file", [MasterFileError]) };
@@ -54,7 +60,9 @@ export async function applyMasterImportAction(form: FormData) {
     const r = await applyMasterImport(db, user.id, rows, replace);
     revalidatePath("/items");
     revalidatePath("/tech-boq");
-    target = `/items/master-import?ok=${encodeURIComponent(`Master BOQ imported: ${r.created} new, ${r.updated} updated (${r.priceChanges} with new prices)${replace ? `, ${r.archived} old items archived` : ""}`)}`;
+    const partNos = r.partNos ? `, ${r.partNos} part number${r.partNos === 1 ? "" : "s"} updated` : "";
+    const conflicts = r.partNoConflicts ? `, ${r.partNoConflicts} part number${r.partNoConflicts === 1 ? "" : "s"} not used (already on another item)` : "";
+    target = `/items/master-import?ok=${encodeURIComponent(`Master BOQ imported: ${r.created} new, ${r.updated} updated (${r.priceChanges} with new prices)${partNos}${conflicts}${replace ? `, ${r.archived} old items archived` : ""}`)}`;
   } catch (e) {
     target = `/items/master-import?err=${encodeURIComponent(e instanceof SyntaxError ? "The preview was damaged. Upload the file again" : publicError(e))}`;
   }

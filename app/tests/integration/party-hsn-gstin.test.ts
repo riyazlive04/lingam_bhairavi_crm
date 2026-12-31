@@ -276,7 +276,7 @@ describe("HSN and Mode/Terms of payment on a tax invoice", () => {
     as("accounts");
     const line = JSON.stringify([{ orderLineId: null, itemId: null, description: "Transport", qty: 1, rate: 500, gstRate: 18 }]);
     const a = invoiceIdFrom(await redirectOf(createInvoice(fd({ customerId: String(customerId), invoiceDate: today, paymentTerms: "Against delivery", lines: line }))));
-    const b = invoiceIdFrom(await redirectOf(createInvoice(fd({ customerId: String(customerId), invoiceDate: today, paymentTerms: "15 days", dueDate: addDays(today, 3), lines: line }))));
+    const b = invoiceIdFrom(await redirectOf(createInvoice(fd({ customerId: String(customerId), invoiceDate: today, paymentTerms: "15 days", dueDate: addDays(today, 3), lines: line, confirmDuplicate: "1" }))));
     const [ia] = await t.db.select().from(salesInvoices).where(eq(salesInvoices.id, a));
     const [ib] = await t.db.select().from(salesInvoices).where(eq(salesInvoices.id, b));
     expect([ia.paymentTerms, ia.dueDate]).toEqual(["Against delivery", addDays(today, 30)]);

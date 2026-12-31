@@ -32,6 +32,21 @@ export const advisorHelpScreens: HelpScreen[] = [
         ],
       },
       {
+        id: "advisor-link-lines",
+        title: "Link order lines typed as free text",
+        summary: "Order lines typed without picking an item cannot be counted. Link each to an item, or mark it as a service line.",
+        roles: ["admin", "purchase", "store", "sales"],
+        captureAs: "purchase",
+        capturePath: "/purchase-advisor#to-link",
+        steps: [
+          { target: "advisor-to-link", text: "These order lines are not linked to an item yet, so What to buy cannot count them.", action: { kind: "look" } },
+          { target: "advisor-link-item", text: "Type the item code or name, pick it from the list and click Link.", action: { kind: "type", text: "HV-01" } },
+          { target: "advisor-no-purchase", text: "For installation, testing or transport, click Service, nothing to buy.", action: { kind: "click" } },
+          { target: "advisor-awaiting-acceptance", text: "New orders waiting for the order acceptance are listed here. They count once Sales sends it.", action: { kind: "look" } },
+        ],
+        tips: ["Lines whose description matches one item's name exactly are linked automatically when the order is saved."],
+      },
+      {
         id: "advisor-raise-po",
         title: "Raise a PO with the suggested vendor",
         summary: "Open a new PO with the vendor and quantity already filled in, then check and save it.",
@@ -45,6 +60,25 @@ export const advisorHelpScreens: HelpScreen[] = [
           { target: null, text: "Confirm the rate with the vendor, then save the PO as usual." },
         ],
         tips: ["Nothing is bought automatically. The PO is only created when you save it."],
+      },
+      {
+        id: "advisor-multi-po",
+        title: "Order many items in one PO per vendor",
+        summary: "Tick the short items, or a whole customer order, pick the vendor for each and raise one PO per vendor.",
+        roles: ["admin", "purchase"],
+        captureAs: "purchase",
+        capturePath: "/purchase-advisor",
+        steps: [
+          { target: "advisor-select-order", text: "Tick a customer order to select all its short items, or tick Select all.", action: { kind: "click" } },
+          { target: "advisor-select", text: "Or tick items one by one.", action: { kind: "click" } },
+          { target: "advisor-buy-from", text: "Pick the vendor for each item. The suggested vendor is picked already.", action: { kind: "look" } },
+          { target: "advisor-po-bar", text: "Click Raise PO with a vendor. One PO form opens with all that vendor's items.", action: { kind: "click" } },
+          { target: null, text: "Check the rates and save the PO. Then do the same for the next vendor." },
+        ],
+        tips: [
+          "Items with no vendor yet open a PO form where you choose the vendor.",
+          "A PO is linked to a customer order when all its items are short for that one order.",
+        ],
       },
       {
         id: "advisor-coming-up",

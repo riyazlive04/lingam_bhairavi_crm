@@ -46,7 +46,25 @@ export function MasterImport({ currentCount }: { currentCount: number }) {
               <li className="rounded-lg border border-line p-3"><b className="block text-lg">{state.counts.update}</b>updated ({state.counts.priceChanges} new prices)</li>
               <li className="rounded-lg border border-line p-3"><b className="block text-lg">{state.replace ? state.counts.archive : 0}</b>old items archived</li>
               <li className="rounded-lg border border-line p-3"><b className="block text-lg">{state.sheets.filter((s) => s.category).length}</b>category sheets</li>
+              {(state.counts.partNos > 0 || state.counts.partNoConflicts > 0) && (
+                <li className="rounded-lg border border-line p-3"><b className="block text-lg">{state.counts.partNos}</b>part numbers updated</li>
+              )}
+              {state.counts.partNoConflicts > 0 && (
+                <li className="rounded-lg border border-line p-3"><b className="block text-lg">{state.counts.partNoConflicts}</b>part-number conflicts</li>
+              )}
             </ul>
+            {state.codeConflicts.length > 0 && (
+              <Callout tone="warning" title="These part numbers are already used">
+                <p className="mb-2">Another item has the same part number, so these rows keep their current code. Fix the part number in Excel and preview again.</p>
+                <ul className="list-disc space-y-1 pl-5">
+                  {state.codeConflicts.map((c) => (
+                    <li key={`${c.sheet}#${c.rowNo}`}>
+                      {c.sheet} row {c.rowNo}: <b>{c.code}</b> is used by {c.usedBy}. {c.keptCode ? `Kept ${c.keptCode}.` : "New item gets the next free code."}
+                    </li>
+                  ))}
+                </ul>
+              </Callout>
+            )}
             <Table>
               <thead><tr><Th>Sheet</Th><Th>Category</Th><Th>Items</Th><Th>Columns found</Th></tr></thead>
               <tbody>
@@ -61,15 +79,16 @@ export function MasterImport({ currentCount }: { currentCount: number }) {
               </Callout>
             )}
             <Table tall>
-              <thead><tr><Th>Category</Th><Th>Description</Th><Th>Make</Th><Th>Unit</Th><Th className="text-right">Supplier price</Th><Th className="text-right">Customer price</Th><Th className="text-right">Erection</Th><Th>Change</Th></tr></thead>
+              <thead><tr><Th>Category</Th><Th>Part no.</Th><Th>Description</Th><Th>Make</Th><Th>Unit</Th><Th className="text-right">Supplier price</Th><Th className="text-right">Customer price</Th><Th className="text-right">Erection</Th><Th>Change</Th></tr></thead>
               <tbody>
                 {(all ? state.rows : state.rows.slice(0, SHOW)).map((r) => (
                   <tr key={`${r.sheet}#${r.rowNo}`}>
                     <Td className="whitespace-nowrap">{masterCategory(r.category)?.label}</Td>
+                    <Td className="whitespace-nowrap">{r.code ?? ""}</Td>
                     <Td className="max-w-[28rem]"><span className="line-clamp-2" title={r.description}>{r.description}</span></Td>
                     <Td>{r.make ?? ""}</Td><Td>{r.uom}</Td>
                     <Td className="text-right">{money(r.supplierPrice)}</Td><Td className="text-right">{money(r.customerPrice)}</Td><Td className="text-right">{money(r.erectionRate)}</Td>
-                    <Td>{r.action === "new" ? "New" : "Update"}</Td>
+                    <Td>{r.action === "new" ? "New" : "Update"}{r.oldCode && <span className="block text-caption text-ink-soft">Part no. {r.oldCode} → {r.code}</span>}</Td>
                   </tr>
                 ))}
               </tbody>
@@ -82,7 +101,7 @@ export function MasterImport({ currentCount }: { currentCount: number }) {
             )}
             {state.rows.length > 0 && (
               <form action={applyMasterImportAction} className="flex flex-wrap items-center gap-3 border-t border-line pt-4">
-                <input type="hidden" name="rows" value={JSON.stringify(state.rows.map(({ action: _a, ...r }) => { void _a; return r; }))} />
+                <input type="hidden" name="rows" value={JSON.stringify(state.rows.map(({ action: _a, oldCode: _o, ...r }) => { void _a; void _o; return r; }))} />
                 {state.replace && <input type="hidden" name="replace" value="on" />}
                 <SubmitButton pendingText="Importing…" confirm={state.replace && state.counts.archive ? `Import and archive ${state.counts.archive} old items?` : undefined}>Apply import</SubmitButton>
                 <span className="text-caption text-ink-soft">To change the file, fix it in Excel and preview again.</span>

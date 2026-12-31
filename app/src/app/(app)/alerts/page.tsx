@@ -57,7 +57,7 @@ export default async function AlertsPage({ searchParams }: { searchParams: Promi
   ]);
   const countBy = Object.fromEntries(counts.map((c) => [c.severity, c.n])) as Record<string, number>;
   const agentName = new Map<string, string>([...AGENTS.map((a) => [a.key, a.name] as [string, string]),
-    [TEAM_TASK_AGENT, "Task from the owner"], [TEAM_TASK_DONE_AGENT, "Task done"], ["owner_approval", "Approvals"]]);
+    [TEAM_TASK_AGENT, "Task from the owner"], [TEAM_TASK_DONE_AGENT, "Task done"], ["owner_approval", "Approvals"], ["order_flow", "Customer orders"]]);
 
   const qs = new URLSearchParams();
   if (agentKey) qs.set("agent", agentKey);
