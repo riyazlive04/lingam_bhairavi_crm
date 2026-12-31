@@ -145,6 +145,30 @@ function findHeader(grid: Cell[][]): Header | null {
 const TOTAL_ROW = /^(sub[\s-]?total|total|grand total|carried|brought|c\/f|b\/f|amount)\b/i;
 const SUB_MARK = /^\(?([a-z]{1,4}|[ivx]{1,5})[.)]?$/;
 
+/** "C | 80 mm nominal dia" under a parent: a size mark typed in capitals, not the section letter "C". */
+const sizeMark = (sno: string, desc: string, underParent: boolean) =>
+  (underParent && /^\(?[A-Z][.)]?$/.test(sno) && /^\d/.test(desc) ? sno.toLowerCase() : sno);
+
+/** A sub-section heading (checked only on rows without unit and price): "A PIPES AND FITTINGS", "SIGNAGES", "HYDRANT COMPONENTS:". */
+const isHeading = (sno: string, desc: string) =>
+  /^[A-Z]$/.test(sno) || /^[IVX]{1,4}$/.test(sno) || (desc.length <= 80 && /:\s*$/.test(desc) && desc === desc.toUpperCase())
+  // a size such as "250 NB" is upper case too, but is not a heading
+  || (!/^\d/.test(sno) && !SUB_MARK.test(sno) && !/^\d/.test(desc) && desc.length <= 80 && desc === desc.toUpperCase());
+
+/** Unit for a row whose UNIT cell is blank: pipes and cables by size are bought by the metre, the rest by number. */
+export function guessUom(description: string): string {
+  const d = description.toLowerCase();
+  if (/\bpatch cords?\b/.test(d)) return "Nos";
+  const cable = d.search(/\b(cables?|conduits?)\b/);
+  const pipe = d.search(/\b(pipes|piping)\b/);
+  const sized = /(\d+\s*(nb|mm)\b|nominal dia)/.test(d);
+  const at = cable >= 0 ? (pipe >= 0 && sized ? Math.min(cable, pipe) : cable) : (sized ? pipe : -1);
+  if (at < 0) return "Nos";
+  // "flow switch ... connected via cable", "valve on the pipes": equipment named first is counted by number
+  const equipment = d.search(/\b(switch|switches|valves?|gauges?|nozzles?|sprinklers?|detectors?|pumps?|cameras?|panels?|monitors?|racks?|recorders?|workstations?|enclosures?|boxes)\b/);
+  return equipment >= 0 && equipment < at ? "Nos" : "Mtr";
+}
+
 /** Parses the category sheets of a master workbook. Sheets that are not a known category (and SUMMARY) are skipped. */
 export function parseMasterSheets(sheets: readonly SheetGrid[]): MasterParseResult {
   const rows: MasterRow[] = [];
@@ -172,36 +196,71 @@ export function parseMasterSheets(sheets: readonly SheetGrid[]): MasterParseResu
     const get = (row: Cell[], k: number | undefined) => (k == null ? null : row[k] ?? null);
     let section: string | null = null;
     let parent: string | null = null;
+    let lastWasItem = false;
+    let guessedUnits = 0;
     let count = 0;
-    for (let r = h.dataStart; r < sh.grid.length; r++) {
-      const row = sh.grid[r] ?? [];
-      const desc = text(get(row, cols.description));
-      if (!desc) continue;
-      if (TOTAL_ROW.test(desc)) continue;
-      const sno = text(get(row, cols.sno));
-      const unit = text(get(row, cols.unit));
+    const read = (row: Cell[]) => {
       const supplierPrice = parseMoney(get(row, cols.supplier));
       const customerPrice = parseMoney(get(row, customerCol));
       const erectionRate = parseMoney(get(row, cols.erection));
-      const priced = supplierPrice != null || customerPrice != null || erectionRate != null;
+      return {
+        desc: text(get(row, cols.description)), sno: text(get(row, cols.sno)), unit: text(get(row, cols.unit)),
+        supplierPrice, customerPrice, erectionRate, priced: supplierPrice != null || customerPrice != null || erectionRate != null,
+      };
+    };
+    /** The next row with a description (totals skipped), seen as a size row of the current one: "a"/"b" marks, or short and unnumbered (not a heading). */
+    const nextChild = (from: number): { marked: boolean; child: boolean } => {
+      for (let r = from; r < sh.grid.length; r++) {
+        const n = read(sh.grid[r] ?? []);
+        if (!n.desc || TOTAL_ROW.test(n.desc)) continue;
+        const s = sizeMark(n.sno, n.desc, true);
+        if (!n.unit && !n.priced && isHeading(s, n.desc)) return { marked: false, child: false };
+        const marked = SUB_MARK.test(s);
+        return { marked, child: marked || (!s && n.desc.length <= 60) };
+      }
+      return { marked: false, child: false };
+    };
+    for (let r = h.dataStart; r < sh.grid.length; r++) {
+      const row = sh.grid[r] ?? [];
+      const { desc, sno: rawSno, unit, supplierPrice, customerPrice, erectionRate, priced } = read(row);
+      if (!desc) continue;
+      if (TOTAL_ROW.test(desc)) continue;
+      const sno = sizeMark(rawSno, desc, !!parent);
+      const childRow = SUB_MARK.test(sno) || (!sno && desc.length <= 60);
       if (!unit && !priced) {
-        // a heading: "A" / "PUMPS AND ACCESSORIES" starts a sub-section; a long text is the parent of the size rows under it
-        if (/^[A-Z]$/.test(sno) || /^[IVX]{1,4}$/.test(sno) || (desc.length <= 80 && desc === desc.toUpperCase())) { section = desc.replace(/^[A-Z]\s*[-.:)]\s*/, "").slice(0, 120); parent = null; }
-        else parent = desc;
-        continue;
+        // a heading: "A" / "PUMPS AND ACCESSORIES" starts a sub-section
+        if (isHeading(sno, desc)) {
+          section = desc.replace(/^[A-Z]\s*[-.:)]\s*/, "").replace(/:\s*$/, "").slice(0, 120); parent = null; lastWasItem = false;
+          continue;
+        }
+        // v10 (client master files, 30 Dec 2026): the files "for customers" leave UNIT blank and most rows have no rate
+        // yet, so a row without unit and price is still an item when it is numbered (or a size row under a parent),
+        // unless the rows under it are its sizes ("1 MS PIPES ..." then "250 NB", "a 150mm nominal dia")
+        if (!(childRow && parent) && nextChild(r + 1).child) { parent = desc; lastWasItem = false; continue; }
+        const isItem = /^\d/.test(sno) || (childRow && !!parent) || (!sno && lastWasItem);
+        // otherwise a note under a heading ("Supply of the following IP CCTV components ...")
+        if (!isItem) { parent = desc; lastWasItem = false; continue; }
       }
       if (/^\d/.test(sno)) parent = null;
-      const description = (parent && (SUB_MARK.test(sno) || !sno) ? `${parent} - ${desc}` : desc).slice(0, 4000);
+      const asChild = !!parent && (SUB_MARK.test(sno) || !sno);
+      const description = (asChild ? `${parent} - ${desc}` : desc).slice(0, 4000);
+      // a size row is named size first, so the sizes under one long parent text tell apart in the engineer's picker
+      const shortName = (asChild ? `${desc} – ${parent}` : description);
+      // a priced item with "a", "b" rows under it is also their parent ("Hydrant valve ... | 800" then "a. External")
+      if (!asChild && nextChild(r + 1).marked) parent = desc;
       const make = text(get(row, cols.make)).slice(0, 80) || null;
-      const key = masterKey(description, make);
+      const key = `${category}|${masterKey(description, make)}`;
       const dup = seen.get(key);
+      lastWasItem = true;
       if (dup) { warnings.push(`Sheet "${sh.name}" row ${r + 1}: same description and make as ${dup.sheet} row ${dup.rowNo}, skipped.`); continue; }
       count++;
+      const uom = unit.slice(0, 20) || guessUom(description);
+      if (!unit) guessedUnits++;
       const out: MasterRow = {
         category, sheet: sh.name, rowNo: r + 1, sort: count,
         code: text(get(row, cols.code)).slice(0, 40) || null,
-        description, name: description.length > 200 ? `${description.slice(0, 199)}…` : description,
-        groupName: (section || cat.label).slice(0, 120), make, uom: unit.slice(0, 20) || "Nos",
+        description, name: shortName.length > 200 ? `${shortName.slice(0, 199)}…` : shortName,
+        groupName: (section || cat.label).slice(0, 120), make, uom,
         supplierPrice, customerPrice, erectionRate,
       };
       seen.set(key, out);
@@ -214,6 +273,7 @@ export function parseMasterSheets(sheets: readonly SheetGrid[]): MasterParseResu
     if (cols.make != null) found.push("make");
     if (cols.unit != null) found.push("unit");
     info.push({ name: sh.name, category, items: count, columns: found, note: null });
+    if (guessedUnits) warnings.push(`Sheet "${sh.name}": UNIT was blank on ${guessedUnits} row${guessedUnits === 1 ? "" : "s"}; pipes and cables were set to Mtr and the rest to Nos. Check the units in the list below before applying.`);
     if (cols.supplier == null) warnings.push(`Sheet "${sh.name}": no supplier price column; supplier prices of its items are left as they are.`);
     if (customerCol == null) warnings.push(`Sheet "${sh.name}": no customer price column; customer prices of its items are left as they are.`);
   }
@@ -256,7 +316,8 @@ export function planMasterImport(existing: readonly ExistingItem[], rows: readon
     if (hit && taken.has(hit.id)) hit = undefined;
     if (!hit) {
       const cands = (byKey.get(masterKey(row.description, row.make)) ?? []).filter((e) => !taken.has(e.id));
-      hit = cands.find((e) => e.boqCategory === row.category) ?? cands.find((e) => e.boqCategory == null) ?? cands[0];
+      // the same text in two categories (a conduit in ACS and in CCTV) is two master items: never take another category's item
+      hit = cands.find((e) => e.boqCategory === row.category) ?? cands.find((e) => e.boqCategory == null);
     }
     if (!hit) { plan.creates.push(row); continue; }
     taken.add(hit.id);

@@ -9,7 +9,8 @@ import { fmtDateTime, money, qty, round2 } from "@/lib/format";
 import { latestCostOf } from "@/lib/items";
 import { stockPositions } from "@/lib/stock";
 import { withParams, type QueryParams } from "@/lib/url";
-import { EmptyState, Flash, Select, cx } from "@/components/ui";
+import { EmptyState, Flash, LinkButton, Select, cx } from "@/components/ui";
+import { ClipboardList } from "lucide-react";
 import {
   ConfirmButton, FilterPills, ListEmpty, ListFilters, ListPage, Metric, MetricStrip, ResponsiveTable, StatusPill, Tabs,
   type Column,
@@ -64,6 +65,8 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
     title: "Stock",
     subtitle: "Store stock from posted purchases, issues to projects, returns and adjustments, with reservations for customers and orders.",
     notices: <Flash ok={sp.ok} err={sp.err} />,
+    // physical stock count (client, 31 Dec 2026): stock writers set stock on a date from the store's count sheet
+    secondaryActions: write ? <LinkButton href="/stock/import-count" variant="secondary"><ClipboardList className="icon-sm" aria-hidden /> Import stock count</LinkButton> : undefined,
     stats: (
       <MetricStrip>
         <Metric href={stockHref({ q: sp.q, system })} label="Items in stock" value={inStock} />

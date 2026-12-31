@@ -104,6 +104,35 @@ describe("Technical BOQ editor save", () => {
   });
 });
 
+describe("New master list categories (31 Dec 2026)", () => {
+  it("a ticked New category adds every active master item of it, numbered on and linked so Sales gets the prices", async () => {
+    const { saveTechBoqLines } = await import("@/app/(app)/quotations/tech-boq-edit-actions");
+    const base = { system: "hydrant_sprinkler", groupName: "Master list", uom: "Mtr", active: true, boqCategory: "hydrant" };
+    await t.db.insert(schema.items).values([
+      { ...base, code: "TST-NM-1", name: "150 NB – Test MS pipe", description: "Test MS pipe - 150 NB", boqSort: 1, customerPrice: 2200, erectionRate: 750 },
+      { ...base, code: "TST-NM-2", name: "100 NB – Test MS pipe", description: "Test MS pipe - 100 NB", boqSort: 2, customerPrice: 1500 },
+      { ...base, code: "TST-NM-3", name: "Archived test pipe", description: "Archived test pipe", boqSort: 3, active: false },
+    ]);
+    const before = await lines();
+    const lastB = Math.max(0, ...before.map((l) => /^B\.(\d+)$/.exec(l.boqRef ?? "")?.[1]).filter(Boolean).map(Number));
+    const f = new FormData();
+    f.set("id", String(quoteId));
+    for (const l of before) { f.set(`desc_${l.id}`, l.description); f.set(`qty_${l.id}`, String(l.qty)); f.set(`uom_${l.id}`, l.uom); f.set(`rem_${l.id}`, l.remarks ?? ""); }
+    f.append("mastercat", "hydrant");
+    f.append("mastercat", "not-a-category");
+    const res = await saveTechBoqLines(null, f);
+    expect(res.err).toBeUndefined();
+    expect(res.ok).toMatch(/Hydrant system \(new\)/);
+    const added = (await lines()).filter((l) => l.description.startsWith("Test MS pipe") || l.description === "Archived test pipe");
+    expect(added.map((l) => l.description)).toEqual(["Test MS pipe - 150 NB", "Test MS pipe - 100 NB"]); // archived item left out
+    expect(added.map((l) => l.boqRef)).toEqual([`B.${lastB + 1}`, `B.${lastB + 2}`]);
+    expect(added.every((l) => l.section === "B - Hydrant system" && l.itemId != null && l.uom === "Mtr" && l.qty === 1 && l.remarks == null)).toBe(true);
+    // master prices are filled for Sales after the save (never shown on the engineer's page)
+    expect(added[0]).toMatchObject({ supplyRate: 2200, erectionRate: 750 });
+    expect(added[1].supplyRate).toBe(1500);
+  });
+});
+
 describe("engineer's Technical BOQ page", () => {
   it("shows the editor and print with no prices", async () => {
     const Page = (await import("@/app/(app)/tech-boq/[id]/page")).default as (p: Record<string, unknown>) => Promise<ReactElement>;
@@ -118,5 +147,9 @@ describe("engineer's Technical BOQ page", () => {
     expect(html).not.toMatch(/Supply rate|Erection rate|Grand total|Amount/i);
     // the category just added shows as added
     expect(html).toContain("Added");
+    // old and new category lists side by side
+    expect(html).toContain("New master list");
+    expect(html).toContain("Old Master BOQ");
+    expect(html).toContain('name="mastercat" value="hydrant"');
   });
 });

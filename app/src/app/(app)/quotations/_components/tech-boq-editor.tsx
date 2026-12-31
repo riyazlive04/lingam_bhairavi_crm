@@ -7,8 +7,12 @@
  * engineer where they were. Saving goes through useActionState with a submit handler (not a form action), so React
  * does not reset the form and nothing navigates: after a save the page data refreshes in place (scroll kept); after
  * a failed save every typed value stays in the boxes.
+ *
+ * 31 Dec 2026 (client): "Add whole categories" offers the old Master BOQ and the new master list (the client's own
+ * files, imported on Items > Master list) side by side. Ticking an Old category adds the old lines; ticking a New one
+ * adds every item of that category from the new list (linked to the item, so Sales gets its prices).
  */
-import { startTransition, useActionState, useState, type FormEvent } from "react";
+import { startTransition, useActionState, useState, type FormEvent, type ReactNode } from "react";
 import { ListPlus, Plus } from "lucide-react";
 import { Button, Input, inputClass } from "@/components/ui";
 import { SectionCard } from "@/components/patterns";
@@ -17,11 +21,16 @@ import { saveTechBoqLines } from "../tech-boq-edit-actions";
 
 export type EditorLine = { id: number; boqRef: string | null; description: string; qty: number; uom: string; remarks: string | null };
 export type TemplateOption = { id: number; name: string; lines: number; added?: boolean };
+export type MasterCatOption = { key: string; name: string; lines: number; added?: boolean };
+
+const isOldMaster = (t: TemplateOption) => t.name.startsWith("Master BOQ:");
 
 /** rows for a description box: long descriptions open up instead of being cut off in a one-line input */
 const descRows = (s: string) => Math.min(6, Math.max(2, Math.ceil(s.length / 70) + (s.match(/\n/g)?.length ?? 0)));
 
-export function TechBoqEditor({ quotationId, lines, templates, itemNames }: { quotationId: number; lines: EditorLine[]; templates: TemplateOption[]; itemNames: string[] }) {
+export function TechBoqEditor({ quotationId, lines, templates, itemNames, masterCats = [] }: {
+  quotationId: number; lines: EditorLine[]; templates: TemplateOption[]; itemNames: string[]; masterCats?: MasterCatOption[];
+}) {
   const [state, save, pending] = useActionState(saveTechBoqLines, null);
   const [extra, setExtra] = useState(1);
   // after a successful save the new-line rows and category ticks start empty again (they are now saved lines);
@@ -80,20 +89,30 @@ export function TechBoqEditor({ quotationId, lines, templates, itemNames }: { qu
           </table>
           <datalist id="tech-boq-items">{itemNames.map((n) => <option key={n} value={n} />)}</datalist>
         </div>
-        {templates.length > 0 && (
-          <fieldset className="rounded-lg border border-line p-3">
+        {(templates.length > 0 || masterCats.length > 0) && (
+          <fieldset className="space-y-3 rounded-lg border border-line p-3">
             <legend className="px-1 text-caption text-ink-soft">Add whole categories (every line of each ticked category is added when you save; what you typed above is saved with it)</legend>
-            <div className="grid gap-x-4 gap-y-1.5 sm:grid-cols-2 lg:grid-cols-3">
-              {templates.map((t) => (
-                <label key={`${savedAt}-${t.id}`} className="flex items-start gap-2 text-sm">
-                  <input type="checkbox" name="template" value={t.id} className="mt-0.5 h-4 w-4 accent-brand-600" />
-                  <span>
-                    {t.name.replace(/^Master BOQ: /, "")} <span className="text-ink-soft">({t.lines} lines{t.name.startsWith("Master BOQ") ? "" : ", sample"})</span>
-                    {t.added && <span className="ml-1 text-caption font-medium text-emerald-700 dark:text-emerald-400">Added</span>}
-                  </span>
-                </label>
-              ))}
-            </div>
+            {masterCats.length > 0 && (
+              <CategoryGroup title="New master list" hint="the client's latest item list">
+                {masterCats.map((c) => (
+                  <CategoryTick key={`${savedAt}-m-${c.key}`} name="mastercat" value={c.key} label={c.name} tag="New" note={`${c.lines} lines`} added={c.added} />
+                ))}
+              </CategoryGroup>
+            )}
+            {templates.some(isOldMaster) && (
+              <CategoryGroup title="Old Master BOQ" hint="the earlier category lists">
+                {templates.filter(isOldMaster).map((t) => (
+                  <CategoryTick key={`${savedAt}-${t.id}`} name="template" value={String(t.id)} label={t.name.replace(/^Master BOQ: /, "")} tag="Old" note={`${t.lines} lines`} added={t.added} />
+                ))}
+              </CategoryGroup>
+            )}
+            {templates.some((t) => !isOldMaster(t)) && (
+              <CategoryGroup title="Samples">
+                {templates.filter((t) => !isOldMaster(t)).map((t) => (
+                  <CategoryTick key={`${savedAt}-${t.id}`} name="template" value={String(t.id)} label={t.name} note={`${t.lines} lines, sample`} added={t.added} />
+                ))}
+              </CategoryGroup>
+            )}
           </fieldset>
         )}
         <div className="flex flex-wrap items-end gap-3">
@@ -106,5 +125,30 @@ export function TechBoqEditor({ quotationId, lines, templates, itemNames }: { qu
         <p className="text-caption text-ink-soft">Category lines come in at quantity 1 with no remark. Enter the measured quantities and save again, and remove the lines that do not apply. The page stays where you are after saving.</p>
       </form>
     </SectionCard>
+  );
+}
+
+function CategoryGroup({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
+  return (
+    <div>
+      <p className="mb-1.5 text-caption font-semibold text-ink">{title}{hint && <span className="font-normal text-ink-soft"> ({hint})</span>}</p>
+      <div className="grid gap-x-4 gap-y-1.5 sm:grid-cols-2 lg:grid-cols-3">{children}</div>
+    </div>
+  );
+}
+
+function CategoryTick({ name, value, label, tag, note, added }: { name: string; value: string; label: string; tag?: "Old" | "New"; note: string; added?: boolean }) {
+  return (
+    <label className="flex items-start gap-2 text-sm">
+      <input type="checkbox" name={name} value={value} className="mt-0.5 h-4 w-4 accent-brand-600" />
+      <span>
+        {label}
+        {tag && (
+          <span className={`ml-1 rounded px-1 py-px text-[11px] font-semibold ${tag === "New" ? "bg-brand-50 text-brand-700 dark:bg-brand-950/60 dark:text-brand-300" : "bg-surface-2 text-ink-soft"}`}>{tag}</span>
+        )}{" "}
+        <span className="text-ink-soft">({note})</span>
+        {added && <span className="ml-1 text-caption font-medium text-emerald-700 dark:text-emerald-400">Added</span>}
+      </span>
+    </label>
   );
 }

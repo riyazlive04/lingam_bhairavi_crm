@@ -9,9 +9,13 @@
  * scrolled to the top, and React reset the form (every typed value back to the stored one, even when the save failed).
  * The editor now calls this through useActionState: the page data is refreshed in place (revalidatePath) and the
  * result comes back as a message, so the engineer stays where they were. Category lines come in with no remark.
+ *
+ * 31 Dec 2026 (client): a ticked "New master list" category (mastercat) adds every active item of that category from the
+ * imported master list, numbered on after the category's existing refs (B.17, B.18 ...) and linked to the item, so the
+ * master prices are filled for Sales after the save. Old Master BOQ categories (templates) work as before.
  */
 import { revalidatePath } from "next/cache";
-import { asc, eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db";
 import { boqTemplateLines, boqTemplates, items, quotationLines, quotations } from "@/db/schema";
@@ -26,6 +30,7 @@ import { canApproveTechBoq, canWrite } from "@/lib/rbac";
 import { assertQuoteInScope } from "@/lib/record-scope-server";
 import { notifyBoqReady } from "../tech-boq/_lib/boq-ready";
 import { fillMasterPrices } from "@/lib/master-boq-server"; // v10 master BOQ hook
+import { isMasterCategory, masterCategory, masterSection } from "@/lib/master-boq";
 
 const num = (v: FormDataEntryValue | null) => {
   const n = Number(String(v ?? "").trim());
@@ -103,6 +108,31 @@ export async function saveTechBoqLines(prev: TechBoqSaveState | null, form: Form
     }
     added.push(...fromTemplate);
 
+    // New master list categories: every active item of each ticked category, at quantity 1 to be measured
+    const catKeys = [...new Set(form.getAll("mastercat").map((v) => String(v)))].filter(isMasterCategory);
+    const fromMaster: NewLine[] = [];
+    const catNames: string[] = [];
+    if (catKeys.length) {
+      const lastRef = new Map<string, number>();
+      for (const r of [...kept, ...added]) {
+        const m = /^([A-Z])\.(\d+)$/.exec(r.boqRef ?? "");
+        if (m) lastRef.set(m[1], Math.max(lastRef.get(m[1]) ?? 0, Number(m[2])));
+      }
+      for (const key of catKeys) {
+        const cat = masterCategory(key)!;
+        const its = await db.select({ id: items.id, name: items.name, description: items.description, uom: items.uom }).from(items)
+          .where(and(eq(items.active, true), eq(items.boqCategory, key))).orderBy(asc(items.boqSort), asc(items.id));
+        if (!its.length) throw new Error(`The new master list has no ${cat.label} items. Import the master list first`);
+        catNames.push(`${cat.label} (new)`);
+        for (const it of its) {
+          const n = (lastRef.get(cat.letter) ?? 0) + 1;
+          lastRef.set(cat.letter, n);
+          fromMaster.push({ description: it.description || it.name, qty: 1, uom: it.uom, remarks: null, itemId: it.id, erectionRate: 0, boqRef: `${cat.letter}.${n}`, section: masterSection(cat) });
+        }
+      }
+    }
+    added.push(...fromMaster);
+
     const rows = [
       ...kept.map((l, i) => ({ ...l, sortOrder: i + 1 })),
       ...added.map((a, j) => ({
@@ -142,7 +172,7 @@ export async function saveTechBoqLines(prev: TechBoqSaveState | null, form: Form
       await tx.delete(quotationLines).where(eq(quotationLines.quotationId, id));
       if (rows.length) await tx.insert(quotationLines).values(rows.map(({ id: _drop, ...r }: { id?: number } & Record<string, unknown>) => { void _drop; return { ...r, quotationId: id }; }) as (typeof quotationLines.$inferInsert)[]);
     });
-    await audit(db, u.id, "update", "quotation", id, { techBoqEdit: { kept: kept.length, removed, added: added.length, templates: tplIds }, by: u.role });
+    await audit(db, u.id, "update", "quotation", id, { techBoqEdit: { kept: kept.length, removed, added: added.length, templates: tplIds, masterCategories: catKeys }, by: u.role });
     // v10 master BOQ hook: lines with a master item get its customer / supplier price for Sales (empty rates only; never shown here)
     try { await fillMasterPrices(db, id, u.id); } catch (e) { console.error("[tech-boq] master price fill failed", e); }
     // hand-off: the engineer's save sends the BOQ to Sales to price (a failed notice must not undo the save)
@@ -156,7 +186,7 @@ export async function saveTechBoqLines(prev: TechBoqSaveState | null, form: Form
     revalidatePath(`/quotations/${id}`);
     revalidatePath("/tech-boq");
     const unpriced = added.filter((a) => a.itemId == null).length;
-    return done(`BOQ saved: ${kept.length + added.length} line${kept.length + added.length === 1 ? "" : "s"}${removed ? `, ${removed} removed` : ""}${added.length ? `, ${added.length} added${unpriced ? ` (${unpriced} not in the item master, Sales will price them)` : ""}` : ""}${tplNames.length ? `, from ${tplNames.join(", ")} (${fromTemplate.length} lines, enter the measured quantities)` : ""}${told}`);
+    return done(`BOQ saved: ${kept.length + added.length} line${kept.length + added.length === 1 ? "" : "s"}${removed ? `, ${removed} removed` : ""}${added.length ? `, ${added.length} added${unpriced ? ` (${unpriced} not in the item master, Sales will price them)` : ""}` : ""}${tplNames.length || catNames.length ? `, from ${[...tplNames, ...catNames].join(", ")} (${fromTemplate.length + fromMaster.length} lines, enter the measured quantities)` : ""}${told}`);
   } catch (e) {
     return { err: publicError(e), at: Date.now(), savedAt };
   }
