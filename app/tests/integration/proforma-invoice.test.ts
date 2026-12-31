@@ -16,7 +16,7 @@ import { and, eq } from "drizzle-orm";
 import {
   auditLog, customers, items, proformaInvoiceLines, proformaInvoices, salesInvoices, salesOrderLines, salesOrders, sequences, settings, users,
 } from "@/db/schema";
-import { todayIST } from "@/lib/format";
+import { addDays, todayIST } from "@/lib/format";
 import { customerOutstanding, openSalesInvoices } from "@/lib/billing";
 import { loadOpenInvoices, loadRegister } from "@/lib/gst-reports";
 import { monthlyPnl } from "@/lib/reports";
@@ -132,7 +132,7 @@ describe("proforma invoice", () => {
     before.gstOpen = (await loadOpenInvoices(t.db)).length;
     before.sales = (await monthlyPnl(t.db, { from: "2026-04-01", to: "2027-03-31" })).total.sales;
 
-    const url = await redirectOf(createProforma(form(orderId, { billMode: "percent", billPct: "30", validUntil: "2026-12-31", terms: "30% with PO, balance before dispatch" },
+    const url = await redirectOf(createProforma(form(orderId, { billMode: "percent", billPct: "30", validUntil: addDays(today, 30), terms: "30% with PO, balance before dispatch" },
       [{ id: lineIds[0], qty: 10, rate: 1500, gst: 18 }, { id: lineIds[1], qty: 1, rate: 5000, gst: 18 }])));
     expect(url).toMatch(/ok=Proforma invoice LBE\/PI\/\d{4}-\d{2}\/0001 raised/);
     advId = idFrom(url);

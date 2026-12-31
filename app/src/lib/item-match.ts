@@ -123,7 +123,7 @@ export function prepareText(text: string): Prepared {
 }
 
 /** Best matches for a line, highest first, at or above minScore. */
-export function suggestItemsForText(text: string, list: MatchItem[], n = 5, minScore = 0.35): ItemSuggestion[] {
+export function suggestItemsForText(text: string, list: readonly MatchItem[], n = 5, minScore = 0.35): ItemSuggestion[] {
   const pre = prepareText(text);
   const out: ItemSuggestion[] = [];
   for (const it of list) {
@@ -142,6 +142,49 @@ export function autoPick(s: ItemSuggestion[]): ItemSuggestion | null {
   if (!a || a.score < AUTO_PICK_SCORE) return null;
   if (b && b.score >= a.score) return null;
   return a;
+}
+
+/** Item codes / part numbers this short are too likely to appear in a description by chance ("A1", "GI"). */
+const MIN_CODE_IN_TEXT = 4;
+/** A stock hint's best match must name the item in this many of the line's first words (sizes not counted). */
+const EARLY_WORDS = 12;
+
+/**
+ * Stricter than autoPick, for a stock hint shown without a person choosing: the item's first name word is one of the
+ * line's first three words and all its name words come early in the line. Keeps an accessory listed later in a long
+ * description ("... complete with flanges, nuts, gaskets") or a part of the item ("Air vessel tank ... with air
+ * release valve") from being taken for the line itself.
+ */
+function namesItemEarly(text: string, it: MatchItem): boolean {
+  const plain = (t: string) => !isSize(t) && !/^\d+$/.test(t);
+  const make = new Set(tokens(it.make));
+  const line = tokens(text).filter(plain);
+  const words = tokens(it.name).filter((t) => plain(t) && !make.has(t));
+  if (!words.length || !line.slice(0, 3).includes(words[0])) return false;
+  const early = new Set(line.slice(0, EARLY_WORDS));
+  return words.every((w) => early.has(w));
+}
+
+/**
+ * v10 (client meeting 31 Dec 2026, "see the stock while quoting"): the item a typed (not picked) line most likely
+ * means, for the stock hint under it. In order: one item whose code / part number is written in the line as a word of
+ * its own, an item whose name is the line's first line exactly (case and spacing ignored), or a clear best match
+ * (autoPick: strong and not tied) that names the item early in the line (namesItemEarly). null when none is clear. Never links anything by itself; a person confirms.
+ */
+export function likelyItemForLine<T extends MatchItem>(text: string, list: readonly T[]): T | null {
+  const t = text.trim();
+  if (t.length < 3 || !list.length) return null;
+  const words = new Set(t.toUpperCase().split(/[\s,;:()[\]/]+/).map((w) => w.replace(/^[.\-]+|[.\-]+$/g, "")).filter((w) => w.length >= MIN_CODE_IN_TEXT));
+  if (words.size) {
+    const byCode = list.filter((it) => it.code.length >= MIN_CODE_IN_TEXT && words.has(it.code.trim().toUpperCase()));
+    if (byCode.length === 1) return byCode[0];
+  }
+  const flat = (s: string) => s.toLowerCase().replace(/\s+/g, " ").trim();
+  const first = flat(t.split("\n")[0]);
+  const byName = list.filter((it) => flat(it.name) === first);
+  if (byName.length === 1) return byName[0];
+  const pick = autoPick(suggestItemsForText(t, list, 2));
+  return pick && namesItemEarly(t, pick.item) ? (list.find((it) => it.id === pick.item.id) ?? null) : null;
 }
 
 // ---------------------------------------------------------------- duplicate warning

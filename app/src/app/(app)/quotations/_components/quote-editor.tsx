@@ -6,7 +6,7 @@
  * Both views edit the same state; the inputs have no `name`, only the hidden JSON payload is posted.
  */
 import { SalespersonSelect, type SalespersonChoice } from "@/components/salesperson-select";
-import { Fragment, useMemo, useState, useTransition } from "react";
+import { Fragment, useDeferredValue, useEffect, useMemo, useState, useTransition } from "react";
 import { HardHat, Link2, Plus, RotateCcw, Search, Trash2 } from "lucide-react";
 import { Button, Field, Input, Select, Textarea, cx, inputClass } from "@/components/ui";
 import { useKeepOnError } from "@/components/form-restore";
@@ -23,6 +23,9 @@ import { ItemPicker } from "./item-picker";
 import type { CatalogItem, CustomerPrice } from "../_lib/data";
 import { loadTemplateLines } from "../template-lines-actions";
 import { HsnCell, hsnFromItem, hsnPayload, type HsnFields } from "@/components/hsn-cell";
+import { stockHintText, type StockHints } from "@/lib/stock-hint";
+import { loadStockHints } from "@/lib/stock-hint-actions";
+import { likelyItemForLine } from "@/lib/item-match";
 
 export type GridLine = HsnFields & {
   key: string;
@@ -155,6 +158,42 @@ export function QuoteEditor({
     setLumpWhole(!!s.lumpWhole); setLumpSecs(s.lumpSecs ?? []); setOptionMap(s.optionMap ?? {});
   });
   const catalogById = useMemo(() => new Map(catalog.map((c) => [c.id, c])), [catalog]);
+  // 31 Dec 2026 (client): free stock under each item-linked line, read only. One call for every linked item not yet
+  // looked up; the server returns nothing to people who may not read stock. Pricing and saving are not touched.
+  const [stock, setStock] = useState<StockHints>({});
+  const [askedStock] = useState(() => new Set<number>());
+  // v10 (client, 31 Dec 2026): a typed (not picked) line shows the stock of the item it most likely means (its code or
+  // part no., its exact name, or a clear best match), with "Link to this item". Worked out once per description text,
+  // after typing settles (useDeferredValue), so a long catalog does not slow typing down.
+  const freeKey = useDeferredValue(useMemo(
+    () => lines.filter((l) => l.itemId == null && !isInstallSection(l.section) && l.description.trim().length >= 3).map((l) => l.description).join("\u0000"),
+    [lines],
+  ));
+  const [guessCache] = useState(() => new Map<string, CatalogItem | null>());
+  const guesses = useMemo(() => {
+    const out = new Map<string, CatalogItem>();
+    for (const d of freeKey ? freeKey.split("\u0000") : []) {
+      if (!guessCache.has(d)) guessCache.set(d, likelyItemForLine(d, catalog));
+      const g = guessCache.get(d);
+      if (g) out.set(d, g);
+    }
+    return out;
+  }, [freeKey, catalog, guessCache]);
+  const linkedKey = useMemo(
+    () => [...new Set([...lines.map((l) => l.itemId), ...[...guesses.values()].map((g) => g.id)].filter((id): id is number => id != null))].sort((a, b) => a - b).join(","),
+    [lines, guesses],
+  );
+  useEffect(() => {
+    const want = linkedKey ? linkedKey.split(",").map(Number).filter((id) => !askedStock.has(id)) : [];
+    if (!want.length) return;
+    for (const id of want) askedStock.add(id);
+    let live = true, done = false;
+    const forget = () => { for (const id of want) askedStock.delete(id); };
+    loadStockHints(want)
+      .then((h) => { done = true; if (live) setStock((s) => ({ ...s, ...h })); })
+      .catch(() => { if (live) { done = true; forget(); } });
+    return () => { live = false; if (!done) forget(); }; // cancelled before the answer: ask again next time
+  }, [linkedKey, askedStock]);
   /** v6: lines in an alternative-option section are shown but never counted in the totals or approvals */
   const isOpt = (section: string) => !!section && Object.prototype.hasOwnProperty.call(optionMap, section);
   const mainLines = useMemo(() => lines.filter((l) => !(l.section && Object.prototype.hasOwnProperty.call(optionMap, l.section))), [lines, optionMap]);
@@ -253,6 +292,21 @@ export function QuoteEditor({
       costDate: c.costDate, costVendorName: c.costVendorName, costSource: c.costSource, volatile: c.volatile, repriced: true,
     });
   }
+  /**
+   * v10: link a typed line to the item it looks like. It takes the item's unit (stock is counted in it); the typed
+   * description and rates stay (the line counts as hand priced, so "Use latest price" is offered); a line with no
+   * rates yet takes the item's price.
+   */
+  function linkToItem(l: GridLine, c: CatalogItem) {
+    const unpriced = l.supplyRate === 0 && l.erectionRate === 0;
+    update(l.key, {
+      itemId: c.id, uom: c.uom, costRate: c.cost, costDate: c.costDate, costVendorName: c.costVendorName, costSource: c.costSource, volatile: c.volatile,
+      ...(unpriced
+        ? { supplyRate: c.cost != null ? priceFor(c.cost, markup) : c.supply, erectionRate: c.erectionRate, manual: false, repriced: true }
+        : { manual: true }),
+      ...(l.hsn ? {} : hsnFromItem(c.hsn)),
+    });
+  }
   function addItem(c: CatalogItem) {
     setLines((ls) => [...ls, {
       key: newKey(), lineId: null, section: targetSection, boqRef: "", itemId: c.id,
@@ -309,6 +363,20 @@ export function QuoteEditor({
         ) : l.itemId != null ? <span>Item #{l.itemId}</span> : isInstallSection(l.section)
           ? <span className="text-ink-soft">Service charge: enter the rate under Erection. Not bought or stocked.</span>
           : <span className="text-warning">Free text, enter rates</span>}
+        {l.itemId == null && guesses.get(l.description) && (() => {
+          const g = guesses.get(l.description)!;
+          return (
+            <span data-stock-guess className="inline-flex flex-wrap items-center gap-x-2">
+              <span className="text-ink-soft">Looks like {g.code}{g.make ? ` · ${g.make}` : ""}</span>
+              {stock[g.id] && <span data-stock-hint className={cx("font-medium", stock[g.id].free > 0 ? "text-ink-soft" : "text-warning")}>{stockHintText(stock[g.id])}</span>}
+              <button type="button" className="font-medium text-brand-700 hover:underline dark:text-brand-300" onClick={() => linkToItem(l, g)}
+                title={`Link this line to ${g.code} ${g.name}`}>Link to this item</button>
+            </span>
+          );
+        })()}
+        {l.itemId != null && stock[l.itemId] && (
+          <span data-stock-hint className={cx("font-medium", stock[l.itemId].free > 0 ? "text-ink-soft" : "text-warning")}>{stockHintText(stock[l.itemId])}</span>
+        )}
         {(l.itemId != null || l.costSource === "manual") && (
           <CostMeta cost={showCost ? l.costRate : null} costDate={l.costDate} vendorName={l.costVendorName}
             source={l.costSource} volatile={l.volatile} today={today} />

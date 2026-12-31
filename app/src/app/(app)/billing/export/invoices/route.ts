@@ -1,45 +1,29 @@
 import ExcelJS from "exceljs";
 import { getActiveCompany } from "@/lib/active-company";
-import { and, asc, eq, sql } from "drizzle-orm";
 import { getDb } from "@/db";
-import { customers, salesInvoices, salesOrders, users } from "@/db/schema";
-import { canFilterBySalesperson } from "@/lib/salesperson";
 import { requireUser } from "@/lib/auth";
 import { audit } from "@/lib/audit";
-import { getCompany, outstandingOf } from "@/lib/billing";
-import { fmtDate, round2, todayIST } from "@/lib/format";
-import { invoiceWhere, parseInvoiceFilters, type InvoiceSearch } from "../../invoices/_lib/filters";
+import { getCompany } from "@/lib/billing";
+import { fmtDate, todayIST } from "@/lib/format";
+import type { InvoiceSearch } from "../../invoices/_lib/filters";
+import { INVOICE_STATUS_LABEL, invoiceRegister } from "../_lib/invoice-register";
+import { INR, styleHeader, xlsxResponse } from "../xlsx";
 
 export const dynamic = "force-dynamic";
 
-const INR = '[>=10000000]"₹"##\\,##\\,##\\,##0.00;[>=100000]"₹"##\\,##\\,##0.00;"₹"##,##0.00';
-const STATUS_LABEL: Record<string, string> = { issued: "Issued", partially_paid: "Part paid", paid: "Paid", cancelled: "Cancelled" };
-
-/** GET /billing/export/invoices?…: the Invoices list as .xlsx, with the same filters as the page (every matching row, oldest first). */
+/**
+ * GET /billing/export/invoices?…: the Invoices list as .xlsx, with the same filters as the page (every matching row,
+ * oldest first). A date range is IST calendar days with both ends included; cancelled invoices are listed, marked
+ * Cancelled, with no value (invoice-register.ts).
+ */
 export async function GET(req: Request) {
   const user = await requireUser("billing", "invoices");
   const sp = Object.fromEntries(new URL(req.url).searchParams) as InvoiceSearch;
   const today = todayIST();
-  const f = parseInvoiceFilters(sp, today);
-  if (!canFilterBySalesperson(user.role)) f.salesperson = user.id; // v9: Sales sees only their own
   const db = await getDb();
   const co = await getActiveCompany(user); // v7: active company
-  const where = [...invoiceWhere(f, today), eq(salesInvoices.company, co)];
-  const [rows, company] = await Promise.all([
-    db.select({
-      number: salesInvoices.number, docType: salesInvoices.docType, invoiceDate: salesInvoices.invoiceDate, dueDate: salesInvoices.dueDate,
-      subtotal: salesInvoices.subtotal, taxAmount: salesInvoices.taxAmount, total: salesInvoices.total, paidAmount: salesInvoices.paidAmount,
-      status: salesInvoices.status, customerName: customers.name, gstin: customers.gstin, orderNumber: salesOrders.number, poNumber: sql<string | null>`coalesce(${salesInvoices.customerPoNumber}, ${salesOrders.customerPoNumber})`,
-      salesperson: users.name, // poNumber v9: typed on the invoice, else the order's
-    })
-      .from(salesInvoices)
-      .leftJoin(customers, eq(customers.id, salesInvoices.customerId))
-      .leftJoin(salesOrders, eq(salesOrders.id, salesInvoices.orderId))
-      .leftJoin(users, eq(users.id, salesInvoices.salespersonId))
-      .where(where.length ? and(...where) : undefined)
-      .orderBy(asc(salesInvoices.invoiceDate), asc(salesInvoices.id)),
-    getCompany(db, co),
-  ]);
+  const [reg, company] = await Promise.all([invoiceRegister(db, user, co, sp, today), getCompany(db, co)]);
+  const { rows, totals, filters: f } = reg;
 
   const wb = new ExcelJS.Workbook();
   wb.creator = company.name;
@@ -62,33 +46,20 @@ export async function GET(req: Request) {
     { header: "Due date", key: "due", width: 13 },
     { header: "Status", key: "status", width: 12 },
   ];
-  const h = ws.getRow(1);
-  h.font = { bold: true };
-  h.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFF1F3F6" } };
-  ws.views = [{ state: "frozen", ySplit: 1 }];
+  styleHeader(ws);
 
-  let sub = 0, tax = 0, total = 0, paid = 0, out = 0;
   for (const r of rows) {
-    const cancelled = r.status === "cancelled";
-    const o = cancelled ? 0 : outstandingOf(r.total, r.paidAmount);
     ws.addRow({
-      number: r.number, date: fmtDate(r.invoiceDate), gstType: r.docType === "bill_of_supply" ? "Without GST" : "With GST", customer: r.customerName ?? "-", gstin: r.gstin ?? "", order: r.orderNumber ?? "", po: r.poNumber ?? "", sp: r.salesperson ?? "",
-      subtotal: cancelled ? 0 : r.subtotal, tax: cancelled ? 0 : r.taxAmount, total: cancelled ? 0 : r.total, paid: cancelled ? 0 : r.paidAmount, out: o,
-      due: fmtDate(r.dueDate), status: STATUS_LABEL[r.status] ?? r.status,
+      number: r.number, date: fmtDate(r.invoiceDate), gstType: r.docType === "bill_of_supply" ? "Without GST" : "With GST", customer: r.customerName ?? "-", gstin: r.gstin ?? "",
+      order: r.orderNumber ?? "", po: r.poNumber ?? "", sp: r.salesperson ?? "",
+      subtotal: r.subtotal, tax: r.taxAmount, total: r.total, paid: r.paidAmount, out: r.outstanding,
+      due: fmtDate(r.dueDate), status: INVOICE_STATUS_LABEL[r.status] ?? r.status,
     });
-    if (!cancelled) { sub += Number(r.subtotal); tax += Number(r.taxAmount); total += Number(r.total); paid += Number(r.paidAmount); out += o; }
   }
-  const t = ws.addRow({ number: `Total (${rows.length} invoices)`, subtotal: round2(sub), tax: round2(tax), total: round2(total), paid: round2(paid), out: round2(out) });
+  const label = `Total (${rows.length} invoice${rows.length === 1 ? "" : "s"}${reg.cancelledCount ? `, ${reg.cancelledCount} cancelled` : ""})`;
+  const t = ws.addRow({ number: label, date: reg.periodLabel, subtotal: totals.subtotal, tax: totals.taxAmount, total: totals.total, paid: totals.paidAmount, out: totals.outstanding });
   t.font = { bold: true };
 
-  const period = f.from && f.to ? (f.from === f.to ? f.from : `${f.from}_to_${f.to}`) : f.from ? `from_${f.from}` : f.to ? `to_${f.to}` : today;
   await audit(db, user.id, "export", "sales_invoices", null, { rows: rows.length, from: f.from ?? null, to: f.to ?? null, salesperson: f.salesperson ?? null });
-  const buf = await wb.xlsx.writeBuffer();
-  return new Response(buf, {
-    headers: {
-      "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-      "Content-Disposition": `attachment; filename="sales-invoices-${period}.xlsx"`,
-      "Cache-Control": "no-store",
-    },
-  });
+  return xlsxResponse(wb, `sales-invoices-${reg.periodSlug}.xlsx`);
 }

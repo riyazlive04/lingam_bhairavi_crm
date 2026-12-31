@@ -7,6 +7,7 @@ import { money, qty as fmtQty, round2, todayIST } from "@/lib/format";
 import { NextRefillField, isExtinguisherLine, refillDateToPost, useFormInvoiceDate } from "./next-refill";
 import { HsnCell, hsnFromItem, hsnPayload, type HsnFields } from "@/components/hsn-cell";
 import { UnitCell } from "./unit-cell";
+import { useKeepOnError } from "@/components/form-restore";
 
 /** ext: the item refills or supplies fire extinguishers (lines get an optional next refill date) */
 export type InvPickItem = { id: number; code: string; name: string; uom: string; rate: number; gstRate: number; ext?: boolean; hsn?: string | null };
@@ -51,6 +52,11 @@ export function InvoiceLineEditor({ items, initial, initialDocType = "tax_invoic
   const [lines, setLines] = useState<InvEditorLine[]>(
     initial.length ? initial : [{ orderLineId: null, itemId: null, description: "", uom: "Nos", qty: 1, rate: 0, gstRate: 18 }],
   );
+  // a refused save (?err=, for example "this may be a repeat invoice") brings the lines back as typed (form-restore.tsx)
+  useKeepOnError<{ lines: InvEditorLine[]; docType: InvDocType }>("invoice-lines", { lines, docType }, (saved) => {
+    if (Array.isArray(saved?.lines) && saved.lines.length) setLines(saved.lines);
+    if (!lockDocType && (saved?.docType === "tax_invoice" || saved?.docType === "bill_of_supply")) setDocType(saved.docType);
+  });
   const byLabel = useMemo(() => new Map(items.map((i) => [label(i), i])), [items]);
   const byId = useMemo(() => new Map(items.map((i) => [i.id, i])), [items]);
   const isExt = (l: InvEditorLine) => isExtinguisherLine(l, l.itemId ? byId.get(l.itemId)?.ext : undefined);

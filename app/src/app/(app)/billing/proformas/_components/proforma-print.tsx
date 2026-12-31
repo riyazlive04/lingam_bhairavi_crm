@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { asc, eq } from "drizzle-orm";
 import { getDb } from "@/db";
-import { customers, proformaInvoiceLines, proformaInvoices, salesOrders } from "@/db/schema";
+import { customers, items, proformaInvoiceLines, proformaInvoices, salesOrderLines, salesOrders } from "@/db/schema";
 import { parseCompany } from "@/lib/companies";
 import { qty, round2 } from "@/lib/format";
 import { amountInWords } from "@/lib/billing";
@@ -33,12 +33,17 @@ export async function ProformaPrint({ proformaId, orderId, backHref, backLabel }
   if (!row || (orderId && row.p.orderId !== orderId)) notFound();
   const { p, c } = row;
   const key = parseCompany(p.company);
-  const [company, branding, lines] = await Promise.all([
+  const [company, branding, lineRows] = await Promise.all([
     getPrintCompany(db, key),
     getFormatBranding(db, key),
-    db.select().from(proformaInvoiceLines).where(eq(proformaInvoiceLines.proformaId, p.id))
+    // our part number (the item code, the same in the BOQ, order and stock) and the customer's part number from the order line
+    db.select({ l: proformaInvoiceLines, itemCode: items.code, partNo: salesOrderLines.partNo }).from(proformaInvoiceLines)
+      .leftJoin(items, eq(items.id, proformaInvoiceLines.itemId))
+      .leftJoin(salesOrderLines, eq(salesOrderLines.id, proformaInvoiceLines.orderLineId))
+      .where(eq(proformaInvoiceLines.proformaId, p.id))
       .orderBy(asc(proformaInvoiceLines.sortOrder), asc(proformaInvoiceLines.id)),
   ]);
+  const lines = lineRows.map((r) => ({ ...r.l, itemCode: r.itemCode, partNo: r.partNo }));
 
   // Always the full lines and totals (a proforma raised before 0024 in percent mode stored only the advance share)
   const priced = priceProforma(lines.map((l) => ({ qty: Number(l.qty), rate: Number(l.rate), gstRate: Number(l.gstRate), hsn: l.hsn })));
@@ -87,7 +92,7 @@ export async function ProformaPrint({ proformaId, orderId, backHref, backLabel }
             {lines.map((l, i) => (
               <tr key={l.id} className={(l.description ?? "").length > 500 ? "long" : undefined}>
                 <td>{i + 1}</td>
-                <td><div className="desc pre">{l.description}</div></td>
+                <td><div className="desc pre">{l.description}</div>{l.itemCode && <div>Part No. {l.itemCode}</div>}{l.partNo && <div>Customer Part No. {l.partNo}</div>}</td>
                 <td>{l.hsn ?? ""}</td>
                 <td className="r tab">{qty(l.qty)}</td>
                 <td className="r">{l.unit ?? ""}</td>

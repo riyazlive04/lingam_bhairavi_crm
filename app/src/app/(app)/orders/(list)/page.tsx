@@ -1,3 +1,4 @@
+import { KeepFresh } from "@/components/keep-fresh";
 import Link from "@/components/link";
 import { getActiveCompany } from "@/lib/active-company";
 import { and, asc, desc, eq, ilike, inArray, or, type SQL } from "drizzle-orm";
@@ -173,7 +174,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
       title="Orders & delivery"
       subtitle="Customer purchase orders, line-wise delivery status and challans."
       primaryAction={write && <LinkButton href="/orders/new" data-help="order-new"><Plus className="icon-sm" aria-hidden /> New order</LinkButton>}
-      notices={<Flash ok={sp.ok} err={sp.err} />}
+      notices={<><Flash ok={sp.ok} err={sp.err} /><KeepFresh renderedAt={Date.now()} /></>}
       stats={
         <div data-help="order-metrics"><MetricStrip>
           <Metric label="Pending lines" value={pending.length} hint={`Across ${pendingOrderIds.size} open order${pendingOrderIds.size === 1 ? "" : "s"}`}

@@ -1,9 +1,10 @@
 /**
  * v10 master BOQ (client meeting, 26 Dec 2026). Pure helpers, safe for client components and tests:
  * - the nine categories of the client's MASTER BOQ (sheets PUMP, HYDRANT, SPRINKLER, ... and the SUMMARY sub-heads A to I);
- * - parsing an uploaded master workbook (one sheet per category; S.NO, MATERIAL DESCRIPTION, MAKE, UNIT, supplier price,
- *   customer price, erection rate, header names may vary) into item rows;
- * - planning the import against the item master (update, create, archive; never delete);
+ * - parsing an uploaded master workbook (one sheet per category; S.NO, PART NO., MATERIAL DESCRIPTION, MAKE, UNIT, supplier
+ *   price, customer price, erection rate, header names may vary) into item rows;
+ * - planning the import against the item master (update, create, archive; never delete), including the client's part
+ *   numbers (31 Dec 2026: "in the master BOQ part numbers should come"), which become the item code;
  * - filling quotation line rates from the item's master prices (only lines that have no rate yet);
  * - grouping BOQ lines into category sheets with a summary (the Excel export).
  * DB work lives in `master-boq-server.ts`. Maintainer: Sirah Digital.
@@ -86,6 +87,10 @@ export function classifyHeader(label: string): ColKey | null {
   const l = upperWords(label);
   if (!l) return null;
   if (/\bAMOUNT\b|\bAMT\b|\bVALUE\b/.test(l)) return null;
+  // an HSN / SAC code is a tax code, never the item's part number
+  if (/\bHSN\b|\bSAC\b/.test(l)) return null;
+  // the client's part number (31 Dec 2026): "PART NO.", "PART NUMBER", "P/N"; or ITEM CODE / CODE
+  if (/\bPART ?(NO|NOS|NUMBER|NUM|CODE)\b|^PART$|^P ?N$|^P NO$/.test(l)) return "code";
   if (/^(S ?NO|SL ?NO|SR ?NO|S N|NO|SERIAL( NO)?|SNO|ITEM NO)$/.test(l)) return "sno";
   if (/\bCODE\b/.test(l)) return "code";
   if (/\bERR?ECTION\b|\bINSTALL|\bLABOU?R\b|\bFIXING\b/.test(l)) return "erection";
@@ -101,6 +106,9 @@ export function classifyHeader(label: string): ColKey | null {
 }
 
 const text = (v: Cell | undefined): string => (v == null ? "" : String(v).replace(/\s+/g, " ").trim());
+
+/** A part number / item code as stored: trimmed, single spaces, upper case (like the item form), at most 40 characters. */
+export const normCode = (code: string | null | undefined): string => (code ?? "").replace(/\s+/g, " ").trim().toUpperCase().slice(0, 40);
 
 /** "₹ 1,23,456.50", "Rs. 450/-", 450 -> number; blanks, dashes and words -> null. */
 export function parseMoney(v: Cell | undefined): number | null {
@@ -258,7 +266,7 @@ export function parseMasterSheets(sheets: readonly SheetGrid[]): MasterParseResu
       if (!unit) guessedUnits++;
       const out: MasterRow = {
         category, sheet: sh.name, rowNo: r + 1, sort: count,
-        code: text(get(row, cols.code)).slice(0, 40) || null,
+        code: normCode(text(get(row, cols.code))) || null,
         description, name: shortName.length > 200 ? `${shortName.slice(0, 199)}…` : shortName,
         groupName: (section || cat.label).slice(0, 120), make, uom,
         supplierPrice, customerPrice, erectionRate,
@@ -267,6 +275,7 @@ export function parseMasterSheets(sheets: readonly SheetGrid[]): MasterParseResu
       rows.push(out);
     }
     const found: string[] = [];
+    if (cols.code != null) found.push("part no.");
     if (cols.supplier != null) found.push("supplier price");
     if (customerCol != null) found.push(cols.customer != null ? "customer price" : "supply rate (as customer price)");
     if (cols.erection != null) found.push("erection rate");
@@ -292,16 +301,35 @@ export type ExistingItem = {
   id: number; code: string; name: string; description: string | null; make: string | null; boqCategory: string | null; active: boolean;
   supplierPrice: number | null; customerPrice: number | null; erectionRate: number;
 };
+/** A part number in the file that is already another item's code: nothing changes for it. */
+export type MasterCodeConflict = {
+  sheet: string; rowNo: number; description: string;
+  /** the part number in the file */
+  code: string;
+  /** the matched item's code, which stays; null for a new item (it gets the next free MB- code instead) */
+  keptCode: string | null;
+  /** who has the part number already: "MB-HYD-003 Landing valve ..." or "PUMP row 4 of this file" */
+  usedBy: string;
+};
 export type MasterPlan = {
+  /** a create's `code` is its part number from the file (free, upper case), or null for the next MB- code */
   creates: MasterRow[];
-  updates: { id: number; code: string; row: MasterRow; priceChanged: boolean; reactivated: boolean }[];
+  /** `newCode`: the file's part number to save on the matched item (old `code` -> newCode); null keeps the code */
+  updates: { id: number; code: string; newCode: string | null; row: MasterRow; priceChanged: boolean; reactivated: boolean }[];
   /** master items of the imported categories that are not in the file: switched off (active = false), never deleted */
   archives: { id: number; code: string; name: string }[];
+  codeConflicts: MasterCodeConflict[];
 };
 
 /**
- * Matches the file's rows to items: by item code when the file has one, else by description + make (a master item of
- * the same category first). With `replace`, master items of the categories in the file that are not in it are archived.
+ * Matches the file's rows to items: by item code (part number) when the file has one, else by description + make (a
+ * master item of the same category first). When the code is another item's but the description is exactly a different
+ * item's, the row is that described item (the code is then a conflict). With `replace`, master items of the categories
+ * in the file that are not in it are archived (never an item whose code a conflict names).
+ * Part numbers: a row matched by description whose part number differs (case ignored) from the item's code gives the
+ * item that code; a new row keeps its part number. A part number that is already another item's code (or taken by an
+ * earlier row of the file) is a conflict: both items keep their codes (a new item gets the next MB- code). Old codes
+ * stay reserved, so two items never swap codes in one import.
  */
 export function planMasterImport(existing: readonly ExistingItem[], rows: readonly MasterRow[], replace: boolean): MasterPlan {
   const byCode = new Map(existing.map((e) => [e.code.toUpperCase(), e]));
@@ -310,25 +338,48 @@ export function planMasterImport(existing: readonly ExistingItem[], rows: readon
     for (const k of new Set([masterKey(e.description || e.name, e.make), masterKey(e.name, e.make)])) byKey.set(k, [...(byKey.get(k) ?? []), e]);
   }
   const taken = new Set<number>();
-  const plan: MasterPlan = { creates: [], updates: [], archives: [] };
+  /** items whose code a conflict names: left as they are (not archived) */
+  const named = new Set<number>();
+  const plan: MasterPlan = { creates: [], updates: [], archives: [], codeConflicts: [] };
+  /** upper-case code -> who has it: an item id, or a row of this file */
+  const owner = new Map<string, { id: number | null; label: string }>(existing.map((e) => [e.code.toUpperCase(), { id: e.id, label: `${e.code} ${e.name}`.slice(0, 120) }]));
+  const conflict = (row: MasterRow, code: string, keptCode: string | null) => {
+    const o = owner.get(code)!;
+    if (o.id != null) named.add(o.id);
+    plan.codeConflicts.push({ sheet: row.sheet, rowNo: row.rowNo, description: row.description.slice(0, 200), code, keptCode, usedBy: o.label });
+  };
   for (const row of rows) {
-    let hit = row.code ? byCode.get(row.code.toUpperCase()) : undefined;
+    const code = normCode(row.code) || null;
+    const key = masterKey(row.description, row.make);
+    const cands = (byKey.get(key) ?? []).filter((e) => !taken.has(e.id));
+    // the same text in two categories (a conduit in ACS and in CCTV) is two master items: never take another category's item
+    const described = cands.find((e) => e.boqCategory === row.category) ?? cands.find((e) => e.boqCategory == null);
+    let hit = code ? byCode.get(code) : undefined;
     if (hit && taken.has(hit.id)) hit = undefined;
+    // a part number typed on the wrong row must not rename another item: the exact description wins
+    if (hit && described && described.id !== hit.id && masterKey(hit.description || hit.name, hit.make) !== key && masterKey(hit.name, hit.make) !== key) hit = undefined;
+    hit ??= described;
     if (!hit) {
-      const cands = (byKey.get(masterKey(row.description, row.make)) ?? []).filter((e) => !taken.has(e.id));
-      // the same text in two categories (a conduit in ACS and in CCTV) is two master items: never take another category's item
-      hit = cands.find((e) => e.boqCategory === row.category) ?? cands.find((e) => e.boqCategory == null);
+      if (code && owner.has(code)) { conflict(row, code, null); plan.creates.push({ ...row, code: null }); continue; }
+      if (code) owner.set(code, { id: null, label: `${row.sheet} row ${row.rowNo} of this file` });
+      plan.creates.push({ ...row, code });
+      continue;
     }
-    if (!hit) { plan.creates.push(row); continue; }
     taken.add(hit.id);
+    let newCode: string | null = null;
+    if (code && code !== hit.code.toUpperCase()) {
+      const o = owner.get(code);
+      if (o && o.id !== hit.id) conflict(row, code, hit.code);
+      else { newCode = code; owner.set(code, { id: hit.id, label: `${row.sheet} row ${row.rowNo} of this file` }); }
+    }
     const priceChanged = (row.supplierPrice != null && row.supplierPrice !== hit.supplierPrice) || (row.customerPrice != null && row.customerPrice !== hit.customerPrice)
       || (row.erectionRate != null && row.erectionRate !== hit.erectionRate);
-    plan.updates.push({ id: hit.id, code: hit.code, row, priceChanged, reactivated: !hit.active });
+    plan.updates.push({ id: hit.id, code: hit.code, newCode, row, priceChanged, reactivated: !hit.active });
   }
   if (replace) {
     const cats = new Set(rows.map((r) => r.category));
     for (const e of existing) {
-      if (e.active && e.boqCategory && cats.has(e.boqCategory as MasterCategoryKey) && !taken.has(e.id)) plan.archives.push({ id: e.id, code: e.code, name: e.name });
+      if (e.active && e.boqCategory && cats.has(e.boqCategory as MasterCategoryKey) && !taken.has(e.id) && !named.has(e.id)) plan.archives.push({ id: e.id, code: e.code, name: e.name });
     }
   }
   return plan;

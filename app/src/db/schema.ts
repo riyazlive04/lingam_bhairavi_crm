@@ -179,6 +179,24 @@ export const vendorItems = pgTable("vendor_items", {
   leadTimeDays: integer("lead_time_days"),
 }, (t) => [uniqueIndex("vi_uq").on(t.vendorId, t.itemId)]);
 
+/**
+ * v10 (0032, meeting 31 Dec 2026): a whole category a vendor supplies, so every item in it has that supplier
+ * (purchase advisor suggestions) even before the first bill. kind: group (items.groupName) | boq (items.boqCategory)
+ * | system (items.system). Value is stored trimmed; one row per vendor + kind + value, ignoring case.
+ */
+export const vendorCategories = pgTable("vendor_categories", {
+  id: serial("id").primaryKey(),
+  vendorId: integer("vendor_id").notNull().references(() => vendors.id, { onDelete: "cascade" }),
+  kind: varchar("kind", { length: 20 }).notNull(),
+  value: varchar("value", { length: 120 }).notNull(),
+  note: text("note"),
+  createdBy: integer("created_by"),
+  createdAt: ts(),
+}, (t) => [
+  uniqueIndex("vendor_categories_uq").on(t.vendorId, t.kind, sql`lower(${t.value})`),
+  index("vendor_categories_kind_idx").on(t.kind, sql`lower(${t.value})`),
+]);
+
 // ---------------------------------------------------------------- BOQ templates & quotations
 export const boqTemplates = pgTable("boq_templates", {
   id: serial("id").primaryKey(),
@@ -398,8 +416,37 @@ export const salesOrders = pgTable("sales_orders", {
   createdBy: integer("created_by"),
   /** v9 (0026): salesperson credited with this order (optional; defaults from the quotation) */
   salespersonId: integer("salesperson_id"),
+  // ---- v10 (0031, client meeting 31 Dec 2026): quotation won -> sales order -> customer PO checked against the order
+  // (the owner approves a PO value that differs) -> order acceptance sent to the customer -> the lines go to What to buy
+  /** the customer's PO value before GST, as typed when checking the PO */
+  poValue: doublePrecision("po_value"),
+  poCheckedBy: integer("po_checked_by"),
+  poCheckedAt: timestamp("po_checked_at", { withTimezone: true }),
+  poCheckNote: text("po_check_note"),
+  /** the owner's approval of a PO value that differs from the order (or the owner's own check) */
+  poApprovedBy: integer("po_approved_by"),
+  poApprovedAt: timestamp("po_approved_at", { withTimezone: true }),
+  /** true for orders made after 0031: What to buy counts them only once the order acceptance is sent. Older orders: false */
+  acceptanceRequired: boolean("acceptance_required").default(false).notNull(),
+  acceptanceSentAt: timestamp("acceptance_sent_at", { withTimezone: true }),
+  acceptanceSentBy: integer("acceptance_sent_by"),
+  /** email | whatsapp | hand */
+  acceptanceSentVia: varchar("acceptance_sent_via", { length: 20 }),
   createdAt: ts(),
 }, (t) => [uniqueIndex("so_number_uq").on(t.number), index("so_salesperson_idx").on(t.salespersonId)]);
+
+/** v10 (0031): the customer's PO copy (and other order documents). List queries must not select `data`. */
+export const salesOrderFiles = pgTable("sales_order_files", {
+  id: serial("id").primaryKey(),
+  orderId: integer("order_id").notNull().references(() => salesOrders.id, { onDelete: "cascade" }),
+  name: varchar("name", { length: 160 }).notNull(),
+  /** sniffed from the bytes: application/pdf | image/jpeg | image/png | image/webp */
+  mime: varchar("mime", { length: 40 }).notNull(),
+  size: integer("size").notNull(),
+  data: bytea("data").notNull(),
+  uploadedBy: integer("uploaded_by"),
+  createdAt: ts(),
+}, (t) => [index("sales_order_files_order_idx").on(t.orderId)]);
 
 export const salesOrderLines = pgTable("sales_order_lines", {
   id: serial("id").primaryKey(),
@@ -420,6 +467,10 @@ export const salesOrderLines = pgTable("sales_order_lines", {
   remarks: text("remarks"),
   /** v6 fitting: quantity fitted at site to date (latest fitting_entries row for this line) */
   fittedQty: doublePrecision("fitted_qty").default(0).notNull(),
+  /** v10 (0031): the customer's part number for this line, as on their PO; printed on the invoice and challan */
+  partNo: varchar("part_no", { length: 60 }),
+  /** v10 (0031): a free-text line marked "service, nothing to buy" so What to buy stops asking to link it */
+  noPurchase: boolean("no_purchase").default(false).notNull(),
 });
 
 /** v6 fitting: one row each time the engineer updates the fitted quantity of an order line (the history). */

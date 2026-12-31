@@ -5,11 +5,12 @@ import type { customers } from "@/db/schema";
 import { GST_STATE_CODES } from "@/lib/tally/xml";
 import { gstState } from "@/lib/print-company";
 import { GstinFormField } from "@/components/gstin-field";
+import { PARTY_NAME_HINT } from "@/lib/party-similar";
 
 type Customer = typeof customers.$inferSelect;
 export const CUSTOMER_TYPES = { customer: "Customer", consultant: "Consultant", builder: "Builder" } as const;
 
-export function CustomerForm({ action, customer, cancelHref, defaultCreditLimit = 0, canSetCreditLimit = false, lookup = false }: {
+export function CustomerForm({ action, customer, cancelHref, defaultCreditLimit = 0, canSetCreditLimit = false, lookup = false, offerCreateAnyway = false }: {
   action: (fd: FormData) => Promise<void>; customer?: Customer; cancelHref: string;
   /** new customers: the owner's default (Settings › Customers), used when the field is left blank */
   defaultCreditLimit?: number;
@@ -17,12 +18,14 @@ export function CustomerForm({ action, customer, cancelHref, defaultCreditLimit 
   canSetCreditLimit?: boolean;
   /** v9: the GST lookup service is ready (fills the name and address from the GSTIN) */
   lookup?: boolean;
+  /** new customers: the name is like an existing customer's, so offer "Create anyway" */
+  offerCreateAnyway?: boolean;
 }) {
   const limitText = (n: number) => (n > 0 ? `₹${n.toLocaleString("en-IN")}` : "No limit");
   return (
     <form action={action} className="space-y-4">
       <FormSection title="Who they are" description="Name, contact and address as printed on quotations and invoices.">
-        <Field label="Name" required className="sm:col-span-2"><Input name="name" required maxLength={200} defaultValue={customer?.name} data-help="customer-name" /></Field>
+        <Field label="Name" required className="sm:col-span-2" hint={`${PARTY_NAME_HINT}.`}><Input name="name" required maxLength={200} defaultValue={customer?.name} data-help="customer-name" /></Field>
         <Field label="Type" required>
           <Select name="type" defaultValue={customer?.type ?? "customer"} data-help="customer-type">
             {Object.entries(CUSTOMER_TYPES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
@@ -62,6 +65,10 @@ export function CustomerForm({ action, customer, cancelHref, defaultCreditLimit 
         <Field label="Notes" className="sm:col-span-2"><Textarea name="notes" defaultValue={customer?.notes ?? ""} /></Field>
       </FormSection>
       <FormFooter cancelHref={cancelHref}>
+        {!customer && offerCreateAnyway && (
+          // after the similar-name warning: the same form, saved with confirmSimilar=1
+          <SubmitButton variant="secondary" name="confirmSimilar" value="1" pendingText="Saving…">Create anyway</SubmitButton>
+        )}
         <SubmitButton pendingText="Saving…" data-help="customer-save">{customer ? "Save changes" : "Create customer"}</SubmitButton>
       </FormFooter>
     </form>

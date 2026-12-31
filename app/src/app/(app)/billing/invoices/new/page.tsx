@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import { getActiveCompany } from "@/lib/active-company";
 import { and, asc, desc, eq, inArray, ne, sql } from "drizzle-orm";
 import { getDb } from "@/db";
-import { amcContracts, customers, items, projects, salesOrderLines, salesOrders, serviceCalls } from "@/db/schema";
+import { amcContracts, customers, items, projects, salesInvoices, salesOrderLines, salesOrders, serviceCalls } from "@/db/schema";
 import { billingSchedule, nextBillablePeriod } from "@/lib/amc";
 import { amcPeriodInvoices } from "@/lib/amc-billing";
 import { requireUser } from "@/lib/auth";
@@ -13,7 +13,8 @@ import { PartyPicker } from "@/components/party-picker";
 import { PaymentTermsField } from "../../_components/payment-terms-field";
 import { CustomerPoFields } from "../../_components/customer-po-fields";
 import { CustomerOpenOrders, type OpenOrder } from "../../_components/customer-open-orders";
-import { addDays, fmtDate, fmtDateTime, qty, round2, todayIST } from "@/lib/format";
+import { addDays, fmtDate, fmtDateTime, money, qty, round2, todayIST } from "@/lib/format";
+import { DUPLICATE_CONFIRM_FIELD, DUPLICATE_CONFIRM_LABEL, duplicateDocLabel } from "@/lib/billing-duplicates";
 import { isExtinguisherItem } from "@/lib/refill-invoice-match";
 import { Field, Flash, Input, LinkButton, Select, Textarea } from "@/components/ui";
 import { Callout, FormFooter, FormPage, FormSection, KeyValueGrid } from "@/components/patterns";
@@ -30,7 +31,7 @@ import { salespersonFromOrder, salespersonOptions } from "@/lib/salesperson-serv
 
 export const metadata = { title: "New invoice" };
 
-export default async function NewInvoicePage({ searchParams }: { searchParams: Promise<{ orderId?: string; customerId?: string; amcId?: string; amcPeriod?: string; serviceCallId?: string; type?: string; err?: string }> }) {
+export default async function NewInvoicePage({ searchParams }: { searchParams: Promise<{ orderId?: string; customerId?: string; amcId?: string; amcPeriod?: string; serviceCallId?: string; type?: string; err?: string; dup?: string }> }) {
   const user = await requireUser("billing", "invoices");
   const company = await getActiveCompany(user); // v7: active company
   if (!canWrite(user, "billing")) redirect("/billing/invoices?err=" + encodeURIComponent("You do not have permission to create invoices"));
@@ -141,6 +142,14 @@ export default async function NewInvoicePage({ searchParams }: { searchParams: P
     db.select({ id: projects.id, code: projects.code, name: projects.name }).from(projects).where(and(ne(projects.status, "closed"), eq(projects.company, company))).orderBy(desc(projects.id)).limit(300),
   ]);
 
+  // 31 Dec: a refused save that looked like a repeat (or a wrong-customer invoice) comes back with ?dup=<ids>: list
+  // them and show the "This is a separate invoice" tick (lib/billing-duplicates.ts; the server checks again)
+  const dupIds = [...new Set(String(sp.dup ?? "").split("-").map(Number).filter((n) => Number.isInteger(n) && n > 0))].slice(0, 10);
+  const dups = dupIds.length ? await db.select({
+    id: salesInvoices.id, number: salesInvoices.number, invoiceDate: salesInvoices.invoiceDate, total: salesInvoices.total, status: salesInvoices.status,
+    docType: salesInvoices.docType, billFormat: salesInvoices.billFormat, customerName: customers.name,
+  }).from(salesInvoices).innerJoin(customers, eq(customers.id, salesInvoices.customerId)).where(inArray(salesInvoices.id, dupIds)).orderBy(desc(salesInvoices.invoiceDate)) : [];
+
   // v8: before full delivery an order is invoiced only with the owner (admin: popup; others: approval request)
   const early = !!order && !!readiness && !readiness.ready;
   const isOwner = user.role === "admin";
@@ -239,6 +248,28 @@ export default async function NewInvoicePage({ searchParams }: { searchParams: P
           {order && initial.length === 0 && <Callout tone="info">All order lines are fully invoiced. You can still add extra lines, such as transport.</Callout>}
           <InvoiceLineEditor items={pick} initial={initial} invoiceDate={today} initialDocType={sp.type === "without_gst" ? "bill_of_supply" : "tax_invoice"} canSaveToItem={canEditItemHsn(user)} />
         </FormSection>
+        {dups.length > 0 && (
+          <div data-help="inv-duplicate-confirm"><Callout tone="warning" title="This may be a repeat invoice">
+            <p className="text-sm">These were raised with the same amount. Open one to check (it opens in a new tab, so this form stays).</p>
+            <ul className="mt-2 divide-y divide-line rounded-xl border border-line">
+              {dups.map((d) => (
+                <li key={d.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm">
+                  <span className="min-w-0">
+                    <span className="block font-medium text-ink">{duplicateDocLabel(d)} {d.number}{d.status === "cancelled" ? " (cancelled)" : ""}</span>
+                    <span className="block text-caption text-ink-soft">{d.customerName} · {fmtDate(d.invoiceDate)} · {money(d.total)}</span>
+                  </span>
+                  <span className="flex gap-2">
+                    <LinkButton href={`/billing/invoices/${d.id}`} target="_blank" rel="noopener noreferrer" size="sm" variant="secondary">Open</LinkButton>
+                    {isOwner && <LinkButton href={`/billing/invoices/${d.id}?customer=1#change-customer`} target="_blank" rel="noopener noreferrer" size="sm" variant="ghost">Change customer</LinkButton>}
+                  </span>
+                </li>
+              ))}
+            </ul>
+            <label className="mt-3 flex items-center gap-2 text-sm font-medium text-ink">
+              <input type="checkbox" name={DUPLICATE_CONFIRM_FIELD} value="1" /> {DUPLICATE_CONFIRM_LABEL}
+            </label>
+          </Callout></div>
+        )}
         <FormFooter cancelHref={order ? `/orders/${order.o.id}` : "/billing/invoices"} note="Issuing updates price history and the order's invoiced quantities.">
           <SubmitButton data-help="inv-issue" pendingText="Issuing…" confirm={early
             ? `${readiness!.message}. Invoice it now anyway? This bills the order before the remaining goods are delivered.`

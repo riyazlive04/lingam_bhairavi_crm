@@ -153,7 +153,7 @@ describe("quote -> order -> proforma and invoice", () => {
   it("the order from a won quote takes the quote's salesperson", async () => {
     as("admin");
     const id = await newQuote("SP chain", { salespersonId: ids.sales2 });
-    const won = await redirectOf(markWon(fd({ id, customerPoNumber: "PO-SP-1", customerPoDate: "", expectedDelivery: "", projectName: "", budget: "" })));
+    const won = await redirectOf(markWon(fd({ id, customerPoNumber: "PO-SP-1", customerPoDate: "2026-04-01", expectedDelivery: "", projectName: "", budget: "" })));
     expect(won).toContain("Won!");
     const [o] = await t.db.select().from(salesOrders).where(eq(salesOrders.quotationId, id));
     expect(o.salespersonId).toBe(ids.sales2);
@@ -193,7 +193,7 @@ describe("quote -> order -> proforma and invoice", () => {
     as("sales");
     const lines = JSON.stringify([{ itemId: null, description: "Refill service", qty: 1, uom: "Nos", rate: 800, expectedDate: "" }]);
     const make = async (sp: string) => {
-      const f = fd({ customerId, orderDate: today, customerPoNumber: `PO-H-${sp || "none"}`, salespersonId: sp });
+      const f = fd({ customerId, orderDate: today, customerPoNumber: `PO-H-${sp || "none"}`, customerPoDate: today, salespersonId: sp });
       f.set("lines", lines);
       const url = await redirectOf(createOrder(f));
       return (await t.db.select().from(salesOrders).where(eq(salesOrders.id, Number(/\/orders\/(\d+)\?ok=/.exec(url)?.[1]))))[0];

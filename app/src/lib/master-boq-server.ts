@@ -1,7 +1,8 @@
 /**
  * v10 master BOQ, database side (see master-boq.ts for the rules). Server only.
  * - readMasterWorkbook: the uploaded master Excel -> rows (preview);
- * - applyMasterImport: update / create items and archive (active = false, never delete) the old master items;
+ * - applyMasterImport: update / create items and archive (active = false, never delete) the old master items; the file's
+ *   part numbers become the item codes (each change audited, conflicts left unchanged);
  * - masterPickList: the price-free list the site engineer picks from;
  * - addMasterLines: picked items -> technical BOQ lines;
  * - fillMasterPrices: when the BOQ goes to Sales (engineer hand-off, picker, technical BOQ approval) lines with a master
@@ -70,11 +71,16 @@ export async function planMasterImportFor(db: DB, rows: readonly MasterRow[], re
 export async function applyMasterImport(db: DB, userId: number, rows: readonly MasterRow[], replace: boolean) {
   const existing = await existingForPlan(db);
   const plan = planMasterImport(existing, rows, replace);
-  const nextCode = masterCodeAllocator(existing.map((e) => e.code));
+  // every code the plan uses is reserved, so an MB- code is never one of the file's part numbers
+  const nextCode = masterCodeAllocator([
+    ...existing.map((e) => e.code), ...plan.updates.flatMap((u) => (u.newCode ? [u.newCode] : [])), ...plan.creates.flatMap((r) => (r.code ? [r.code] : [])),
+  ]);
+  const codeChanges = plan.updates.filter((u) => u.newCode);
   await db.transaction(async (tx) => {
     for (const u of plan.updates) {
       const r = u.row;
       await tx.update(items).set({
+        ...(u.newCode ? { code: u.newCode } : {}),
         name: r.name, description: r.description, make: r.make, uom: r.uom, groupName: r.groupName, boqCategory: r.category, boqSort: r.sort, active: true,
         ...(r.supplierPrice != null ? { supplierPrice: r.supplierPrice } : {}),
         ...(r.customerPrice != null ? { customerPrice: r.customerPrice } : {}),
@@ -84,7 +90,8 @@ export async function applyMasterImport(db: DB, userId: number, rows: readonly M
     for (const r of plan.creates) {
       const cat = masterCategory(r.category)!;
       await tx.insert(items).values({
-        code: r.code && !existing.some((e) => e.code.toUpperCase() === r.code!.toUpperCase()) ? r.code : nextCode(r.category),
+        // the plan keeps a part number only when no other item has it
+        code: r.code ?? nextCode(r.category),
         name: r.name, description: r.description, make: r.make, uom: r.uom, system: cat.system, groupName: r.groupName,
         boqCategory: r.category, boqSort: r.sort, supplierPrice: r.supplierPrice, customerPrice: r.customerPrice,
         // rule 1 falls back to the list price when there is no purchase yet
@@ -93,9 +100,13 @@ export async function applyMasterImport(db: DB, userId: number, rows: readonly M
     }
     if (plan.archives.length) await tx.update(items).set({ active: false }).where(inArray(items.id, plan.archives.map((a) => a.id)));
   });
-  const result = { created: plan.creates.length, updated: plan.updates.length, archived: plan.archives.length, priceChanges: plan.updates.filter((u) => u.priceChanged).length };
+  const result = {
+    created: plan.creates.length, updated: plan.updates.length, archived: plan.archives.length, priceChanges: plan.updates.filter((u) => u.priceChanged).length,
+    partNos: codeChanges.length, partNoConflicts: plan.codeConflicts.length,
+  };
   await audit(db, userId, "update", "item", null, { masterBoqImport: { ...result, replace, categories: [...new Set(rows.map((r) => r.category))] } });
-  return result;
+  for (const u of codeChanges) await audit(db, userId, "update", "item", u.id, { masterBoqPartNo: { sheet: u.row.sheet, row: u.row.rowNo } }, { code: [u.code, u.newCode] });
+  return { ...result, codeConflicts: plan.codeConflicts };
 }
 
 // ---------------------------------------------------------------- the engineer's picker (no prices, ever)
@@ -338,8 +349,8 @@ export async function boqWorkbook(sheets: readonly CategorySheet[], opts: { pric
 }
 
 /**
- * The master template: SUMMARY plus one sheet per category with S.NO, ITEM CODE, MATERIAL DESCRIPTION, MAKE, UNIT,
- * SUPPLIER PRICE, CUSTOMER PRICE, ERECTION RATE. Prefilled with the current master items (with their prices; only item
+ * The master template: SUMMARY plus one sheet per category with S.NO, PART NO. (the item code; the client types their
+ * own part numbers here), MATERIAL DESCRIPTION, MAKE, UNIT, SUPPLIER PRICE, CUSTOMER PRICE, ERECTION RATE. Prefilled with the current master items (with their prices; only item
  * master editors download it), or, before the first import, with the descriptions of the seeded Master BOQ.
  */
 export async function masterTemplateWorkbook(db: DB): Promise<Buffer> {
@@ -350,10 +361,10 @@ export async function masterTemplateWorkbook(db: DB): Promise<Buffer> {
   sum.addRow(["S.NO", "DESCRIPTION", "SHEET"]);
   for (const c of MASTER_CATEGORIES) sum.addRow([c.letter, c.label.toUpperCase(), c.sheet]);
   sum.addRow([]);
-  sum.addRow(["", "One sheet per category. Keep the header row. SUPPLIER PRICE = our buying price; CUSTOMER PRICE = the supply rate quoted to the customer. Each pump size (LPM) is its own row."]);
+  sum.addRow(["", "One sheet per category. Keep the header row. PART NO. = your part number for the item (it becomes the item code used in stock and on prints). SUPPLIER PRICE = our buying price; CUSTOMER PRICE = the supply rate quoted to the customer. Each pump size (LPM) is its own row."]);
   sum.getRow(1).font = { bold: true };
   sum.getColumn(2).width = 60;
-  const head = ["S.NO", "ITEM CODE", "MATERIAL DESCRIPTION", "MAKE", "UNIT", "SUPPLIER PRICE", "CUSTOMER PRICE", "ERECTION RATE"];
+  const head = ["S.NO", "PART NO.", "MATERIAL DESCRIPTION", "MAKE", "UNIT", "SUPPLIER PRICE", "CUSTOMER PRICE", "ERECTION RATE"];
   for (const c of MASTER_CATEGORIES) {
     const ws = wb.addWorksheet(c.sheet);
     const h = ws.addRow(head);

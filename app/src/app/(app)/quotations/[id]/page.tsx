@@ -1,3 +1,4 @@
+import { KeepFresh } from "@/components/keep-fresh";
 import type { ReactNode } from "react";
 import { QuoteFilesPanel } from "../_components/quote-files-panel";
 import Link from "@/components/link";
@@ -119,7 +120,11 @@ export default async function QuotationDetailPage({ params, searchParams }: { pa
   const showCostMeta = canSeeVendorRates(user.role);
   const totals = computeQuoteTotals(lines, q.discountPct, q.gstPct);
   // v5: never hand cost figures to components for roles without buying-cost access (dev-mode debug info serialises server props).
-  const shownLines = showCost ? lines : lines.map((l) => ({ ...l, costRate: 0, costDate: null, costVendorId: null, lineFloor: null }));
+  // v10: the item master code shows as "Part No." under linked lines (the common code for BOQ, order and stock)
+  const lineItemIds = [...new Set(lines.map((l) => l.itemId).filter((v): v is number => v != null))];
+  const codeOf = new Map((lineItemIds.length ? await db.select({ id: items.id, code: items.code }).from(items).where(inArray(items.id, lineItemIds)) : []).map((r) => [r.id, r.code]));
+  const withCodes = lines.map((l) => ({ ...l, itemCode: l.itemId ? codeOf.get(l.itemId) ?? null : null }));
+  const shownLines = showCost ? withCodes : withCodes.map((l) => ({ ...l, costRate: 0, costDate: null, costVendorId: null, lineFloor: null }));
   const shownTotals = showCost ? totals : { ...totals, cost: 0, marginPct: 0 };
   const editable = isEditableStatus(q.status);
   const open = q.status === "sent" || q.status === "negotiation";
@@ -271,7 +276,7 @@ export default async function QuotationDetailPage({ params, searchParams }: { pa
         <input type="hidden" name="id" value={id} />
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Customer PO number" required><Input name="customerPoNumber" required maxLength={80} data-help="quote-won-po-number" /></Field>
-          <Field label="Customer PO date"><Input type="date" name="customerPoDate" defaultValue={today} max={today} data-help="quote-won-po-date" /></Field>
+          <Field label="Customer PO date" required><Input type="date" name="customerPoDate" required defaultValue={today} max={today} data-help="quote-won-po-date" /></Field>
           <Field label="Expected delivery"><Input type="date" name="expectedDelivery" min={today} data-help="quote-won-expected" /></Field>
           {/* v6 (REQ-096): a new project is suggested as "Customer (System)"; still editable */}
           <Field label="Project name" hint={!q.projectId && q.projectName ? `Quote title: ${q.projectName}` : undefined}>
@@ -367,6 +372,8 @@ export default async function QuotationDetailPage({ params, searchParams }: { pa
       notices={
         <>
           <Flash ok={sp.ok} err={sp.err} />
+          {/* v10: shows colleagues' changes (an approval, a PO check) without leaving and coming back */}
+          <KeepFresh renderedAt={Date.now()} />
           {editable && (q.techBoqStatus === "pending" || q.techBoqStatus === "rejected") && (
             <Callout tone="warning" title={q.techBoqStatus === "pending" ? "Technical BOQ waits for the site engineer" : "Technical BOQ rejected by the site engineer"}
               action={tab !== "documents" && <LinkButton href={tabHref(back, tabParams, "documents", "lines")} variant="secondary" size="sm">Review technical BOQ</LinkButton>}>

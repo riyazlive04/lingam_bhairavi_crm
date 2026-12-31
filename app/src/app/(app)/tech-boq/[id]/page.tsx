@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { notFound, redirect } from "next/navigation";
 import { asc, count, eq, sql } from "drizzle-orm";
 import { getDb } from "@/db";
-import { boqTemplateLines, boqTemplates, items, users, quotations } from "@/db/schema";
+import { boqTemplateLines, boqTemplates, items, users, quotationLines, quotations } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
 import { canApproveTechBoq, canRead, canReadTechBoq, canWrite } from "@/lib/rbac";
 import { SYSTEMS, type SystemKey } from "@/lib/constants";
@@ -22,6 +22,8 @@ import { BoqSheetsLinks, MasterPickSection } from "../../quotations/_components/
 import { getDocPrintBranding } from "@/lib/document-settings";
 import { MASTER_CATEGORIES } from "@/lib/master-boq";
 import { emails } from "@/lib/print-company";
+import { canSeeStockHints, freeStockHints } from "@/lib/stock-hint-server";
+import { likelyItemForLine } from "@/lib/item-match";
 
 /** Tab and PDF name: the document number. */
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
@@ -70,6 +72,19 @@ export default async function TechBoqPage({ params, searchParams }: { params: Pr
         db.select({ templateId: boqTemplateLines.templateId, description: boqTemplateLines.description }).from(boqTemplateLines),
       ])
     : [[], [], []];
+  // 31 Dec 2026 (client): free stock under item-linked lines in the editor (one batch; none for roles without stock)
+  const lineItem = new Map(canEditBoq && canSeeStockHints(user)
+    ? (await db.select({ id: quotationLines.id, itemId: quotationLines.itemId }).from(quotationLines).where(eq(quotationLines.quotationId, id))).map((r) => [r.id, r.itemId])
+    : []);
+  // v10: a typed line (no item) shows the stock of the item it most likely means (code / part no., exact name, or a
+  // clear best match). Read only: the BOQ has no prices, the link is made on the quotation.
+  const typed = doc.lines.filter((l) => lineItem.has(l.id) && lineItem.get(l.id) == null && l.description.trim().length >= 3);
+  const matchList = typed.length
+    ? await db.select({ id: items.id, code: items.code, name: items.name, groupName: items.groupName, size: items.size, make: items.make, uom: items.uom }).from(items).where(eq(items.active, true))
+    : [];
+  const guessOf = new Map<number, { itemId: number; code: string }>();
+  for (const l of typed) { const g = likelyItemForLine(l.description, matchList); if (g) guessOf.set(l.id, { itemId: g.id, code: g.code }); }
+  const stock = lineItem.size ? await freeStockHints(db, [...lineItem.values(), ...[...guessOf.values()].map((g) => g.itemId)]) : {};
   // v10: a category whose every line is already on this BOQ shows as added, so after a save the engineer sees what is in
   const onBoq = new Set(doc.lines.map((l) => l.description.trim().toLowerCase()));
   const tplAdded = (tplId: number) => {
@@ -103,7 +118,7 @@ export default async function TechBoqPage({ params, searchParams }: { params: Pr
           {/* the editor breaks out of the A4-wide toolbar column on wide screens so Description gets the room (client meeting) */}
           {canEditBoq && (
             <div className="xl:-mx-16 2xl:-mx-40">
-            <TechBoqEditor quotationId={id} lines={lines.map(({ id: lid, boqRef, description, qty, uom, remarks }) => ({ id: lid, boqRef, description, qty, uom, remarks }))}
+            <TechBoqEditor quotationId={id} lines={lines.map(({ id: lid, boqRef, description, qty, uom, remarks }) => ({ id: lid, boqRef, description, qty, uom, remarks, itemId: lineItem.get(lid) ?? null, guess: guessOf.get(lid) ?? null }))} stock={stock}
               templates={templates.map((t) => ({ id: t.id, name: t.name, lines: Number(t.lines), added: tplAdded(t.id) }))} itemNames={[...new Set(itemRows.map((r) => r.name))]} masterCats={masterCats} />
             </div>
           )}

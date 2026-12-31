@@ -140,7 +140,8 @@ describe("invoice edits need the owner", () => {
 
   beforeAll(async () => {
     session = sales;
-    const f = fd({ customerId, invoiceDate: today, dueDate: today });
+    // same customer and amount as an order invoice above: a separate bill on purpose (repeat-invoice guard, 31 Dec)
+    const f = fd({ customerId, invoiceDate: today, dueDate: today, confirmDuplicate: "1" });
     f.set("lines", JSON.stringify([{ orderLineId: null, itemId: null, description: "Refilling", qty: 2, rate: 500, gstRate: 18 }]));
     invoiceId = Number(/\/billing\/invoices\/(\d+)\?ok=/.exec(await redirectOf(billing.createInvoice(f)))?.[1]);
   });

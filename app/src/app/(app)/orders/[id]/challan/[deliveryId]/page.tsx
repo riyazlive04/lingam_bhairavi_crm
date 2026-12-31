@@ -36,7 +36,7 @@ export default async function ChallanPage({ params }: { params: Promise<{ id: st
     .where(and(eq(salesOrders.id, orderId), orderScope(user))); // v10: the site engineer opens only his own orders
   if (!row) notFound();
   const [lines, company, branding] = await Promise.all([
-    db.select({ id: deliveryLines.id, qty: deliveryLines.qty, description: salesOrderLines.description, uom: salesOrderLines.uom, hsn: items.hsn })
+    db.select({ id: deliveryLines.id, qty: deliveryLines.qty, description: salesOrderLines.description, uom: salesOrderLines.uom, hsn: items.hsn, partNo: salesOrderLines.partNo, itemCode: items.code })
       .from(deliveryLines)
       .innerJoin(salesOrderLines, eq(salesOrderLines.id, deliveryLines.orderLineId))
       .leftJoin(items, eq(items.id, salesOrderLines.itemId))
@@ -72,7 +72,7 @@ export default async function ChallanPage({ params }: { params: Promise<{ id: st
             {lines.map((l, i) => (
               <tr key={l.id} className={l.description.length > 500 ? "long" : undefined}>
                 <td>{i + 1}</td>
-                <td className="desc pre">{l.description}</td>
+                <td className="desc pre">{l.description}{l.itemCode && <div>Part No. {l.itemCode}</div>}{l.partNo && <div>Customer Part No. {l.partNo}</div>}</td>
                 <td>{l.hsn ?? ""}</td>
                 <td className="r tab">{qty(l.qty)}</td>
                 <td className="r">{l.uom}</td>

@@ -2,7 +2,7 @@ import Link from "@/components/link";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 import { and, asc, desc, eq, sql } from "drizzle-orm";
-import { Ban, FileText, Mail, Pencil, Printer, Undo2, Wallet } from "lucide-react";
+import { Ban, FileText, Mail, Pencil, Printer, Undo2, Users, Wallet } from "lucide-react";
 import { getDb } from "@/db";
 import { amcContracts, auditLog, customers, emailOutbox, paymentAllocations, payments, projects, salesInvoiceLines, salesInvoices, salesOrders, salesReturns } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
@@ -24,16 +24,19 @@ import {
   type Column, type TabItem,
 } from "@/components/patterns";
 import { SubmitButton } from "@/components/submit-button";
-import { applyAdvance, approveInvoiceCancel, approveInvoiceEdit, cancelInvoice, recordPayment, rejectInvoiceCancel, rejectInvoiceEdit, sendReminderNow, setInvoiceSalesperson } from "../../actions";
+import { applyAdvance, approveInvoiceCancel, approveInvoiceEdit, cancelInvoice, changeInvoiceCustomer, recordPayment, rejectInvoiceCancel, rejectInvoiceEdit, sendReminderNow, setInvoiceSalesperson } from "../../actions";
 import { SalespersonInline } from "@/components/salesperson-select";
 import { salespersonNames, salespersonOptions } from "@/lib/salesperson-server";
 import { invoiceEditBlockerFor, invoicePo, pendingEditRequest } from "../../_lib/invoice-edit-server";
 import { uomLabel } from "@/lib/units";
 import { pendingCancelRequest } from "../../_lib/cancel-request";
+import { changeCustomerBlocker } from "@/lib/billing-change-customer";
+import { PartyPicker } from "@/components/party-picker";
+import { gstLookupReady } from "@/lib/gst-lookup";
 
 export const metadata = { title: "Invoice" };
 
-export default async function InvoicePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ ok?: string; err?: string; tab?: string; cancel?: string }> }) {
+export default async function InvoicePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ ok?: string; err?: string; tab?: string; cancel?: string; customer?: string }> }) {
   const user = await requireUser("billing", "invoices");
   const { id } = await params;
   const sp = await searchParams;
@@ -125,6 +128,16 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
   const editReq = inv.status !== "cancelled" ? await pendingEditRequest(db, inv.id) : null;
   const editBlocker = write && inv.status !== "cancelled" ? await invoiceEditBlockerFor(db, inv.id) : "not allowed";
   const canEdit = write && !editBlocker && !editReq;
+  // 31 Dec: the owner moves an invoice raised on the wrong customer (lib/billing-change-customer.ts); the form says why when it cannot
+  const canChangeCustomer = isAdmin && write && inv.status !== "cancelled";
+  const showCustomerForm = canChangeCustomer && sp.customer === "1";
+  const customerBlocker = showCustomerForm ? await changeCustomerBlocker(db, inv.id) : null;
+  const customerOptions = showCustomerForm && !customerBlocker
+    ? (await db.select({ id: customers.id, name: customers.name, city: customers.city, state: customers.state, gstin: customers.gstin }).from(customers)
+      .where(and(eq(customers.active, true), sql`${customers.id} <> ${inv.customerId}`)).orderBy(asc(customers.name)))
+      .map((o) => ({ id: o.id, label: `${o.name}${o.city ? ` (${o.city})` : ""}${isInterState(sellerState, o) ? " · IGST" : ""}` }))
+    : [];
+  const customerLookup = customerOptions.length ? await gstLookupReady(db) : false;
 
   type Line = (typeof lines)[number];
   const taxOf = (l: Line) => (Number(l.amount) * Number(l.gstRate)) / 100;
@@ -214,7 +227,7 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
           )}
         </>
       ) : undefined}
-      moreActions={canEdit || (canCancel && !cancelReq) ? (
+      moreActions={canEdit || (canCancel && !cancelReq) || canChangeCustomer ? (
         <>
           {canEdit && (
             <Link href={`/billing/invoices/${inv.id}/edit`} data-help="inv-edit"
@@ -226,6 +239,12 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
             <Link href={`/billing/invoices/${inv.id}?cancel=1#cancel`} scroll={false} data-help="inv-cancel"
               className="inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium text-danger hover:bg-muted">
               <Ban className="icon-sm" aria-hidden /> {isAdmin ? "Cancel or delete invoice" : "Ask to cancel or delete"}
+            </Link>
+          )}
+          {canChangeCustomer && (
+            <Link href={`/billing/invoices/${inv.id}?customer=1#change-customer`} scroll={false} data-help="inv-change-customer"
+              className="inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium text-ink hover:bg-muted">
+              <Users className="icon-sm" aria-hidden /> Change customer
             </Link>
           )}
         </>
@@ -285,6 +304,36 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
               </div>
             </form>
           </Callout></div>
+        )}
+        {showCustomerForm && (
+          <div id="change-customer" data-help="inv-change-customer-form">
+            {customerBlocker ? (
+              <Callout tone="info" title="Change customer is not available">
+                <p className="text-sm">{customerBlocker}.</p>
+                <div className="mt-2"><LinkButton href={`/billing/invoices/${inv.id}`} variant="ghost" size="sm" scroll={false}>Close</LinkButton></div>
+              </Callout>
+            ) : (
+              <Callout tone="warning" title={`Change the customer of ${inv.number}`}>
+                <p className="text-sm">Use this when the invoice was raised on the wrong customer. The number, lines and total stay. Place of supply and the GST split (CGST + SGST or IGST) follow the new customer&apos;s GSTIN or state; the GST amount does not change.</p>
+                <form action={changeInvoiceCustomer} className="mt-2 space-y-3">
+                  <input type="hidden" name="invoiceId" value={inv.id} />
+                  <p className="text-sm">Now on: <span className="font-medium">{c.name}</span>{c.gstin ? ` (${c.gstin})` : ""} · {interState ? "IGST" : "CGST + SGST"}</p>
+                  <PartyPicker kind="customer" label="Right customer" name="customerId" required placeholder="Select customer" options={customerOptions}
+                    canCreate={canWrite(user, "customers")} lookup={customerLookup} via="invoice_change_customer" optionLabel="city"
+                    hint="Customers in another state are marked IGST." />
+                  <Field label="Reason" required hint="Kept in the history with your name.">
+                    <Input name="reason" minLength={5} maxLength={500} required placeholder="For example: raised on the wrong customer by mistake" />
+                  </Field>
+                  {invPo.number && <p className="text-caption text-ink-soft">The customer PO on this invoice ({invPo.number}) stays. Edit the invoice afterwards if it was the other customer&apos;s PO.</p>}
+                  <div className="flex flex-wrap gap-2">
+                    <ConfirmButton variant="primary" pendingText="Changing…" confirmLabel="Yes, change it"
+                      confirm={`Move ${inv.number} to the customer you picked? Its refill tracker entries and price history move too.`}>Change customer</ConfirmButton>
+                    <LinkButton href={`/billing/invoices/${inv.id}`} variant="ghost" scroll={false}>Keep it</LinkButton>
+                  </div>
+                </form>
+              </Callout>
+            )}
+          </div>
         )}
         {od > 0 && (
           <Callout tone="danger" title={`Payment is ${od} days overdue`}>

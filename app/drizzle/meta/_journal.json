@@ -211,6 +211,20 @@
       "when": 1797640000000,
       "tag": "0030_v10_master_boq_prices",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1797650000000,
+      "tag": "0031_v10_order_po_acceptance",
+      "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1797660000000,
+      "tag": "0032_v10_vendor_categories",
+      "breakpoints": true
     }
   ]
 }

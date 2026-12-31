@@ -119,12 +119,30 @@ describe("migration 0008_v5_pricing_controls", () => {
     expect(m.sql).toContain('ALTER TABLE "sales_invoices" ADD COLUMN IF NOT EXISTS "customer_po_date" date');
     expect(m.sql).not.toMatch(/\bDROP\b|\bRENAME\b|ALTER COLUMN|\bUPDATE\b|\bDELETE\b|NOT NULL/i);
   });
-  it("0030_v10_master_boq_prices only adds nullable item columns and an index, and is the last migration", () => {
+  it("0030_v10_master_boq_prices only adds nullable item columns and an index", () => {
     const m = MIGRATIONS.find((x) => x.name === "0030_v10_master_boq_prices.sql")!;
     expect(m).toBeTruthy();
     for (const col of ["boq_category", "boq_sort", "supplier_price", "customer_price"]) expect(m.sql).toContain(`ALTER TABLE "items" ADD COLUMN IF NOT EXISTS "${col}"`);
     expect(m.sql).not.toMatch(/\bDROP\b|\bRENAME\b|ALTER COLUMN|\bUPDATE\b|\bDELETE\b|NOT NULL/i);
-    expect(MIGRATIONS[MIGRATIONS.length - 1].name).toBe("0030_v10_master_boq_prices.sql");
+  });
+  it("0031_v10_order_po_acceptance is additive (new nullable or defaulted columns, one new table)", () => {
+    const m = MIGRATIONS.find((x) => x.name === "0031_v10_order_po_acceptance.sql")!;
+    expect(m).toBeTruthy();
+    expect(m.sql).toContain('ALTER TABLE "sales_order_lines" ADD COLUMN IF NOT EXISTS "part_no" varchar(60)');
+    expect(m.sql).toContain('CREATE TABLE IF NOT EXISTS "sales_order_files"');
+    expect(m.sql).not.toMatch(/\bDROP\b|\bRENAME\b|ALTER COLUMN|\bUPDATE\b|\bDELETE\b(?! cascade)/i);
+    // every NOT NULL added to an existing table comes with a DEFAULT, so existing rows stay valid
+    for (const stmt of m.sql.split("--> statement-breakpoint").filter((x) => /ALTER TABLE/.test(x))) {
+      if (/NOT NULL/.test(stmt)) expect(stmt).toMatch(/DEFAULT/);
+    }
+  });
+  it("0032_v10_vendor_categories only adds one new table and its indexes, and is the last migration", () => {
+    const m = MIGRATIONS.find((x) => x.name === "0032_v10_vendor_categories.sql")!;
+    expect(m).toBeTruthy();
+    expect(m.sql).toContain('CREATE TABLE IF NOT EXISTS "vendor_categories"');
+    expect(m.sql).toContain('CREATE UNIQUE INDEX IF NOT EXISTS "vendor_categories_uq"');
+    expect(m.sql).not.toMatch(/\bDROP\b|\bRENAME\b|ALTER TABLE|ALTER COLUMN|\bUPDATE\b|\bDELETE\b(?! cascade)/i);
+    expect(MIGRATIONS[MIGRATIONS.length - 1].name).toBe("0032_v10_vendor_categories.sql");
   });
 });
 

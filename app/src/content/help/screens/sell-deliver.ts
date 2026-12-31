@@ -931,8 +931,10 @@ export const sellDeliverScreens: HelpScreen[] = [
         capturePath: "/orders/new",
         steps: [
           { target: "order-from-quote", text: "Choose the won quotation. Its items and rates load straight away.", action: { kind: "click" } },
-          { target: "order-po-number", text: "Type the customer's PO number.", action: { kind: "type", text: "PO/4500012345" } },
-          { target: "order-po-date", text: "Set the PO date.", action: { kind: "look" } },
+          { target: "order-gstin", text: "Check the customer's GSTIN. If the customer has none yet, type it from the PO and it is saved to the customer.", action: { kind: "look" } },
+          { target: "order-po-number", text: "Type the customer's PO number. It is required, and a PO number already used for this customer is refused.", action: { kind: "type", text: "PO/4500012345" } },
+          { target: "order-po-date", text: "Set the PO date. It is required.", action: { kind: "look" } },
+          { target: "order-line-part-no", text: "Type the customer's part number on each line, as printed on their PO. It prints on the invoice and delivery challan.", action: { kind: "look" } },
           { target: "order-expected", text: "Set the expected delivery date.", action: { kind: "look" } },
           { target: "order-create", text: "Click Create order.", action: { kind: "click" } },
         ],
@@ -975,6 +977,26 @@ export const sellDeliverScreens: HelpScreen[] = [
     title: "Customer order",
     intro: "One customer PO: lines and their delivery status, challans, invoices, advances and returns.",
     topics: [
+      {
+        id: "orders-po-acceptance",
+        title: "Check the customer's PO and send the order acceptance",
+        summary: "Sales or Accounts upload the customer's PO and check it against the order, then Sales sends the order acceptance. Only then does the order count in What to buy.",
+        roles: ["admin", "sales", "accounts"],
+        captureAs: "sales",
+        capturePath: `${OPEN_ORDER}#po-acceptance`,
+        steps: [
+          { target: "order-po-acceptance", text: "This card has three steps: the PO copy, the PO check and the order acceptance.", action: { kind: "look" } },
+          { target: "order-po-file-add", text: "Upload the customer's PO copy, a PDF or a photo.", action: { kind: "click" } },
+          { target: "order-po-value", text: "Type the PO value before GST, as on the customer's PO.", action: { kind: "type", text: "125000" } },
+          { target: "order-po-check", text: "Tick every check and click Mark PO checked. If the PO value differs from the order, write a note and the owner approves it.", action: { kind: "click" } },
+          { target: "order-acceptance-print", text: "Open the order acceptance to print it or save it as PDF.", action: { kind: "click" } },
+          { target: "order-acceptance-email", text: "Email it to the customer, or mark it as sent by WhatsApp or by hand.", action: { kind: "click" } },
+        ],
+        tips: [
+          "Orders punched before this step already count in What to buy.",
+          "Only the owner can remove a PO copy after the order acceptance is sent.",
+        ],
+      },
       {
         id: "orders-record-delivery",
         title: "Record a part delivery",

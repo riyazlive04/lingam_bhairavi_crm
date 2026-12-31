@@ -54,6 +54,7 @@ export const tallyHelpScreens: HelpScreen[] = [
           { target: "tally-history", text: "Each run shows what was sent, what came back and how many errors.", action: { kind: "look" } },
           { target: "tally-run", text: "Find a run marked Partial or Error.", action: { kind: "look" } },
           { target: "tally-run-errors", text: "Open the list and click the record name to fix it, for example add a missing GSTIN.", action: { kind: "click" } },
+          { target: "tally-customer-checks", text: "Customer name differs from Tally lists invoices whose CRM customer is not the Tally party, and possible duplicate customers. Vendor name differs from Tally and Possible duplicate vendors do the same for suppliers and their purchase bills. Open the customer or vendor and correct its name or GSTIN to match Tally. The sync never changes it for you.", action: { kind: "look" } },
           { target: "tally-sync-now", text: "Sync again. The fixed record is sent and the rest are skipped.", action: { kind: "click" } },
         ],
         tips: ["One bad record never stops the rest of the run.", "Notes are for your attention only, they are not errors."],

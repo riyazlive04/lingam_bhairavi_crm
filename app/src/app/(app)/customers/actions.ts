@@ -8,20 +8,24 @@ import { customers } from "@/db/schema";
 import { requireWrite } from "@/lib/auth";
 import { audit } from "@/lib/audit";
 import { firstErr, formObj } from "../vendors/_components/party-schema";
-import { PartyError, assertGstin, assertUniqueCustomerName, canSetCreditLimit, createCustomerRecord, customerSchema } from "@/lib/parties";
+import { PartyError, SimilarPartyError, assertGstin, assertUniqueCustomerName, canSetCreditLimit, createCustomerRecord, customerSchema } from "@/lib/parties";
+
+/** Back to the New customer form with the message (the typed values come back through FormRestore); after a similar name it offers "Create anyway". */
+const backToNew = (err: string, similar = false) => "/customers/new?err=" + encodeURIComponent(err) + (similar ? "&similar=1" : "");
 
 export async function createCustomer(fd: FormData) {
   const user = await requireWrite("customers");
   const p = customerSchema.safeParse(formObj(fd));
-  if (!p.success) redirect("/customers/new?err=" + encodeURIComponent(firstErr(p.error)));
+  if (!p.success) redirect(backToNew(firstErr(p.error)));
   const db = await getDb();
   let target: string;
   try {
-    // same rules as the "+ New customer" panels (lib/parties): unique name, GSTIN check, default credit limit, audit
-    const c = await createCustomerRecord(db, user, formObj(fd), { autoReminders: fd.get("autoReminders") === "on" });
+    // same rules as the "+ New customer" panels (lib/parties): unique name and GSTIN, GSTIN check, similar names,
+    // default credit limit, audit
+    const c = await createCustomerRecord(db, user, formObj(fd), { autoReminders: fd.get("autoReminders") === "on", confirmSimilar: fd.get("confirmSimilar") === "1" });
     target = `/customers/${c.id}?ok=` + encodeURIComponent("Customer created");
   } catch (e) {
-    target = "/customers/new?err=" + encodeURIComponent(publicError(e, "Could not create customer", [PartyError]));
+    target = backToNew(publicError(e, "Could not create customer", [PartyError]), e instanceof SimilarPartyError);
   }
   revalidatePath("/customers");
   redirect(target);

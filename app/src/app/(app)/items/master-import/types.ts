@@ -1,6 +1,7 @@
-import type { MasterRow, MasterSheetInfo } from "@/lib/master-boq";
+import type { MasterCodeConflict, MasterRow, MasterSheetInfo } from "@/lib/master-boq";
 
-export type MasterPreviewRow = MasterRow & { action: "new" | "update" };
+/** `oldCode`: the item code the row's part number replaces (an update with a new part number), else null */
+export type MasterPreviewRow = MasterRow & { action: "new" | "update"; oldCode: string | null };
 export type MasterPreviewState =
   | { status: "idle" }
   | { status: "error"; message: string }
@@ -11,6 +12,8 @@ export type MasterPreviewState =
       sheets: MasterSheetInfo[];
       warnings: string[];
       rows: MasterPreviewRow[];
-      counts: { create: number; update: number; priceChanges: number; archive: number };
+      counts: { create: number; update: number; priceChanges: number; archive: number; partNos: number; partNoConflicts: number };
       archives: { id: number; code: string; name: string }[];
+      /** part numbers already used by another item: left unchanged */
+      codeConflicts: MasterCodeConflict[];
     };

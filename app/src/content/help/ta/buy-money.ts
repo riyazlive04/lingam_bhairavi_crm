@@ -281,6 +281,29 @@ export const taBuyMoney: HelpTranslations = {
         "Tally-ல் இருந்து வந்த Invoice-களை Tally-லேயே சரி செய்யுங்கள்."
       ]
     },
+    "invoices-change-customer": {
+      "title": "Invoice-ஐ சரியான Customer-க்கு மாற்ற",
+      "summary": "தவறான Customer-க்கு போட்ட Invoice-ஐ, இரண்டாவது Invoice போடாமல் Owner சரி செய்வார்.",
+      "steps": [
+        "“Change customer” கிளிக் செய்யுங்கள்.",
+        "சரியான Customer-ஐ தேர்வு செய்து, ஏன் என்று டைப் செய்யுங்கள். Number, Lines, Total மாறாது; GST புதிய Customer-ன் State-ஐ பின்பற்றும்."
+      ],
+      "tips": [
+        "Payment, Advance அல்லது Credit note சேர்ந்த பின், Tally-ல் உள்ளபோது, அல்லது Customer order-ல் உள்ள Invoice-க்கு இது கிடைக்காது."
+      ]
+    },
+    "invoices-duplicate-check": {
+      "title": "இது மீண்டும் போட்ட Invoice ஆக இருக்கலாம் என்று CRM சொன்னால்",
+      "summary": "அதே Customer-க்கு அதே தொகையில் இரண்டாவது Invoice, அல்லது சில நிமிடங்களில் வேறு Customer-க்கு போட்டதை CRM நிறுத்தும்.",
+      "steps": [
+        "கடந்த 7 நாட்களில் அதே Customer அல்லது Order-க்கு அதே தொகையில் Invoice இருந்தால் Issue நின்றுவிடும்.",
+        "அது சொல்லும் Invoice-ஐ திறந்து பாருங்கள். அதே Bill என்றால் மீண்டும் Issue செய்யாதீர்கள்.",
+        "உண்மையிலேயே தனி Bill என்றால் “This is a separate invoice” டிக் செய்து மீண்டும் Issue செய்யுங்கள்."
+      ],
+      "tips": [
+        "சில நிமிடங்களுக்கு முன் தவறான Customer-க்கு போட்டீர்களா? புதிதாக போடாமல், அதில் “Change customer” செய்ய Owner-இடம் சொல்லுங்கள்."
+      ]
+    },
     "invoices-edit-save": {
       "title": "Issue ஆன Invoice-ஐ மாற்றுவது",
       "summary": "Rate, Quantity, தேதி அல்லது Note-ஐ சரி செய்து Approval-க்கு அனுப்புங்கள்.",
@@ -647,6 +670,31 @@ export const taBuyMoney: HelpTranslations = {
         "Post செய்த Bill-களிலிருந்து வரும் Rate-கள் தானாகவே update ஆகும். இதை Quote-களுக்கு மட்டும் பயன்படுத்துங்கள்."
       ]
     },
+    "vendors-categories": {
+      "title": "Vendor supply செய்யும் Category-களை அமைக்க",
+      "summary": "GI pipe போன்ற முழு Group-ஐ சேருங்கள்; அதிலுள்ள ஒவ்வொரு Item-ம் வாங்கும்போது இந்த Vendor-ஐ பரிந்துரைக்கும்.",
+      "steps": [
+        "Category-களையும் ஒவ்வொன்றிலும் எத்தனை Item-கள் உள்ளன என்பதையும் பாருங்கள்.",
+        "Item group, BOQ category அல்லது System-ஐ தேர்ந்தெடுங்கள்.",
+        "“Add category”-ஐ கிளிக் செய்யுங்கள்."
+      ],
+      "tips": [
+        "பின்னர் Purchase advisor அந்த Item-களுக்கு இந்த Vendor-ஐ, Rate உள்ள Vendor-களுக்கு அடுத்து காட்டும்."
+      ]
+    },
+    "vendors-price-list": {
+      "title": "Vendor-இன் Price list-ஐ Upload செய்ய",
+      "summary": "Excel Price list-இலிருந்து பல Rate-களை ஒரே நேரத்தில் Save செய்யுங்கள்.",
+      "steps": [
+        "“Upload price list”-ஐ Open செய்யுங்கள்.",
+        "இந்த Vendor-இன் Item-களுடன் Template-ஐ Download செய்யுங்கள்.",
+        "நிரப்பிய Excel file-ஐ தேர்ந்தெடுங்கள்.",
+        "“Check file”-ஐ கிளிக் செய்து, Save செய்யும் முன் Match ஆன, ஆகாத Row-களை சரிபாருங்கள்."
+      ],
+      "tips": [
+        "Row-கள் Item code மூலம், இல்லையெனில் சரியான Description மூலம் Match ஆகும். Match ஆகாத Row-கள் Save ஆகாது."
+      ]
+    },
     "vendors-unpaid-bills": {
       "title": "இந்த Vendor-இன் கொடுக்காத Bill-களை பார்க்க",
       "summary": "இந்த Supplier-க்கு நாம் எவ்வளவு தர வேண்டும், எது Overdue என்று பாருங்கள்.",
@@ -799,7 +847,8 @@ export const taBuyMoney: HelpTranslations = {
       "steps": [
         "Item code, பெயர் அல்லது Size-ஐ டைப் செய்யுங்கள்; டைப் செய்யும்போதே பட்டியல் update ஆகும்.",
         "“Available” என்பது நீங்கள் இன்னும் Issue செய்யக்கூடியது.",
-        "ஒரு Item-ஐ கிளிக் செய்து அதன் Ledger-ஐ Open செய்யுங்கள்."
+        "ஒரு Item-ஐ கிளிக் செய்து அதன் Ledger-ஐ Open செய்யுங்கள்.",
+        "“Download Excel” இந்த Stock பட்டியலை ஒரு Report-ஆக தரும்."
       ]
     },
     "stock-reservations": {
@@ -906,7 +955,8 @@ export const taBuyMoney: HelpTranslations = {
         "“Today”, “Yesterday”, “This week”, “This month” அல்லது “Last month”-ஐ கிளிக் செய்யுங்கள்.",
         "அல்லது From, To தேதி டைப் செய்யுங்கள்; டைப் செய்யும்போதே பட்டியல் update ஆகும். ஒரு நாளுக்கு மட்டும் என்றால் இரண்டிலும் அதே தேதியை போடுங்கள்.",
         "அந்த காலத்தில் எவ்வளவு Invoice ஆனது, எவ்வளவு வந்தது, இன்னும் எவ்வளவு Due என்று Total-கள் காட்டும்.",
-        "“Download Excel” அதே பட்டியலை Taxable value, GST, Total-களுடன் தரும்."
+        "“Download Excel” அதே பட்டியலை Taxable value, GST, Total-களுடன் தரும்.",
+        "Filter-களுக்கு கீழே “Excel” அல்லது “PDF” இந்த காலத்தின் Invoice-களை Download செய்யும். PDF, Print அல்லது Save செய்ய ஒரு பக்கத்தை திறக்கும்."
       ]
     },
     "billing-bill-without-gst": {

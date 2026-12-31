@@ -6,10 +6,11 @@ import { LineItemsTable, li } from "@/components/patterns";
 import { money, round2 } from "@/lib/format";
 
 export type PickItem = { id: number; code: string; name: string; uom: string; rate: number };
-export type EditorLine = { itemId: number | null; description: string; qty: number; uom: string; rate: number; expectedDate: string };
+/** partNo: v10, the customer's part number from their PO (optional) */
+export type EditorLine = { itemId: number | null; description: string; qty: number; uom: string; rate: number; expectedDate: string; partNo?: string };
 
 const label = (i: PickItem) => `${i.code} · ${i.name}`;
-const blank = (expectedDate: string): EditorLine => ({ itemId: null, description: "", qty: 1, uom: "Nos", rate: 0, expectedDate });
+const blank = (expectedDate: string): EditorLine => ({ itemId: null, description: "", qty: 1, uom: "Nos", rate: 0, expectedDate, partNo: "" });
 
 /** Line editor for a new customer PO. Posts lines as JSON in hidden input "lines". */
 export function OrderLineEditor({ items, initial, defaultExpected }: { items: PickItem[]; initial: EditorLine[]; defaultExpected: string }) {
@@ -34,11 +35,12 @@ export function OrderLineEditor({ items, initial, defaultExpected }: { items: Pi
         {items.map((i) => <option key={i.id} value={label(i)} />)}
       </datalist>
       <input type="hidden" name="lines" value={JSON.stringify(valid)} />
-      <LineItemsTable minWidth={880} caption="Order lines">
+      <LineItemsTable minWidth={1000} caption="Order lines">
         <thead>
           <tr>
             <th className="w-8">#</th>
             <th>Item or description</th>
+            <th>Customer part no.</th>
             <th className={li.num}>Qty</th>
             <th>UOM</th>
             <th className={li.num}>Rate (ex-GST)</th>
@@ -60,6 +62,10 @@ export function OrderLineEditor({ items, initial, defaultExpected }: { items: Pi
                     aria-label={`Line ${idx + 1} item`} aria-describedby={it ? undefined : `${listId}-free-${idx}`}
                   />
                   {!it && l.description && <span id={`${listId}-free-${idx}`} className="block px-2 text-caption text-ink-faint">Free-text line, not linked to the item master</span>}
+                </td>
+                <td className="w-36">
+                  <input className={li.input} value={l.partNo ?? ""} maxLength={60} onChange={(e) => set(idx, { partNo: e.target.value })}
+                    placeholder="As on the PO" aria-label={`Line ${idx + 1} customer part number`} data-help={idx === 0 ? "order-line-part-no" : undefined} />
                 </td>
                 <td className="w-24">
                   <input className={li.numInput} type="number" inputMode="decimal" min={0} step="any" value={Number.isFinite(l.qty) ? l.qty : ""}
@@ -88,7 +94,7 @@ export function OrderLineEditor({ items, initial, defaultExpected }: { items: Pi
         </tbody>
         <tfoot>
           <tr>
-            <td colSpan={6} className="text-ink-soft">{valid.length} line{valid.length === 1 ? "" : "s"} · Order value (ex-GST)</td>
+            <td colSpan={7} className="text-ink-soft">{valid.length} line{valid.length === 1 ? "" : "s"} · Order value (ex-GST)</td>
             <td className={`${li.num} whitespace-nowrap text-ink`} aria-live="polite">{money(total)}</td>
             <td />
           </tr>

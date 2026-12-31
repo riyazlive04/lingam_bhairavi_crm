@@ -1,8 +1,11 @@
 /**
  * What to buy (purchase advisor). Maintainer: Sirah Digital.
  * Tabs: Short now (open orders vs stock and incoming POs), Coming up (open quotes), Next 3 months (suggested stock).
+ * v10: new orders count only after the order acceptance is sent; free-text order lines are listed to link to an item.
  * Suggestions only: every buy is a person clicking "Raise PO", which opens the normal PO form pre-filled.
+ * v10 (31 Dec 2026): on Short now, tick items (or a whole customer order), pick the vendor per item and raise one PO per vendor.
  */
+import { KeepFresh } from "@/components/keep-fresh";
 import Link from "@/components/link";
 import { Lightbulb } from "lucide-react";
 import { getDb } from "@/db";
@@ -14,6 +17,9 @@ import { PLAN_HISTORY_MONTHS, PLAN_HORIZON_MONTHS, comingUp, shortfalls, stockPl
 import { EmptyState, Flash, LinkButton, cx } from "@/components/ui";
 import { Callout, ListPage, Metric, MetricStrip, ResponsiveTable, StatusPill, Tabs, statusLabel, type Column } from "@/components/patterns";
 import { RaisePoButton, VendorPick } from "./_components/vendor-pick";
+import { OrderIntake } from "./_components/order-intake";
+import { toMultiPoRows } from "./_components/multi-po";
+import { MultiPoBar, MultiPoProvider, MultiPoToolbar, RowCheck, RowVendorChoice, SelectAllCheck } from "./_components/multi-po-select";
 
 export const metadata = { title: "What to buy" };
 
@@ -64,6 +70,9 @@ export default async function PurchaseAdvisorPage({ searchParams }: { searchPara
   const notices = (
     <>
       <Flash ok={sp.ok} err={sp.err} />
+      {/* v10: shows colleagues' changes (an approval, a PO check) without leaving and coming back */}
+      <KeepFresh renderedAt={Date.now()} />
+      {tab === "short" && !only && <OrderIntake db={db} canLink={canWrite(user, "orders") || canWrite(user, "advisor")} seeOrders={seeOrders} />}
       {only && (
         <Callout tone="info" action={<LinkButton href={withParams("/purchase-advisor", { tab: tab === "short" ? undefined : tab })} variant="secondary" size="sm">Show all items</LinkButton>}>
           Showing advice for {filteredItem ? <strong className="text-ink">{filteredItem.name}</strong> : "one item"} only.
@@ -88,6 +97,8 @@ export default async function PurchaseAdvisorPage({ searchParams }: { searchPara
   if (tab === "short") {
     type R = (typeof short)[number];
     const cols: Column<R>[] = [
+      ...(canPo ? [{ key: "pick", header: <SelectAllCheck />, label: "Select", card: "badge" as const, className: "w-8",
+        cell: (r: R, i: number) => <RowCheck itemId={r.item.id} dataHelp={i === 0 ? "advisor-select" : undefined} /> }] : []),
       { key: "item", header: "Item", card: "title", className: "max-w-64 whitespace-normal", cell: (r) => <ItemCell item={r.item} /> },
       { key: "short", header: "Short by", align: "right", card: "amount", nowrap: true,
         cell: (r) => <span className="font-semibold text-danger">{qty(r.alloc.short)} <span className="text-caption font-normal text-ink-faint">{r.item.uom}</span></span> },
@@ -110,11 +121,17 @@ export default async function PurchaseAdvisorPage({ searchParams }: { searchPara
           </ul>
         ) },
       { key: "vendor", header: "Suggested vendor", className: "min-w-64 max-w-96 whitespace-normal",
-        cell: (r) => <VendorPick advice={advice.get(r.item.id)} showCost={seeCost} dataHelp="advisor-vendor" /> },
+        cell: (r, i) => (
+          <>
+            <VendorPick advice={advice.get(r.item.id)} showCost={seeCost} dataHelp="advisor-vendor" />
+            {canPo && <RowVendorChoice itemId={r.item.id} dataHelp={i === 0 ? "advisor-buy-from" : undefined} />}
+          </>
+        ) },
       ...(canPo ? [{ key: "act", header: <span className="sr-only">Actions</span>, label: "Actions", card: "actions" as const,
         cell: (r: R) => <RaisePoButton advice={advice.get(r.item.id)} itemId={r.item.id} qty={r.alloc.short} dataHelp="advisor-raise-po"
           salesOrderId={(() => { const ids = [...new Set(r.alloc.lines.filter((l) => l.short > 0).map((l) => l.orderId))]; return ids.length === 1 ? ids[0] : null; })()} /> }] : []),
     ];
+    const table = <div data-help="advisor-short-list"><ResponsiveTable rows={short} columns={cols} rowKey={(r) => r.item.id} caption="Items short now" /></div>;
     return (
       <ListPage {...common}
         isEmpty={short.length === 0}
@@ -122,7 +139,13 @@ export default async function PurchaseAdvisorPage({ searchParams }: { searchPara
           Every open customer order is covered by stock or by vendor POs on the way.
         </EmptyState>}
         resultSummary={`${short.length} item${short.length === 1 ? "" : "s"} short · most urgent first · the oldest order gets the stock first`}>
-        <div data-help="advisor-short-list"><ResponsiveTable rows={short} columns={cols} rowKey={(r) => r.item.id} caption="Items short now" /></div>
+        {canPo ? (
+          <MultiPoProvider rows={toMultiPoRows(short, advice, seeCost)} showCost={seeCost}>
+            <MultiPoToolbar dataHelp="advisor-select-order" />
+            {table}
+            <MultiPoBar dataHelp="advisor-po-bar" />
+          </MultiPoProvider>
+        ) : table}
       </ListPage>
     );
   }

@@ -23,6 +23,8 @@ export type TableLine = {
   supplyRate: number; erectionRate: number; remarks: string | null;
   /** HSN/SAC of the linked item (customer copy only) */
   hsn?: string | null;
+  /** code of the linked item, printed as "Part No." (the same code in the BOQ, the order and stock) */
+  itemCode?: string | null;
 };
 
 /** An alternative-option line (customer fields only). */
@@ -32,6 +34,12 @@ export type OptionTableLine = {
 };
 
 const NO_LUMP: LumpSumSettings = { lumpSum: false, lumpSumSections: [] };
+
+/** Print: the item code as a small line under the description. */
+const PART_NO_STYLE = { display: "block", fontSize: "8pt", color: "#555" } as const;
+function PrintPartNo({ code }: { code?: string | null }) {
+  return code ? <span className="pno" style={PART_NO_STYLE}>Part No. {code}</span> : null;
+}
 
 export function QuoteLinesTable<T extends TableLine>({ lines, totals, discountPct, gstPct, print, renderMeta, lump, options, renderOptionActions }: {
   lines: T[]; totals: QuoteTotals; discountPct: number; gstPct: number; print?: boolean;
@@ -159,6 +167,7 @@ function PrintTable<T extends TableLine>({ groups, totals, discountPct, gstPct, 
                   const desc = (
                     <td className="desc">
                       <span className="pre">{x.description}</span>
+                      <PrintPartNo code={x.itemCode} />
                       {x.remarks && <span className="rem pre">{x.remarks}</span>}
                     </td>
                   );
@@ -231,7 +240,7 @@ function WholeLumpSumTable<T extends TableLine>({ groups, totals, discountPct, g
                   return (
                     <tr key={x.id}>
                       <td>{x.boqRef || n}</td>
-                      <td className="desc"><span className="pre">{x.description}</span>{x.remarks && <span className="rem pre">{x.remarks}</span>}</td>
+                      <td className="desc"><span className="pre">{x.description}</span><PrintPartNo code={x.itemCode} />{x.remarks && <span className="rem pre">{x.remarks}</span>}</td>
                       <td>{x.hsn ?? ""}</td>
                       <td className="r tab">{qty(x.qty)}</td>
                       <td>{uomLabel(x.uom)}</td>
@@ -363,6 +372,7 @@ function ScreenTable<T extends TableLine>({ groups, totals, discountPct, gstPct,
                       <td className={cx(cell, "whitespace-nowrap text-ink-soft")}>{l.boqRef}</td>
                       <td className={cx(cell, "whitespace-pre-line text-ink")}>
                         {l.description}
+                        {l.itemCode && <div className="text-caption text-ink-soft">Part No. {l.itemCode}</div>}
                         {renderMeta && <div className="mt-1 whitespace-normal">{renderMeta(l)}</div>}
                       </td>
                       <td className={cx(cell, num, "font-medium text-ink")}>{qty(l.qty)}</td>
@@ -405,6 +415,7 @@ function ScreenTable<T extends TableLine>({ groups, totals, discountPct, gstPct,
                   <p className="mt-1 text-caption text-ink-soft tabular-nums">
                     {qty(l.qty)} {uomLabel(l.uom)} · supply {money(l.supplyRate)}{l.erectionRate ? ` · erection ${money(l.erectionRate)}` : ""}
                   </p>
+                  {l.itemCode && <p className="mt-0.5 text-caption text-ink-soft">Part No. {l.itemCode}</p>}
                   {l.remarks && <p className="mt-0.5 text-caption text-ink-faint">{l.remarks}</p>}
                   {renderMeta && <div className="mt-1">{renderMeta(l)}</div>}
                 </li>

@@ -1,6 +1,7 @@
 "use client";
 /**
- * GET filter form that applies itself: a select, tick, radio or date applies the moment it changes, and a search
+ * GET filter form that applies itself: a select, tick or radio applies the moment it changes, a date after a short
+ * pause (typing a year fires a change per digit: "0002", "0020", ...; those partial years are ignored), and a search
  * box applies after a short pause in typing (or on Enter). No Apply button needed. Uses next/form, so the page
  * updates in place (no full reload) and the history is replaced instead of growing with every keystroke.
  *
@@ -10,8 +11,12 @@
 import Form from "next/form";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useRef, type ComponentProps, type FormEvent } from "react";
+import { isPartialDate } from "@/lib/date-input";
 
 const TYPED = new Set(["search", "text", "email", "tel", "url"]);
+const DATES = new Set(["date", "month", "week", "datetime-local"]);
+/** pause before a changed date applies, so typing the day, month and year by hand is not cut off */
+const DATE_DELAY = 900;
 
 type Props = Omit<ComponentProps<"form">, "action" | "method" | "onChange" | "onInput"> & {
   /** GET target; the current page when left out */
@@ -35,6 +40,14 @@ export function AutoSubmitForm({ action, searchName = "q", delay = 450, children
 
   const onChange = (e: FormEvent<HTMLFormElement>) => {
     if (isTyped(e.target) || skip(e.target)) return; // typed boxes go through onInput
+    const el = e.target;
+    if (el instanceof HTMLInputElement && DATES.has(el.type)) {
+      const form = e.currentTarget;
+      clearTimeout(timer.current);
+      if (isPartialDate(el.value)) return; // still typing the year
+      timer.current = setTimeout(() => form.requestSubmit(), DATE_DELAY);
+      return;
+    }
     submitNow(e.currentTarget);
   };
   const onInput = (e: FormEvent<HTMLFormElement>) => {

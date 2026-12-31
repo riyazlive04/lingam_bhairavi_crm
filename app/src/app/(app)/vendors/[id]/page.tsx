@@ -2,14 +2,14 @@ import Link from "@/components/link";
 import { getActiveCompany } from "@/lib/active-company";
 import { notFound } from "next/navigation";
 import { and, asc, desc, eq, inArray, ne } from "drizzle-orm";
-import { FileText, Package, Pencil, Plus, Trash2 } from "lucide-react";
+import { FileText, Layers, Package, Pencil, Plus, Trash2 } from "lucide-react";
 import { getDb } from "@/db";
-import { items, projects, purchaseInvoices, vendorItems, vendors } from "@/db/schema";
+import { items, projects, purchaseInvoices, vendorCategories, vendorItems, vendors } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
 import { canRead, canWrite, hrefIfReadable } from "@/lib/rbac";
 import { SYSTEMS } from "@/lib/constants";
 import { fmtDate, money, moneyShort, pct, round2, todayIST } from "@/lib/format";
-import { purchaseOutstanding } from "@/lib/purchasing";
+import { VENDOR_CATEGORY_KINDS, VENDOR_CATEGORY_KIND_LABEL, categoryLabel, purchaseOutstanding, vendorCategoryChoices, vendorCategoryCoverage, type VendorCategoryKind } from "@/lib/purchasing";
 import { Badge, Field, Flash, Input, LinkButton, Select, cx } from "@/components/ui";
 import {
   ConfirmButton, DetailPage, KeyValueGrid, MetaChip, Metric, MetricStrip, ResponsiveTable, SectionCard, StatusPill, Tabs, activeTab,
@@ -17,6 +17,8 @@ import {
 } from "@/components/patterns";
 import { SubmitButton } from "@/components/submit-button";
 import { linkVendorItem, unlinkVendorItem } from "../actions";
+import { addVendorCategory, applyPriceListAction, previewPriceList, removeVendorCategory } from "../supply-actions";
+import { PriceListUpload } from "../_components/price-list-upload";
 
 export const metadata = { title: "Vendor" };
 
@@ -33,7 +35,7 @@ export default async function VendorDetailPage({ params, searchParams }: { param
   const write = canWrite(user, "vendors");
   const today = todayIST();
 
-  const [supplied, invoices] = await Promise.all([
+  const [supplied, invoices, cats, coverage] = await Promise.all([
     db.select({ itemId: items.id, code: items.code, name: items.name, size: items.size, make: items.make, uom: items.uom, system: items.system,
       lastRate: vendorItems.lastRate, lastDate: vendorItems.lastDate, leadTimeDays: vendorItems.leadTimeDays, itemLatest: items.lastPurchaseRate, itemLatestVendor: items.lastPurchaseVendorId })
       .from(vendorItems).innerJoin(items, eq(items.id, vendorItems.itemId))
@@ -41,6 +43,8 @@ export default async function VendorDetailPage({ params, searchParams }: { param
     db.select({ inv: purchaseInvoices, projectName: projects.name }).from(purchaseInvoices)
       .leftJoin(projects, eq(projects.id, purchaseInvoices.projectId))
       .where(and(eq(purchaseInvoices.vendorId, vendorId), eq(purchaseInvoices.company, company))).orderBy(desc(purchaseInvoices.invoiceDate), desc(purchaseInvoices.id)),
+    db.select().from(vendorCategories).where(eq(vendorCategories.vendorId, vendorId)).orderBy(asc(vendorCategories.kind), asc(vendorCategories.value)),
+    vendorCategoryCoverage(db, vendorId),
   ]);
 
   // Competitiveness: compare this vendor's last rate with other vendors' last rates for the same items.
@@ -83,8 +87,12 @@ export default async function VendorDetailPage({ params, searchParams }: { param
     ? await db.select({ id: items.id, code: items.code, name: items.name }).from(items).where(eq(items.active, true)).orderBy(asc(items.code))
     : [];
   const canPurchases = canRead(user, "purchases");
+  // v10: categories this vendor supplies (every item in one suggests the vendor when buying)
+  const taken = new Set(cats.map((c) => `${c.kind}|${c.value.toLowerCase()}`));
+  const choices = write ? (await vendorCategoryChoices(db)).filter((c) => !taken.has(`${c.kind}|${c.value.toLowerCase()}`)) : [];
+  const catItems = cats.reduce((a, c) => a + (coverage.get(c.id) ?? 0), 0);
 
-  const tab = activeTab(sp.tab, ["items", "invoices"] as const);
+  const tab = activeTab(sp.tab, (write ? ["items", "invoices", "upload"] : ["items", "invoices"]) as readonly ("items" | "invoices" | "upload")[]);
   const base = `/vendors/${v.id}`;
 
   type R = (typeof rows)[number];
@@ -171,6 +179,7 @@ export default async function VendorDetailPage({ params, searchParams }: { param
         <Tabs label="Vendor sections" basePath={base} params={{ tab: sp.tab }} active={tab} items={[
           { id: "items", label: <span data-help="vendor-tab-items">Items supplied</span>, count: supplied.length },
           { id: "invoices", label: <span data-help="vendor-tab-invoices">Purchase invoices</span>, count: invoices.length, alert: overdue > 0 },
+          ...(write ? [{ id: "upload", label: <span data-help="vendor-tab-upload">Upload price list</span> }] : []),
         ]} />
       }
       aside={
@@ -216,10 +225,62 @@ export default async function VendorDetailPage({ params, searchParams }: { param
       </MetricStrip>
 
       {tab === "items" && (
+        <SectionCard title="Categories this vendor supplies" count={cats.length} icon={Layers} dataHelp="vendor-categories"
+          description={cats.length ? `${catItems} item${catItems === 1 ? "" : "s"} suggest this vendor when buying, even with no bill yet.` : "Add a whole group (for example GI pipe) or a BOQ category. Every item in it then suggests this vendor when buying."}>
+          <div className="space-y-4">
+            {cats.length > 0 && (
+              <ul className="divide-y divide-line rounded-xl border border-line">
+                {cats.map((c) => (
+                  <li key={c.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-sm">
+                    <span className="min-w-0 flex-1">
+                      <span className="font-medium text-ink">{categoryLabel(c.kind, c.value)}</span>
+                      <span className="text-caption text-ink-faint"> · {VENDOR_CATEGORY_KIND_LABEL[c.kind as VendorCategoryKind] ?? c.kind} · {coverage.get(c.id) ?? 0} item{(coverage.get(c.id) ?? 0) === 1 ? "" : "s"}</span>
+                      {c.note && <span className="block text-caption text-ink-soft">{c.note}</span>}
+                    </span>
+                    {write && (
+                      <form action={removeVendorCategory.bind(null, v.id, c.id)}>
+                        <ConfirmButton variant="ghost" size="sm" className="text-danger" confirmVariant="danger" pendingText="Removing…" confirmLabel="Yes, remove"
+                          confirm={`Remove ${categoryLabel(c.kind, c.value)} from this vendor?`} aria-label={`Remove ${categoryLabel(c.kind, c.value)}`} title="Remove category">
+                          <Trash2 className="icon-xs" aria-hidden /><span className="sm:sr-only">Remove</span>
+                        </ConfirmButton>
+                      </form>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+            {write && choices.length > 0 && (
+              <form action={addVendorCategory.bind(null, v.id)} className="grid gap-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_auto] sm:items-end">
+                <Field label="Category" required>
+                  <Select name="category" data-help="vendor-category-pick" required defaultValue="">
+                    <option value="" disabled>Choose a category…</option>
+                    {VENDOR_CATEGORY_KINDS.map((k) => {
+                      const list = choices.filter((c) => c.kind === k);
+                      return list.length ? (
+                        <optgroup key={k} label={VENDOR_CATEGORY_KIND_LABEL[k]}>
+                          {list.map((c) => <option key={`${c.kind}|${c.value}`} value={`${c.kind}|${c.value}`}>{c.label} ({c.items} item{c.items === 1 ? "" : "s"})</option>)}
+                        </optgroup>
+                      ) : null;
+                    })}
+                  </Select>
+                </Field>
+                <Field label="Note"><Input name="note" maxLength={300} placeholder="Optional, e.g. GI and MS" /></Field>
+                <SubmitButton size="sm" data-help="vendor-category-add" pendingText="Adding…">Add category</SubmitButton>
+              </form>
+            )}
+          </div>
+        </SectionCard>
+      )}
+
+      {tab === "items" && (
         <div data-help="vendor-items"><SectionCard title="Items supplied" count={supplied.length} icon={Package} flush
-          empty={rows.length === 0 && "No items linked yet. Items are added automatically when a purchase invoice from this vendor is posted."}>
+          empty={rows.length === 0 && "No items linked yet. Items are added when a purchase invoice from this vendor is posted, a rate is saved, or a price list is uploaded."}>
           <ResponsiveTable flush rows={rows} columns={itemCols} rowKey={(r) => r.itemId} caption="Items supplied" />
         </SectionCard></div>
+      )}
+
+      {tab === "upload" && write && (
+        <PriceListUpload templateHref={`${base}/price-list`} preview={previewPriceList.bind(null, v.id)} apply={applyPriceListAction.bind(null, v.id)} />
       )}
 
       {tab === "invoices" && (
