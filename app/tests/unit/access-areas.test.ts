@@ -6,7 +6,7 @@ import {
 } from "@/lib/rbac";
 import { stateFor, stateForPreset, toggle } from "@/lib/access-state";
 import { canSee, navFor, quickCreateFor } from "@/components/nav";
-import { viewsFor } from "@/lib/role-dashboard-views";
+import { viewsFor, viewsByAccess } from "@/lib/role-dashboard-views";
 
 const acc = (access: unknown) => ({ role: "accounts" as const, access: parseOverrides(access) });
 
@@ -130,9 +130,9 @@ describe("menus, quick create and dashboards", () => {
 
   it("role dashboards follow their area and the areas behind each view", () => {
     expect(viewsFor(who)).toEqual([]);
-    expect(viewsFor("accounts")).toContain("accounts");
+    expect(viewsByAccess("accounts")).toContain("accounts");
     const noMoney = acc({ billing: { areas: { invoices: false, receivables: false, payments: false } } });
-    expect(viewsFor(noMoney)).not.toContain("accounts");
+    expect(viewsByAccess(noMoney)).not.toContain("accounts");
     expect(canWrite(noMoney, "billing")).toBe(true);
   });
 });
