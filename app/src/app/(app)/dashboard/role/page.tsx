@@ -10,7 +10,8 @@ import { describeDue } from "@/lib/agents/rules";
 import { fmtDate, money0, moneyShort, pct, todayIST } from "@/lib/format";
 import { slotLabel } from "@/lib/site-visits";
 import { accountsDashboard, engineerDashboard, salesDashboard, type DashRange } from "@/lib/role-dashboards";
-import { DASHBOARD_PATH, DASHBOARD_VIEWS, pickView, viewsFor, type DashboardView } from "@/lib/role-dashboard-views";
+import { DASHBOARD_PATH, DASHBOARD_VIEWS, dashboardAvailable, pickView, viewsFor, type DashboardView } from "@/lib/role-dashboard-views";
+import { DashboardUnavailable } from "@/components/dashboard-unavailable";
 import type { SessionUser } from "@/lib/session";
 import { CardLink, Input } from "@/components/ui";
 import { FilterPills, ListFilters, ListPage, PrintButton, Metric, MetricStrip, SectionCard, type FilterPillItem } from "@/components/patterns";
@@ -35,6 +36,8 @@ const s = (count: number, one: string, many = `${one}s`) => `${count} ${count ==
 export default async function RoleDashboardPage({ searchParams }: { searchParams: Promise<SP> }) {
   const user = await requireUser("dashboard", "roleDashboards");
   const sp = await searchParams;
+  // v10 (client, 2 Jan 2027): roles whose dashboards are not switched on see "Dashboard not available"
+  if (!dashboardAvailable(user.role, user.id)) return <DashboardUnavailable name={user.name} role={user.role} />;
   const view = pickView(user, sp.view);
   if (!view) redirect("/");
   const views = viewsFor(user);

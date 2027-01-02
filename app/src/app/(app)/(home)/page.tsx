@@ -25,7 +25,8 @@ import { readyToInvoiceOrderIds } from "@/lib/invoice-readiness-server";
 import { projectCosts } from "@/lib/agents/hygiene";
 import { monthlyPnl } from "@/lib/reports";
 import { orderScope, quoteScope } from "@/lib/record-scope"; // v5 follow-up and control; v10 the engineer's own orders
-import { DASHBOARD_PATH, dashboardButtonLabel, viewsFor } from "@/lib/role-dashboard-views";
+import { DASHBOARD_PATH, dashboardAvailable, dashboardButtonLabel, viewsFor } from "@/lib/role-dashboard-views";
+import { DashboardUnavailable } from "@/components/dashboard-unavailable";
 import { myPriorities } from "@/lib/my-priorities";
 import { bucketOf, canGiveTasks } from "@/lib/team-task-rules";
 import { taskAssignees } from "@/lib/team-tasks";
@@ -179,6 +180,15 @@ async function monthlySeries(db: DB, today: string, company: CompanyKey) {
 export default async function Dashboard({ searchParams }: { searchParams: Promise<{ ok?: string; err?: string }> }) {
   const user = await requireUser("dashboard");
   const sp = await searchParams;
+  // v10 (client, 2 Jan 2027): only roles whose dashboard is switched on see it; the rest see "Dashboard not available"
+  if (!dashboardAvailable(user.role, user.id)) {
+    return (
+      <div className="space-y-6">
+        <Flash ok={sp.ok} err={sp.err} />
+        <DashboardUnavailable name={user.name} role={user.role} />
+      </div>
+    );
+  }
   const db = await getDb();
   const today = todayIST();
   const company = await getActiveCompany(user); // v7: figures for the company this session works in
